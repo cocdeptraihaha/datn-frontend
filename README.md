@@ -1,62 +1,96 @@
 # DATN - E-Commerce Multi-Tenant Frontend (Next.js)
 
-Giao diện người dùng phục vụ nền tảng thương mại điện tử Multi-Tenant (mô hình SaaS tương tự Shopify), hỗ trợ định tuyến đa tên miền (Multi-Domain Routing) giữa **Admin Dashboard** (quản lý cửa hàng) và **Storefront** (khách mua hàng).
+Giao diện người dùng cho nền tảng thương mại điện tử Multi-Tenant (mô hình SaaS tương tự Shopify), hỗ trợ định tuyến đa tên miền (Multi-Domain Routing) giữa **Admin Dashboard** (quản lý cửa hàng) và **Storefront** (khách mua hàng).
 
 ---
 
-## 1. Vai Trò Trong Đồ Án (Role in Graduation Thesis)
+## 1. Sơ Đồ Kiến Trúc Phía Client (Client Architecture)
 
-- **Multi-Domain & Subdomain Routing**: Tự động nhận diện ngữ cảnh tenant qua URL (`abc.example.com`, `admin.abc.example.com` hoặc custom domain `abc-store.com`) thông qua Next.js Middleware.
-- **Merchant Admin Portal**: Bảng điều khiển dành cho chủ cửa hàng để quản lý sản phẩm, biến thể, tồn kho, đơn hàng, cấu hình tên miền và giao diện cửa hàng.
-- **Customer Storefront**: Giao diện bán hàng tốc độ cao sử dụng Server-Side Rendering (SSR) và Incremental Static Regeneration (ISR) giúp tối ưu SEO và trải nghiệm mua sắm.
-- **Decoupled Architecture Client**: Kết nối với Laravel Backend thông qua RESTful API, tự động gắn kèm `Host` header theo từng tenant context.
+```
+                            Request từ Trình Duyệt
+                                      │
+                                      ▼
+                        ┌───────────────────────────┐
+                        │   Next.js Middleware      │
+                        │  (Phân giải Host Header)  │
+                        └─────────────┬─────────────┘
+                                      │
+               ┌──────────────────────┴──────────────────────┐
+               ▼                                             ▼
+┌─────────────────────────────┐               ┌─────────────────────────────┐
+│    admin.shop.example.com   │               │       shop.example.com      │
+│   (Merchant Admin Portal)   │               │    (Customer Storefront)    │
+│  - Quản lý Sản phẩm/Biến thể│               │  - Xem Catalog/Danh mục     │
+│  - Quản lý Tồn kho & Đơn hàng│              │  - Giỏ hàng & Đặt hàng      │
+│  - Cài đặt Cửa hàng / Domain│               │  - Thanh toán Checkout      │
+└──────────────┬──────────────┘               └──────────────┬──────────────┘
+               │                                             │
+               └──────────────────────┬──────────────────────┘
+                                      │
+                                      ▼
+                        ┌───────────────────────────┐
+                        │    Axios API Client       │
+                        │ (Gửi kèm Host & Auth JWT) │
+                        └─────────────┬─────────────┘
+                                      │ REST API
+                                      ▼
+                        ┌───────────────────────────┐
+                        │  Laravel Modular Monolith │
+                        └───────────────────────────┘
+```
 
 ---
 
 ## 2. Tech Stack Sử Dụng
 
-- **Core Framework**: Next.js 16 (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript 5
 - **UI & Styling**: React 19, Tailwind CSS v4, Lucide React (Icons)
-- **State Management**: Zustand (quản lý giỏ hàng, thông tin phiên mua sắm, client context)
-- **API Client**: Axios (cấu hình interceptor tự động truyền Tenant Headers và Auth Tokens)
-- **Utilities & UI Helpers**: `clsx`, `tailwind-merge`, `sonner` (Toast notification), Prettier
+- **State Management**: Zustand (Giỏ hàng, Session, Client context)
+- **API Client**: Axios (Cấu hình tự động truyền `Host` header và JWT Token)
+- **Notification & Utils**: `sonner` (Toasts), `clsx`, `tailwind-merge`
 
 ---
 
-## 3. Cấu Trúc Dự Án (Project Structure)
+## 3. Cấu Trúc Thư Mục Dự Án (Project Structure)
 
 ```
 frontend/
 ├── src/
-│   ├── app/                   # Next.js App Router (Hỗ trợ subdomains qua middleware)
-│   │   ├── (admin)/           # Giao diện quản trị cửa hàng
-│   │   ├── (storefront)/      # Giao diện mua hàng cho khách
+│   ├── app/
+│   │   ├── (admin)/            # Route group cho Admin Dashboard
+│   │   │   ├── products/
+│   │   │   ├── orders/
+│   │   │   └── settings/
+│   │   ├── (storefront)/       # Route group cho Khách mua hàng
+│   │   │   ├── products/
+│   │   │   ├── cart/
+│   │   │   └── checkout/
 │   │   ├── layout.tsx
 │   │   └── page.tsx
-│   ├── components/            # UI Components (Buttons, Modals, Forms, Cards)
-│   ├── lib/                   # Axios client, helper utils (formatCurrency, cn)
-│   ├── stores/                # Zustand stores (cartStore, tenantStore, authStore)
-│   ├── types/                 # TypeScript interfaces (Product, Category, Order, Tenant)
-│   └── middleware.ts          # Tenant Domain Resolver Middleware
+│   ├── components/             # Reusable UI Components
+│   ├── lib/                    # Axios instance, formatting helpers
+│   ├── stores/                 # Zustand state stores (cartStore, authStore)
+│   ├── types/                  # TypeScript interfaces
+│   └── middleware.ts           # Multi-Domain / Subdomain Router
 ├── package.json
 └── tsconfig.json
 ```
 
 ---
 
-## 4. Lộ Trình Phát Triển Ngắn Hạn (Short-Term Roadmap)
+## 4. Lộ Trình Phát Triển Ngắn Hạn
 
-- [x] **Phase 1: Foundation**: Khởi tạo Next.js TypeScript, cài đặt Tailwind CSS, Axios, Zustand, Lucide React, Git repo.
-- [ ] **Phase 2: Tenant Routing Simulation**:
-  - [ ] Viết `middleware.ts` phân tích hostname (`abc.localhost` vs `xyz.localhost`).
-  - [ ] Cấu hình Axios instance tự động gửi kèm Host / Tenant identification tới Backend.
-- [ ] **Phase 3: Auth & Merchant Onboarding UI**:
-  - [ ] Trang đăng ký tài khoản platform & form tạo Store mới.
-  - [ ] Trang đăng nhập dành cho Merchant Admin.
+- [x] **Phase 1: Foundation**: Thiết lập Next.js 16, TypeScript, Tailwind CSS v4, Zustand, Axios, Lucide React.
+- [ ] **Phase 2: Subdomain Routing Middleware**:
+  - [ ] Nhận diện `abc.localhost` (Storefront) vs `admin.abc.localhost` (Admin).
+  - [ ] Rewrite URL nội bộ đến route group tương ứng.
+- [ ] **Phase 3: Merchant Onboarding & Auth UI**:
+  - [ ] Form đăng ký platform user và tạo store mới.
+  - [ ] Form đăng nhập Merchant Admin.
 - [ ] **Phase 4: Storefront & Admin Catalog UI**:
-  - [ ] Admin UI: Quản lý danh mục, thêm/sửa sản phẩm đa biến thể (Size, Color, Giá, SKU).
-  - [ ] Storefront UI: Danh sách sản phẩm, bộ lọc danh mục, trang chi tiết sản phẩm.
+  - [ ] Admin: CRUD Danh mục, Sản phẩm đa biến thể (Size, Color, SKU, Giá).
+  - [ ] Storefront: Danh sách sản phẩm, bộ lọc, chi tiết sản phẩm.
 - [ ] **Phase 5: Cart & Checkout UI**:
-  - [ ] Giỏ hàng (Drawer / Page) lưu trạng thái qua Zustand.
-  - [ ] Trang Checkout và xác nhận đơn hàng.
+  - [ ] Drawer giỏ hàng với Zustand store.
+  - [ ] Luồng thanh toán và trang kết quả đơn hàng.

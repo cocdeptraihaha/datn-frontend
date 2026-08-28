@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DATN - E-Commerce Multi-Tenant Frontend (Next.js)
 
-## Getting Started
+Giao diện người dùng phục vụ nền tảng thương mại điện tử Multi-Tenant (mô hình SaaS tương tự Shopify), hỗ trợ định tuyến đa tên miền (Multi-Domain Routing) giữa **Admin Dashboard** (quản lý cửa hàng) và **Storefront** (khách mua hàng).
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 1. Vai Trò Trong Đồ Án (Role in Graduation Thesis)
+
+- **Multi-Domain & Subdomain Routing**: Tự động nhận diện ngữ cảnh tenant qua URL (`abc.example.com`, `admin.abc.example.com` hoặc custom domain `abc-store.com`) thông qua Next.js Middleware.
+- **Merchant Admin Portal**: Bảng điều khiển dành cho chủ cửa hàng để quản lý sản phẩm, biến thể, tồn kho, đơn hàng, cấu hình tên miền và giao diện cửa hàng.
+- **Customer Storefront**: Giao diện bán hàng tốc độ cao sử dụng Server-Side Rendering (SSR) và Incremental Static Regeneration (ISR) giúp tối ưu SEO và trải nghiệm mua sắm.
+- **Decoupled Architecture Client**: Kết nối với Laravel Backend thông qua RESTful API, tự động gắn kèm `Host` header theo từng tenant context.
+
+---
+
+## 2. Tech Stack Sử Dụng
+
+- **Core Framework**: Next.js 16 (App Router)
+- **Language**: TypeScript 5
+- **UI & Styling**: React 19, Tailwind CSS v4, Lucide React (Icons)
+- **State Management**: Zustand (quản lý giỏ hàng, thông tin phiên mua sắm, client context)
+- **API Client**: Axios (cấu hình interceptor tự động truyền Tenant Headers và Auth Tokens)
+- **Utilities & UI Helpers**: `clsx`, `tailwind-merge`, `sonner` (Toast notification), Prettier
+
+---
+
+## 3. Cấu Trúc Dự Án (Project Structure)
+
+```
+frontend/
+├── src/
+│   ├── app/                   # Next.js App Router (Hỗ trợ subdomains qua middleware)
+│   │   ├── (admin)/           # Giao diện quản trị cửa hàng
+│   │   ├── (storefront)/      # Giao diện mua hàng cho khách
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── components/            # UI Components (Buttons, Modals, Forms, Cards)
+│   ├── lib/                   # Axios client, helper utils (formatCurrency, cn)
+│   ├── stores/                # Zustand stores (cartStore, tenantStore, authStore)
+│   ├── types/                 # TypeScript interfaces (Product, Category, Order, Tenant)
+│   └── middleware.ts          # Tenant Domain Resolver Middleware
+├── package.json
+└── tsconfig.json
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 4. Lộ Trình Phát Triển Ngắn Hạn (Short-Term Roadmap)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [x] **Phase 1: Foundation**: Khởi tạo Next.js TypeScript, cài đặt Tailwind CSS, Axios, Zustand, Lucide React, Git repo.
+- [ ] **Phase 2: Tenant Routing Simulation**:
+  - [ ] Viết `middleware.ts` phân tích hostname (`abc.localhost` vs `xyz.localhost`).
+  - [ ] Cấu hình Axios instance tự động gửi kèm Host / Tenant identification tới Backend.
+- [ ] **Phase 3: Auth & Merchant Onboarding UI**:
+  - [ ] Trang đăng ký tài khoản platform & form tạo Store mới.
+  - [ ] Trang đăng nhập dành cho Merchant Admin.
+- [ ] **Phase 4: Storefront & Admin Catalog UI**:
+  - [ ] Admin UI: Quản lý danh mục, thêm/sửa sản phẩm đa biến thể (Size, Color, Giá, SKU).
+  - [ ] Storefront UI: Danh sách sản phẩm, bộ lọc danh mục, trang chi tiết sản phẩm.
+- [ ] **Phase 5: Cart & Checkout UI**:
+  - [ ] Giỏ hàng (Drawer / Page) lưu trạng thái qua Zustand.
+  - [ ] Trang Checkout và xác nhận đơn hàng.

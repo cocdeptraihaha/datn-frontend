@@ -9,29 +9,7 @@ Dự án Frontend Next.js đóng vai trò **Tầng View (View Layer)** trong ki�
 
 ## 1. Vị Trí Của Next.js Trong Mô Hình MVC
 
-```
-                                  [ VIEW LAYER ]
-   ┌───────────────────────────────────────────────────────────────────────────┐
-   │                           Next.js App Router                              │
-   │                                                                           │
-   │   ┌─────────────────────────────┐         ┌─────────────────────────────┐ │
-   │   │     Tenant Admin View       │         │   Tenant Storefront View    │ │
-   │   │   (admin.shop.domain.com)   │         │      (shop.domain.com)      │ │
-   │   │  - Quản trị Catalog, Kho    │         │  - Mua sắm Catalog, Bộ ST   │ │
-   │   │  - Xử lý Đơn, Tách kiện    │         │  - Giỏ hàng & Checkout Flow │ │
-   │   │  - Báo cáo, App Store, Zalo │         │  - Tra cứu đơn & Tra cứu BH │ │
-   │   └──────────────┬──────────────┘         └──────────────┬──────────────┘ │
-   └──────────────────┼───────────────────────────────────────┼────────────────┘
-                      │                                       │
-                      └───────────────────┬───────────────────┘
-                                          │ REST API Requests (JSON)
-                                          │ Gửi kèm header `Host: {tenant_domain}`
-                                          ▼
-                      ┌───────────────────────────────────────┐
-                      │          [ CONTROLLER LAYER ]         │
-                      │         (Laravel Controllers)         │
-                      └───────────────────────────────────────┘
-```
+![Kiến trúc Frontend Next.js](docs/architecture.svg)
 
 ---
 

@@ -64,15 +64,16 @@ frontend/
 ## 4. Lộ Trình Phát Triển Tầng View (Roadmap)
 
 - [x] **Phase 1: Foundation Setup**: Khởi tạo Next.js 16, TypeScript, Tailwind CSS v4, Zustand, Axios, Lucide React.
-- [ ] **Phase 2: Subdomain Routing & Tenant Resolution Middleware**:
-  - [ ] Nhận diện Host header: `shop.domain.com` (Storefront) vs `admin.shop.domain.com` (Merchant Admin).
-  - [ ] Rewrite URL nội bộ đến route group tương ứng (`(storefront)` hoặc `(admin)`).
-- [ ] **Phase 3: Merchant Onboarding & Auth Portal**:
-  - [ ] Form đăng ký platform user & khởi tạo store mới.
-  - [ ] Màn hình đăng nhập Tenant Admin với phân quyền vai trò (Owner/Staff).
-- [ ] **Phase 4: Storefront & Admin Catalog View (Shopify-like)**:
-  - [ ] **Admin**: Màn hình CRUD Sản phẩm đa biến thể (Color, Size, SKU, Giá vốn), Quản lý Bộ sưu tập (Collections - Manual/Rule-based), Custom Metafields editor.
-  - [ ] **Storefront**: Trang chủ, Danh mục, Trang bộ sưu tập, Bộ lọc EAV specs, Trang chi tiết sản phẩm (PDP) với thư viện ảnh và chọn biến thể.
+- [x] **Phase 3: Merchant Onboarding & Auth Portal**:
+  - [x] Form đăng ký platform user & khởi tạo store mới (`/auth/register`, `/auth/create-store`).
+  - [x] Màn hình đăng nhập Tenant Admin với phân quyền vai trò (`/auth/login`).
+- [x] **Phase 4: Tenant Merchant Admin Catalog Portal**:
+  - [x] **Dashboard**: Bảng điều khiển tổng quan số liệu (`/admin`).
+  - [x] **Categories**: Quản lý danh mục lồng nhau cha - con dạng cây (`/admin/categories`).
+  - [x] **Attributes**: Quản lý thuộc tính EAV và bảng màu, chips giá trị (`/admin/attributes`).
+  - [x] **Products**: Danh sách sản phẩm, lọc theo danh mục, trạng thái SKU (`/admin/products`).
+  - [x] **Product Form**: Trình tạo sản phẩm kèm EAV specs JSON và ma trận biến thể SKU (`/admin/products/new`).
+  - [x] **Media Library**: Tải lên hình ảnh sản phẩm & quản lý kho tệp tin (`/admin/media`).
 - [ ] **Phase 5: Multi-Location Inventory View**:
   - [ ] **Admin**: Quản lý đa kho hàng (Locations), Theo dõi tồn kho (`on_hand`, `committed`, `available`, `incoming`), Phiếu điều chuyển hàng nội bộ (`StockTransfer`).
 - [ ] **Phase 6: Cart & Modern Checkout Flow**:

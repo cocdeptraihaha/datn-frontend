@@ -1,0 +1,528 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  Loader2,
+  Package,
+  Layers,
+  Sparkles,
+  Sliders,
+} from "lucide-react";
+import api from "@/lib/api";
+import { toast } from "sonner";
+
+interface Category {
+  id: number;
+  name: string;
+}
+
+interface Attribute {
+  id: number;
+  name: string;
+  code: string;
+  values: Array<{ id: number; value: string; label?: string }>;
+}
+
+interface VariantInput {
+  sku: string;
+  price: string;
+  compare_at_price?: string;
+  stock_quantity: string;
+  attribute_value_ids: number[];
+  options_label?: string;
+}
+
+export default function AdminNewProductPage() {
+  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [attributes, setAttributes] = useState<Attribute[]>([]);
+
+  // Base product fields
+  const [formData, setFormData] = useState({
+    name: "",
+    slug: "",
+    category_id: "",
+    brand: "",
+    base_price: "",
+    description: "",
+    is_active: true,
+  });
+
+  // Dynamic Specs (EAV Hybrid Key-Value)
+  const [specs, setSpecs] = useState<Array<{ key: string; value: string }>>([
+    { key: "material", value: "" },
+    { key: "origin", value: "" },
+  ]);
+
+  // Variants management
+  const [hasVariants, setHasVariants] = useState(false);
+  const [variants, setVariants] = useState<VariantInput[]>([]);
+
+  useEffect(() => {
+    fetchFormData();
+  }, []);
+
+  const fetchFormData = async () => {
+    try {
+      const [catsRes, attrsRes] = await Promise.all([
+        api.get("/admin/categories"),
+        api.get("/admin/attributes"),
+      ]);
+      setCategories(catsRes.data.data || catsRes.data || []);
+      setAttributes(attrsRes.data || []);
+    } catch {
+      toast.error("Không thể tải danh mục và thuộc tính");
+    }
+  };
+
+  const handleAddSpec = () => {
+    setSpecs([...specs, { key: "", value: "" }]);
+  };
+
+  const handleRemoveSpec = (idx: number) => {
+    setSpecs(specs.filter((_, i) => i !== idx));
+  };
+
+  const handleSpecChange = (idx: number, field: "key" | "value", val: string) => {
+    const updated = [...specs];
+    updated[idx][field] = val;
+    setSpecs(updated);
+  };
+
+  const handleAddVariant = () => {
+    setVariants([
+      ...variants,
+      {
+        sku: `${formData.name ? formData.name.substring(0, 3).toUpperCase() : "SKU"}-${Date.now().toString().slice(-4)}`,
+        price: formData.base_price || "0",
+        stock_quantity: "10",
+        attribute_value_ids: [],
+      },
+    ]);
+  };
+
+  const handleRemoveVariant = (idx: number) => {
+    setVariants(variants.filter((_, i) => i !== idx));
+  };
+
+  const handleVariantChange = (
+    idx: number,
+    field: keyof VariantInput,
+    val: any
+  ) => {
+    const updated = [...variants];
+    (updated[idx] as any)[field] = val;
+    setVariants(updated);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+
+    try {
+      // Build specs JSON object
+      const specsObject: Record<string, string> = {};
+      specs.forEach((s) => {
+        if (s.key.trim() && s.value.trim()) {
+          specsObject[s.key.trim()] = s.value.trim();
+        }
+      });
+
+      // Format variants payload
+      let formattedVariants = undefined;
+      if (hasVariants && variants.length > 0) {
+        formattedVariants = variants.map((v) => ({
+          sku: v.sku,
+          price: Number(v.price),
+          compare_at_price: v.compare_at_price ? Number(v.compare_at_price) : null,
+          stock_quantity: Number(v.stock_quantity) || 0,
+          attribute_value_ids: v.attribute_value_ids,
+        }));
+      } else {
+        // Create default default variant if no custom variants
+        formattedVariants = [
+          {
+            sku: `${(formData.slug || formData.name || "PRD").substring(0, 6).toUpperCase()}-DEF`,
+            price: Number(formData.base_price) || 0,
+            stock_quantity: 100,
+            attribute_value_ids: [],
+          },
+        ];
+      }
+
+      const payload = {
+        name: formData.name,
+        slug: formData.slug || undefined,
+        category_id: formData.category_id ? Number(formData.category_id) : null,
+        brand: formData.brand || undefined,
+        base_price: Number(formData.base_price) || 0,
+        description: formData.description || undefined,
+        specs: Object.keys(specsObject).length > 0 ? specsObject : undefined,
+        is_active: formData.is_active,
+        variants: formattedVariants,
+      };
+
+      await api.post("/admin/products", payload);
+      toast.success("Tạo sản phẩm thành công!");
+      router.push("/admin/products");
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Không thể tạo sản phẩm");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div className="flex items-center gap-4">
+        <Link
+          href="/admin/products"
+          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Thêm sản phẩm mới</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Khai báo thông tin, thông số kỹ thuật và các biến thể SKU.
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* 1. Thông tin chung */}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <Package className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-base font-semibold text-slate-900">
+              Thông tin chung
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Tên sản phẩm *
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.name}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                placeholder="Ví dụ: Áo Phông Nam Cotton Cao Cấp"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Danh mục
+              </label>
+              <select
+                value={formData.category_id}
+                onChange={(e) =>
+                  setFormData({ ...formData, category_id: e.target.value })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              >
+                <option value="">Chọn danh mục...</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Thương hiệu (Brand)
+              </label>
+              <input
+                type="text"
+                value={formData.brand}
+                onChange={(e) =>
+                  setFormData({ ...formData, brand: e.target.value })
+                }
+                placeholder="Ví dụ: Coolmate, Apple, Asus..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Giá niêm yết cơ bản (VND) *
+              </label>
+              <input
+                type="number"
+                min="0"
+                required
+                value={formData.base_price}
+                onChange={(e) =>
+                  setFormData({ ...formData, base_price: e.target.value })
+                }
+                placeholder="250000"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900 font-semibold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Đường dẫn (Slug)
+              </label>
+              <input
+                type="text"
+                value={formData.slug}
+                onChange={(e) =>
+                  setFormData({ ...formData, slug: e.target.value })
+                }
+                placeholder="Tự sinh nếu để trống"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Mô tả chi tiết
+              </label>
+              <textarea
+                rows={3}
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Thông số kỹ thuật động (Specs JSON) */}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Thông số động (EAV Hybrid Specs)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddSpec}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+            >
+              <Plus className="h-3.5 w-3.5" /> Thêm thông số
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {specs.map((spec, idx) => (
+              <div key={idx} className="flex items-center gap-3">
+                <input
+                  type="text"
+                  placeholder="Mã thuộc tính (VD: material, cpu, origin)"
+                  value={spec.key}
+                  onChange={(e) => handleSpecChange(idx, "key", e.target.value)}
+                  className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
+                />
+                <input
+                  type="text"
+                  placeholder="Giá trị (VD: 100% Cotton, Intel i7, Việt Nam)"
+                  value={spec.value}
+                  onChange={(e) => handleSpecChange(idx, "value", e.target.value)}
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveSpec(idx)}
+                  className="p-1.5 text-slate-400 hover:text-red-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 3. Quản lý biến thể SKU */}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Biến thể sản phẩm (SKU Variants)
+              </h2>
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={hasVariants}
+                onChange={(e) => setHasVariants(e.target.checked)}
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              Sản phẩm có nhiều phiên bản (Size, Màu, Dung lượng)
+            </label>
+          </div>
+
+          {hasVariants ? (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-slate-500">
+                  Tạo danh sách các SKU cụ thể kèm giá và tồn kho:
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddVariant}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-indigo-50 text-indigo-700 rounded-md hover:bg-indigo-100"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Thêm biến thể SKU
+                </button>
+              </div>
+
+              {variants.map((variant, vIdx) => (
+                <div
+                  key={vIdx}
+                  className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase text-slate-700">
+                      Biến thể #{vIdx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveVariant(vIdx)}
+                      className="text-slate-400 hover:text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Mã SKU *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={variant.sku}
+                        onChange={(e) =>
+                          handleVariantChange(vIdx, "sku", e.target.value)
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Giá bán (VND) *
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        required
+                        value={variant.price}
+                        onChange={(e) =>
+                          handleVariantChange(vIdx, "price", e.target.value)
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Tồn kho ban đầu
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={variant.stock_quantity}
+                        onChange={(e) =>
+                          handleVariantChange(
+                            vIdx,
+                            "stock_quantity",
+                            e.target.value
+                          )
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Attributes selection for this variant */}
+                  {attributes.length > 0 && (
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Chọn giá trị thuộc tính tương ứng:
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {attributes.map((attr) => (
+                          <div key={attr.id} className="flex items-center gap-1">
+                            <span className="text-xs text-slate-500 font-medium">
+                              {attr.name}:
+                            </span>
+                            <select
+                              className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-900"
+                              onChange={(e) => {
+                                const valId = Number(e.target.value);
+                                if (!valId) return;
+                                const current = variant.attribute_value_ids.filter(
+                                  (id) =>
+                                    !attr.values.some((v) => v.id === id)
+                                );
+                                handleVariantChange(vIdx, "attribute_value_ids", [
+                                  ...current,
+                                  valId,
+                                ]);
+                              }}
+                            >
+                              <option value="">-- Chọn --</option>
+                              {attr.values.map((val) => (
+                                <option key={val.id} value={val.id}>
+                                  {val.value}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Sản phẩm đơn giản sẽ tự động tạo một biến thể chuẩn theo giá cơ bản.
+            </p>
+          )}
+        </div>
+
+        {/* Submit action */}
+        <div className="flex justify-end gap-3">
+          <Link
+            href="/admin/products"
+            className="px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+          >
+            Hủy bỏ
+          </Link>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-6 py-2.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            Lưu sản phẩm
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

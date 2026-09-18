@@ -7,15 +7,35 @@ export const getApiBaseUrl = () => {
     // the API should also use that subdomain (abc.localhost:8000)
     const hostname = window.location.hostname;
     const protocol = window.location.protocol;
-    // Map localhost:3000 -> localhost:8000
-    // Map abc.localhost:3000 -> abc.localhost:8000
     return `${protocol}//${hostname}:8000/api`;
   }
   return "http://localhost:8000/api";
 };
 
+// Check if currently visiting a tenant subdomain (e.g. store1.localhost:3000)
+export const isTenantHost = () => {
+  if (typeof window === "undefined") return false;
+  const hostname = window.location.hostname;
+  const parts = hostname.split(".");
+  // If subdomain exists (e.g. store1.localhost or store1.domain.com) and is not www/localhost directly
+  if (parts.length > 1 && parts[0] !== "localhost" && parts[0] !== "www") {
+    return true;
+  }
+  return false;
+};
+
+export const getCartSessionId = (): string => {
+  if (typeof window === "undefined") return "";
+  let sessionId = localStorage.getItem("cart_session_id");
+  if (!sessionId) {
+    sessionId = "cart_" + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+    localStorage.setItem("cart_session_id", sessionId);
+  }
+  return sessionId;
+};
+
 const api = axios.create({
-  baseURL: "http://localhost:8000/api", // Fallback, will be overridden by interceptor
+  baseURL: "http://localhost:8000/api",
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
@@ -27,7 +47,13 @@ api.interceptors.request.use((config) => {
     // 1. Set dynamic Base URL based on current host
     config.baseURL = getApiBaseUrl();
 
-    // 2. Attach auth token
+    // 2. Attach cart session id
+    const cartSessionId = getCartSessionId();
+    if (cartSessionId) {
+      config.headers["X-Cart-Session"] = cartSessionId;
+    }
+
+    // 3. Attach auth token
     const token = localStorage.getItem("access_token");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -39,8 +65,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Only redirect to login on 401 if it was an authenticated admin route
     if (error.response?.status === 401) {
-      if (typeof window !== "undefined") {
+      if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
         localStorage.removeItem("access_token");
         window.location.href = "/auth/login";
       }

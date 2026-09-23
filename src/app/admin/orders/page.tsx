@@ -27,9 +27,9 @@ interface OrderItem {
   customer_name: string;
   customer_phone: string;
   customer_email?: string;
-  status: "open" | "confirmed" | "completed" | "cancelled";
-  financial_status: "pending" | "paid" | "refunded";
-  fulfillment_status: "unfulfilled" | "fulfilled" | "delivered";
+  status: string;
+  financial_status: string;
+  fulfillment_status: string;
   payment_method: string;
   grand_total: number;
   subtotal: number;

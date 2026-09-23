@@ -83,7 +83,7 @@ frontend/
   - [x] **Tenants Management**: Danh sách stores, tìm kiếm, lọc trạng thái, tạm khóa/mở khóa và gán gói cước SaaS (`/superadmin/tenants`).
   - [x] **SaaS Plans Management**: CRUD gói cước, cấu hình hạn mức sản phẩm, dung lượng lưu trữ và tính năng (`/superadmin/plans`).
   - [x] **Users & Roles**: Danh sách người dùng hệ thống, phân quyền Super Admin và xem danh sách stores (`/superadmin/users`).
+- [x] **Phase 7: Order Management Portal**:
+  - [x] **Admin**: Quản lý danh sách đơn hàng (`/admin/orders`), lọc theo trạng thái (`open`, `confirmed`, `completed`, `cancelled`), xem chi tiết người nhận & snapshot sản phẩm, duyệt đơn và hủy đơn tự động hoàn kho.
 - [ ] **Phase 5: Multi-Location Inventory View**:
   - [ ] **Admin**: Quản lý đa kho hàng (Locations), Theo dõi tồn kho (`on_hand`, `committed`, `available`, `incoming`), Phiếu điều chuyển hàng nội bộ (`StockTransfer`).
-- [ ] **Phase 7: Order Management & Split Fulfillment View**:
-  - [ ] **Admin**: Quản lý danh sách đơn hàng (`/admin/orders`), Tra cứu trạng thái dòng tiền & cập nhật trạng thái đơn.

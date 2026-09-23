@@ -8,6 +8,7 @@ import {
   Sliders,
   Package,
   Image as ImageIcon,
+  ShoppingBag,
   ExternalLink,
   Store,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import { cn } from "@/lib/utils";
 
 const navigation = [
   { name: "Tổng quan", href: "/admin", icon: LayoutDashboard },
+  { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag },
   { name: "Danh mục", href: "/admin/categories", icon: FolderTree },
   { name: "Thuộc tính EAV", href: "/admin/attributes", icon: Sliders },
   { name: "Sản phẩm & Biến thể", href: "/admin/products", icon: Package },

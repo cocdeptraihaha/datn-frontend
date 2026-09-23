@@ -78,6 +78,11 @@ frontend/
   - [x] **Product Detail Page (PDP)**: Xem chi tiết sản phẩm, chọn biến thể đa thuộc tính EAV, thư viện ảnh (`/products/[identifier]`).
   - [x] **Cart Drawer & Cart Page**: Giỏ hàng trượt và trang giỏ hàng toàn màn hình (`/cart`).
   - [x] **Checkout & Order Success**: Điền thông tin giao hàng, chọn COD / Chuyển khoản, tạo đơn an toàn (`/checkout`, `/checkout/success`).
+- [x] **Super Admin Platform Portal**:
+  - [x] **Platform Dashboard**: Giám sát KPI tenants, users, subscriptions và gói cước SaaS (`/superadmin`).
+  - [x] **Tenants Management**: Danh sách stores, tìm kiếm, lọc trạng thái, tạm khóa/mở khóa và gán gói cước SaaS (`/superadmin/tenants`).
+  - [x] **SaaS Plans Management**: CRUD gói cước, cấu hình hạn mức sản phẩm, dung lượng lưu trữ và tính năng (`/superadmin/plans`).
+  - [x] **Users & Roles**: Danh sách người dùng hệ thống, phân quyền Super Admin và xem danh sách stores (`/superadmin/users`).
 - [ ] **Phase 5: Multi-Location Inventory View**:
   - [ ] **Admin**: Quản lý đa kho hàng (Locations), Theo dõi tồn kho (`on_hand`, `committed`, `available`, `incoming`), Phiếu điều chuyển hàng nội bộ (`StockTransfer`).
 - [ ] **Phase 7: Order Management & Split Fulfillment View**:

@@ -70,7 +70,7 @@ export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: 
 
         <Command.List className="max-h-[60vh] overflow-y-auto p-2 scrollbar-thin">
           <Command.Empty className="py-12 text-center text-sm text-gray-500 dark:text-gray-400">
-            Không tìm thấy kết quả nào cho "{query}"
+            Không tìm thấy kết quả nào cho &quot;{query}&quot;
           </Command.Empty>
 
           <Command.Group heading="Sản phẩm nổi bật" className="text-xs font-medium text-gray-500 dark:text-gray-400 px-2 py-2">

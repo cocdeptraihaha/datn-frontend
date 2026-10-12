@@ -88,5 +88,6 @@ frontend/
 - [x] **Phase 7: Order Management Portal**:
   - [x] **Admin**: Quản lý danh sách đơn hàng (`/admin/orders`), lọc theo trạng thái (`open`, `confirmed`, `completed`, `cancelled`), xem chi tiết người nhận & snapshot sản phẩm, duyệt đơn và hủy đơn tự động hoàn kho.
   - [x] **Task ID 10**: Vận chuyển (Fulfillments): UI danh sách kiện hàng (`/admin/shipments`), mock tính năng tách kiện (split), in vận đơn và theo dõi hành trình (timeline tracking).
+  - [x] **Task 9**: Code UI Admin Khuyến mãi (Quản lý mã giảm giá, CRUD Modal).
 - [x] **Phase 5: Multi-Location Inventory View**:
   - [x] **Admin**: Quản lý đa kho hàng (Locations), Theo dõi tồn kho (`on_hand`, `committed`, `available`, `incoming`), Phiếu điều chuyển hàng nội bộ (`StockTransfer`).

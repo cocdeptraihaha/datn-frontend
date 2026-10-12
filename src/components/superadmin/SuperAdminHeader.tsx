@@ -11,19 +11,18 @@ export default function SuperAdminHeader() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    fetchUser();
+    // Let hydration handle mounted
+    queueMicrotask(() => setMounted(true));
+    const load = async () => {
+      try {
+        const res = await api.get("/auth/me");
+        setUser(res.data.user);
+      } catch (error) {
+        console.error("Failed to fetch super admin user", error);
+      }
+    };
+    load();
   }, []);
-
-  const fetchUser = async () => {
-    try {
-      const res = await api.get("/auth/me");
-      setUser(res.data.user);
-    } catch (error) {
-      console.error("Failed to fetch super admin user", error);
-      // Let layout.tsx handle redirect if auth fails completely
-    }
-  };
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");

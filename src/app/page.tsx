@@ -21,10 +21,10 @@ export default function Home() {
 
   // Check tenant context on mount
   useEffect(() => {
-    const tenantMode = isTenantHost();
-    setIsTenant(tenantMode);
+    const load = async () => {
+      const tenantMode = isTenantHost();
+      setIsTenant(tenantMode);
 
-    const loadStorefrontData = async () => {
       try {
         setLoading(true);
         const [infoRes, catRes, prodRes, cartRes] = await Promise.allSettled([
@@ -53,7 +53,7 @@ export default function Home() {
 
         if (cartRes.status === "fulfilled") {
           const items = cartRes.value.data?.cart?.items || [];
-          const total = items.reduce((acc: number, item: any) => acc + item.quantity, 0);
+          const total = items.reduce((acc: number, item: { quantity: number }) => acc + item.quantity, 0);
           setCartCount(total);
         }
       } catch (err) {
@@ -63,7 +63,7 @@ export default function Home() {
       }
     };
 
-    loadStorefrontData();
+    load();
   }, []);
 
   // Filter products

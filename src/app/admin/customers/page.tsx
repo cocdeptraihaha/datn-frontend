@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, Filter, MoreHorizontal, User, History, Star } from "lucide-react";
+import { Search, Filter, User, History, Star } from "lucide-react";
 import {
   Dialog,
   DialogContent,

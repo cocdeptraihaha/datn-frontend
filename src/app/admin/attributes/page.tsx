@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Plus, Trash2, Edit2, Loader2, Sliders, Tag, X } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import { Plus, Trash2, Edit2, Loader2, Sliders, X } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
 
@@ -42,11 +42,7 @@ export default function AdminAttributesPage() {
   });
   const [submittingValue, setSubmittingValue] = useState(false);
 
-  useEffect(() => {
-    fetchAttributes();
-  }, []);
-
-  const fetchAttributes = async () => {
+  const fetchAttributes = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get("/admin/attributes");
@@ -56,7 +52,11 @@ export default function AdminAttributesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchAttributes();
+  }, [fetchAttributes]);
 
   const handleOpenModal = (attr?: Attribute) => {
     if (attr) {

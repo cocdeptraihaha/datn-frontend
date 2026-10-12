@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Plus, Trash2, Edit2, Loader2, FolderTree, Search } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -32,11 +32,7 @@ export default function AdminCategoriesPage() {
     parent_id: "",
   });
 
-  useEffect(() => {
-    fetchCategories();
-  }, [search]);
-
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get(`/admin/categories`, {
@@ -53,7 +49,11 @@ export default function AdminCategoriesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search]);
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
 
   const handleOpenModal = (category?: Category) => {
     if (category) {

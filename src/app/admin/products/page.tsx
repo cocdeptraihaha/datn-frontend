@@ -1,19 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   Plus,
   Search,
   Package,
   Trash2,
-  Edit,
   Loader2,
   CheckCircle2,
   XCircle,
-  Tag,
 } from "lucide-react";
 import api from "@/lib/api";
+import Image from "next/image";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -43,24 +42,19 @@ export default function AdminProductsPage() {
   const [categories, setCategories] = useState<Array<{ id: number; name: string }>>([]);
 
   useEffect(() => {
-    fetchCategories();
+    const loadCategories = async () => {
+      try {
+        const res = await api.get("/admin/categories");
+        const data = res.data.data || res.data;
+        setCategories(Array.isArray(data) ? data : []);
+      } catch {
+        // Ignore
+      }
+    };
+    loadCategories();
   }, []);
 
-  useEffect(() => {
-    fetchProducts();
-  }, [search, categoryFilter]);
-
-  const fetchCategories = async () => {
-    try {
-      const res = await api.get("/admin/categories");
-      const data = res.data.data || res.data;
-      setCategories(Array.isArray(data) ? data : []);
-    } catch {
-      // Ignore
-    }
-  };
-
-  const fetchProducts = async () => {
+  const fetchProducts = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get("/admin/products", {
@@ -76,7 +70,14 @@ export default function AdminProductsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, categoryFilter]);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchProducts();
+    };
+    load();
+  }, [fetchProducts]);
 
   const handleDelete = async (id: number) => {
     if (!confirm("Bạn có chắc chắn muốn xóa sản phẩm này cùng toàn bộ biến thể?"))
@@ -170,12 +171,14 @@ export default function AdminProductsPage() {
                   <tr key={prod.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
+                        <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden relative">
                           {prod.thumbnail?.media?.url ? (
-                            <img
+                            <Image
                               src={prod.thumbnail.media.url}
                               alt={prod.name}
-                              className="h-full w-full object-cover"
+                              fill
+                              sizes="40px"
+                              className="object-cover"
                             />
                           ) : (
                             <Package className="h-5 w-5 text-slate-400" />

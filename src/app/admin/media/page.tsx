@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import {
   UploadCloud,
   Image as ImageIcon,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import Image from "next/image";
 
 interface MediaItem {
   id: number;
@@ -29,11 +30,7 @@ export default function AdminMediaPage() {
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    fetchMedia();
-  }, []);
-
-  const fetchMedia = async () => {
+  const fetchMedia = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get("/admin/media");
@@ -44,7 +41,14 @@ export default function AdminMediaPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchMedia();
+    };
+    load();
+  }, [fetchMedia]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -64,8 +68,8 @@ export default function AdminMediaPage() {
       });
       toast.success("Tải lên tệp tin thành công!");
       fetchMedia();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Lỗi tải lên tệp");
+    } catch (err: unknown) {
+      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi tải lên tệp");
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -143,10 +147,12 @@ export default function AdminMediaPage() {
               >
                 <div className="aspect-square w-full overflow-hidden bg-slate-100 flex items-center justify-center relative">
                   {media.mime_type?.startsWith("image") ? (
-                    <img
+                    <Image
                       src={media.url}
                       alt={media.alt_text || "Media"}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                      fill
+                      sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 16vw"
+                      className="object-cover group-hover:scale-105 transition-transform"
                     />
                   ) : media.mime_type?.startsWith("video") ? (
                     <Film className="h-8 w-8 text-slate-400" />

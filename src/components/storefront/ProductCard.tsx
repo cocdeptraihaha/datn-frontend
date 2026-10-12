@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { ShoppingCart, Eye } from "lucide-react";
 
 export interface ProductVariantData {
@@ -30,6 +29,8 @@ interface ProductCardProps {
   onQuickAdd?: (product: ProductData) => void;
 }
 
+const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format;
+
 export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
   const imageUrl =
     product.thumbnail?.media?.file_url ||
@@ -49,13 +50,11 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
   const isOutOfStock = totalStock <= 0;
 
   return (
-    <div className="group relative bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-xl hover:border-gray-200 transition-all duration-300 flex flex-col overflow-hidden">
-      {/* Image Container */}
-      <Link href={`/products/${product.slug || product.id}`} className="relative aspect-square w-full bg-gray-50 overflow-hidden">
-        {/* Badges */}
+    <div className="group relative bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:border-gray-200 dark:hover:border-gray-700 transition-all duration-300 flex flex-col overflow-hidden">
+      <Link href={`/products/${product.slug || product.id}`} className="relative aspect-square w-full bg-gray-50 dark:bg-gray-800/50 overflow-hidden">
         <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
           {product.category && (
-            <span className="px-2.5 py-1 bg-white/90 backdrop-blur text-[11px] font-semibold text-gray-700 rounded-full shadow-sm">
+            <span className="px-2.5 py-1 bg-white/90 dark:bg-gray-900/90 backdrop-blur text-[11px] font-semibold text-gray-700 dark:text-gray-300 rounded-full shadow-sm">
               {product.category.name}
             </span>
           )}
@@ -66,7 +65,6 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
           )}
         </div>
 
-        {/* Thumbnail */}
         <img
           src={imageUrl}
           alt={product.name}
@@ -74,36 +72,34 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
           loading="lazy"
         />
 
-        {/* Quick action overlay */}
         <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-          <span className="p-2.5 bg-white text-gray-800 rounded-full shadow-lg hover:bg-blue-600 hover:text-white transition-colors">
+          <span className="p-2.5 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-full shadow-lg hover:bg-blue-600 dark:hover:bg-blue-600 hover:text-white dark:hover:text-white transition-colors">
             <Eye className="w-5 h-5" />
           </span>
         </div>
       </Link>
 
-      {/* Product Details */}
       <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           {product.brand && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
               {product.brand}
             </span>
           )}
           <Link href={`/products/${product.slug || product.id}`}>
-            <h3 className="font-semibold text-gray-900 line-clamp-2 text-sm sm:text-base hover:text-blue-600 transition-colors mt-0.5">
+            <h3 className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 text-sm sm:text-base hover:text-blue-600 dark:hover:text-blue-400 transition-colors mt-0.5">
               {product.name}
             </h3>
           </Link>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-gray-50 flex items-center justify-between">
+        <div className="mt-3 pt-3 border-t border-gray-50 dark:border-gray-800/50 flex items-center justify-between">
           <div>
-            <div className="text-base sm:text-lg font-bold text-gray-900">
-              {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(minPrice)}
+            <div className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+              {formatPrice(minPrice)}
             </div>
             {product.variants && product.variants.length > 1 && (
-              <span className="text-[11px] text-gray-400">
+              <span className="text-[11px] text-gray-400 dark:text-gray-500">
                 {product.variants.length} biến thể
               </span>
             )}
@@ -111,7 +107,7 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
 
           <Link
             href={`/products/${product.slug || product.id}`}
-            className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-colors font-medium text-xs flex items-center gap-1"
+            className="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-600 dark:hover:bg-blue-500 hover:text-white dark:hover:text-white rounded-xl transition-colors font-medium text-xs flex items-center gap-1"
           >
             <ShoppingCart className="w-4 h-4" />
             <span className="hidden sm:inline">Chọn mua</span>

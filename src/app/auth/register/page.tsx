@@ -45,8 +45,8 @@ export default function RegisterPage() {
 
       // Chuyển hướng tới trang tạo cửa hàng
       router.push("/auth/create-store");
-    } catch (error: any) {
-      const message = error.response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.";
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.";
       toast.error(message);
     } finally {
       setLoading(false);

@@ -52,7 +52,10 @@ export default function AdminCategoriesPage() {
   }, [search]);
 
   useEffect(() => {
-    fetchCategories();
+    const load = async () => {
+      await fetchCategories();
+    };
+    load();
   }, [fetchCategories]);
 
   const handleOpenModal = (category?: Category) => {
@@ -91,8 +94,8 @@ export default function AdminCategoriesPage() {
 
       setModalOpen(false);
       fetchCategories();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Có lỗi xảy ra");
+    } catch (err: unknown) {
+      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }

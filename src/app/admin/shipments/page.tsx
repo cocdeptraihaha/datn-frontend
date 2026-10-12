@@ -235,7 +235,7 @@ export default function ShipmentsPage() {
       <Dialog open={splitDialogOpen} onOpenChange={setSplitDialogOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Tách kiện hàng {selectedShipment?.id}</DialogTitle>
+            <DialogTitle>Tách kiện hàng {selectedShipment?.id ? String(selectedShipment.id) : ""}</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <p className="text-sm text-muted-foreground mb-4">

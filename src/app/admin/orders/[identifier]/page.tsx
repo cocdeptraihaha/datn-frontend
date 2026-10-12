@@ -158,11 +158,11 @@ export default function OrderDetailPage() {
                         <div className="flex items-center">
                           <div className="ml-4">
                             <div className="text-sm font-medium text-gray-900 dark:text-white">
-                              {(item.product_name || item.name) as string}
+                              {String(item.product_name || item.name || "")}
                             </div>
-                            {item.variant_title && (
+                            {!!item.variant_title && (
                               <div className="text-sm text-gray-500">
-                                {item.variant_title as string}
+                                {String(item.variant_title || "")}
                               </div>
                             )}
                           </div>
@@ -172,7 +172,7 @@ export default function OrderDetailPage() {
                         {formatMoney((item.unit_price || item.price) as number)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
-                        x{item.quantity as number}
+                        x{Number(item.quantity || 0)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">
                         {formatMoney(((item.unit_price || item.price) as number) * (item.quantity as number))}
@@ -249,8 +249,8 @@ export default function OrderDetailPage() {
                   (typedOrder.shipping_address as Record<string, unknown>)?.country as string
                 ].filter(Boolean).join(', ')}
               </p>
-              {(typedOrder.shipping_address as Record<string, unknown>)?.phone && (
-                <p>{(typedOrder.shipping_address as Record<string, unknown>).phone as string}</p>
+              {!!(typedOrder.shipping_address as Record<string, unknown>)?.phone && (
+                <p>{String((typedOrder.shipping_address as Record<string, unknown>)?.phone || "")}</p>
               )}
             </div>
           </div>

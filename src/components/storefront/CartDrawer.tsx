@@ -73,7 +73,8 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
       const totalCount = cartItems.reduce((acc: number, item: CartItemData) => acc + item.quantity, 0);
       onCartChange?.(totalCount);
     } catch (err: unknown) {
-      alert(err.response?.data?.message || "Không thể cập nhật số lượng");
+      
+      alert((err as {response?:{data?:{message?:string}}}).response?.data?.message || "Không thể cập nhật số lượng");
     } finally {
       setUpdatingId(null);
     }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ShoppingBag, Search, Store, Menu, X, ShieldCheck } from "lucide-react";
+import { CommandPalette } from "./CommandPalette";
 
 interface StoreHeaderProps {
   tenantName?: string;
@@ -26,6 +27,7 @@ export default function StoreHeader({
   onSearchChange,
 }: StoreHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-100 dark:border-gray-800 shadow-sm">
@@ -40,14 +42,16 @@ export default function StoreHeader({
 
           {onSearchChange && (
             <div className="hidden sm:flex flex-1 max-w-md relative">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Tìm kiếm sản phẩm, thương hiệu..."
-                className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-white dark:focus:bg-gray-900 text-sm text-gray-900 dark:text-white rounded-full border border-gray-200 dark:border-gray-700 focus:border-tenant-primary focus:ring-2 focus:ring-tenant-primary/20 dark:focus:ring-tenant-primary/30 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
-              />
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <button
+                onClick={() => setIsCommandPaletteOpen(true)}
+                className="w-full pl-10 pr-4 py-2 text-left bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm text-gray-500 dark:text-gray-400 rounded-full border border-gray-200 dark:border-gray-700 transition-all flex items-center justify-between group"
+              >
+                <span>Tìm kiếm sản phẩm, thương hiệu...</span>
+                <kbd className="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded">
+                  <span className="text-xs">⌘</span>K
+                </kbd>
+              </button>
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-tenant-primary transition-colors" />
             </div>
           )}
 
@@ -116,13 +120,15 @@ export default function StoreHeader({
           <div className="sm:hidden py-3 border-t border-gray-100 dark:border-gray-800 space-y-3 animate-in slide-in-from-top-2 duration-200">
             {onSearchChange && (
               <div className="relative">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="Tìm kiếm sản phẩm..."
-                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white text-sm rounded-lg border border-gray-200 dark:border-gray-700 outline-none focus:border-tenant-primary focus:ring-1 focus:ring-tenant-primary placeholder:text-gray-400 dark:placeholder:text-gray-500"
-                />
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setIsCommandPaletteOpen(true);
+                  }}
+                  className="w-full pl-10 pr-4 py-2 text-left bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 text-sm rounded-lg border border-gray-200 dark:border-gray-700 transition-colors"
+                >
+                  Tìm kiếm sản phẩm...
+                </button>
                 <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             )}
@@ -168,6 +174,11 @@ export default function StoreHeader({
           </div>
         )}
       </div>
+
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+      />
     </header>
   );
 }

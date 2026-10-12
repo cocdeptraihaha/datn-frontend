@@ -10,7 +10,6 @@ import {
   Edit2,
   X,
   Layers,
-  Sparkles,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -52,15 +51,18 @@ export default function SuperAdminPlansPage() {
     try {
       const res = await api.get("/superadmin/plans");
       setPlans(res.data);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Không thể tải danh sách gói cước");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách gói cước");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchPlans();
+    const load = async () => {
+      await fetchPlans();
+    };
+    load();
   }, []);
 
   const openCreateModal = () => {
@@ -121,8 +123,8 @@ export default function SuperAdminPlansPage() {
       }
       setModalOpen(false);
       fetchPlans();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Lỗi lưu gói cước");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi lưu gói cước");
     } finally {
       setIsSubmitting(false);
     }
@@ -135,8 +137,8 @@ export default function SuperAdminPlansPage() {
       await api.delete(`/superadmin/plans/${plan.id}`);
       toast.success("Đã xóa gói cước!");
       setPlans((prev) => prev.filter((p) => p.id !== plan.id));
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Không thể xóa gói cước");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể xóa gói cước");
     }
   };
 
@@ -172,7 +174,7 @@ export default function SuperAdminPlansPage() {
         <div className="bg-white p-16 rounded-xl border border-slate-200 text-center space-y-3">
           <Layers className="h-12 w-12 text-slate-300 mx-auto" />
           <h3 className="text-base font-bold text-slate-800">Chưa có gói cước nào</h3>
-          <p className="text-xs text-slate-400">Bấm nút "Tạo Gói Mới" để thiết lập gói cước đầu tiên.</p>
+          <p className="text-xs text-slate-400">Bấm nút &quot;Tạo Gói Mới&quot; để thiết lập gói cước đầu tiên.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

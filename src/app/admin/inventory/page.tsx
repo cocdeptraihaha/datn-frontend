@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Package,
   Search,
@@ -42,7 +42,7 @@ export default function AdminInventoryPage() {
   const [adjustType, setAdjustType] = useState<"add" | "subtract">("add");
   const [isAdjusting, setIsAdjusting] = useState(false);
 
-  const fetchInventory = async () => {
+  const fetchInventory = useCallback(async () => {
     setLoading(true);
     try {
       const params: Record<string, string> = {};
@@ -54,16 +54,19 @@ export default function AdminInventoryPage() {
       if (res.data.locations) {
         setLocations(res.data.locations);
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Lỗi tải dữ liệu tồn kho");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi tải dữ liệu tồn kho");
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedLocation, search]);
 
   useEffect(() => {
-    fetchInventory();
-  }, [selectedLocation]);
+    const load = async () => {
+      await fetchInventory();
+    };
+    load();
+  }, [fetchInventory]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,8 +91,8 @@ export default function AdminInventoryPage() {
       setAdjustModal(null);
       setAdjustQty("");
       fetchInventory();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Điều chỉnh tồn kho thất bại");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Điều chỉnh tồn kho thất bại");
     } finally {
       setIsAdjusting(false);
     }

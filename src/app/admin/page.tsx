@@ -1,16 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   Package,
   FolderTree,
-  Sliders,
-  Image as ImageIcon,
   ShoppingBag,
   DollarSign,
   ArrowUpRight,
-  TrendingUp,
   Loader2,
   Clock,
 } from "lucide-react";
@@ -41,11 +38,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DashboardData | null>(null);
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
       const res = await api.get("/admin/dashboard");
       setData(res.data);
@@ -54,7 +47,14 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchDashboardData();
+    };
+    load();
+  }, [fetchDashboardData]);
 
   const metrics = data?.metrics;
 

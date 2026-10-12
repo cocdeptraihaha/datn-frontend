@@ -73,12 +73,13 @@ frontend/
   - [x] **Products**: Danh sách sản phẩm, lọc theo danh mục, trạng thái SKU (`/admin/products`).
   - [x] **Product Form**: Trình tạo sản phẩm kèm EAV specs JSON và ma trận biến thể SKU (`/admin/products/new`).
   - [x] **Media Library**: Tải lên hình ảnh sản phẩm & quản lý kho tệp tin (`/admin/media`).
-- [x] **Phase 6: Storefront, Cart & Checkout Flow**:
+- [x] **Storefront, Cart & Checkout Flow**:
   - [x] **Task ID 5: Storefront UI: Collection/Category Page**: Layout Grid, Sidebar Filter, Sort ( `/collections/[slug]` )
   - [x] **Storefront Homepage**: Header đa tenant, banner, danh mục nhanh, grid sản phẩm nổi bật (`/`).
   - [x] **Product Detail Page (PDP)**: Xem chi tiết sản phẩm, chọn biến thể đa thuộc tính EAV, thư viện ảnh (`/products/[identifier]`).
   - [x] **Cart Drawer & Cart Page**: Giỏ hàng trượt và trang giỏ hàng toàn màn hình (`/cart`).
   - [x] **Checkout & Order Success**: Điền thông tin giao hàng, chọn COD / Chuyển khoản, tạo đơn an toàn (`/checkout`, `/checkout/success`).
+  - [x] **Task ID 8: Checkout Discount Input**: Bổ sung Input nhập Mã giảm giá (Discount code), validate và mock logic tính lại giá (`Total = Subtotal - Discount + Ship`), CSS biến `--tenant-primary`.
 - [x] **Super Admin Platform Portal**:
   - [x] **Platform Dashboard**: Giám sát KPI tenants, users, subscriptions và gói cước SaaS (`/superadmin`).
   - [x] **Tenants Management**: Danh sách stores, tìm kiếm, lọc trạng thái, tạm khóa/mở khóa và gán gói cước SaaS (`/superadmin/tenants`).

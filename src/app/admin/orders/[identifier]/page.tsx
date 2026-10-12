@@ -1,12 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import {
   ArrowLeft,
   Package,
-  Truck,
   User,
   MapPin,
   CreditCard,
@@ -19,33 +18,36 @@ import { toast } from 'sonner';
 export default function OrderDetailPage() {
   const { identifier } = useParams();
   const router = useRouter();
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchOrder();
-  }, [identifier]);
-
-  const fetchOrder = async () => {
+  const fetchOrder = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.get(`/admin/orders/${identifier}`);
       setOrder(res.data.data);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to load order');
+    } catch (err: unknown) {
+      setError((err as { response?: { data?: { message?: string } } }).response?.data?.message || 'Failed to load order');
       toast.error('Failed to load order details');
     } finally {
       setLoading(false);
     }
-  };
+  }, [identifier]);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchOrder();
+    };
+    load();
+  }, [fetchOrder]);
 
   const updateStatus = async (status: string) => {
     try {
       await api.patch(`/admin/orders/${identifier}/status`, { status });
       toast.success(`Order marked as ${status}`);
       fetchOrder();
-    } catch (err) {
+    } catch {
       toast.error('Failed to update status');
     }
   };
@@ -72,6 +74,8 @@ export default function OrderDetailPage() {
   if (error) return <div className="p-8 text-red-500">{error}</div>;
   if (!order) return <div className="p-8">Order not found</div>;
 
+  const typedOrder = order as Record<string, unknown>;
+
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
@@ -86,19 +90,19 @@ export default function OrderDetailPage() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Order #{order.order_number || identifier}
+                Order #{typedOrder.order_number as string || identifier}
               </h1>
-              {getStatusBadge(order.status)}
+              {getStatusBadge(typedOrder.status as string)}
             </div>
             <p className="text-sm text-gray-500 mt-1">
-              Placed on {new Date(order.created_at).toLocaleString()}
+              Placed on {new Date(typedOrder.created_at as string).toLocaleString()}
             </p>
           </div>
         </div>
 
         {/* Actions */}
         <div className="flex gap-2">
-          {order.status === 'open' && (
+          {typedOrder.status === 'open' && (
             <button
               onClick={() => updateStatus('confirmed')}
               className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 transition-colors"
@@ -106,7 +110,7 @@ export default function OrderDetailPage() {
               Confirm Order
             </button>
           )}
-          {['open', 'confirmed'].includes(order.status) && (
+          {['open', 'confirmed'].includes(typedOrder.status as string) && (
             <button
               onClick={() => updateStatus('cancelled')}
               className="px-4 py-2 bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-md text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
@@ -114,7 +118,7 @@ export default function OrderDetailPage() {
               Cancel Order
             </button>
           )}
-          {order.status === 'confirmed' && (
+          {typedOrder.status === 'confirmed' && (
             <button
               onClick={() => updateStatus('completed')}
               className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors"
@@ -148,30 +152,30 @@ export default function OrderDetailPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                  {order.items?.map((item: any) => (
-                    <tr key={item.id}>
+                  {(typedOrder.items as Array<Record<string, unknown>>)?.map((item: Record<string, unknown>) => (
+                    <tr key={item.id as string}>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="ml-4">
                             <div className="text-sm font-medium text-gray-900 dark:text-white">
-                              {item.product_name || item.name}
+                              {(item.product_name || item.name) as string}
                             </div>
                             {item.variant_title && (
                               <div className="text-sm text-gray-500">
-                                {item.variant_title}
+                                {item.variant_title as string}
                               </div>
                             )}
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
-                        {formatMoney(item.unit_price || item.price)}
+                        {formatMoney((item.unit_price || item.price) as number)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
-                        x{item.quantity}
+                        x{item.quantity as number}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">
-                        {formatMoney((item.unit_price || item.price) * item.quantity)}
+                        {formatMoney(((item.unit_price || item.price) as number) * (item.quantity as number))}
                       </td>
                     </tr>
                   ))}
@@ -189,19 +193,19 @@ export default function OrderDetailPage() {
             <div className="space-y-3">
               <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
                 <span>Subtotal</span>
-                <span>{formatMoney(order.subtotal || 0)}</span>
+                <span>{formatMoney((typedOrder.subtotal as number) || 0)}</span>
               </div>
               <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
                 <span>Shipping</span>
-                <span>{formatMoney(order.shipping_fee || 0)}</span>
+                <span>{formatMoney((typedOrder.shipping_fee as number) || 0)}</span>
               </div>
               <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
                 <span>Tax</span>
-                <span>{formatMoney(order.tax_amount || 0)}</span>
+                <span>{formatMoney((typedOrder.tax_amount as number) || 0)}</span>
               </div>
               <div className="pt-3 border-t border-gray-200 dark:border-gray-700 flex justify-between font-medium text-gray-900 dark:text-white">
                 <span>Total</span>
-                <span className="text-lg">{formatMoney(order.total_amount || 0)}</span>
+                <span className="text-lg">{formatMoney((typedOrder.total_amount as number) || 0)}</span>
               </div>
             </div>
           </div>
@@ -218,9 +222,9 @@ export default function OrderDetailPage() {
             </h2>
             <div className="space-y-4">
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-white">{order.customer_name}</p>
-                <p className="text-sm text-gray-500">{order.customer_email}</p>
-                <p className="text-sm text-gray-500">{order.customer_phone}</p>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{typedOrder.customer_name as string}</p>
+                <p className="text-sm text-gray-500">{typedOrder.customer_email as string}</p>
+                <p className="text-sm text-gray-500">{typedOrder.customer_phone as string}</p>
               </div>
             </div>
           </div>
@@ -232,10 +236,22 @@ export default function OrderDetailPage() {
               Shipping Address
             </h2>
             <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
-              <p className="font-medium text-gray-900 dark:text-white">{order.shipping_address?.name || order.customer_name}</p>
-              <p>{order.shipping_address?.address || order.shipping_address_line1}</p>
-              <p>{[order.shipping_address?.city, order.shipping_address?.province, order.shipping_address?.country].filter(Boolean).join(', ')}</p>
-              {order.shipping_address?.phone && <p>{order.shipping_address.phone}</p>}
+              <p className="font-medium text-gray-900 dark:text-white">
+                {((typedOrder.shipping_address as Record<string, unknown>)?.name as string) || (typedOrder.customer_name as string)}
+              </p>
+              <p>
+                {((typedOrder.shipping_address as Record<string, unknown>)?.address as string) || (typedOrder.shipping_address_line1 as string)}
+              </p>
+              <p>
+                {[
+                  (typedOrder.shipping_address as Record<string, unknown>)?.city as string,
+                  (typedOrder.shipping_address as Record<string, unknown>)?.province as string,
+                  (typedOrder.shipping_address as Record<string, unknown>)?.country as string
+                ].filter(Boolean).join(', ')}
+              </p>
+              {(typedOrder.shipping_address as Record<string, unknown>)?.phone && (
+                <p>{(typedOrder.shipping_address as Record<string, unknown>).phone as string}</p>
+              )}
             </div>
           </div>
 
@@ -248,11 +264,11 @@ export default function OrderDetailPage() {
             <div className="text-sm space-y-2">
               <div className="flex justify-between">
                 <span className="text-gray-500">Method</span>
-                <span className="font-medium text-gray-900 dark:text-white uppercase">{order.payment_method || 'COD'}</span>
+                <span className="font-medium text-gray-900 dark:text-white uppercase">{(typedOrder.payment_method as string) || 'COD'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Status</span>
-                <span className="font-medium text-gray-900 dark:text-white capitalize">{order.payment_status || 'Pending'}</span>
+                <span className="font-medium text-gray-900 dark:text-white capitalize">{(typedOrder.payment_status as string) || 'Pending'}</span>
               </div>
             </div>
           </div>

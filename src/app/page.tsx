@@ -80,21 +80,21 @@ export default function Home() {
   // If NOT in tenant storefront mode (Central Platform landing page)
   if (!isTenant && !loading && products.length === 0) {
     return (
-      <div className="flex flex-col min-h-screen bg-white">
-        <header className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
-          <div className="flex items-center gap-2.5 font-bold text-xl text-gray-900">
+      <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950 transition-colors duration-200">
+        <header className="px-6 py-4 flex items-center justify-between border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-2.5 font-bold text-xl text-gray-900 dark:text-white">
             <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
               <Store className="h-5 w-5" />
             </div>
             <span>Tenantify</span>
           </div>
           <nav className="flex items-center gap-3">
-            <Link href="/auth/login" className="text-sm font-medium text-gray-600 hover:text-blue-600 transition-colors px-3 py-1.5">
+            <Link href="/auth/login" className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors px-3 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg">
               Đăng nhập
             </Link>
             <Link
               href="/auth/register"
-              className="text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-xl hover:bg-blue-700 transition-colors shadow-sm shadow-blue-500/20"
+              className="text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-xl hover:bg-blue-700 transition-colors shadow-sm shadow-blue-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ring-offset-2 dark:ring-offset-gray-950"
             >
               Đăng ký mở shop
             </Link>
@@ -102,26 +102,26 @@ export default function Home() {
         </header>
 
         <main className="flex-1 flex flex-col items-center justify-center p-6 text-center max-w-5xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold mb-8">
-            <Sparkles className="w-4 h-4 text-blue-600" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800/50 text-blue-700 dark:text-blue-400 text-xs font-semibold mb-8">
+            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             Nền tảng E-commerce Multi-Tenant Thế Hệ Mới
           </div>
 
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-gray-900 mb-6 leading-tight">
+          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-gray-900 dark:text-white mb-6 leading-tight">
             Tạo website bán hàng độc lập trong{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">
               60 giây
             </span>
           </h1>
 
-          <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mb-10 leading-relaxed">
+          <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 max-w-2xl mb-10 leading-relaxed">
             Mỗi cửa hàng một Database Schema & Subdomain riêng biệt, quản lý danh mục đa tầng EAV, kho hàng, giỏ hàng và đơn hàng toàn diện.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 w-full justify-center max-w-md">
             <Link
               href="/auth/register"
-              className="flex items-center justify-center gap-2 bg-blue-600 text-white px-8 py-3.5 rounded-xl font-semibold hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/25"
+              className="flex items-center justify-center gap-2 bg-blue-600 text-white px-8 py-3.5 rounded-xl font-semibold hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ring-offset-2 dark:ring-offset-gray-950"
             >
               Bắt đầu miễn phí
               <ArrowRight className="h-4 w-4" />
@@ -129,15 +129,15 @@ export default function Home() {
 
             <Link
               href="/auth/login"
-              className="flex items-center justify-center gap-2 bg-white text-gray-900 border border-gray-200 px-8 py-3.5 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
+              className="flex items-center justify-center gap-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 px-8 py-3.5 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ring-offset-2 dark:ring-offset-gray-950"
             >
-              <LayoutDashboard className="h-4 w-4 text-gray-500" />
+              <LayoutDashboard className="h-4 w-4 text-gray-500 dark:text-gray-400" />
               Trang Quản trị Shop
             </Link>
           </div>
         </main>
 
-        <footer className="py-6 text-center text-gray-400 text-xs border-t border-gray-100">
+        <footer className="py-6 text-center text-gray-400 dark:text-gray-500 text-xs border-t border-gray-100 dark:border-gray-800">
           <p>© {new Date().getFullYear()} Tenantify Multi-Tenant SaaS Platform. All rights reserved.</p>
         </footer>
       </div>
@@ -146,7 +146,7 @@ export default function Home() {
 
   // Tenant Storefront View
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50">
+    <div className="min-h-screen flex flex-col bg-gray-50/50 dark:bg-gray-950 transition-colors duration-200">
       <StoreHeader
         tenantName={tenantInfo?.name || "Cửa Hàng Trực Tuyến"}
         cartCount={cartCount}
@@ -177,50 +177,50 @@ export default function Home() {
 
         {/* Feature Highlights */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3">
-            <div className="p-2.5 bg-blue-50 text-blue-600 rounded-xl">
+          <div className="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-3 transition-colors">
+            <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-gray-900">Giao hàng nhanh</p>
-              <p className="text-[11px] text-gray-400">Toàn quốc 2-3 ngày</p>
+              <p className="text-xs font-bold text-gray-900 dark:text-white">Giao hàng nhanh</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Toàn quốc 2-3 ngày</p>
             </div>
           </div>
-          <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3">
-            <div className="p-2.5 bg-indigo-50 text-indigo-600 rounded-xl">
+          <div className="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-3 transition-colors">
+            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-xl">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-gray-900">Chính hãng 100%</p>
-              <p className="text-[11px] text-gray-400">Bảo hành đầy đủ</p>
+              <p className="text-xs font-bold text-gray-900 dark:text-white">Chính hãng 100%</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Bảo hành đầy đủ</p>
             </div>
           </div>
-          <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+          <div className="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-3 transition-colors">
+            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl">
               <RefreshCw className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-gray-900">Đổi trả 7 ngày</p>
-              <p className="text-[11px] text-gray-400">Nếu lỗi nhà sản xuất</p>
+              <p className="text-xs font-bold text-gray-900 dark:text-white">Đổi trả 7 ngày</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Nếu lỗi nhà sản xuất</p>
             </div>
           </div>
-          <div className="p-4 bg-white rounded-2xl border border-gray-100 shadow-xs flex items-center gap-3">
-            <div className="p-2.5 bg-purple-50 text-purple-600 rounded-xl">
+          <div className="p-4 bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm flex items-center gap-3 transition-colors">
+            <div className="p-2.5 bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-xl">
               <Headphones className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs font-bold text-gray-900">Hỗ trợ 24/7</p>
-              <p className="text-[11px] text-gray-400">Tư vấn tận tình</p>
+              <p className="text-xs font-bold text-gray-900 dark:text-white">Hỗ trợ 24/7</p>
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">Tư vấn tận tình</p>
             </div>
           </div>
         </div>
 
         {/* Catalog Section */}
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-4 transition-colors">
             <div>
-              <h3 className="text-2xl font-bold text-gray-900">Sản phẩm nổi bật</h3>
-              <p className="text-xs text-gray-500 mt-0.5">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">Sản phẩm nổi bật</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {filteredProducts.length} sản phẩm sẵn sàng giao
               </p>
             </div>
@@ -229,18 +229,18 @@ export default function Home() {
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
               {[...Array(8)].map((_, i) => (
-                <div key={i} className="bg-white rounded-2xl p-4 border border-gray-100 animate-pulse space-y-3">
-                  <div className="aspect-square bg-gray-100 rounded-xl" />
-                  <div className="h-4 bg-gray-100 rounded w-3/4" />
-                  <div className="h-4 bg-gray-100 rounded w-1/2" />
+                <div key={i} className="bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-100 dark:border-gray-800 animate-pulse space-y-3 transition-colors">
+                  <div className="aspect-square bg-gray-100 dark:bg-gray-800 rounded-xl" />
+                  <div className="h-4 bg-gray-100 dark:bg-gray-800 rounded w-3/4" />
+                  <div className="h-4 bg-gray-100 dark:bg-gray-800 rounded w-1/2" />
                 </div>
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-3xl border border-gray-100 p-8">
-              <ShoppingBag className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <h4 className="font-bold text-gray-800 text-lg">Không tìm thấy sản phẩm nào</h4>
-              <p className="text-xs text-gray-400 mt-1">
+            <div className="text-center py-16 bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-8 transition-colors">
+              <ShoppingBag className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
+              <h4 className="font-bold text-gray-800 dark:text-gray-200 text-lg">Không tìm thấy sản phẩm nào</h4>
+              <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
                 Thử chọn danh mục khác hoặc kiểm tra lại từ khóa tìm kiếm.
               </p>
             </div>
@@ -261,7 +261,7 @@ export default function Home() {
         onCartChange={setCartCount}
       />
 
-      <footer className="bg-white border-t border-gray-100 py-8 mt-12 text-center text-xs text-gray-400">
+      <footer className="bg-white dark:bg-gray-950 border-t border-gray-100 dark:border-gray-800 py-8 mt-12 text-center text-xs text-gray-400 dark:text-gray-500 transition-colors">
         <p>© {new Date().getFullYear()} {tenantInfo?.name || "Storefront"}. Powered by Tenantify Multi-Tenant SaaS.</p>
       </footer>
     </div>

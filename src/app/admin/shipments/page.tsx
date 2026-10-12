@@ -34,7 +34,6 @@ import {
   Truck,
   CheckCircle2,
   Clock,
-  ArrowRight
 } from "lucide-react";
 
 // Mock Data
@@ -84,20 +83,20 @@ const STATUS_MAP = {
 };
 
 export default function ShipmentsPage() {
-  const [shipments, setShipments] = useState(MOCK_SHIPMENTS);
+  const [shipments] = useState(MOCK_SHIPMENTS);
   const [splitDialogOpen, setSplitDialogOpen] = useState(false);
-  const [selectedShipment, setSelectedShipment] = useState<any>(null);
+  const [selectedShipment, setSelectedShipment] = useState<Record<string, unknown> | null>(null);
   const [splitQuantities, setSplitQuantities] = useState<Record<string, number>>({});
 
   const handlePrint = (id: string) => {
     alert(`Đang in vận đơn cho kiện hàng ${id}... (Mock)`);
   };
 
-  const openSplitDialog = (shipment: any) => {
+  const openSplitDialog = (shipment: Record<string, unknown>) => {
     setSelectedShipment(shipment);
     const initialQs: Record<string, number> = {};
-    shipment.items.forEach((item: any) => {
-      initialQs[item.id] = 0;
+    (shipment.items as Array<Record<string, unknown>>).forEach((item: Record<string, unknown>) => {
+      initialQs[item.id as string] = 0;
     });
     setSplitQuantities(initialQs);
     setSplitDialogOpen(true);
@@ -244,20 +243,20 @@ export default function ShipmentsPage() {
             </p>
             <ScrollArea className="max-h-[300px]">
               <div className="space-y-4 pr-4">
-                {selectedShipment?.items.map((item: any) => (
-                  <div key={item.id} className="flex items-center justify-between">
+                {((selectedShipment?.items as Array<Record<string, unknown>>) || []).map((item: Record<string, unknown>) => (
+                  <div key={item.id as string} className="flex items-center justify-between">
                     <div>
-                      <div className="font-medium">{item.name}</div>
-                      <div className="text-xs text-muted-foreground">SKU: {item.sku} | Tối đa: {item.quantity}</div>
+                      <div className="font-medium">{item.name as string}</div>
+                      <div className="text-xs text-muted-foreground">SKU: {item.sku as string} | Tối đa: {item.quantity as number}</div>
                     </div>
                     <div className="flex items-center space-x-2">
                       <span className="text-sm">Tách:</span>
                       <Input
                         type="number"
                         min="0"
-                        max={item.quantity}
-                        value={splitQuantities[item.id] || 0}
-                        onChange={(e) => handleSplitQuantityChange(item.id, parseInt(e.target.value) || 0, item.quantity)}
+                        max={item.quantity as number}
+                        value={splitQuantities[item.id as string] || 0}
+                        onChange={(e) => handleSplitQuantityChange(item.id as string, parseInt(e.target.value) || 0, item.quantity as number)}
                         className="w-20"
                       />
                     </div>

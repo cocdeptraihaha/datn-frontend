@@ -6,7 +6,6 @@ import {
   Search,
   RefreshCw,
   ShieldCheck,
-  ShieldAlert,
   Building2,
   Mail,
   Calendar,
@@ -44,15 +43,19 @@ export default function SuperAdminUsersPage() {
 
       const res = await api.get("/superadmin/users", { params });
       setUsers(res.data.data || res.data);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Không thể tải danh sách người dùng");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách người dùng");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    const load = async () => {
+      await fetchUsers();
+    };
+    load();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterSuperAdmin]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -80,8 +83,8 @@ export default function SuperAdminUsersPage() {
       setUsers((prev) =>
         prev.map((u) => (u.id === user.id ? { ...u, is_super_admin: nextVal } : u))
       );
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Thao tác phân quyền thất bại");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Thao tác phân quyền thất bại");
     }
   };
 

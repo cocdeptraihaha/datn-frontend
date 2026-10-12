@@ -11,15 +11,14 @@ function SuccessContent() {
   const orderNumber = searchParams.get("order_number");
 
   const [loading, setLoading] = useState(true);
-  const [order, setOrder] = useState<any>(null);
+  const [order, setOrder] = useState<unknown>(null);
 
   useEffect(() => {
-    if (!orderNumber) {
-      setLoading(false);
-      return;
-    }
-
-    const fetchOrder = async () => {
+    const load = async () => {
+      if (!orderNumber) {
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
         const res = await api.get(`/orders/${orderNumber}`);
@@ -30,8 +29,7 @@ function SuccessContent() {
         setLoading(false);
       }
     };
-
-    fetchOrder();
+    load();
   }, [orderNumber]);
 
   if (loading) {
@@ -42,7 +40,19 @@ function SuccessContent() {
     );
   }
 
-  if (!order) {
+  const orderData = order as {
+    order_number?: string;
+    grand_total?: string | number;
+    customer_name?: string;
+    customer_phone?: string;
+    payment_method?: string;
+    shipping_address?: {
+      address?: string;
+      city?: string;
+    }
+  } | null;
+
+  if (!orderData) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 text-center p-6">
         <Package className="w-16 h-16 text-gray-300 mb-4" />
@@ -74,10 +84,10 @@ function SuccessContent() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Mã đơn hàng</p>
               <div className="flex items-center gap-2 mt-1">
-                <span className="font-bold text-gray-900 text-lg">{order.order_number}</span>
+                <span className="font-bold text-gray-900 text-lg">{orderData.order_number}</span>
                 <button
                   onClick={() => {
-                    navigator.clipboard.writeText(order.order_number);
+                    if (orderData.order_number) navigator.clipboard.writeText(orderData.order_number);
                     alert("Đã copy mã đơn hàng!");
                   }}
                   className="text-blue-600 hover:bg-blue-50 p-1.5 rounded-lg transition-colors"
@@ -89,7 +99,7 @@ function SuccessContent() {
             <div className="text-right">
               <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">Tổng tiền</p>
               <span className="font-bold text-blue-600 text-lg">
-                {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(order.grand_total))}
+                {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(orderData.grand_total))}
               </span>
             </div>
           </div>
@@ -98,20 +108,20 @@ function SuccessContent() {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <p className="text-gray-500 mb-1">Khách hàng</p>
-                <p className="font-semibold text-gray-900">{order.customer_name}</p>
-                <p className="text-gray-600">{order.customer_phone}</p>
+                <p className="font-semibold text-gray-900">{orderData.customer_name}</p>
+                <p className="text-gray-600">{orderData.customer_phone}</p>
               </div>
               <div>
                 <p className="text-gray-500 mb-1">Phương thức thanh toán</p>
                 <p className="font-semibold text-gray-900 uppercase">
-                  {order.payment_method === 'cod' ? 'Thanh toán tiền mặt' : 'Chuyển khoản'}
+                  {orderData.payment_method === 'cod' ? 'Thanh toán tiền mặt' : 'Chuyển khoản'}
                 </p>
               </div>
             </div>
             <div>
               <p className="text-gray-500 mb-1 text-sm">Địa chỉ nhận hàng</p>
               <p className="font-medium text-gray-900 text-sm">
-                {order.shipping_address?.address}, {order.shipping_address?.city}
+                {orderData.shipping_address?.address}, {orderData.shipping_address?.city}
               </p>
             </div>
           </div>

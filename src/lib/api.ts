@@ -69,7 +69,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
         localStorage.removeItem("access_token");
-        window.location.assign("/auth/login");
+        window.location.replace("/auth/login");
       }
     }
     return Promise.reject(error);

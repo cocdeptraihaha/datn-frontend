@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, CreditCard, Banknote, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import { CartItemData } from "@/components/storefront/CartDrawer";
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const [items, setItems] = useState<CartItemData[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -17,7 +20,7 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
-  const [city, setCity] = useState("Hà Nội");
+  const [city, _setCity] = useState("Hà Nội");
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [notes, setNotes] = useState("");
 
@@ -101,10 +104,10 @@ export default function CheckoutPage() {
       if (paymentUrl) {
         window.location.href = paymentUrl;
       } else {
-        window.location.href = `/checkout/success?order_number=${orderNumber}`;
+        router.push(`/checkout/success?order_number=${orderNumber}`);
       }
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
+    } catch (err: unknown) {
+      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -308,14 +311,17 @@ export default function CheckoutPage() {
               <div className="divide-y divide-gray-100 max-h-60 overflow-y-auto pr-1 space-y-3">
                 {items.map((item) => (
                   <div key={item.id} className="pt-3 flex gap-3 items-center">
-                    <img
-                      src={
-                        item.variant?.product?.thumbnail?.media?.file_url ||
-                        "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100"
-                      }
-                      alt={item.variant?.product?.name}
-                      className="w-12 h-12 rounded-xl object-cover bg-gray-50 shrink-0 border border-gray-100"
-                    />
+                    <div className="relative w-12 h-12 shrink-0">
+                      <Image
+                        src={
+                          item.variant?.product?.thumbnail?.media?.file_url ||
+                          "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100"
+                        }
+                        alt={item.variant?.product?.name || "Product"}
+                        fill
+                        className="rounded-xl object-cover bg-gray-50 border border-gray-100"
+                      />
+                    </div>
                     <div className="flex-1 min-w-0 text-xs">
                       <p className="font-semibold text-gray-900 truncate">{item.variant?.product?.name}</p>
                       <p className="text-gray-500">

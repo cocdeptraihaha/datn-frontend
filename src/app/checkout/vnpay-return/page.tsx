@@ -12,41 +12,45 @@ function VNPayReturnContent() {
   const [result, setResult] = useState<{
     success: boolean;
     message: string;
-    order?: any;
+    order?: {
+      order_number?: string;
+      financial_status?: string;
+      grand_total?: string | number;
+    };
   } | null>(null);
 
   useEffect(() => {
     const params = Object.fromEntries(searchParams.entries());
 
-    if (!params.vnp_TxnRef) {
-      setLoading(false);
-      setResult({
-        success: false,
-        message: "Không tìm thấy thông tin giao dịch VNPAY",
-      });
-      return;
-    }
+    const load = async () => {
+      if (!params.vnp_TxnRef) {
+        setLoading(false);
+        setResult({
+          success: false,
+          message: "Không tìm thấy thông tin giao dịch VNPAY",
+        });
+        return;
+      }
 
-    const verifyCallback = async () => {
       try {
         setLoading(true);
         const res = await api.get("/checkout/vnpay-callback", {
           params,
         });
         setResult(res.data);
-      } catch (err: any) {
+      } catch (err: unknown) {
         setResult({
           success: false,
           message:
-            err.response?.data?.message || "Xác thực giao dịch VNPAY không thành công",
-          order: err.response?.data?.order,
+            (err as { response?: { data?: { message?: string } } }).response?.data?.message || "Xác thực giao dịch VNPAY không thành công",
+          order: (err as { response?: { data?: { order?: { order_number?: string, financial_status?: string, grand_total?: string | number } } } }).response?.data?.order,
         });
       } finally {
         setLoading(false);
       }
     };
 
-    verifyCallback();
+    load();
   }, [searchParams]);
 
   if (loading) {

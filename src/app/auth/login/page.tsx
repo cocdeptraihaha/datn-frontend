@@ -40,8 +40,8 @@ export default function LoginPage() {
       // Nếu chưa có, chuyển tới trang tạo store
       checkUserStores(token);
 
-    } catch (error: any) {
-      const message = error.response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
       toast.error(message);
       setLoading(false);
     }
@@ -60,11 +60,11 @@ export default function LoginPage() {
         // Lấy store đầu tiên
         const storeId = user.tenants[0].id;
         // Chuyển hướng tới trang quản trị của store đó
-        window.location.href = `http://${storeId}.localhost:3000/admin`;
+        router.push(`http://${storeId}.localhost:3000/admin`);
       } else {
         router.push("/auth/create-store");
       }
-    } catch (error) {
+    } catch (_error) {
       router.push("/auth/create-store");
     }
   };

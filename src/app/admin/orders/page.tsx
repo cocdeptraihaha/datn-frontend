@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   ShoppingBag,
   Search,
@@ -67,7 +67,7 @@ export default function AdminOrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
       const params: Record<string, string> = {};
@@ -79,16 +79,19 @@ export default function AdminOrdersPage() {
       if (res.data.status_counts) {
         setStatusCounts(res.data.status_counts);
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Không thể tải danh sách đơn hàng");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách đơn hàng");
     } finally {
       setLoading(false);
     }
-  };
+  }, [activeTab, search]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [activeTab]);
+    const load = async () => {
+      await fetchOrders();
+    };
+    load();
+  }, [fetchOrders]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,8 +120,8 @@ export default function AdminOrdersPage() {
       if (selectedOrder && selectedOrder.id === orderId) {
         setSelectedOrder((prev) => (prev ? { ...prev, ...updates } : null));
       }
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Cập nhật trạng thái thất bại");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Cập nhật trạng thái thất bại");
     } finally {
       setIsUpdating(false);
     }
@@ -345,7 +348,7 @@ export default function AdminOrdersPage() {
                 </div>
                 {selectedOrder.notes && (
                   <div className="pt-1 text-slate-500 italic">
-                    Ghi chú: "{selectedOrder.notes}"
+                    Ghi chú: &quot;{selectedOrder.notes}&quot;
                   </div>
                 )}
               </div>

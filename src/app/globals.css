@@ -3,11 +3,15 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --tenant-primary: #2563eb; /* default blue-600 */
+  --tenant-primary-foreground: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-tenant-primary: var(--tenant-primary);
+  --color-tenant-primary-foreground: var(--tenant-primary-foreground);
   --font-sans: var(--font-inter);
 }
 

@@ -31,8 +31,8 @@ export default function StoreHeader({
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-100 dark:border-gray-800 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-4">
-          <Link href="/" className="flex items-center gap-2.5 font-bold text-xl text-gray-900 dark:text-white tracking-tight shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <Link href="/" className="flex items-center gap-2.5 font-bold text-xl text-gray-900 dark:text-white tracking-tight shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary rounded-lg">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr bg-tenant-primary flex items-center justify-center text-white shadow-md shadow-tenant-primary/20">
               <Store className="w-5 h-5" />
             </div>
             <span className="truncate max-w-[150px] sm:max-w-[250px]">{tenantName}</span>
@@ -45,7 +45,7 @@ export default function StoreHeader({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Tìm kiếm sản phẩm, thương hiệu..."
-                className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-white dark:focus:bg-gray-900 text-sm text-gray-900 dark:text-white rounded-full border border-gray-200 dark:border-gray-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 focus:bg-white dark:focus:bg-gray-900 text-sm text-gray-900 dark:text-white rounded-full border border-gray-200 dark:border-gray-700 focus:border-tenant-primary focus:ring-2 focus:ring-tenant-primary/20 dark:focus:ring-tenant-primary/30 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500"
               />
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -54,20 +54,20 @@ export default function StoreHeader({
           <div className="flex items-center gap-3">
             <Link
               href="/admin"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-tenant-primary dark:text-tenant-primary" />
               Quản trị Shop
             </Link>
 
             <button
               onClick={onOpenCart}
-              className="relative p-2 text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-full transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="relative p-2 text-gray-700 dark:text-gray-200 hover:text-tenant-primary dark:hover:text-tenant-primary hover:bg-tenant-primary/10 dark:hover:bg-tenant-primary/20 rounded-full transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               title="Giỏ hàng"
             >
               <ShoppingBag className="w-6 h-6" />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-blue-600 text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-950 animate-in zoom-in">
+                <span className="absolute -top-0.5 -right-0.5 bg-tenant-primary text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-950 animate-in zoom-in">
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
@@ -75,7 +75,7 @@ export default function StoreHeader({
 
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="sm:hidden p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors"
+              className="sm:hidden p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary transition-colors"
               aria-expanded={menuOpen}
               aria-label="Toggle menu"
             >
@@ -88,7 +88,7 @@ export default function StoreHeader({
           <div className="hidden sm:flex items-center gap-2 py-2 overflow-x-auto no-scrollbar border-t border-gray-50 dark:border-gray-800/50 text-sm">
             <button
               onClick={() => onSelectCategory?.("")}
-              className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors font-medium text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors font-medium text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                 selectedCategory === ""
                   ? "bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900"
                   : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
@@ -100,9 +100,9 @@ export default function StoreHeader({
               <button
                 key={cat.id}
                 onClick={() => onSelectCategory?.(cat.slug)}
-                className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors font-medium text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors font-medium text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                   selectedCategory === cat.slug
-                    ? "bg-blue-600 text-white"
+                    ? "bg-tenant-primary text-white"
                     : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
               >
@@ -121,7 +121,7 @@ export default function StoreHeader({
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder="Tìm kiếm sản phẩm..."
-                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white text-sm rounded-lg border border-gray-200 dark:border-gray-700 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white text-sm rounded-lg border border-gray-200 dark:border-gray-700 outline-none focus:border-tenant-primary focus:ring-1 focus:ring-tenant-primary placeholder:text-gray-400 dark:placeholder:text-gray-500"
                 />
                 <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
@@ -149,7 +149,7 @@ export default function StoreHeader({
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     selectedCategory === cat.slug
-                      ? "bg-blue-600 text-white"
+                      ? "bg-tenant-primary text-white"
                       : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
                   }`}
                 >
@@ -162,7 +162,7 @@ export default function StoreHeader({
               href="/admin"
               className="flex items-center justify-center gap-1.5 w-full py-2 mt-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors"
             >
-              <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <ShieldCheck className="w-4 h-4 text-tenant-primary dark:text-tenant-primary" />
               Quản trị Shop
             </Link>
           </div>

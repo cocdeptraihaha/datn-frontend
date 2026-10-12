@@ -73,7 +73,7 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
         />
 
         <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-          <span className="p-2.5 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-full shadow-lg hover:bg-blue-600 dark:hover:bg-blue-600 hover:text-white dark:hover:text-white transition-colors">
+          <span className="p-2.5 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-full shadow-lg hover:bg-tenant-primary dark:hover:bg-tenant-primary hover:text-white dark:hover:text-white transition-colors">
             <Eye className="w-5 h-5" />
           </span>
         </div>
@@ -87,7 +87,7 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
             </span>
           )}
           <Link href={`/products/${product.slug || product.id}`}>
-            <h3 className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 text-sm sm:text-base hover:text-blue-600 dark:hover:text-blue-400 transition-colors mt-0.5">
+            <h3 className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 text-sm sm:text-base hover:text-tenant-primary dark:hover:text-tenant-primary transition-colors mt-0.5">
               {product.name}
             </h3>
           </Link>
@@ -107,7 +107,7 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
 
           <Link
             href={`/products/${product.slug || product.id}`}
-            className="p-2 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-600 dark:hover:bg-blue-500 hover:text-white dark:hover:text-white rounded-xl transition-colors font-medium text-xs flex items-center gap-1"
+            className="p-2 bg-tenant-primary/10 dark:bg-tenant-primary/20 text-tenant-primary dark:text-tenant-primary hover:bg-tenant-primary dark:hover:bg-tenant-primary/100 hover:text-white dark:hover:text-white rounded-xl transition-colors font-medium text-xs flex items-center gap-1"
           >
             <ShoppingCart className="w-4 h-4" />
             <span className="hidden sm:inline">Chọn mua</span>

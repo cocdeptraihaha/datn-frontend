@@ -64,7 +64,7 @@ export default function LoginPage() {
       } else {
         router.push("/auth/create-store");
       }
-    } catch (_error) {
+    } catch {
       router.push("/auth/create-store");
     }
   };

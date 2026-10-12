@@ -74,6 +74,7 @@ frontend/
   - [x] **Product Form**: Trình tạo sản phẩm kèm EAV specs JSON và ma trận biến thể SKU (`/admin/products/new`).
   - [x] **Media Library**: Tải lên hình ảnh sản phẩm & quản lý kho tệp tin (`/admin/media`).
 - [x] **Phase 6: Storefront, Cart & Checkout Flow**:
+  - [x] **Task ID 5: Storefront UI: Collection/Category Page**: Layout Grid, Sidebar Filter, Sort ( `/collections/[slug]` )
   - [x] **Storefront Homepage**: Header đa tenant, banner, danh mục nhanh, grid sản phẩm nổi bật (`/`).
   - [x] **Product Detail Page (PDP)**: Xem chi tiết sản phẩm, chọn biến thể đa thuộc tính EAV, thư viện ảnh (`/products/[identifier]`).
   - [x] **Cart Drawer & Cart Page**: Giỏ hàng trượt và trang giỏ hàng toàn màn hình (`/cart`).

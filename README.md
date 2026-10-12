@@ -85,5 +85,5 @@ frontend/
   - [x] **Users & Roles**: Danh sách người dùng hệ thống, phân quyền Super Admin và xem danh sách stores (`/superadmin/users`).
 - [x] **Phase 7: Order Management Portal**:
   - [x] **Admin**: Quản lý danh sách đơn hàng (`/admin/orders`), lọc theo trạng thái (`open`, `confirmed`, `completed`, `cancelled`), xem chi tiết người nhận & snapshot sản phẩm, duyệt đơn và hủy đơn tự động hoàn kho.
-- [ ] **Phase 5: Multi-Location Inventory View**:
-  - [ ] **Admin**: Quản lý đa kho hàng (Locations), Theo dõi tồn kho (`on_hand`, `committed`, `available`, `incoming`), Phiếu điều chuyển hàng nội bộ (`StockTransfer`).
+- [x] **Phase 5: Multi-Location Inventory View**:
+  - [x] **Admin**: Quản lý đa kho hàng (Locations), Theo dõi tồn kho (`on_hand`, `committed`, `available`, `incoming`), Phiếu điều chuyển hàng nội bộ (`StockTransfer`).

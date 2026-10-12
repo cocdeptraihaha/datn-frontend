@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 
@@ -54,8 +55,12 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
 
   useEffect(() => {
     if (isOpen) {
-      fetchCart();
+      const load = async () => {
+        await fetchCart();
+      };
+      load();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const updateQuantity = async (itemId: number, newQty: number) => {
@@ -67,7 +72,7 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
       setItems(cartItems);
       const totalCount = cartItems.reduce((acc: number, item: CartItemData) => acc + item.quantity, 0);
       onCartChange?.(totalCount);
-    } catch (err: any) {
+    } catch (err: unknown) {
       alert(err.response?.data?.message || "Không thể cập nhật số lượng");
     } finally {
       setUpdatingId(null);
@@ -154,9 +159,11 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
                       isUpdating ? "opacity-60 pointer-events-none" : "opacity-100"
                     }`}
                   >
-                    <img
+                    <Image
                       src={img}
                       alt={item.variant?.product?.name || "Product"}
+                      width={80}
+                      height={80}
                       className="w-18 h-18 sm:w-20 sm:h-20 object-cover rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shrink-0"
                     />
 

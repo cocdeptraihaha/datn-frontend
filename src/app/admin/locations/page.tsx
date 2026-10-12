@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Plus, X, Search, MapPin } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Plus, X, MapPin } from 'lucide-react';
 
 interface Location {
   _id: string;
@@ -23,11 +23,7 @@ export default function LocationsPage() {
   const [newLocationCode, setNewLocationCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    fetchLocations();
-  }, []);
-
-  const fetchLocations = async () => {
+  const fetchLocations = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch('/api/admin/locations');
@@ -35,12 +31,19 @@ export default function LocationsPage() {
 
       const data = await res.json();
       setLocations(data.locations || []);
-    } catch (err: any) {
-      setError(err.message || 'An error occurred');
+    } catch (err: unknown) {
+      setError((err as Error).message || 'An error occurred');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchLocations();
+    };
+    load();
+  }, [fetchLocations]);
 
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,8 +74,8 @@ export default function LocationsPage() {
 
       // Refresh list
       fetchLocations();
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      alert((err as Error).message || 'An error occurred');
     } finally {
       setIsSubmitting(false);
     }
@@ -143,7 +146,7 @@ export default function LocationsPage() {
                       </span>
                     </td>
                     <td className="p-4 text-gray-500 dark:text-gray-400">
-                      {new Date(location.createdAt || Date.now()).toLocaleDateString()}
+                      {location.createdAt ? new Date(location.createdAt).toLocaleDateString() : 'N/A'}
                     </td>
                   </tr>
                 ))

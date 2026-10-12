@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowLeft, ArrowRight, Trash2, Plus, Minus, ShoppingBag, ShoppingCart, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
@@ -25,7 +26,10 @@ export default function CartPage() {
   };
 
   useEffect(() => {
-    fetchCart();
+    const load = async () => {
+      await fetchCart();
+    };
+    load();
   }, []);
 
   const updateQuantity = async (itemId: number, newQty: number) => {
@@ -34,8 +38,8 @@ export default function CartPage() {
     try {
       const res = await api.put(`/cart/items/${itemId}`, { quantity: newQty });
       setItems(res.data?.cart?.items || []);
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Không thể cập nhật số lượng");
+    } catch (err: unknown) {
+      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể cập nhật số lượng");
     } finally {
       setUpdatingId(null);
     }
@@ -112,11 +116,14 @@ export default function CartPage() {
 
                   return (
                     <div key={item.id} className="p-4 sm:p-6 flex gap-4 sm:gap-6 items-center">
-                      <img
-                        src={img}
-                        alt={item.variant?.product?.name}
-                        className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gray-50 border border-gray-100 object-cover shrink-0"
-                      />
+                      <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0">
+                        <Image
+                          src={img}
+                          alt={item.variant?.product?.name || "Product"}
+                          fill
+                          className="rounded-2xl bg-gray-50 border border-gray-100 object-cover"
+                        />
+                      </div>
 
                       <div className="flex-1 min-w-0">
                         <Link

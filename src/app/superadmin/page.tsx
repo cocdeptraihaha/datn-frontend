@@ -6,7 +6,6 @@ import {
   Building2,
   Users,
   CreditCard,
-  ShieldAlert,
   ArrowUpRight,
   RefreshCw,
   Layers,
@@ -55,9 +54,9 @@ export default function SuperAdminDashboardPage() {
     try {
       const res = await api.get("/superadmin/dashboard");
       setData(res.data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast.error(
-        error.response?.data?.message || "Không thể tải dữ liệu Super Admin Dashboard"
+        (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải dữ liệu Super Admin Dashboard"
       );
     } finally {
       setLoading(false);
@@ -65,7 +64,10 @@ export default function SuperAdminDashboardPage() {
   };
 
   useEffect(() => {
-    fetchDashboard();
+    const load = async () => {
+      await fetchDashboard();
+    };
+    load();
   }, []);
 
   if (loading) {

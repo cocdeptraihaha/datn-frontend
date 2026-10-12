@@ -55,7 +55,10 @@ export default function AdminAttributesPage() {
   }, []);
 
   useEffect(() => {
-    fetchAttributes();
+    const load = async () => {
+      await fetchAttributes();
+    };
+    load();
   }, [fetchAttributes]);
 
   const handleOpenModal = (attr?: Attribute) => {
@@ -88,8 +91,8 @@ export default function AdminAttributesPage() {
 
       setModalOpen(false);
       fetchAttributes();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Có lỗi xảy ra");
+    } catch (err: unknown) {
+      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }
@@ -127,8 +130,8 @@ export default function AdminAttributesPage() {
       // Refresh open modal state
       const res = await api.get(`/admin/attributes/${valueModalAttr.id}`);
       setValueModalAttr(res.data);
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Có lỗi xảy ra");
+    } catch (err: unknown) {
+      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmittingValue(false);
     }

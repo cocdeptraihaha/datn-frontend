@@ -21,6 +21,10 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [notes, setNotes] = useState("");
 
+  const [discountCode, setDiscountCode] = useState("");
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [discountError, setDiscountError] = useState("");
+
   useEffect(() => {
     const fetchCart = async () => {
       try {
@@ -40,6 +44,28 @@ export default function CheckoutPage() {
     (acc, item) => acc + Number(item.variant?.price || 0) * item.quantity,
     0
   );
+
+  const shippingFee = 0; // Currently free shipping
+  const total = subtotal - discountAmount + shippingFee;
+
+  const handleApplyDiscount = () => {
+    setDiscountError("");
+    if (!discountCode.trim()) {
+      setDiscountError("Vui lòng nhập mã giảm giá.");
+      setDiscountAmount(0);
+      return;
+    }
+
+    // Mock discount logic
+    if (discountCode.toUpperCase() === "GIAM10K") {
+      setDiscountAmount(10000);
+    } else if (discountCode.toUpperCase() === "GIAM20K") {
+      setDiscountAmount(20000);
+    } else {
+      setDiscountError("Mã giảm giá không hợp lệ hoặc đã hết hạn.");
+      setDiscountAmount(0);
+    }
+  };
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,9 +93,16 @@ export default function CheckoutPage() {
       });
 
       const orderNumber = res.data?.order?.order_number;
+      const paymentUrl = res.data?.payment_url;
+
       // Clear cart session id
       localStorage.removeItem("cart_session_id");
-      window.location.href = `/checkout/success?order_number=${orderNumber}`;
+
+      if (paymentUrl) {
+        window.location.href = paymentUrl;
+      } else {
+        window.location.href = `/checkout/success?order_number=${orderNumber}`;
+      }
     } catch (err: any) {
       alert(err.response?.data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
     } finally {
@@ -215,6 +248,32 @@ export default function CheckoutPage() {
                 </label>
 
                 <label
+                  onClick={() => setPaymentMethod("vnpay")}
+                  className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                    paymentMethod === "vnpay"
+                      ? "border-blue-600 bg-blue-50/50 ring-2 ring-blue-100"
+                      : "border-gray-200 hover:border-gray-300"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs tracking-tighter">
+                      VNPAY
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">Cổng thanh toán VNPAY (Thẻ ATM / QR / Visa)</p>
+                      <p className="text-xs text-gray-500">Hỗ trợ ngân hàng NCB, Vietcombank, Techcombank, QR Pay</p>
+                    </div>
+                  </div>
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === "vnpay"}
+                    onChange={() => setPaymentMethod("vnpay")}
+                    className="text-blue-600"
+                  />
+                </label>
+
+                <label
                   onClick={() => setPaymentMethod("banking")}
                   className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
                     paymentMethod === "banking"
@@ -276,20 +335,56 @@ export default function CheckoutPage() {
               </div>
 
               <div className="space-y-3 text-sm divide-y divide-gray-100 pt-4 border-t border-gray-100">
-                <div className="flex justify-between text-gray-600 pt-2">
+                {/* Discount Code Section */}
+                <div className="pt-2 pb-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={discountCode}
+                      onChange={(e) => setDiscountCode(e.target.value)}
+                      placeholder="Nhập mã giảm giá..."
+                      className="flex-1 px-4 py-2 text-sm bg-gray-50 rounded-xl border border-gray-200 focus:bg-white focus:border-[var(--tenant-primary,theme(colors.blue.500))] outline-none uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyDiscount}
+                      className="px-4 py-2 bg-[var(--tenant-primary,theme(colors.blue.600))] text-white rounded-xl font-medium hover:opacity-90 transition-opacity whitespace-nowrap"
+                    >
+                      Áp dụng
+                    </button>
+                  </div>
+                  {discountError && (
+                    <p className="text-rose-500 text-xs mt-2">{discountError}</p>
+                  )}
+                  {discountAmount > 0 && (
+                    <p className="text-emerald-600 text-xs mt-2">
+                      Đã áp dụng mã giảm giá thành công!
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex justify-between text-gray-600 pt-4">
                   <span>Tạm tính</span>
                   <span className="font-semibold text-gray-900">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(subtotal)}
                   </span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-gray-600 pt-3">
+                    <span>Giảm giá</span>
+                    <span className="text-rose-500 font-semibold">
+                      -{new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(discountAmount)}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-gray-600 pt-3">
                   <span>Vận chuyển</span>
                   <span className="text-emerald-600 font-semibold">Miễn phí</span>
                 </div>
                 <div className="flex justify-between text-base font-bold text-gray-900 pt-4">
                   <span>Tổng thanh toán</span>
-                  <span className="text-2xl text-blue-600">
-                    {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(subtotal)}
+                  <span className="text-2xl text-[var(--tenant-primary,theme(colors.blue.600))]">
+                    {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(total)}
                   </span>
                 </div>
               </div>
@@ -297,7 +392,7 @@ export default function CheckoutPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full py-4 bg-[var(--tenant-primary,theme(colors.blue.600))] text-white font-bold rounded-2xl hover:opacity-90 transition-opacity shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {submitting ? (
                   <Loader2 className="w-5 h-5 animate-spin" />

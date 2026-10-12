@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from 'react';
 import { Package, Truck, MapPin, Key, User } from 'lucide-react';
 

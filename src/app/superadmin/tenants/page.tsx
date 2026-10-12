@@ -6,7 +6,6 @@ import {
   Search,
   Filter,
   RefreshCw,
-  Power,
   CreditCard,
   ExternalLink,
   ShieldAlert,
@@ -68,15 +67,19 @@ export default function SuperAdminTenantsPage() {
 
       setTenants(tenantsRes.data.data || tenantsRes.data);
       setPlans(plansRes.data);
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Không thể tải danh sách Tenants");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách Tenants");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchTenants();
+    const load = async () => {
+      await fetchTenants();
+    };
+    load();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -101,8 +104,8 @@ export default function SuperAdminTenantsPage() {
       setTenants((prev) =>
         prev.map((t) => (t.id === tenant.id ? { ...t, status: nextStatus } : t))
       );
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Cập nhật trạng thái thất bại");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Cập nhật trạng thái thất bại");
     }
   };
 
@@ -112,7 +115,7 @@ export default function SuperAdminTenantsPage() {
 
     setIsSubmittingSub(true);
     try {
-      const res = await api.post(`/superadmin/tenants/${selectedTenant.id}/subscription`, {
+      await api.post(`/superadmin/tenants/${selectedTenant.id}/subscription`, {
         plan_id: Number(selectedPlanId),
         status: "active",
       });
@@ -120,8 +123,8 @@ export default function SuperAdminTenantsPage() {
       toast.success("Đã gán gói cước cho tenant thành công!");
       setSelectedTenant(null);
       fetchTenants();
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Gán gói cước thất bại");
+    } catch (error: unknown) {
+      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Gán gói cước thất bại");
     } finally {
       setIsSubmittingSub(false);
     }

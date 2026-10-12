@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import Image from "next/image";
 
 interface Category {
   id: number;
@@ -71,13 +72,7 @@ export default function AdminProductDetailPage() {
   const [hasVariants, setHasVariants] = useState(false);
   const [variants, setVariants] = useState<VariantInput[]>([]);
 
-  useEffect(() => {
-    if (identifier) {
-      fetchData();
-    }
-  }, [identifier]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
       const [productRes, catsRes, attrsRes] = await Promise.all([
@@ -128,29 +123,38 @@ export default function AdminProductDetailPage() {
       if (product.variants && product.variants.length > 0) {
         setHasVariants(product.variants.length > 1 || product.variants[0].sku !== `${(product.slug || product.name || "PRD").substring(0, 6).toUpperCase()}-DEF`);
 
-        const variantsData = product.variants.map((v: any) => {
+        const variantsData = product.variants.map((v: Record<string, unknown>) => {
           // Extract attribute_value_ids from the variant data structure returned by API
           // This depends on how the API returns variant attributes
-          const attrValueIds = v.attribute_values ? v.attribute_values.map((av: any) => av.id) : [];
+          const attrValueIds = v.attribute_values ? (v.attribute_values as Array<{id: number}>).map(av => av.id) : [];
 
           return {
-            id: v.id,
-            sku: v.sku,
-            price: v.price?.toString() || "0",
-            compare_at_price: v.compare_at_price?.toString() || "",
-            stock_quantity: v.stock_quantity?.toString() || "0",
+            id: v.id as number,
+            sku: v.sku as string,
+            price: (v.price as number)?.toString() || "0",
+            compare_at_price: (v.compare_at_price as number)?.toString() || "",
+            stock_quantity: (v.stock_quantity as number)?.toString() || "0",
             attribute_value_ids: attrValueIds,
           };
         });
         setVariants(variantsData);
       }
 
-    } catch (error) {
+    } catch {
       toast.error("Không thể tải thông tin sản phẩm");
     } finally {
       setLoading(false);
     }
-  };
+  }, [identifier]);
+
+  useEffect(() => {
+    const load = async () => {
+      if (identifier) {
+        await fetchData();
+      }
+    };
+    load();
+  }, [identifier, fetchData]);
 
   const handleAddSpec = () => {
     setSpecs([...specs, { key: "", value: "" }]);
@@ -191,10 +195,10 @@ export default function AdminProductDetailPage() {
   const handleVariantChange = (
     idx: number,
     field: keyof VariantInput,
-    val: any
+    val: string | number | number[]
   ) => {
     const updated = [...variants];
-    (updated[idx] as any)[field] = val;
+    (updated[idx] as unknown as Record<string, unknown>)[field] = val;
     setVariants(updated);
   };
 
@@ -249,8 +253,8 @@ export default function AdminProductDetailPage() {
       await api.put(`/admin/products/${formData.id}`, payload);
       toast.success("Cập nhật sản phẩm thành công!");
       router.push("/admin/products");
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Không thể cập nhật sản phẩm");
+    } catch (err: unknown) {
+      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể cập nhật sản phẩm");
     } finally {
       setSubmitting(false);
     }
@@ -296,7 +300,7 @@ export default function AdminProductDetailPage() {
              <div className="w-32 h-32 shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden flex flex-col items-center justify-center relative group">
               {thumbnailUrl ? (
                 <>
-                  <img src={thumbnailUrl} alt="Thumbnail" className="w-full h-full object-cover" />
+                  <Image src={thumbnailUrl} alt="Thumbnail" fill sizes="128px" className="object-cover" />
                   <div className="absolute inset-0 bg-black/50 hidden group-hover:flex items-center justify-center">
                     <span className="text-white text-xs">Đổi ảnh (Media)</span>
                   </div>

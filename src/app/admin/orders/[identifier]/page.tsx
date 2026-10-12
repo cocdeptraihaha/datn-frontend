@@ -1,0 +1,262 @@
+import React, { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { api } from '@/lib/api';
+import {
+  ArrowLeft,
+  Package,
+  Truck,
+  User,
+  MapPin,
+  CreditCard,
+  CheckCircle2,
+  Clock,
+  XCircle
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+export default function OrderDetailPage() {
+  const { identifier } = useParams();
+  const router = useRouter();
+  const [order, setOrder] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchOrder();
+  }, [identifier]);
+
+  const fetchOrder = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get(`/admin/orders/${identifier}`);
+      setOrder(res.data.data);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to load order');
+      toast.error('Failed to load order details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateStatus = async (status: string) => {
+    try {
+      await api.patch(`/admin/orders/${identifier}/status`, { status });
+      toast.success(`Order marked as ${status}`);
+      fetchOrder();
+    } catch (err) {
+      toast.error('Failed to update status');
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"><CheckCircle2 className="w-3 h-3 mr-1" /> Completed</span>;
+      case 'cancelled':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"><XCircle className="w-3 h-3 mr-1" /> Cancelled</span>;
+      case 'confirmed':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400"><Package className="w-3 h-3 mr-1" /> Confirmed</span>;
+      case 'open':
+      default:
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="w-3 h-3 mr-1" /> Open</span>;
+    }
+  };
+
+  const formatMoney = (amount: number) => {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+  };
+
+  if (loading) return <div className="p-8 flex justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div></div>;
+  if (error) return <div className="p-8 text-red-500">{error}</div>;
+  if (!order) return <div className="p-8">Order not found</div>;
+
+  return (
+    <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => router.push('/admin/orders')}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5 text-gray-500" />
+          </button>
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                Order #{order.order_number || identifier}
+              </h1>
+              {getStatusBadge(order.status)}
+            </div>
+            <p className="text-sm text-gray-500 mt-1">
+              Placed on {new Date(order.created_at).toLocaleString()}
+            </p>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex gap-2">
+          {order.status === 'open' && (
+            <button
+              onClick={() => updateStatus('confirmed')}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 transition-colors"
+            >
+              Confirm Order
+            </button>
+          )}
+          {['open', 'confirmed'].includes(order.status) && (
+            <button
+              onClick={() => updateStatus('cancelled')}
+              className="px-4 py-2 bg-white dark:bg-gray-800 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-md text-sm font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+            >
+              Cancel Order
+            </button>
+          )}
+          {order.status === 'confirmed' && (
+            <button
+              onClick={() => updateStatus('completed')}
+              className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors"
+            >
+              Mark Completed
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Main Content - Left Column */}
+        <div className="lg:col-span-2 space-y-6">
+
+          {/* Items Table */}
+          <div className="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
+              <h2 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
+                <Package className="w-5 h-5 text-gray-400" />
+                Order Items
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-900/50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Qty</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                  {order.items?.map((item: any) => (
+                    <tr key={item.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900 dark:text-white">
+                              {item.product_name || item.name}
+                            </div>
+                            {item.variant_title && (
+                              <div className="text-sm text-gray-500">
+                                {item.variant_title}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
+                        {formatMoney(item.unit_price || item.price)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
+                        x{item.quantity}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">
+                        {formatMoney((item.unit_price || item.price) * item.quantity)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Financial Summary */}
+          <div className="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-gray-400" />
+              Financial Summary
+            </h2>
+            <div className="space-y-3">
+              <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
+                <span>Subtotal</span>
+                <span>{formatMoney(order.subtotal || 0)}</span>
+              </div>
+              <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
+                <span>Shipping</span>
+                <span>{formatMoney(order.shipping_fee || 0)}</span>
+              </div>
+              <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
+                <span>Tax</span>
+                <span>{formatMoney(order.tax_amount || 0)}</span>
+              </div>
+              <div className="pt-3 border-t border-gray-200 dark:border-gray-700 flex justify-between font-medium text-gray-900 dark:text-white">
+                <span>Total</span>
+                <span className="text-lg">{formatMoney(order.total_amount || 0)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Sidebar - Right Column */}
+        <div className="space-y-6">
+
+          {/* Customer Info */}
+          <div className="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <User className="w-5 h-5 text-gray-400" />
+              Customer Details
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <p className="text-sm font-medium text-gray-900 dark:text-white">{order.customer_name}</p>
+                <p className="text-sm text-gray-500">{order.customer_email}</p>
+                <p className="text-sm text-gray-500">{order.customer_phone}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Shipping Info */}
+          <div className="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <MapPin className="w-5 h-5 text-gray-400" />
+              Shipping Address
+            </h2>
+            <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1">
+              <p className="font-medium text-gray-900 dark:text-white">{order.shipping_address?.name || order.customer_name}</p>
+              <p>{order.shipping_address?.address || order.shipping_address_line1}</p>
+              <p>{[order.shipping_address?.city, order.shipping_address?.province, order.shipping_address?.country].filter(Boolean).join(', ')}</p>
+              {order.shipping_address?.phone && <p>{order.shipping_address.phone}</p>}
+            </div>
+          </div>
+
+          {/* Payment Method */}
+          <div className="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+            <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-gray-400" />
+              Payment Details
+            </h2>
+            <div className="text-sm space-y-2">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Method</span>
+                <span className="font-medium text-gray-900 dark:text-white uppercase">{order.payment_method || 'COD'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Status</span>
+                <span className="font-medium text-gray-900 dark:text-white capitalize">{order.payment_status || 'Pending'}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}

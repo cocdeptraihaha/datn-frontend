@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { ShoppingCart, Eye } from "lucide-react";
 
 export interface ProductVariantData {
@@ -26,12 +27,11 @@ export interface ProductData {
 
 interface ProductCardProps {
   product: ProductData;
-  onQuickAdd?: (product: ProductData) => void;
 }
 
 const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format;
 
-export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
+export default function ProductCard({ product }: ProductCardProps) {
   const imageUrl =
     product.thumbnail?.media?.file_url ||
     product.images?.[0]?.media?.file_url ||
@@ -65,11 +65,13 @@ export default function ProductCard({ product, onQuickAdd }: ProductCardProps) {
           )}
         </div>
 
-        <img
+        <Image
           src={imageUrl}
           alt={product.name}
+          width={400}
+          height={400}
           className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-          loading="lazy"
+          unoptimized
         />
 
         <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">

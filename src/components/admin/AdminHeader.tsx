@@ -11,22 +11,21 @@ export default function AdminHeader() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const fetchTenant = async () => {
+      try {
+        const res = await api.get("/tenant-info");
+        setTenantInfo({
+          id: res.data.tenant,
+          domain: res.data.domain,
+        });
+      } catch {
+        // Fallback
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchTenant();
   }, []);
-
-  const fetchTenant = async () => {
-    try {
-      const res = await api.get("/tenant-info");
-      setTenantInfo({
-        id: res.data.tenant,
-        domain: res.data.domain,
-      });
-    } catch {
-      // Fallback
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");

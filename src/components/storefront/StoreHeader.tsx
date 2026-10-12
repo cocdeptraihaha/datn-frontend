@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ShoppingBag, Search, Store, Menu, X, ShieldCheck } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 
@@ -12,7 +12,6 @@ interface StoreHeaderProps {
   categories?: Array<{ id: number; name: string; slug: string }>;
   selectedCategory?: string;
   onSelectCategory?: (slug: string) => void;
-  searchQuery?: string;
   onSearchChange?: (q: string) => void;
 }
 
@@ -23,8 +22,7 @@ export default function StoreHeader({
   categories = [],
   selectedCategory = "",
   onSelectCategory,
-  searchQuery = "",
-  onSearchChange,
+    onSearchChange,
 }: StoreHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);

@@ -18,13 +18,16 @@ export default function CreateStorePage() {
 
   useEffect(() => {
     // Chỉ cho phép vào trang này nếu đã đăng nhập
-    const storedToken = localStorage.getItem("access_token");
-    if (!storedToken) {
-      toast.error("Vui lòng đăng nhập trước");
-      router.push("/auth/login");
-    } else {
-      setToken(storedToken);
-    }
+    const load = async () => {
+      const storedToken = localStorage.getItem("access_token");
+      if (!storedToken) {
+        toast.error("Vui lòng đăng nhập trước");
+        router.push("/auth/login");
+      } else {
+        setToken(storedToken);
+      }
+    };
+    load();
   }, [router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,14 +83,14 @@ export default function CreateStorePage() {
 
       // Chuyển hướng tới store vừa tạo (cần chờ database sinh ra nên set timeout nhẹ)
       setTimeout(() => {
-        window.location.href = `${store_url}:3000/admin`;
+        router.push(`${store_url}:3000/admin`);
       }, 2000);
 
-    } catch (error: any) {
-      const message = error.response?.data?.message || "Đã có lỗi xảy ra khi tạo cửa hàng.";
+    } catch (error: unknown) {
+      const message = (error as { response?: { data?: { message?: string, errors?: { domain?: string } } } }).response?.data?.message || "Đã có lỗi xảy ra khi tạo cửa hàng.";
 
       // Xử lý lỗi validation (VD: trùng domain)
-      if (error.response?.data?.errors?.domain) {
+      if ((error as { response?: { data?: { errors?: { domain?: string } } } }).response?.data?.errors?.domain) {
         toast.error("Tên miền này đã có người sử dụng. Vui lòng chọn tên khác.");
       } else {
         toast.error(message);

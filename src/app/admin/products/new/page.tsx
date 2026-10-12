@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -11,7 +11,6 @@ import {
   Package,
   Layers,
   Sparkles,
-  Sliders,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -64,11 +63,7 @@ export default function AdminNewProductPage() {
   const [hasVariants, setHasVariants] = useState(false);
   const [variants, setVariants] = useState<VariantInput[]>([]);
 
-  useEffect(() => {
-    fetchFormData();
-  }, []);
-
-  const fetchFormData = async () => {
+  const fetchFormData = useCallback(async () => {
     try {
       const [catsRes, attrsRes] = await Promise.all([
         api.get("/admin/categories"),
@@ -79,7 +74,14 @@ export default function AdminNewProductPage() {
     } catch {
       toast.error("Không thể tải danh mục và thuộc tính");
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchFormData();
+    };
+    load();
+  }, [fetchFormData]);
 
   const handleAddSpec = () => {
     setSpecs([...specs, { key: "", value: "" }]);
@@ -114,10 +116,10 @@ export default function AdminNewProductPage() {
   const handleVariantChange = (
     idx: number,
     field: keyof VariantInput,
-    val: any
+    val: string | number | number[]
   ) => {
     const updated = [...variants];
-    (updated[idx] as any)[field] = val;
+    (updated[idx] as unknown as Record<string, unknown>)[field] = val;
     setVariants(updated);
   };
 
@@ -171,8 +173,8 @@ export default function AdminNewProductPage() {
       await api.post("/admin/products", payload);
       toast.success("Tạo sản phẩm thành công!");
       router.push("/admin/products");
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Không thể tạo sản phẩm");
+    } catch (err: unknown) {
+      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tạo sản phẩm");
     } finally {
       setSubmitting(false);
     }

@@ -2,6 +2,8 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { ArrowLeft, ShoppingBag, ShoppingCart, Check, ShieldCheck, Truck, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
@@ -29,7 +31,7 @@ interface ProductDetail {
   brand?: string | null;
   base_price: string | number;
   description?: string | null;
-  specs?: Record<string, any> | null;
+  specs?: Record<string, unknown> | null;
   category?: { id: number; name: string; slug: string } | null;
   thumbnail?: { media?: { file_url: string; original_name: string } } | null;
   images?: Array<{ media?: { file_url: string; original_name: string } }>;
@@ -41,6 +43,7 @@ export default function ProductDetailPage({
 }: {
   params: Promise<{ identifier: string }>;
 }) {
+  const router = useRouter();
   const resolvedParams = use(params);
   const identifier = resolvedParams.identifier;
 
@@ -84,7 +87,7 @@ export default function ProductDetailPage({
 
         if (cartRes.status === "fulfilled") {
           const items = cartRes.value.data?.cart?.items || [];
-          setCartCount(items.reduce((acc: number, item: any) => acc + item.quantity, 0));
+          setCartCount(items.reduce((acc: number, item: { quantity: number }) => acc + item.quantity, 0));
         }
       } catch (err) {
         console.error("Fetch product detail error", err);
@@ -151,16 +154,16 @@ export default function ProductDetailPage({
       });
 
       const items = res.data?.cart?.items || [];
-      const total = items.reduce((acc: number, item: any) => acc + item.quantity, 0);
+      const total = items.reduce((acc: number, item: { quantity: number }) => acc + item.quantity, 0);
       setCartCount(total);
 
       if (buyNow) {
-        window.location.href = "/checkout";
+        router.push("/checkout");
       } else {
         setCartOpen(true);
       }
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Không thể thêm vào giỏ hàng");
+    } catch (err: unknown) {
+      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể thêm vào giỏ hàng");
     } finally {
       setAddingToCart(false);
     }
@@ -224,10 +227,11 @@ export default function ProductDetailPage({
             {/* Gallery Section */}
             <div className="space-y-4">
               <div className="aspect-square w-full rounded-2xl overflow-hidden bg-gray-50 border border-gray-100 relative">
-                <img
+                <Image
                   src={selectedImage || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800"}
                   alt={product.name}
-                  className="w-full h-full object-cover object-center"
+                  fill
+                  className="object-cover object-center"
                 />
               </div>
 
@@ -237,13 +241,13 @@ export default function ProductDetailPage({
                     <button
                       key={idx}
                       onClick={() => setSelectedImage(imgUrl)}
-                      className={`w-20 h-20 rounded-xl overflow-hidden bg-gray-50 border-2 shrink-0 transition-all ${
+                      className={`relative w-20 h-20 rounded-xl overflow-hidden bg-gray-50 border-2 shrink-0 transition-all ${
                         selectedImage === imgUrl
                           ? "border-blue-600 ring-2 ring-blue-100"
                           : "border-gray-200 hover:border-gray-300"
                       }`}
                     >
-                      <img src={imgUrl} alt="gallery" className="w-full h-full object-cover" />
+                      <Image src={imgUrl} alt="gallery" fill className="object-cover" />
                     </button>
                   ))}
                 </div>

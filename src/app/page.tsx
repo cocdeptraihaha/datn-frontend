@@ -77,8 +77,17 @@ export default function Home() {
     return matchesCategory && matchesSearch;
   });
 
+  // Render skeleton while checking tenant status
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
   // If NOT in tenant storefront mode (Central Platform landing page)
-  if (!isTenant && !loading && products.length === 0) {
+  if (!isTenant) {
     return (
       <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950 transition-colors duration-200">
         <header className="px-6 py-4 flex items-center justify-between border-b border-gray-100 dark:border-gray-800">

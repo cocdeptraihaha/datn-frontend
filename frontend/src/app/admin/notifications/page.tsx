@@ -33,7 +33,7 @@ export default function NotificationsPage() {
           <CardContent className="space-y-4">
             <Textarea 
               value={template}
-              onChange={(e) => setTemplate(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setTemplate(e.target.value)}
               className="min-h-[150px] bg-neutral-950 border-neutral-800 text-white"
               placeholder="Enter SMS / Zalo ZNS template..."
             />

@@ -52,6 +52,48 @@ export default function OrderDetailPage() {
     }
   };
 
+  const updateFinancialStatus = async (financial_status: string) => {
+    try {
+      await api.patch(`/admin/orders/${identifier}/status`, { financial_status });
+      toast.success(`Payment marked as ${financial_status}`);
+      fetchOrder();
+    } catch {
+      toast.error('Failed to update financial status');
+    }
+  };
+
+  const handleRefused = async () => {
+    try {
+      await api.patch(`/admin/orders/${identifier}/status`, {
+        status: 'cancelled',
+        fulfillment_status: 'refused'
+      });
+      toast.success('Order marked as refused and cancelled');
+      fetchOrder();
+    } catch {
+      toast.error('Failed to mark order as refused');
+    }
+  };
+
+  const handleRMA = async () => {
+    try {
+      await api.post(`/orders/${typedOrder.id}/returns`, {
+        reason: 'Customer returned item',
+        status: 'restocked'
+      });
+
+      // Update order status after RMA
+      await api.patch(`/admin/orders/${identifier}/status`, {
+        fulfillment_status: 'returned'
+      });
+
+      toast.success('RMA processed and items restocked');
+      fetchOrder();
+    } catch {
+      toast.error('Failed to process RMA');
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
@@ -60,9 +102,39 @@ export default function OrderDetailPage() {
         return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"><XCircle className="w-3 h-3 mr-1" /> Cancelled</span>;
       case 'confirmed':
         return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400"><Package className="w-3 h-3 mr-1" /> Confirmed</span>;
+      case 'closed':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400"><CheckCircle2 className="w-3 h-3 mr-1" /> Closed</span>;
       case 'open':
       default:
         return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"><Clock className="w-3 h-3 mr-1" /> Open</span>;
+    }
+  };
+
+  const getFinancialStatusBadge = (status: string) => {
+    switch (status) {
+      case 'paid':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Paid</span>;
+      case 'refunded':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">Refunded</span>;
+      case 'pending':
+      default:
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">Pending</span>;
+    }
+  };
+
+  const getFulfillmentStatusBadge = (status: string) => {
+    switch (status) {
+      case 'shipped':
+      case 'fulfilled':
+      case 'delivered':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 capitalize">{status}</span>;
+      case 'returned':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400">Returned</span>;
+      case 'refused':
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">Refused</span>;
+      case 'unfulfilled':
+      default:
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">Unfulfilled</span>;
     }
   };
 
@@ -92,7 +164,14 @@ export default function OrderDetailPage() {
               <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
                 Order #{typedOrder.order_number as string || identifier}
               </h1>
+            </div>
+            <div className="flex items-center gap-3 mt-2">
+              <span className="text-sm font-medium text-gray-500">Status:</span>
               {getStatusBadge(typedOrder.status as string)}
+              <span className="text-sm font-medium text-gray-500 ml-2">Payment:</span>
+              {getFinancialStatusBadge(typedOrder.financial_status as string)}
+              <span className="text-sm font-medium text-gray-500 ml-2">Fulfillment:</span>
+              {getFulfillmentStatusBadge(typedOrder.fulfillment_status as string)}
             </div>
             <p className="text-sm text-gray-500 mt-1">
               Placed on {new Date(typedOrder.created_at as string).toLocaleString()}
@@ -101,7 +180,7 @@ export default function OrderDetailPage() {
         </div>
 
         {/* Actions */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 justify-end">
           {typedOrder.status === 'open' && (
             <button
               onClick={() => updateStatus('confirmed')}
@@ -124,6 +203,30 @@ export default function OrderDetailPage() {
               className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors"
             >
               Mark Completed
+            </button>
+          )}
+          {typedOrder.financial_status !== 'paid' && !['cancelled', 'refused'].includes(typedOrder.status as string) && (
+            <button
+              onClick={() => updateFinancialStatus('paid')}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              Confirm Payment
+            </button>
+          )}
+          {['unfulfilled', 'shipped'].includes(typedOrder.fulfillment_status as string) && typedOrder.status !== 'cancelled' && (
+            <button
+              onClick={handleRefused}
+              className="px-4 py-2 bg-orange-600 text-white rounded-md text-sm font-medium hover:bg-orange-700 transition-colors"
+            >
+              Report Refused (Báo Bom Hàng)
+            </button>
+          )}
+          {['delivered', 'shipped', 'fulfilled'].includes(typedOrder.fulfillment_status as string) && (
+            <button
+              onClick={handleRMA}
+              className="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700 transition-colors"
+            >
+              Return to Inventory (RMA)
             </button>
           )}
         </div>

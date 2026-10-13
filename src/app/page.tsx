@@ -147,6 +147,24 @@ export default function Home() {
   // Tenant Storefront View
   return (
     <div className="min-h-screen flex flex-col bg-gray-50/50 dark:bg-gray-950 transition-colors duration-200">
+      <title>{tenantInfo?.name ? `${tenantInfo.name} - Cửa Hàng Trực Tuyến` : "Tenantify - Cửa Hàng Trực Tuyến"}</title>
+      <meta name="description" content={`Khám phá các sản phẩm tuyệt vời tại ${tenantInfo?.name || "cửa hàng của chúng tôi"}. Cam kết chính hãng, giao hàng nhanh chóng.`} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: tenantInfo?.name || "Tenantify Store",
+            url: typeof window !== "undefined" ? window.location.origin : "https://tenantify.com",
+            potentialAction: {
+              "@type": "SearchAction",
+              target: "https://query.example.com/search?q={search_term_string}",
+              "query-input": "required name=search_term_string",
+            },
+          }),
+        }}
+      />
       <StoreHeader
         tenantName={tenantInfo?.name || "Cửa Hàng Trực Tuyến"}
         cartCount={cartCount}

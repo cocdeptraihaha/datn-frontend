@@ -205,6 +205,31 @@ export default function ProductDetailPage({
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50/50">
+      <title>{`${product.name} | Mua sắm ngay`}</title>
+      <meta name="description" content={product.description ? product.description.substring(0, 160) : `Mua ${product.name} chính hãng với giá tốt nhất.`} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: product.name,
+            image: galleryImages,
+            description: product.description || `Mua ${product.name} chính hãng với giá tốt nhất.`,
+            brand: {
+              "@type": "Brand",
+              name: product.brand || "Khác",
+            },
+            offers: {
+              "@type": "Offer",
+              url: typeof window !== "undefined" ? window.location.href : "",
+              priceCurrency: "VND",
+              price: currentPrice,
+              availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            },
+          }),
+        }}
+      />
       <StoreHeader cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">

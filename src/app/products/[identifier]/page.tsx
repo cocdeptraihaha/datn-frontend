@@ -8,6 +8,7 @@ import { ArrowLeft, ShoppingBag, ShoppingCart, Check, ShieldCheck, Truck, Rotate
 import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
+import { ProductReviews } from "@/components/storefront/ProductReviews";
 
 interface Variant {
   id: number;
@@ -410,6 +411,11 @@ export default function ProductDetailPage({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Reviews Section */}
+          <div className="mt-12 pt-10 border-t border-gray-100">
+            <ProductReviews productId={product.id} />
           </div>
         </div>
       </main>

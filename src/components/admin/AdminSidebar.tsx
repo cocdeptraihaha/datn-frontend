@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   ExternalLink,
   Store,
+  Star,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ const navigation = [
   { name: "Danh mục", href: "/admin/categories", icon: FolderTree },
   { name: "Thuộc tính EAV", href: "/admin/attributes", icon: Sliders },
   { name: "Sản phẩm & Biến thể", href: "/admin/products", icon: Package },
+  { name: "Đánh giá", href: "/admin/reviews", icon: Star },
   { name: "Thư viện Media", href: "/admin/media", icon: ImageIcon },
 ];
 

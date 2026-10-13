@@ -1,0 +1,145 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { Star } from "lucide-react";
+import api from "@/lib/api";
+
+interface Review {
+  id: number;
+  product: { id: number; name: string };
+  customer: { id: number; first_name: string; last_name: string };
+  rating: number;
+  comment: string;
+  status: "pending" | "approved" | "rejected";
+  created_at: string;
+}
+
+export default function AdminReviewsPage() {
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const fetchReviews = async () => {
+    try {
+      setLoading(true);
+      const url = statusFilter ? `/admin/reviews?status=${statusFilter}` : `/admin/reviews`;
+      const res = await api.get(url);
+      setReviews(res.data.data || []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReviews();
+  }, [statusFilter]);
+
+  const updateStatus = async (id: number, newStatus: string) => {
+    try {
+      await api.put(`/admin/reviews/${id}/status`, { status: newStatus });
+      setReviews(reviews.map(r => (r.id === id ? { ...r, status: newStatus as any } : r)));
+    } catch (error) {
+      alert("Lỗi khi cập nhật trạng thái");
+    }
+  };
+
+  if (loading && reviews.length === 0) {
+    return <div className="p-8 text-center">Đang tải đánh giá...</div>;
+  }
+
+  return (
+    <div className="p-6 max-w-6xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl font-bold">Quản lý Đánh giá</h1>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="border border-gray-200 rounded-lg px-4 py-2 text-sm"
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value="pending">Chờ duyệt</option>
+          <option value="approved">Đã duyệt</option>
+          <option value="rejected">Từ chối</option>
+        </select>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-gray-50 border-b border-gray-100 text-gray-600">
+            <tr>
+              <th className="px-4 py-3 font-semibold">Sản phẩm</th>
+              <th className="px-4 py-3 font-semibold">Khách hàng</th>
+              <th className="px-4 py-3 font-semibold">Đánh giá</th>
+              <th className="px-4 py-3 font-semibold">Trạng thái</th>
+              <th className="px-4 py-3 font-semibold">Ngày tạo</th>
+              <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {reviews.map((review) => (
+              <tr key={review.id} className="hover:bg-gray-50">
+                <td className="px-4 py-3 font-medium">{review.product.name}</td>
+                <td className="px-4 py-3">{review.customer.first_name} {review.customer.last_name}</td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1 text-yellow-500 mb-1">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star key={i} className={`w-4 h-4 ${i < review.rating ? "fill-current" : "text-gray-200"}`} />
+                    ))}
+                  </div>
+                  <p className="text-gray-600 line-clamp-2">{review.comment}</p>
+                </td>
+                <td className="px-4 py-3">
+                  <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                    review.status === "approved" ? "bg-green-100 text-green-700" :
+                    review.status === "rejected" ? "bg-red-100 text-red-700" :
+                    "bg-yellow-100 text-yellow-700"
+                  }`}>
+                    {review.status === "approved" ? "Đã duyệt" : review.status === "rejected" ? "Từ chối" : "Chờ duyệt"}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-gray-500">
+                  {new Date(review.created_at).toLocaleDateString("vi-VN")}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  {review.status === "pending" && (
+                    <div className="flex justify-end gap-2">
+                      <button
+                        onClick={() => updateStatus(review.id, "approved")}
+                        className="text-xs font-semibold px-3 py-1 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg"
+                      >
+                        Duyệt
+                      </button>
+                      <button
+                        onClick={() => updateStatus(review.id, "rejected")}
+                        className="text-xs font-semibold px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg"
+                      >
+                        Từ chối
+                      </button>
+                    </div>
+                  )}
+                  {review.status !== "pending" && (
+                    <button
+                      onClick={() => updateStatus(review.id, "pending")}
+                      className="text-xs font-semibold px-3 py-1 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
+                    >
+                      Bỏ duyệt
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {reviews.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                  Không có đánh giá nào.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

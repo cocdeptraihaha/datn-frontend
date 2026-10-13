@@ -156,7 +156,7 @@ export default function Home() {
             "@context": "https://schema.org",
             "@type": "WebSite",
             name: tenantInfo?.name || "Tenantify Store",
-            url: typeof window !== "undefined" ? window.location.origin : "https://tenantify.com",
+            url: "https://tenantify.com",
             potentialAction: {
               "@type": "SearchAction",
               target: "https://query.example.com/search?q={search_term_string}",

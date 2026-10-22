@@ -222,7 +222,7 @@ export default function ProductDetailPage({
             },
             offers: {
               "@type": "Offer",
-              url: `https://tenantify.com/products/${product.identifier}`,
+              url: `https://tenantify.com/products/${identifier}`,
               priceCurrency: "VND",
               price: currentPrice,
               availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",

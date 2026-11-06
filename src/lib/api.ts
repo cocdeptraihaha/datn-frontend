@@ -1,27 +1,51 @@
 import axios from "axios";
 
-// Helper to determine the API base URL based on the current window location
-export const getApiBaseUrl = () => {
-  if (typeof window !== "undefined") {
-    // If we're on a tenant subdomain (e.g., abc.localhost:3000),
-    // the API should also use that subdomain (abc.localhost:8000)
-    const hostname = window.location.hostname;
-    const protocol = window.location.protocol;
-    return `${protocol}//${hostname}:8000/api`;
-  }
-  return "http://localhost:8000/api";
-};
+// Stores the tenant subdomain (e.g. "myshop.localhost") of the logged-in user
+// so admin APIs can be called from the central app host (app.localhost).
+export const TENANT_API_HOST_KEY = "tenant_api_host";
 
 // Check if currently visiting a tenant subdomain (e.g. store1.localhost:3000)
 export const isTenantHost = () => {
   if (typeof window === "undefined") return false;
   const hostname = window.location.hostname;
-  const parts = hostname.split(".");
-  // If subdomain exists (e.g. store1.localhost or store1.domain.com) and is not www/localhost directly
-  if (parts.length > 1 && parts[0] !== "localhost" && parts[0] !== "www") {
-    return true;
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+
+  if (hostname === "localhost" || hostname === "127.0.0.1") return false;
+  if (
+    hostname === rootDomain ||
+    hostname === `www.${rootDomain}` ||
+    hostname === `app.${rootDomain}`
+  ) {
+    return false;
   }
-  return false;
+
+  return hostname.endsWith(`.${rootDomain}`);
+};
+
+// Helper to determine the API base URL based on the current window location
+export const getApiBaseUrl = () => {
+  if (typeof window !== "undefined") {
+    const protocol = window.location.protocol;
+
+    // On the central host there is no tenant context, but the admin APIs are
+    // tenant-scoped. When the user already has a store, send admin requests to
+    // the store subdomain (resolved from /auth/me) instead of the central host.
+    if (
+      !isTenantHost() &&
+      window.location.pathname.startsWith("/admin")
+    ) {
+      const tenantHost = localStorage.getItem(TENANT_API_HOST_KEY);
+      if (tenantHost) {
+        return `${protocol}//${tenantHost}:8000/api`;
+      }
+    }
+
+    // If we're on a tenant subdomain (e.g., abc.localhost:3000),
+    // the API should also use that subdomain (abc.localhost:8000)
+    const hostname = window.location.hostname;
+    return `${protocol}//${hostname}:8000/api`;
+  }
+  return "http://localhost:8000/api";
 };
 
 export const getCartSessionId = (): string => {

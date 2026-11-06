@@ -3,9 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Mail, Lock, Loader2, Store } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
+import {
+  AuthShell,
+  AuthCard,
+  AuthHeading,
+  AuthField,
+  PrimaryButton,
+  OrDivider,
+  SocialButtons,
+  PasskeyButton,
+} from "@/components/auth/auth-ui";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -62,103 +71,86 @@ export default function LoginPage() {
         // Chuyển hướng tới trang quản trị của store đó
         router.push(`http://${storeId}.localhost:3000/admin`);
       } else {
-        router.push("/auth/create-store");
+        // Người dùng mới chưa có cửa hàng: vào thẳng dashboard,
+        // việc tạo cửa hàng sẽ được gợi ý từ đó.
+        router.push("/admin");
       }
     } catch {
-      router.push("/auth/create-store");
+      router.push("/admin");
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md flex flex-col items-center">
-        <Store className="h-12 w-12 text-blue-600 mb-2" />
-        <h2 className="mt-2 text-center text-3xl font-extrabold text-gray-900">
-          Đăng nhập vào hệ thống
-        </h2>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          Hoặc{" "}
-          <Link href="/auth/register" className="font-medium text-blue-600 hover:text-blue-500">
-            tạo tài khoản mới
+    <AuthShell>
+      <AuthCard>
+        <AuthHeading
+          title="Đăng nhập"
+          subtitle="Chào mừng trở lại. Đăng nhập để tiếp tục quản lý cửa hàng của bạn."
+        />
+
+        <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
+          <AuthField
+            id="email"
+            label="Email"
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="you@example.com"
+          />
+
+          <AuthField
+            id="password"
+            label="Mật khẩu"
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            value={formData.password}
+            onChange={handleChange}
+            placeholder="••••••••"
+            action={
+              <button
+                type="button"
+                onClick={() =>
+                  toast.info("Khôi phục mật khẩu chưa được hỗ trợ trên hệ thống.")
+                }
+                className="text-[13px] font-medium text-ml-steel underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:text-ml-ink hover:decoration-ml-ink"
+              >
+                Quên mật khẩu?
+              </button>
+            }
+          />
+
+          <div className="pt-1">
+            <PrimaryButton type="submit" disabled={loading} loading={loading}>
+              Đăng nhập
+            </PrimaryButton>
+          </div>
+        </form>
+
+        <OrDivider />
+
+        <PasskeyButton
+          onClick={() =>
+            toast.info("Đăng nhập bằng mã khóa chưa được hỗ trợ trên hệ thống.")
+          }
+        />
+
+        <SocialButtons />
+
+        <p className="mt-7 text-center text-sm leading-[1.5] text-ml-slate">
+          Bạn mới sử dụng Tenantify?{" "}
+          <Link
+            href="/auth/register"
+            className="font-medium text-ml-ink underline decoration-ml-hairline underline-offset-4 transition-colors duration-150 hover:decoration-ml-ink"
+          >
+            Tạo tài khoản
           </Link>
         </p>
-      </div>
-
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Email</label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  type="email"
-                  name="email"
-                  required
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 sm:text-sm border-gray-300 rounded-md py-2 border text-gray-900 bg-white placeholder-gray-400"
-                  placeholder="you@example.com"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Mật khẩu</label>
-              <div className="mt-1 relative rounded-md shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  type="password"
-                  name="password"
-                  required
-                  value={formData.password}
-                  onChange={handleChange}
-                  className="focus:ring-blue-500 focus:border-blue-500 block w-full pl-10 sm:text-sm border-gray-300 rounded-md py-2 border text-gray-900 bg-white placeholder-gray-400"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
-                  Ghi nhớ đăng nhập
-                </label>
-              </div>
-
-              <div className="text-sm">
-                <a href="#" className="font-medium text-blue-600 hover:text-blue-500">
-                  Quên mật khẩu?
-                </a>
-              </div>
-            </div>
-
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  "Đăng nhập"
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+      </AuthCard>
+    </AuthShell>
   );
 }

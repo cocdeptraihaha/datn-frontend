@@ -1,7 +1,6 @@
 import { Metadata } from "next";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
-import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   title: "Admin Portal - Tenantify",
@@ -22,7 +21,6 @@ export default function AdminLayout({
           <div className="max-w-7xl mx-auto space-y-6">{children}</div>
         </main>
       </div>
-      <Toaster richColors position="top-right" />
     </div>
   );
 }

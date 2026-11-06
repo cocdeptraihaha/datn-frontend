@@ -55,7 +55,7 @@ export default function LoginPage() {
         }
       });
 
-      const user = response.data;
+      const user = response.data.user;
       if (user.tenants && user.tenants.length > 0) {
         // Lấy store đầu tiên
         const storeId = user.tenants[0].id;

@@ -32,19 +32,15 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await axios.post("http://localhost:8000/api/auth/register", formData, {
+      await axios.post("http://localhost:8000/api/auth/register", formData, {
         headers: { "Content-Type": "application/json" }
       });
 
-      const { token } = response.data;
+      toast.success("Đăng ký thành công! Vui lòng đăng nhập.");
 
-      // Save token (in a real app, you might want to use a more secure method or context)
-      localStorage.setItem("access_token", token);
-
-      toast.success("Đăng ký thành công!");
-
-      // Chuyển hướng tới trang tạo cửa hàng
-      router.push("/auth/create-store");
+      // Đăng ký xong quay về trang đăng nhập; người dùng tự đăng nhập
+      // rồi mới được chuyển tới trang tạo cửa hàng.
+      setTimeout(() => router.push("/auth/login"), 1200);
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Đã có lỗi xảy ra. Vui lòng thử lại.";
       toast.error(message);

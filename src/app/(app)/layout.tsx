@@ -1,3 +1,5 @@
+import { Toaster } from "sonner";
+
 export default function AppLayout({
   children,
 }: Readonly<{
@@ -6,6 +8,7 @@ export default function AppLayout({
   return (
     <div className="app-layout">
       {children}
+      <Toaster richColors position="top-right" />
     </div>
   );
 }

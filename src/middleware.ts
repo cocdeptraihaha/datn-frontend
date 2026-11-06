@@ -28,23 +28,26 @@ export default function middleware(req: NextRequest) {
     searchParams.length > 0 ? `?${searchParams}` : ''
   }`;
 
-  // rewrites for app pages
-  if (hostname == `app.${process.env.NEXT_PUBLIC_ROOT_DOMAIN}`) {
-    return NextResponse.rewrite(
-      new URL(`/(app)${path === '/' ? '' : path}`, req.url)
-    );
+  // App routes (auth/admin/superadmin) already live at their real URL paths.
+  // Next 16 no longer resolves rewrites whose destination contains a route-group
+  // folder (e.g. /(app)/admin), so let these requests through untouched.
+  if (
+    path.startsWith('/auth') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/superadmin')
+  ) {
+    return NextResponse.next();
   }
 
-  // rewrite root application to `(marketing)` route group
+  // Central domain -> marketing landing page at `/`
   if (
     hostname === 'localhost:3000' ||
-    hostname === process.env.NEXT_PUBLIC_ROOT_DOMAIN
+    hostname === process.env.NEXT_PUBLIC_ROOT_DOMAIN ||
+    hostname === `app.${process.env.NEXT_PUBLIC_ROOT_DOMAIN}`
   ) {
-    return NextResponse.rewrite(
-      new URL(`/(marketing)${path === '/' ? '' : path}`, req.url)
-    );
+    return NextResponse.next();
   }
 
-  // rewrite everything else to `(storefront)/[domain]` route group
-  return NextResponse.rewrite(new URL(`/(storefront)/${hostname}${path}`, req.url));
+  // Storefront subdomain -> /[store]/... (the dynamic segment receives the hostname)
+  return NextResponse.rewrite(new URL(`/${hostname}${path}`, req.url));
 }

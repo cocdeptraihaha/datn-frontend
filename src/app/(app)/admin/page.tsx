@@ -4,7 +4,9 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   Loader2,
-  ArrowRight
+  ArrowRight,
+  TrendingUp,
+  Package,
 } from "lucide-react";
 import api from "@/lib/api";
 import {
@@ -19,35 +21,31 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-interface DashboardData {
-  metrics: {
-    total_orders: number;
-    open_orders: number;
-    total_revenue: number;
-    total_products: number;
-    total_categories: number;
-    total_customers: number;
-  };
-  recent_orders: Array<any>;
+interface KpiValue {
+  value: number;
+  change: number;
 }
 
-const mockRevenueData = [
-  { name: "T2", total: 1200000 },
-  { name: "T3", total: 2100000 },
-  { name: "T4", total: 1800000 },
-  { name: "T5", total: 2400000 },
-  { name: "T6", total: 3200000 },
-  { name: "T7", total: 4500000 },
-  { name: "CN", total: 3800000 },
-];
+interface DashboardData {
+  kpis: {
+    total_revenue: KpiValue;
+    total_orders: KpiValue;
+    total_customers: KpiValue;
+    low_stock_items: KpiValue;
+  };
+  revenue_trend: Array<{ date: string; revenue: number; orders: number }>;
+  top_products: Array<{
+    product_name: string;
+    total_sold: number;
+    revenue: number;
+  }>;
+}
 
-const mockTopProducts = [
-  { name: "Sản phẩm A", sales: 120 },
-  { name: "Sản phẩm B", sales: 98 },
-  { name: "Sản phẩm C", sales: 86 },
-  { name: "Sản phẩm D", sales: 54 },
-  { name: "Sản phẩm E", sales: 43 },
-];
+const formatCurrency = (value: number) =>
+  `${Number(value).toLocaleString("vi-VN")} đ`;
+
+const formatChange = (change: number) =>
+  `${change > 0 ? "+" : ""}${Number(change).toLocaleString("vi-VN")}% so với 30 ngày trước`;
 
 export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
@@ -65,34 +63,52 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetchDashboardData();
+    // AdminStoreGate đã chặn trường hợp chưa có cửa hàng,
+    // nên ở đây chỉ cần tải dữ liệu của tenant.
+    const load = async () => {
+      await fetchDashboardData();
+    };
+    load();
   }, [fetchDashboardData]);
 
-  const metrics = data?.metrics;
+  const kpis = data?.kpis;
 
   const statCards = [
     {
       title: "Tổng doanh thu",
-      value: metrics ? `${Number(metrics.total_revenue).toLocaleString("vi-VN")} đ` : "0 đ",
+      value: formatCurrency(kpis?.total_revenue.value ?? 0),
+      subtext: kpis ? formatChange(kpis.total_revenue.change) : "",
       href: "/admin/orders",
     },
     {
       title: "Đơn hàng",
-      value: metrics?.total_orders ?? 0,
-      subtext: `${metrics?.open_orders ?? 0} chờ xử lý`,
+      value: kpis?.total_orders.value ?? 0,
+      subtext: kpis ? formatChange(kpis.total_orders.change) : "",
       href: "/admin/orders",
     },
     {
       title: "Khách hàng",
-      value: metrics?.total_customers ?? 0,
+      value: kpis?.total_customers.value ?? 0,
+      subtext: kpis ? formatChange(kpis.total_customers.change) : "",
       href: "/admin/customers",
     },
     {
       title: "Sắp hết hàng",
-      value: "0",
+      value: kpis?.low_stock_items.value ?? 0,
+      subtext: "",
       href: "/admin/products?filter=low_stock",
     },
   ];
+
+  const revenueChartData = (data?.revenue_trend ?? []).map((point) => ({
+    name: `${point.date.slice(8, 10)}/${point.date.slice(5, 7)}`,
+    total: Number(point.revenue),
+  }));
+
+  const topProductChartData = (data?.top_products ?? []).map((product) => ({
+    name: product.product_name,
+    sales: Number(product.total_sold),
+  }));
 
   if (loading) {
     return (
@@ -135,33 +151,47 @@ export default function AdminDashboardPage() {
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         <div className="space-y-6">
-          <h3 className="text-xl font-medium text-slate-900">Doanh thu 7 ngày qua</h3>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={mockRevenueData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} tickFormatter={(value) => `${value / 1000000}M`} dx={-10} />
-                <Tooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '0', border: '1px solid #e2e8f0', boxShadow: 'none' }} />
-                <Line type="monotone" dataKey="total" stroke="var(--tenant-primary, #0f172a)" strokeWidth={2} dot={{ r: 4, fill: "var(--tenant-primary, #0f172a)" }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <h3 className="text-xl font-medium text-slate-900">Doanh thu 30 ngày qua</h3>
+          {revenueChartData.length === 0 ? (
+            <div className="flex h-72 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-400">
+              <TrendingUp className="h-8 w-8" />
+              <p className="mt-2 text-sm">Không có dữ liệu</p>
+            </div>
+          ) : (
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={revenueChartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} tickFormatter={(value) => `${value / 1000000}M`} dx={-10} />
+                  <Tooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '0', border: '1px solid #e2e8f0', boxShadow: 'none' }} />
+                  <Line type="monotone" dataKey="total" stroke="var(--tenant-primary, #0f172a)" strokeWidth={2} dot={{ r: 4, fill: "var(--tenant-primary, #0f172a)" }} activeDot={{ r: 6 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
 
         <div className="space-y-6">
           <h3 className="text-xl font-medium text-slate-900">Top sản phẩm</h3>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={mockTopProducts} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 40 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} />
-                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} width={80} />
-                <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '0', border: '1px solid #e2e8f0', boxShadow: 'none' }} />
-                <Bar dataKey="sales" fill="var(--tenant-primary, #0f172a)" barSize={20} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {topProductChartData.length === 0 ? (
+            <div className="flex h-72 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-400">
+              <Package className="h-8 w-8" />
+              <p className="mt-2 text-sm">Không có dữ liệu</p>
+            </div>
+          ) : (
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={topProductChartData} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 40 }}>
+                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+                  <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} />
+                  <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} width={120} />
+                  <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '0', border: '1px solid #e2e8f0', boxShadow: 'none' }} />
+                  <Bar dataKey="sales" fill="var(--tenant-primary, #0f172a)" barSize={20} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
       </section>
     </div>

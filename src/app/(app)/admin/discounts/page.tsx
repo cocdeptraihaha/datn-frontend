@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Plus, Search, Edit, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Plus, Search, Loader2, Trash2, TicketPercent } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -22,62 +23,79 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import api from "@/lib/api";
 
-// Define mock data
-const mockDiscounts = [
-  {
-    id: "1",
-    code: "WELCOME2024",
-    type: "percentage",
-    value: 10,
-    minOrderValue: 500000,
-    usageLimit: 100,
-    usedCount: 45,
-    startDate: "2024-01-01",
-    endDate: "2024-12-31",
-    status: "active",
-  },
-  {
-    id: "2",
-    code: "FREESHIP",
-    type: "freeship",
-    value: 30000,
-    minOrderValue: 300000,
-    usageLimit: 500,
-    usedCount: 489,
-    startDate: "2024-05-01",
-    endDate: "2024-06-30",
-    status: "expired",
-  },
-  {
-    id: "3",
-    code: "SUMMER20",
-    type: "fixed",
-    value: 200000,
-    minOrderValue: 2000000,
-    usageLimit: 50,
-    usedCount: 12,
-    startDate: "2024-06-01",
-    endDate: "2024-08-31",
-    status: "active",
-  },
-];
+type DiscountStatus = "active" | "expired" | "scheduled";
+
+interface Discount {
+  id: number;
+  code: string;
+  type: "percentage" | "fixed";
+  value: string | number;
+  min_requirement: string | number | null;
+  usage_limit: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: DiscountStatus;
+}
+
+const withStatus = (discount: Omit<Discount, "status">): Discount => {
+  const now = Date.now();
+  let status: DiscountStatus = "active";
+  if (discount.end_date && new Date(discount.end_date).getTime() < now) {
+    status = "expired";
+  } else if (
+    discount.start_date &&
+    new Date(discount.start_date).getTime() > now
+  ) {
+    status = "scheduled";
+  }
+  return { ...discount, status };
+};
+
+const emptyForm = {
+  code: "",
+  type: "percentage",
+  value: "",
+  minOrderValue: "",
+  usageLimit: "",
+  startDate: "",
+  endDate: "",
+};
 
 export default function DiscountsPage() {
-  const [discounts, setDiscounts] = useState(mockDiscounts);
+  const [discounts, setDiscounts] = useState<Discount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  // Form states
-  const [formData, setFormData] = useState({
-    code: "",
-    type: "percentage",
-    value: "",
-    minOrderValue: "",
-    usageLimit: "",
-    startDate: "",
-    endDate: "",
-  });
+  const [formData, setFormData] = useState(emptyForm);
+
+  const fetchDiscounts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get("/admin/discounts");
+      const list = res.data?.data ?? res.data;
+      setDiscounts(
+        (Array.isArray(list) ? list : []).map((item: Omit<Discount, "status">) =>
+          withStatus(item)
+        )
+      );
+    } catch (error) {
+      console.error("Failed to load discounts", error);
+      setDiscounts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      await fetchDiscounts();
+    };
+    load();
+  }, [fetchDiscounts]);
 
   const filteredDiscounts = discounts.filter((d) =>
     d.code.toLowerCase().includes(searchQuery.toLowerCase())
@@ -90,9 +108,14 @@ export default function DiscountsPage() {
     }).format(value);
   };
 
-  const getDiscountValueDisplay = (type: string, value: number) => {
-    if (type === "percentage") return `${value}%`;
-    return formatCurrency(value);
+  const formatDate = (value: string | null) => {
+    if (!value) return "Không giới hạn";
+    return new Date(value).toLocaleDateString("vi-VN");
+  };
+
+  const getDiscountValueDisplay = (type: string, value: string | number) => {
+    if (type === "percentage") return `${Number(value)}%`;
+    return formatCurrency(Number(value));
   };
 
   const getTypeLabel = (type: string) => {
@@ -101,21 +124,19 @@ export default function DiscountsPage() {
         return "Phần trăm (%)";
       case "fixed":
         return "Giảm tiền mặt (VND)";
-      case "freeship":
-        return "Miễn phí vận chuyển";
       default:
         return type;
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: DiscountStatus) => {
     switch (status) {
       case "active":
         return <Badge variant="success">Đang hoạt động</Badge>;
       case "expired":
         return <Badge variant="destructive">Đã hết hạn</Badge>;
-      case "disabled":
-        return <Badge variant="secondary">Đã tắt</Badge>;
+      case "scheduled":
+        return <Badge variant="secondary">Sắp diễn ra</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -128,32 +149,49 @@ export default function DiscountsPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    const newDiscount = {
-      id: Math.random().toString(36).substr(2, 9),
-      code: formData.code.toUpperCase(),
-      type: formData.type,
-      value: Number(formData.value),
-      minOrderValue: Number(formData.minOrderValue || 0),
-      usageLimit: Number(formData.usageLimit || 0),
-      usedCount: 0,
-      startDate: formData.startDate,
-      endDate: formData.endDate,
-      status: "active",
-    };
+  const resetForm = () => setFormData(emptyForm);
 
-    setDiscounts([newDiscount, ...discounts]);
-    setIsCreateModalOpen(false);
-    setFormData({
-      code: "",
-      type: "percentage",
-      value: "",
-      minOrderValue: "",
-      usageLimit: "",
-      startDate: "",
-      endDate: "",
-    });
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+
+    try {
+      await api.post("/admin/discounts", {
+        code: formData.code.toUpperCase(),
+        type: formData.type,
+        value: Number(formData.value),
+        min_requirement: formData.minOrderValue
+          ? Number(formData.minOrderValue)
+          : null,
+        usage_limit: formData.usageLimit ? Number(formData.usageLimit) : null,
+        start_date: formData.startDate || null,
+        end_date: formData.endDate || null,
+      });
+
+      toast.success("Tạo mã giảm giá thành công");
+      setIsCreateModalOpen(false);
+      resetForm();
+      await fetchDiscounts();
+    } catch (error: unknown) {
+      const message =
+        (error as { response?: { data?: { message?: string } } }).response?.data
+          ?.message || "Không thể tạo mã giảm giá";
+      toast.error(message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Bạn có chắc chắn muốn xóa mã giảm giá này?")) return;
+
+    try {
+      await api.delete(`/admin/discounts/${id}`);
+      toast.success("Xóa mã giảm giá thành công");
+      await fetchDiscounts();
+    } catch {
+      toast.error("Không thể xóa mã giảm giá");
+    }
   };
 
   return (
@@ -204,7 +242,6 @@ export default function DiscountsPage() {
                     >
                       <option value="percentage">Phần trăm (%)</option>
                       <option value="fixed">Tiền mặt (VND)</option>
-                      <option value="freeship">Miễn phí vận chuyển</option>
                     </select>
                   </div>
                 </div>
@@ -243,7 +280,6 @@ export default function DiscountsPage() {
                       type="date"
                       value={formData.startDate}
                       onChange={handleInputChange}
-                      required
                     />
                   </div>
                   <div className="space-y-2">
@@ -253,7 +289,6 @@ export default function DiscountsPage() {
                       type="date"
                       value={formData.endDate}
                       onChange={handleInputChange}
-                      required
                     />
                   </div>
                 </div>
@@ -280,7 +315,9 @@ export default function DiscountsPage() {
                 >
                   Hủy
                 </Button>
-                <Button type="submit">Lưu mã giảm giá</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Đang lưu..." : "Lưu mã giảm giá"}
+                </Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -307,17 +344,26 @@ export default function DiscountsPage() {
               <TableHead>Loại</TableHead>
               <TableHead>Mức giảm</TableHead>
               <TableHead>Điều kiện (Min Order)</TableHead>
-              <TableHead>Sử dụng</TableHead>
+              <TableHead>Giới hạn sử dụng</TableHead>
               <TableHead>Thời hạn</TableHead>
               <TableHead>Trạng thái</TableHead>
               <TableHead className="text-right">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredDiscounts.length === 0 ? (
+            {loading ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8">
-                  Không tìm thấy mã giảm giá nào
+                <TableCell colSpan={8} className="text-center py-12">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mx-auto" />
+                </TableCell>
+              </TableRow>
+            ) : filteredDiscounts.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center py-12">
+                  <TicketPercent className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                  <p className="font-medium text-muted-foreground">
+                    Không có dữ liệu
+                  </p>
                 </TableCell>
               </TableRow>
             ) : (
@@ -331,32 +377,29 @@ export default function DiscountsPage() {
                     {getDiscountValueDisplay(discount.type, discount.value)}
                   </TableCell>
                   <TableCell>
-                    {discount.minOrderValue > 0
-                      ? `Từ ${formatCurrency(discount.minOrderValue)}`
+                    {Number(discount.min_requirement) > 0
+                      ? `Từ ${formatCurrency(Number(discount.min_requirement))}`
                       : "Không có"}
                   </TableCell>
                   <TableCell>
-                    {discount.usedCount}
-                    {discount.usageLimit > 0 ? ` / ${discount.usageLimit}` : " / ∞"}
+                    {discount.usage_limit ? discount.usage_limit : "Không giới hạn"}
                   </TableCell>
                   <TableCell>
                     <div className="text-sm">
-                      <div>{discount.startDate}</div>
+                      <div>{formatDate(discount.start_date)}</div>
                       <div className="text-muted-foreground">
-                        {discount.endDate}
+                        {formatDate(discount.end_date)}
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>{getStatusBadge(discount.status)}</TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" title="Sửa">
-                      <Edit className="h-4 w-4" />
-                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       title="Xóa"
                       className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => handleDelete(discount.id)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>

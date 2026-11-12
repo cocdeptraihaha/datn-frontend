@@ -22,7 +22,6 @@ type AuthMeResponse = {
 };
 
 const STAFF_VISIBLE_PERMISSIONS = [
-  "dashboard.view",
   "categories.view",
   "attributes.view",
   "products.view",

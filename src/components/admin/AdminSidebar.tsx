@@ -14,19 +14,21 @@ import {
   Star,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 const navigation = [
-  { name: "Tổng quan", href: "/admin", icon: LayoutDashboard },
-  { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag },
-  { name: "Danh mục", href: "/admin/categories", icon: FolderTree },
-  { name: "Thuộc tính EAV", href: "/admin/attributes", icon: Sliders },
-  { name: "Sản phẩm & Biến thể", href: "/admin/products", icon: Package },
-  { name: "Đánh giá", href: "/admin/reviews", icon: Star },
-  { name: "Thư viện Media", href: "/admin/media", icon: ImageIcon },
+  { name: "Tổng quan", href: "/admin", icon: LayoutDashboard, permission: "dashboard.view" },
+  { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag, permission: "orders.view" },
+  { name: "Danh mục", href: "/admin/categories", icon: FolderTree, permission: "categories.view" },
+  { name: "Thuộc tính EAV", href: "/admin/attributes", icon: Sliders, permission: "attributes.view" },
+  { name: "Sản phẩm & Biến thể", href: "/admin/products", icon: Package, permission: "products.view" },
+  { name: "Đánh giá", href: "/admin/reviews", icon: Star, permission: "reviews.view" },
+  { name: "Thư viện Media", href: "/admin/media", icon: ImageIcon, permission: "media.view" },
 ];
 
 export default function AdminSidebar() {
   const pathname = usePathname();
+  const { can, loading } = useAdminAccess();
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0 border-r border-slate-800">
@@ -44,7 +46,7 @@ export default function AdminSidebar() {
         <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 px-3 mb-2">
           Quản trị Cửa Hàng
         </div>
-        {navigation.map((item) => {
+        {navigation.filter((item) => loading || can(item.permission)).map((item) => {
           const isActive =
             item.href === "/admin"
               ? pathname === "/admin"

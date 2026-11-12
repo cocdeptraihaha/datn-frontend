@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Store,
   Star,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
@@ -24,6 +25,7 @@ const navigation = [
   { name: "Sản phẩm & Biến thể", href: "/admin/products", icon: Package, permission: "products.view" },
   { name: "Đánh giá", href: "/admin/reviews", icon: Star, permission: "reviews.view" },
   { name: "Thư viện Media", href: "/admin/media", icon: ImageIcon, permission: "media.view" },
+  { name: "Nhân viên", href: "/admin/staff", icon: Users, permission: "staff.manage" },
 ];
 
 export default function AdminSidebar() {

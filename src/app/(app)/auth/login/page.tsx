@@ -64,11 +64,14 @@ export default function LoginPage() {
         }
       });
 
-      const user = response.data.user;
+      const user = response.data.user ?? response.data;
+      if (user.is_super_admin) {
+        router.push("/superadmin");
+        return;
+      }
       if (user.tenants && user.tenants.length > 0) {
-        // Lấy store đầu tiên
+        // Tenant roles (owner/admin/staff) share the Merchant Admin entry point.
         const storeId = user.tenants[0].id;
-        // Chuyển hướng tới trang quản trị của store đó
         router.push(`http://${storeId}.localhost:3000/admin`);
       } else {
         // Người dùng mới chưa có cửa hàng: vào thẳng dashboard,

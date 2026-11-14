@@ -15,6 +15,7 @@ import {
   SocialButtons,
   PasskeyButton,
 } from "@/components/auth/auth-ui";
+import { isTenantHost } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -69,10 +70,32 @@ export default function LoginPage() {
         router.push("/superadmin");
         return;
       }
+      const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+      const port = window.location.port ? `:${window.location.port}` : "";
+      const origin = window.location.protocol;
+
+      // localStorage tách theo origin: khi sang subdomain cửa hàng, token phải
+      // được chuyển qua URL fragment để origin mới lưu lại và dùng ngay.
+      const adminUrlFor = (hostname: string) => {
+        if (window.location.hostname === hostname) {
+          return "/admin";
+        }
+        const centralOrigin = encodeURIComponent(window.location.origin);
+        return `${origin}//${hostname}${port}/admin#access_token=${encodeURIComponent(token)}&central_origin=${centralOrigin}`;
+      };
+
       if (user.tenants && user.tenants.length > 0) {
         // Tenant roles (owner/admin/staff) share the Merchant Admin entry point.
-        const storeId = user.tenants[0].id;
-        router.push(`http://${storeId}.localhost:3000/admin`);
+        // Điều hướng theo domain thật của cửa hàng thay vì ghép cứng
+        // `${id}.localhost:3000`.
+        const tenant = user.tenants[0];
+        const domain =
+          tenant.domains?.[0]?.domain || `${tenant.id}.${rootDomain}`;
+        router.push(adminUrlFor(domain));
+      } else if (isTenantHost()) {
+        // Người dùng chưa có cửa hàng: đưa về host trung tâm. Ở lại subdomain
+        // của cửa hàng khác sẽ khiến mọi API admin trả 403.
+        router.push(adminUrlFor(rootDomain));
       } else {
         // Người dùng mới chưa có cửa hàng: vào thẳng dashboard,
         // việc tạo cửa hàng sẽ được gợi ý từ đó.

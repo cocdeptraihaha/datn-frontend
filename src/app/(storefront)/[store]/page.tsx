@@ -35,7 +35,11 @@ export default function Home() {
         ]);
 
         if (infoRes.status === "fulfilled") {
-          setTenantInfo(infoRes.value.data?.tenant || { id: infoRes.value.data?.id, name: infoRes.value.data?.name || "Cửa Hàng" });
+          const info = infoRes.value.data ?? {};
+          setTenantInfo({
+            id: info.tenant ?? info.tenant_id ?? info.id,
+            name: info.name || "Cửa Hàng",
+          });
           setIsTenant(true);
         }
 

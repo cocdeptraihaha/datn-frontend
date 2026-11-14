@@ -89,9 +89,14 @@ export default function CreateStorePage() {
 
       const { store_url } = response.data;
 
-      // Chuyển hướng tới store vừa tạo (cần chờ database sinh ra nên set timeout nhẹ)
+      // Chuyển hướng tới store vừa tạo (cần chờ database sinh ra nên set timeout nhẹ).
+      // Token được chuyển qua URL fragment vì subdomain mới có localStorage riêng.
       setTimeout(() => {
-        router.push(`${store_url}:3000/admin`);
+        const params = new URLSearchParams({
+          access_token: token,
+          central_origin: window.location.origin,
+        });
+        router.push(`${store_url}:3000/admin#${params.toString()}`);
       }, 2000);
 
     } catch (error: unknown) {

@@ -48,6 +48,62 @@ export const getApiBaseUrl = () => {
   return "http://localhost:8000/api";
 };
 
+/** Host trung tâm người dùng đã đăng nhập, để logout quay về đúng nơi. */
+export const CENTRAL_ORIGIN_KEY = "central_origin";
+
+/**
+ * Đọc token được chuyển qua URL fragment khi redirect sang subdomain cửa hàng.
+ *
+ * localStorage được tách theo từng origin, nên token lưu ở `app.localhost`
+ * không tồn tại ở `shop.localhost`. Khi redirect qua origin khác, token được
+ * gắn vào fragment (`#access_token=...`) — fragment không gửi lên server — rồi
+ * được lưu vào localStorage của origin mới và xóa khỏi URL.
+ */
+const parseUrlFragment = (hash: string): URLSearchParams | null =>
+  hash.startsWith("#") ? new URLSearchParams(hash.slice(1)) : null;
+
+export const extractAccessTokenFromHash = (hash: string): string | null =>
+  parseUrlFragment(hash)?.get("access_token") ?? null;
+
+// Chỉ chấp nhận origin thuộc host trung tâm để tránh redirect ra ngoài.
+const isCentralOrigin = (origin: string): boolean => {
+  try {
+    const { hostname } = new URL(origin);
+    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+
+    return [rootDomain, `app.${rootDomain}`, `www.${rootDomain}`].includes(
+      hostname,
+    );
+  } catch {
+    return false;
+  }
+};
+
+export const consumeAccessTokenFromUrl = (): string | null => {
+  if (typeof window === "undefined") return null;
+
+  const params = parseUrlFragment(window.location.hash);
+  const token = params?.get("access_token");
+  if (!token) return null;
+
+  localStorage.setItem("access_token", token);
+
+  // Ghi nhớ host trung tâm để trang đăng xuất quay về đúng nơi.
+  const centralOrigin = params?.get("central_origin");
+  if (centralOrigin && isCentralOrigin(centralOrigin)) {
+    localStorage.setItem(CENTRAL_ORIGIN_KEY, centralOrigin);
+  }
+
+  // Xóa token khỏi URL/history sau khi đã lưu.
+  window.history.replaceState(
+    null,
+    "",
+    window.location.pathname + window.location.search,
+  );
+
+  return token;
+};
+
 export const getCartSessionId = (): string => {
   if (typeof window === "undefined") return "";
   let sessionId = localStorage.getItem("cart_session_id");
@@ -77,8 +133,10 @@ api.interceptors.request.use((config) => {
       config.headers["X-Cart-Session"] = cartSessionId;
     }
 
-    // 3. Attach auth token
-    const token = localStorage.getItem("access_token");
+    // 3. Attach auth token. A token handed over via the URL (when arriving
+    // from another subdomain) takes precedence over a stale stored one.
+    const token =
+      consumeAccessTokenFromUrl() || localStorage.getItem("access_token");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -89,8 +147,12 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Only redirect to login on 401 if it was an authenticated admin route
-    if (error.response?.status === 401) {
+    // Only redirect to login on 401 if it was an authenticated admin route.
+    // Bỏ qua logout: token có thể đã hết hạn và ta tự điều hướng sau đó.
+    if (
+      error.response?.status === 401 &&
+      !error.config?.url?.includes("/auth/logout")
+    ) {
       if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
         localStorage.removeItem("access_token");
         window.location.replace("/auth/login");

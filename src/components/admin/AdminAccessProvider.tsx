@@ -43,10 +43,11 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
       try {
         const [authResponse, tenantResponse] = await Promise.all([
           api.get<AuthMeResponse>("/auth/me"),
-          api.get<{ tenant?: string }>("/tenant-info"),
+          api.get<{ tenant?: string; tenant_id?: string }>("/tenant-info"),
         ]);
         const payload = authResponse.data;
-        const tenantId = tenantResponse.data.tenant;
+        const tenantId =
+          tenantResponse.data.tenant ?? tenantResponse.data.tenant_id;
         const tenant = payload.user?.tenants?.find((item) => item.id === tenantId);
         const resolvedRole = tenant?.pivot?.role ?? tenant?.role ?? payload.user?.tenant_role ?? payload.role ?? null;
         const apiPermissions = payload.permissions ?? payload.user?.permissions;

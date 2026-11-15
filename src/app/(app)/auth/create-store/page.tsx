@@ -2,9 +2,17 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Store, Globe, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import axios from "axios";
 import { toast } from "sonner";
+import {
+  AuthShell,
+  AuthCard,
+  AuthHeading,
+  AuthField,
+  PrimaryButton,
+  inputClass,
+} from "@/components/auth/auth-ui";
 
 export default function CreateStorePage() {
   const router = useRouter();
@@ -81,9 +89,14 @@ export default function CreateStorePage() {
 
       const { store_url } = response.data;
 
-      // Chuyển hướng tới store vừa tạo (cần chờ database sinh ra nên set timeout nhẹ)
+      // Chuyển hướng tới store vừa tạo (cần chờ database sinh ra nên set timeout nhẹ).
+      // Token được chuyển qua URL fragment vì subdomain mới có localStorage riêng.
       setTimeout(() => {
-        router.push(`${store_url}:3000/admin`);
+        const params = new URLSearchParams({
+          access_token: token,
+          central_origin: window.location.origin,
+        });
+        router.push(`${store_url}:3000/admin#${params.toString()}`);
       }, 2000);
 
     } catch (error: unknown) {
@@ -102,86 +115,67 @@ export default function CreateStorePage() {
   if (!token) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="mx-auto h-12 w-12 bg-blue-100 rounded-full flex items-center justify-center">
-          <Store className="h-6 w-6 text-blue-600" />
-        </div>
-        <h2 className="mt-4 text-3xl font-extrabold text-gray-900">
-          Thiết lập cửa hàng của bạn
-        </h2>
-        <p className="mt-2 text-sm text-gray-600">
-          Chỉ cần vài giây để đưa sản phẩm của bạn lên internet
-        </p>
-      </div>
+    <AuthShell>
+      <AuthCard>
+        <AuthHeading
+          title="Thiết lập cửa hàng của bạn"
+          subtitle="Chỉ cần vài giây để đưa sản phẩm của bạn lên internet."
+        />
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-4 shadow sm:rounded-lg sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Tên cửa hàng
-              </label>
-              <div className="mt-1">
-                <input
-                  type="text"
-                  name="store_name"
-                  required
-                  value={formData.store_name}
-                  onChange={handleChange}
-                  className="focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md py-2 px-3 border text-black bg-white"
-                  placeholder="Ví dụ: Giày Nam Cao Cấp"
-                />
-              </div>
-            </div>
+        <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
+          <AuthField
+            id="store_name"
+            label="Tên cửa hàng"
+            type="text"
+            name="store_name"
+            autoComplete="organization"
+            required
+            value={formData.store_name}
+            onChange={handleChange}
+            placeholder="Ví dụ: Giày Nam Cao Cấp"
+          />
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Địa chỉ trang web (Tên miền phụ)
-              </label>
-              <div className="mt-1 flex rounded-md shadow-sm">
-                <div className="relative flex items-stretch flex-grow focus-within:z-10">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <Globe className="h-5 w-5 text-gray-400" />
-                  </div>
-                  <input
-                    type="text"
-                    name="domain"
-                    required
-                    value={formData.domain}
-                    onChange={handleDomainChange}
-                    className="focus:ring-blue-500 focus:border-blue-500 block w-full rounded-none rounded-l-md pl-10 sm:text-sm border-gray-300 border py-2 text-black bg-white"
-                    placeholder="giay-nam-cao-cap"
-                  />
-                </div>
-                <span className="inline-flex items-center px-3 rounded-r-md border border-l-0 border-gray-300 bg-gray-50 text-gray-500 sm:text-sm font-medium">
-                  .localhost
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-gray-500">
-                Lưu ý: Tên miền phụ chỉ bao gồm chữ thường, số và dấu gạch ngang.
-              </p>
+          <div>
+            <label htmlFor="domain" className="mb-1.5 block text-sm font-medium text-ml-ink">
+              Địa chỉ trang web (Tên miền phụ)
+            </label>
+            <div className="flex items-stretch">
+              <input
+                id="domain"
+                type="text"
+                name="domain"
+                required
+                value={formData.domain}
+                onChange={handleDomainChange}
+                placeholder="giay-nam-cao-cap"
+                className={`${inputClass} rounded-r-none focus:relative focus:z-10`}
+              />
+              <span className="inline-flex items-center rounded-r-lg border border-l-0 border-ml-hairline bg-ml-surface px-3.5 text-sm text-ml-steel">
+                .localhost
+              </span>
             </div>
+            <p className="mt-1.5 text-[13px] leading-[1.4] text-ml-stone">
+              Tên miền phụ chỉ bao gồm chữ thường, số và dấu gạch ngang.
+            </p>
+          </div>
 
-            <div>
-              <button
-                type="submit"
-                disabled={loading || formData.domain.length === 0}
-                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <span className="flex items-center">
-                    <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                    Đang khởi tạo cửa hàng...
-                  </span>
-                ) : (
-                  "Tạo cửa hàng ngay"
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+          <div className="pt-1">
+            <PrimaryButton
+              type="submit"
+              disabled={loading || formData.domain.length === 0}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Đang khởi tạo cửa hàng...
+                </>
+              ) : (
+                "Tạo cửa hàng ngay"
+              )}
+            </PrimaryButton>
+          </div>
+        </form>
+      </AuthCard>
+    </AuthShell>
   );
 }

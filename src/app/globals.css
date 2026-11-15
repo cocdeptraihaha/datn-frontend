@@ -13,6 +13,23 @@
   --color-tenant-primary: var(--tenant-primary);
   --color-tenant-primary-foreground: var(--tenant-primary-foreground);
   --font-sans: var(--font-inter);
+
+  /* Mintlify-inspired design tokens (see mintlify-DESIGN.md) */
+  --color-ml-canvas: #ffffff;
+  --color-ml-surface: #f7f7f4;
+  --color-ml-surface-soft: #fafaf8;
+  --color-ml-ink: #0f0f0e;
+  --color-ml-charcoal: #3d3d3a;
+  --color-ml-slate: #6b6b66;
+  --color-ml-steel: #8a8a84;
+  --color-ml-stone: #a3a39c;
+  --color-ml-muted: #b8b8b1;
+  --color-ml-hairline: #e7e7e3;
+  --color-ml-hairline-soft: #f0f0ec;
+  --color-ml-mint: #00d4a4;
+  --color-ml-mint-deep: #00b88f;
+  --color-ml-mint-soft: #e6faf4;
+  --color-ml-error: #d92d20;
 }
 
 @media (prefers-color-scheme: dark) {

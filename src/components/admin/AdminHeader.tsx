@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, User, Store, Loader2 } from "lucide-react";
-import api from "@/lib/api";
+import api, { CENTRAL_ORIGIN_KEY, isTenantHost } from "@/lib/api";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -15,7 +15,7 @@ export default function AdminHeader() {
       try {
         const res = await api.get("/tenant-info");
         setTenantInfo({
-          id: res.data.tenant,
+          id: res.data.tenant ?? res.data.tenant_id,
           domain: res.data.domain,
         });
       } catch {
@@ -27,8 +27,29 @@ export default function AdminHeader() {
     fetchTenant();
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Thu hồi token phía server trước khi xóa phiên cục bộ.
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Token có thể đã hết hạn — vẫn tiếp tục đăng xuất phía client.
+    }
+
     localStorage.removeItem("access_token");
+
+    // Trên subdomain cửa hàng: quay về trang đăng nhập của host trung tâm
+    // (đúng host người dùng đã đăng nhập, nếu có), không ở lại subdomain shop.
+    if (isTenantHost()) {
+      const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+      const port = window.location.port ? `:${window.location.port}` : "";
+      const fallbackOrigin = `${window.location.protocol}//app.${rootDomain}${port}`;
+      const centralOrigin =
+        localStorage.getItem(CENTRAL_ORIGIN_KEY) || fallbackOrigin;
+
+      window.location.replace(`${centralOrigin}/auth/login`);
+      return;
+    }
+
     router.push("/auth/login");
   };
 

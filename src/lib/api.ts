@@ -1,5 +1,21 @@
 import axios from "axios";
 
+// Lỗi HTTP chỉ hiện toast, vẫn cần log đầy đủ để debug.
+const logRequestError = (source: string, error: unknown) => {
+  const err = error as {
+    config?: { method?: string; baseURL?: string; url?: string };
+    response?: { status?: number; data?: unknown };
+    message?: string;
+  };
+  console.error(
+    `[${source}]`,
+    String(err.config?.method ?? "?").toUpperCase(),
+    `${err.config?.baseURL ?? ""}${err.config?.url ?? ""}`,
+    err.response?.status ?? "NETWORK_ERROR",
+    err.response?.data ?? err.message,
+  );
+};
+
 // Stores the tenant subdomain (e.g. "myshop.localhost") of the logged-in user
 // so admin APIs can be called from the central app host (app.localhost).
 export const TENANT_API_HOST_KEY = "tenant_api_host";
@@ -147,6 +163,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    logRequestError("api", error);
+
     // Only redirect to login on 401 if it was an authenticated admin route.
     // Bỏ qua logout: token có thể đã hết hạn và ta tự điều hướng sau đó.
     if (
@@ -160,6 +178,15 @@ api.interceptors.response.use(
     }
     return Promise.reject(error);
   }
+);
+
+// Interceptor của instance `api` không áp dụng cho các trang gọi `axios` trực tiếp (auth).
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    logRequestError("axios", error);
+    return Promise.reject(error);
+  },
 );
 
 export default api;

@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -37,17 +36,10 @@ export default function AdminSidebar() {
   const pathname = usePathname();
   const { can, loading, domain } = useAdminAccess();
   const onOverview = pathname === "/admin";
-  const [storefrontUrl, setStorefrontUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!domain) {
-      setStorefrontUrl(null);
-      return;
-    }
-
-    const port = window.location.port ? `:${window.location.port}` : "";
-    setStorefrontUrl(`${window.location.protocol}//${domain}${port}/`);
-  }, [domain]);
+  const storefrontUrl =
+    domain && typeof window !== "undefined"
+      ? `${window.location.protocol}//${domain}${window.location.port ? `:${window.location.port}` : ""}/`
+      : null;
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0 border-r border-slate-800">

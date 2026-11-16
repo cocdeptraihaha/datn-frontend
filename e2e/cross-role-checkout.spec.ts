@@ -169,10 +169,8 @@ test("owner opens the store selector and switches the active store", async ({ pa
   await page.goto("/admin/select-store");
 
   await expect(page.getByRole("heading", { name: "Chọn cửa hàng" })).toBeVisible();
-  await expect(page.getByText("Fashion Store")).toBeVisible();
-  await expect(page.getByText("Tech Accessories")).toBeVisible();
-  await expect(page.getByText("Quản lý cửa hàng")).toBeVisible();
-  await expect(page.getByText("Nhân viên bán hàng")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Fashion Store/ })).toContainText("Quản lý cửa hàng");
+  await expect(page.getByRole("button", { name: /Tech Accessories/ })).toContainText("Nhân viên bán hàng");
 
   await page.getByRole("button", { name: /Tech Accessories/ }).click();
 

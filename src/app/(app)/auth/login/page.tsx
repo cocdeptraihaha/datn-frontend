@@ -66,6 +66,10 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
     };
   }
 
+  if ((user.tenants?.length ?? 0) > 1) {
+    return { url: "/admin/select-store" };
+  }
+
   return { url: "/admin" };
 };
 

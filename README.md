@@ -4,6 +4,7 @@
 - Platform domain (`platform.localhost`): `/auth/login` for superadmins and `/superadmin`.
 - Tenant subdomains (`lshop.localhost`): storefront and customer flows only; `/admin`, `/auth`, `/superadmin` redirect to the correct host.
 - Admin API requests from the root host send `X-Tenant-Id` and no longer call the tenant host.
+- `GET /api/admin/access-context` returns `stores`; the header shows a store switcher when the user has more than one, and `/admin/select-store` renders role cards (store name, domain, role) to switch the active tenant.
 - `NEXT_PUBLIC_PLATFORM_DOMAIN` configures the platform host (default `platform.<root-domain>`).
 
 ## Store Creation Pool - Completed (2026-11-16)

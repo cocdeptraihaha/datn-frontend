@@ -2,60 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
-import api, { isTenantHost } from "@/lib/api";
-
-type TenantInfo = {
-  tenant?: string;
-  tenant_id?: string;
-  domain?: string;
-};
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 /**
- * Trả về địa chỉ storefront của cửa hàng hiện tại.
- *
- * - Trên subdomain cửa hàng: chính host hiện tại.
- * - Trên host trung tâm: domain của tenant (lấy từ /tenant-info, request được
- *   interceptor chuyển sang host của cửa hàng).
+ * Trả về địa chỉ storefront của cửa hàng hiện tại từ domain tenant.
  */
-const getStorefrontUrl = (domain?: string): string | null => {
-  if (typeof window === "undefined") return null;
+const getStorefrontUrl = (domain?: string | null): string | null => {
+  if (typeof window === "undefined" || !domain) return null;
 
   const port = window.location.port ? `:${window.location.port}` : "";
-  const hostname = isTenantHost() ? window.location.hostname : domain;
 
-  if (!hostname) return null;
-
-  return `${window.location.protocol}//${hostname}${port}/`;
+  return `${window.location.protocol}//${domain}${port}/`;
 };
 
 export default function OnlineStorePage() {
-  const [tenant, setTenant] = useState<TenantInfo | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { tenantName, domain, loading } = useAdminAccess();
   const [previewKey, setPreviewKey] = useState(0);
+  const [storefrontUrl, setStorefrontUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
+    setStorefrontUrl(getStorefrontUrl(domain));
+  }, [domain]);
 
-    const load = async () => {
-      try {
-        const res = await api.get<TenantInfo>("/tenant-info");
-        if (active) setTenant(res.data);
-      } catch {
-        if (active) setTenant(null);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const storefrontUrl = getStorefrontUrl(tenant?.domain);
-  const storeName = tenant?.tenant ?? tenant?.tenant_id ?? "Cửa hàng";
+  const storeName = tenantName ?? "Cửa hàng";
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">

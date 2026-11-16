@@ -7,6 +7,7 @@
 - Admin access now comes from `GET /api/admin/access-context`; staff receives `site_pages.manage` from the backend.
 - Frontend verification: Vitest 21 tests passed, `npx tsc --noEmit` passed, production build passed, Playwright 4 tests passed (API mocked).
 - Full repository ESLint still reports pre-existing errors in unrelated admin/storefront files; files changed for Puck pass scoped ESLint.
+- Phase 5 smoke on tenant `lshop` (PostgreSQL): home/about/contact/shipping-policy returned 200 with server-rendered Puck content; admin access/draft/publish returned 200, stale draft returned 409. Warm dev TTFB ~0.79–0.95 s. Middleware now avoids the tenant-root trailing-slash redirect and server fetch preserves the tenant `Host` header.
 
 ## Task 36 - Completed
 - Backend: Created `Review` Model and migration. Exposed Storefront API for posting reviews & getting average rating. Admin API for managing & approving reviews.

@@ -121,3 +121,63 @@ test("customer completes a storefront checkout and sees the order confirmation",
   await expect(page.getByRole("heading", { name: "Đặt hàng thành công!" })).toBeVisible();
   await expect(page.getByText("ORD-E2E-001")).toBeVisible();
 });
+
+test("owner opens the store selector and switches the active store", async ({ page }) => {
+  const stores = [
+    { id: "shop-a", name: "Fashion Store", domain: "fashion.localhost", role: "owner" },
+    { id: "shop-b", name: "Tech Accessories", domain: "tech.localhost", role: "staff" },
+  ];
+
+  await page.route(`${centralApi}/auth/me`, (route) => route.fulfill({
+    json: {
+      user: {
+        tenants: [
+          { id: "shop-a", domains: [{ domain: "fashion.localhost" }] },
+          { id: "shop-b", domains: [{ domain: "tech.localhost" }] },
+        ],
+      },
+    },
+  }));
+  await page.route(`${centralApi}/admin/access-context`, (route) => {
+    const selected = route.request().headers()["x-tenant-id"];
+    const store = stores.find((item) => item.id === selected) ?? stores[0];
+
+    return route.fulfill({
+      json: {
+        tenant: store.id,
+        name: store.name,
+        domain: store.domain,
+        role: store.role,
+        permissions: ["*"],
+        stores,
+      },
+    });
+  });
+  await page.route(`${centralApi}/admin/dashboard`, (route) => route.fulfill({
+    json: {
+      kpis: {
+        total_revenue: { value: 0, change: 0 },
+        total_orders: { value: 0, change: 0 },
+        total_customers: { value: 0, change: 0 },
+        low_stock_items: { value: 0, change: 0 },
+      },
+      revenue_trend: [],
+      top_products: [],
+    },
+  }));
+
+  await page.goto("/admin/select-store");
+
+  await expect(page.getByRole("heading", { name: "Chọn cửa hàng" })).toBeVisible();
+  await expect(page.getByText("Fashion Store")).toBeVisible();
+  await expect(page.getByText("Tech Accessories")).toBeVisible();
+  await expect(page.getByText("Quản lý cửa hàng")).toBeVisible();
+  await expect(page.getByText("Nhân viên bán hàng")).toBeVisible();
+
+  await page.getByRole("button", { name: /Tech Accessories/ }).click();
+
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("tenant_id")))
+    .toBe("shop-b");
+});

@@ -6,7 +6,7 @@ export default defineConfig({
   fullyParallel: false,
   reporter: "list",
   use: {
-    baseURL: process.env.E2E_REAL_STORE_URL ?? "http://lshop.localhost:3000",
+    baseURL: process.env.E2E_REAL_CENTRAL_URL ?? "http://localhost:3000",
     trace: "retain-on-failure",
   },
   projects: [

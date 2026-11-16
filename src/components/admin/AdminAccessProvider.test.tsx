@@ -19,7 +19,15 @@ const renderAccess = () => renderHook(() => useAdminAccess(), { wrapper });
 const mockAccess = (role: string, permissions: string[]) => {
   getRequest.mockImplementation((url: string) => {
     if (url === "/admin/access-context") {
-      return Promise.resolve({ data: { tenant: "shop1", role, permissions } });
+      return Promise.resolve({
+        data: {
+          tenant: "shop1",
+          name: "Cửa hàng Một",
+          domain: "shop1.localhost",
+          role,
+          permissions,
+        },
+      });
     }
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   });
@@ -37,6 +45,8 @@ describe("AdminAccessProvider", () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.role).toBe("owner");
+    expect(result.current.tenantName).toBe("Cửa hàng Một");
+    expect(result.current.domain).toBe("shop1.localhost");
     expect(result.current.can("dashboard.view")).toBe(true);
     expect(result.current.can("staff.manage")).toBe(true);
   });

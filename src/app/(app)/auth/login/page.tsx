@@ -16,7 +16,7 @@ import {
   SocialButtons,
   PasskeyButton,
 } from "@/components/auth/auth-ui";
-import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost } from "@/lib/api";
+import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost, TENANT_ID_KEY } from "@/lib/api";
 
 type LoginUser = {
   is_super_admin?: boolean;
@@ -38,6 +38,13 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
   const originFor = (hostname: string) =>
     `${window.location.protocol}//${hostname}${port}`;
   const onPlatform = isPlatformHost();
+  const tenantId = user.tenants?.[0]?.id;
+
+  if (tenantId) {
+    localStorage.setItem(TENANT_ID_KEY, tenantId);
+  } else {
+    localStorage.removeItem(TENANT_ID_KEY);
+  }
 
   if (user.is_super_admin) {
     if (onPlatform) return { url: "/superadmin" };

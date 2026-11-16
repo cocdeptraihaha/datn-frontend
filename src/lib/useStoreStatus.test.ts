@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { belongsToCurrentHost, useStoreStatus } from "./useStoreStatus";
-import api, { isTenantHost, TENANT_API_HOST_KEY } from "@/lib/api";
+import api, { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn() },
   isTenantHost: vi.fn(),
-  TENANT_API_HOST_KEY: "tenant_api_host",
+  TENANT_ID_KEY: "tenant_id",
 }));
 
 const meRequest = api.get as unknown as Mock;
@@ -81,22 +81,22 @@ describe("useStoreStatus", () => {
   });
 
   it("reports no-store on the central host when the account has no store", async () => {
-    localStorage.setItem(TENANT_API_HOST_KEY, "shopld.localhost");
+    localStorage.setItem(TENANT_ID_KEY, "shopld.localhost");
     mockTenants([]);
 
     const { result } = renderHook(() => useStoreStatus());
 
     await waitFor(() => expect(result.current).toBe("no-store"));
-    expect(localStorage.getItem(TENANT_API_HOST_KEY)).toBeNull();
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBeNull();
   });
 
-  it("remembers the store domain on the central host", async () => {
+  it("remembers the store id on the central host", async () => {
     mockTenants([{ id: "shopld", domains: [{ domain: "shopld.localhost" }] }]);
 
     const { result } = renderHook(() => useStoreStatus());
 
     await waitFor(() => expect(result.current).toBe("has-store"));
-    expect(localStorage.getItem(TENANT_API_HOST_KEY)).toBe("shopld.localhost");
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBe("shopld");
   });
 
   it("reports no-access on a store subdomain when the account is not a member", async () => {

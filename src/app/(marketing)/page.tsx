@@ -12,13 +12,13 @@ export default function MarketingPage() {
           </div>
           <nav className="flex items-center gap-4">
             <Link
-              href="http://app.localhost:3000/auth/login"
+              href="/auth/login"
               className="text-sm font-medium text-slate-600 hover:text-slate-900"
             >
               Sign In
             </Link>
             <Link
-              href="http://app.localhost:3000/auth/register"
+              href="/auth/register"
               className="inline-flex h-9 items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             >
               Create Store
@@ -41,7 +41,7 @@ export default function MarketingPage() {
               </div>
               <div className="space-x-4">
                 <Link
-                  href="http://app.localhost:3000/auth/register"
+                  href="/auth/register"
                   className="inline-flex h-11 items-center justify-center rounded-md bg-blue-600 px-8 py-2 text-sm font-medium text-white shadow transition-colors hover:bg-blue-700"
                 >
                   Get Started

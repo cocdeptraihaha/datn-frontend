@@ -1,45 +1,192 @@
-## Host Separation - Completed (2026-11-16)
+# DATN Frontend - Storefront, Merchant Admin và Super Admin
 
-- Root domain (`localhost`): marketing, tenant auth, create-store, and merchant `/admin`.
-- Platform domain (`platform.localhost`): `/auth/login` for superadmins and `/superadmin`.
-- Tenant subdomains (`lshop.localhost`): storefront and customer flows only; `/admin`, `/auth`, `/superadmin` redirect to the correct host.
-- Admin API requests from the root host send `X-Tenant-Id` and no longer call the tenant host.
-- `GET /api/admin/access-context` returns `stores`; the header shows a store switcher when the user has more than one, and `/admin/select-store` renders role cards (store name, domain, role) to switch the active tenant.
-- `NEXT_PUBLIC_PLATFORM_DOMAIN` configures the platform host (default `platform.<root-domain>`).
+Frontend Next.js cho nền tảng thương mại điện tử đa tenant. Cùng một codebase phục vụ ba loại host:
 
-## Store Creation Pool - Completed (2026-11-16)
+- **Domain gốc**: marketing, đăng ký/đăng nhập merchant, tạo cửa hàng và Merchant Admin.
+- **Platform domain**: đăng nhập và giao diện Super Admin.
+- **Tenant subdomain**: storefront và luồng khách hàng (giỏ hàng, checkout, tài khoản).
 
-- `/auth/create-store` now sends `store_name` together with the requested domain.
-- The backend claims a pre-provisioned tenant (sample product + six default pages); the admin header reads the store name from `GET /api/admin/access-context`, while the storefront reads `GET /api/tenant-info`.
+## Công nghệ
 
-## Puck Storefront Pages - Completed (2026-11-16)
+- Next.js 16.3 (App Router, Turbopack)
+- React 19.2
+- TypeScript
+- Tailwind CSS
+- Puck Editor (`@puckeditor/core` 0.24) cho page builder
+- Axios, Zustand, Radix UI/shadcn-style components, lucide-react, sonner, recharts
+- Kiểm thử: Vitest + Testing Library, Playwright
 
-- Added `@puckeditor/core@0.24.0` and `src/page-builder/` for the shared editor/renderer config.
-- Added MVP blocks: Hero, Rich Text, Image, Product Grid, Category Grid, Benefits.
-- Added admin page designer at `/admin/online-store/pages` and `/admin/online-store/pages/[slug]` with debounced autosave, `expected_version` conflict handling and explicit publish.
-- Added public rendering for tenant home, `/about`, `/contact` and `/policies/{slug}` from published Puck data, with a fallback when a page is not published.
-- Admin access now comes from `GET /api/admin/access-context`; staff receives `site_pages.manage` from the backend.
-- Frontend verification: Vitest 21 tests passed, `npx tsc --noEmit` passed, production build passed, Playwright 4 tests passed (API mocked).
-- Full repository ESLint still reports pre-existing errors in unrelated admin/storefront files; files changed for Puck pass scoped ESLint.
-- Phase 5 smoke on tenant `lshop` (PostgreSQL): home/about/contact/shipping-policy returned 200 with server-rendered Puck content; admin access/draft/publish returned 200, stale draft returned 409. Warm dev TTFB ~0.79–1.05 s. Middleware now avoids the tenant-root trailing-slash redirect and server fetch preserves the tenant `Host` header.
-- Real-backend E2E: `npm run test:e2e:real` with `E2E_REAL_TOKEN`; merchant admin runs at the root host (`E2E_REAL_CENTRAL_URL`, default `http://localhost:3000`) and the public About page is checked at `E2E_REAL_STORE_URL` (default `http://lshop.localhost:3000`).
-- Core Web Vitals: `npm run test:e2e:perf` with `E2E_PERF=1`; measured TTFB ~0.92–1.05 s, FCP/LCP ~1.08–1.19 s, CLS ~0.010. INP is not captured reliably in headless Chromium.
+## Mô hình host
 
-## Task 36 - Completed
-- Backend: Created `Review` Model and migration. Exposed Storefront API for posting reviews & getting average rating. Admin API for managing & approving reviews.
-- Frontend: Created Star rating component and reviews section on product detail page (`frontend/src/app/products/[identifier]/page.tsx`). Created `/admin/reviews` page for Merchant to moderate reviews.
-- Committed continuously using `cocdeptraihaha` (`firefrog2804@gmail.com`).
+| Host | Chức năng |
+|---|---|
+| `localhost:3000` | Marketing, `/auth/*`, `/auth/create-store`, `/admin/*` |
+| `platform.localhost:3000` | `/auth/login` superadmin, `/superadmin/*` |
+| `<shop>.localhost:3000` | Storefront, `/cart`, `/checkout`, `/account`, sản phẩm, collection, trang nội dung |
 
-# DATN
+Middleware tự redirect sai host:
 
-## Task 22 - Completed
-- Created `frontend/src/app/admin/apps/page.tsx` for Merchant app store.
-- Created `frontend/src/app/superadmin/apps/page.tsx` for Superadmin app approval.
-- Used Shadcn UI components, tailwind, and `--tenant-primary` color variable.
-- Committed continuously using `cocdeptraihaha` (`firefrog2804@gmail.com`).
+- Tenant `/admin`, `/auth` → domain gốc.
+- Tenant/root `/superadmin` → platform domain.
+- Platform `/admin`, `/auth/register`, `/auth/create-store` → domain gốc.
 
-## Task 19 - Completed
-- Created `frontend/src/app/admin/invoices/page.tsx` with invoices list and mock Export PDF button.
-- Created `frontend/src/app/admin/notifications/page.tsx` for Zalo ZNS/SMS template config and notification log.
-- Used Shadcn UI components, dark mode, and `--tenant-primary` color.
-- Committed continuously using `cocdeptraihaha` (`firefrog2804@gmail.com`).
+## Cấu trúc route
+
+```text
+src/app/
+├── (marketing)/                  # Landing page domain gốc
+├── (app)/
+│   ├── auth/                     # login, register, create-store
+│   ├── admin/                    # Merchant Admin
+│   │   ├── select-store/         # Chọn cửa hàng bằng card
+│   │   ├── products, orders, categories, attributes,
+│   │   ├── inventory, locations, customers, discounts,
+│   │   ├── reviews, media, staff, online-store/pages
+│   └── superadmin/               # Super Admin: tenants, plans, users, apps
+└── (storefront)/[store]/         # Storefront theo host tenant
+    ├── products, collections, cart, checkout, account
+    ├── [slug]                    # about/contact
+    └── policies/[slug]
+```
+
+## Tính năng chính
+
+### Storefront
+
+- Trang chủ và các trang nội dung render từ dữ liệu Puck đã publish.
+- Danh mục, sản phẩm, biến thể, tìm kiếm, lọc/sắp xếp.
+- Giỏ hàng guest theo session, checkout COD/VNPay, tra cứu đơn.
+- Tài khoản khách: đăng ký/đăng nhập, đơn hàng, địa chỉ, profile, đánh giá sản phẩm.
+- Fallback khi trang chưa publish.
+
+### Merchant Admin
+
+- Dashboard doanh thu, đơn hàng, khách hàng, tồn kho.
+- Quản lý sản phẩm/biến thể, danh mục, thuộc tính EAV, media.
+- Đơn hàng, fulfillment, hóa đơn, khuyến mãi, đánh giá, khách hàng.
+- Tồn kho, location, điều chuyển, hoàn trả.
+- Nhân viên và phân quyền theo role/permission từ backend.
+- Thiết kế trang Puck: autosave, xử lý xung đột version `409`, publish.
+- Chọn cửa hàng: `/admin/select-store` hiển thị card theo store/role; header có link khi user thuộc nhiều cửa hàng.
+
+### Super Admin
+
+- Quản lý tenant, plan, subscription, user và app.
+- Chạy riêng trên platform host.
+
+## Cài đặt
+
+Yêu cầu: Node.js 20+, backend Laravel chạy tại `http://localhost:8000`.
+
+```bash
+cd frontend
+npm install
+```
+
+Tạo `.env.local`:
+
+```dotenv
+NEXT_PUBLIC_ROOT_DOMAIN=localhost
+NEXT_PUBLIC_PLATFORM_DOMAIN=platform.localhost
+```
+
+Chạy dev:
+
+```bash
+npm run dev
+```
+
+Mở:
+
+- Merchant/admin: `http://localhost:3000`
+- Superadmin: `http://platform.localhost:3000`
+- Storefront mẫu: `http://lshop.localhost:3000`
+
+## Scripts
+
+| Lệnh | Mô tả |
+|---|---|
+| `npm run dev` | Chạy Next dev server |
+| `npm run build` | Build production |
+| `npm run start` | Chạy bản production |
+| `npm run lint` | ESLint |
+| `npm run test` | Vitest |
+| `npm run test:watch` | Vitest watch |
+| `npm run test:e2e` | Playwright (API mock) |
+| `npm run test:e2e:real` | Playwright với backend thật |
+| `npm run test:e2e:perf` | Đo Core Web Vitals trên storefront thật |
+
+## API client và xác thực
+
+- `src/lib/api.ts`:
+  - Base URL theo host hiện tại: `protocol//<hostname>:8000/api`.
+  - Gắn `Authorization: Bearer <token>` từ localStorage.
+  - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant.
+  - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`.
+- `AdminAccessProvider` gọi `GET /api/admin/access-context` để lấy role, permissions, store hiện tại và danh sách store.
+- Superadmin dùng token lưu trên platform origin; merchant dùng token trên root origin. Token không chia sẻ giữa các origin.
+
+## Puck Page Builder
+
+- Config/component dùng chung: `src/page-builder/config/puck.config.tsx`.
+- Block: Hero, Rich Text, Image, Product Grid, Category Grid, Benefits.
+- Editor: `/admin/online-store/pages`, `/admin/online-store/pages/[slug]`.
+- Autosave debounce, `expected_version`, dừng khi `409`, publish thủ công.
+- Public renderer chỉ nhận `published_data`; ảnh dùng media URL do backend resolve.
+- Editor/Puck CSS chỉ nằm trong chunk admin, không tải trên storefront.
+
+## Kiểm thử
+
+```bash
+cd frontend
+npx tsc --noEmit
+npm run test
+npm run build
+npm run test:e2e
+```
+
+Backend thật:
+
+```bash
+E2E_REAL_TOKEN=<owner-token> \
+E2E_REAL_CENTRAL_URL=http://localhost:3000 \
+E2E_REAL_STORE_URL=http://lshop.localhost:3000 \
+npm run test:e2e:real
+```
+
+Đo hiệu năng storefront:
+
+```bash
+E2E_PERF=1 \
+E2E_REAL_STORE_URL=http://lshop.localhost:3000 \
+npm run test:e2e:perf
+```
+
+## Cấu trúc thư mục
+
+```text
+src/
+├── app/                      # App Router route groups
+├── components/
+│   ├── admin/                # Admin layout, provider, header, sidebar, gate
+│   ├── storefront/           # Header, cart drawer, product card, reviews
+│   ├── superadmin/           # Super Admin layout/header/sidebar
+│   ├── auth/                 # Auth UI
+│   └── ui/                   # UI primitives
+├── lib/                      # API client, hooks, utils
+└── page-builder/
+    ├── config/               # Puck config
+    ├── components/           # Puck blocks
+    ├── editor/               # Admin editor + autosave
+    ├── renderer/             # Public renderer
+    └── services/             # Site page API client
+
+e2e/                          # Playwright specs
+```
+
+## Giới hạn hiện tại
+
+- API base URL đang hardcode cổng `:8000`; production cần cấu hình URL API theo môi trường.
+- `npm run lint` toàn repo còn lỗi ở một số file cũ ngoài phạm vi các thay đổi gần đây; file mới/sửa được lint scoped.
+- Playwright mock không gọi backend thật; real E2E cần token và server đang chạy.
+- INP không đo ổn định trong headless Chromium; các chỉ số khác (TTFB, LCP, CLS) đo được qua `test:e2e:perf`.

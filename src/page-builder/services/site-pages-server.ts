@@ -22,21 +22,22 @@ async function tenantApiBaseUrl(): Promise<string> {
 }
 
 export async function getPublishedSitePage(slug: string): Promise<PublicSitePage | null> {
-  const baseUrl = await tenantApiBaseUrl();
-  const response = await fetch(`${baseUrl}/site-pages/${encodeURIComponent(slug)}`, {
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
+  try {
+    const baseUrl = await tenantApiBaseUrl();
+    const response = await fetch(`${baseUrl}/site-pages/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
 
-  if (response.status === 404) {
+    if (!response.ok) {
+      return null;
+    }
+
+    const payload = (await response.json()) as { page?: PublicSitePage };
+
+    return payload.page ?? null;
+  } catch {
+    // A missing/unreachable tenant API must not break the storefront shell.
     return null;
   }
-
-  if (!response.ok) {
-    return null;
-  }
-
-  const payload = (await response.json()) as { page?: PublicSitePage };
-
-  return payload.page ?? null;
 }

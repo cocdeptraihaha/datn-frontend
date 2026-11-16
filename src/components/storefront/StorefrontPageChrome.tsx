@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
@@ -12,11 +13,15 @@ type StorefrontPageChromeProps = {
 };
 
 export default function StorefrontPageChrome({ children, tenantName }: StorefrontPageChromeProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [storeName, setStoreName] = useState(tenantName);
   const [categories, setCategories] = useState<Array<{ id: number; name: string; slug: string }>>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
-  const [selectedCategory, setSelectedCategory] = useState("");
+  const selectedCategory = pathname.startsWith("/collections/")
+    ? pathname.split("/collections/")[1]?.split("/")[0] ?? ""
+    : "";
 
   useEffect(() => {
     let active = true;
@@ -70,7 +75,7 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
         onOpenCart={() => setCartOpen(true)}
         categories={categories}
         selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
+        onSelectCategory={(slug) => router.push(slug ? `/collections/${slug}` : "/collections/all")}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>

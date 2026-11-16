@@ -10,6 +10,21 @@ test("staff can enter assigned merchant sections but cannot manage members", asy
   await page.route(`${tenantApi}/tenant-info`, (route) => route.fulfill({
     json: { tenant: "demo-shop", domain: "demo-shop.localhost" },
   }));
+  await page.route(`${tenantApi}/admin/access-context`, (route) => route.fulfill({
+    json: {
+      tenant: "demo-shop",
+      role: "staff",
+      permissions: [
+        "categories.view",
+        "attributes.view",
+        "products.view",
+        "reviews.view",
+        "orders.view",
+        "media.view",
+        "site_pages.manage",
+      ],
+    },
+  }));
   await page.route(`${tenantApi}/admin/staff`, (route) => {
     staffApiCalled = true;
     return route.fulfill({ status: 403, json: { message: "Forbidden" } });
@@ -30,6 +45,9 @@ test("owner creates a staff account from Merchant Admin", async ({ page }) => {
   }));
   await page.route(`${tenantApi}/tenant-info`, (route) => route.fulfill({
     json: { tenant: "demo-shop", domain: "demo-shop.localhost" },
+  }));
+  await page.route(`${tenantApi}/admin/access-context`, (route) => route.fulfill({
+    json: { tenant: "demo-shop", role: "owner", permissions: ["*"] },
   }));
   await page.route(`${tenantApi}/admin/staff`, async (route) => {
     if (route.request().method() === "POST") {

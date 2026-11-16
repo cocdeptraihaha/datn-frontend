@@ -39,9 +39,18 @@ src/app/
 │   ├── auth/                     # login, register, create-store
 │   ├── admin/                    # Merchant Admin
 │   │   ├── select-store/         # Chọn cửa hàng bằng card
-│   │   ├── products, orders, categories, attributes,
-│   │   ├── inventory, locations, customers, discounts,
-│   │   ├── reviews, media, staff, online-store/pages
+│   │   ├── products/
+│   │   ├── orders/
+│   │   ├── categories/
+│   │   ├── attributes/
+│   │   ├── inventory/
+│   │   ├── locations/
+│   │   ├── customers/
+│   │   ├── discounts/
+│   │   ├── reviews/
+│   │   ├── media/
+│   │   ├── staff/
+│   │   └── online-store/pages/
 │   └── superadmin/               # Super Admin: tenants, plans, users, apps
 └── (storefront)/[store]/         # Storefront theo host tenant
     ├── products, collections, cart, checkout, account

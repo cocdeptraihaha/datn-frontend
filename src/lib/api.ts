@@ -16,21 +16,26 @@ const logRequestError = (source: string, error: unknown) => {
   );
 };
 
-// Stores the tenant subdomain (e.g. "myshop.localhost") of the logged-in user
-// so admin APIs can be called from the central app host (app.localhost).
-export const TENANT_API_HOST_KEY = "tenant_api_host";
+// Selected store for merchant admin requests made from the root host.
+export const TENANT_ID_KEY = "tenant_id";
 
-// Check if currently visiting a tenant subdomain (e.g. store1.localhost:3000)
+export const getRootDomain = () =>
+  process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+
+export const getPlatformHost = () =>
+  process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || `platform.${getRootDomain()}`;
+
+// Check if currently visiting a tenant storefront subdomain (e.g. store1.localhost:3000)
 export const isTenantHost = () => {
   if (typeof window === "undefined") return false;
   const hostname = window.location.hostname;
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+  const rootDomain = getRootDomain();
 
-  if (hostname === "localhost" || hostname === "127.0.0.1") return false;
+  if (hostname === "127.0.0.1") return false;
   if (
     hostname === rootDomain ||
     hostname === `www.${rootDomain}` ||
-    hostname === `app.${rootDomain}`
+    hostname === getPlatformHost()
   ) {
     return false;
   }
@@ -38,86 +43,21 @@ export const isTenantHost = () => {
   return hostname.endsWith(`.${rootDomain}`);
 };
 
-// Helper to determine the API base URL based on the current window location
+export const isPlatformHost = () => {
+  if (typeof window === "undefined") return false;
+
+  return window.location.hostname === getPlatformHost();
+};
+
+// The API always lives on the current host in development.
 export const getApiBaseUrl = () => {
   if (typeof window !== "undefined") {
     const protocol = window.location.protocol;
 
-    // On the central host there is no tenant context, but the admin APIs are
-    // tenant-scoped. When the user already has a store, send admin requests to
-    // the store subdomain (resolved from /auth/me) instead of the central host.
-    if (
-      !isTenantHost() &&
-      window.location.pathname.startsWith("/admin")
-    ) {
-      const tenantHost = localStorage.getItem(TENANT_API_HOST_KEY);
-      if (tenantHost) {
-        return `${protocol}//${tenantHost}:8000/api`;
-      }
-    }
-
-    // If we're on a tenant subdomain (e.g., abc.localhost:3000),
-    // the API should also use that subdomain (abc.localhost:8000)
-    const hostname = window.location.hostname;
-    return `${protocol}//${hostname}:8000/api`;
+    return `${protocol}//${window.location.hostname}:8000/api`;
   }
+
   return "http://localhost:8000/api";
-};
-
-/** Host trung tâm người dùng đã đăng nhập, để logout quay về đúng nơi. */
-export const CENTRAL_ORIGIN_KEY = "central_origin";
-
-/**
- * Đọc token được chuyển qua URL fragment khi redirect sang subdomain cửa hàng.
- *
- * localStorage được tách theo từng origin, nên token lưu ở `app.localhost`
- * không tồn tại ở `shop.localhost`. Khi redirect qua origin khác, token được
- * gắn vào fragment (`#access_token=...`) — fragment không gửi lên server — rồi
- * được lưu vào localStorage của origin mới và xóa khỏi URL.
- */
-const parseUrlFragment = (hash: string): URLSearchParams | null =>
-  hash.startsWith("#") ? new URLSearchParams(hash.slice(1)) : null;
-
-export const extractAccessTokenFromHash = (hash: string): string | null =>
-  parseUrlFragment(hash)?.get("access_token") ?? null;
-
-// Chỉ chấp nhận origin thuộc host trung tâm để tránh redirect ra ngoài.
-const isCentralOrigin = (origin: string): boolean => {
-  try {
-    const { hostname } = new URL(origin);
-    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
-
-    return [rootDomain, `app.${rootDomain}`, `www.${rootDomain}`].includes(
-      hostname,
-    );
-  } catch {
-    return false;
-  }
-};
-
-export const consumeAccessTokenFromUrl = (): string | null => {
-  if (typeof window === "undefined") return null;
-
-  const params = parseUrlFragment(window.location.hash);
-  const token = params?.get("access_token");
-  if (!token) return null;
-
-  localStorage.setItem("access_token", token);
-
-  // Ghi nhớ host trung tâm để trang đăng xuất quay về đúng nơi.
-  const centralOrigin = params?.get("central_origin");
-  if (centralOrigin && isCentralOrigin(centralOrigin)) {
-    localStorage.setItem(CENTRAL_ORIGIN_KEY, centralOrigin);
-  }
-
-  // Xóa token khỏi URL/history sau khi đã lưu.
-  window.history.replaceState(
-    null,
-    "",
-    window.location.pathname + window.location.search,
-  );
-
-  return token;
 };
 
 export const getCartSessionId = (): string => {
@@ -149,12 +89,18 @@ api.interceptors.request.use((config) => {
       config.headers["X-Cart-Session"] = cartSessionId;
     }
 
-    // 3. Attach auth token. A token handed over via the URL (when arriving
-    // from another subdomain) takes precedence over a stale stored one.
-    const token =
-      consumeAccessTokenFromUrl() || localStorage.getItem("access_token");
+    // 3. Attach auth token
+    const token = localStorage.getItem("access_token");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // 4. Merchant admin on the root host selects the store explicitly.
+    if ((config.url ?? "").startsWith("/admin")) {
+      const tenantId = localStorage.getItem(TENANT_ID_KEY);
+      if (tenantId) {
+        config.headers["X-Tenant-Id"] = tenantId;
+      }
     }
   }
   return config;
@@ -173,6 +119,7 @@ api.interceptors.response.use(
     ) {
       if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
         localStorage.removeItem("access_token");
+        localStorage.removeItem(TENANT_ID_KEY);
         window.location.replace("/auth/login");
       }
     }

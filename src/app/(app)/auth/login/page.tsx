@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AuthShell,
@@ -17,9 +18,87 @@ import {
 } from "@/components/auth/auth-ui";
 import { isTenantHost } from "@/lib/api";
 
+const AUTH_API = "http://localhost:8000/api";
+
+type LoginUser = {
+  is_super_admin?: boolean;
+  tenants?: Array<{
+    id?: string;
+    domains?: Array<{ domain?: string }>;
+  }>;
+};
+
+type Router = ReturnType<typeof useRouter>;
+
+/**
+ * Đích đến sau khi xác thực: superadmin hoặc Merchant Admin của cửa hàng đầu
+ * tiên. Không bao giờ là trang đăng nhập — người có token hợp lệ vào thẳng
+ * Tổng quan, chỉ nút Đăng xuất mới đưa về login.
+ */
+const adminDestination = (user: LoginUser, token: string): string => {
+  if (user.is_super_admin) return "/superadmin";
+
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+  const port = window.location.port ? `:${window.location.port}` : "";
+
+  const adminUrlFor = (hostname: string) => {
+    if (window.location.hostname === hostname) return "/admin";
+    const centralOrigin = encodeURIComponent(window.location.origin);
+    return `${window.location.protocol}//${hostname}${port}/admin#access_token=${encodeURIComponent(token)}&central_origin=${centralOrigin}`;
+  };
+
+  const tenants = user.tenants ?? [];
+  if (tenants.length > 0) {
+    const tenant = tenants[0];
+    const domain =
+      tenant.domains?.[0]?.domain || `${tenant.id}.${rootDomain}`;
+    return adminUrlFor(domain);
+  }
+
+  // Chưa có cửa hàng: ở lại host trung tâm, vì đứng trên subdomain của shop
+  // khác sẽ khiến mọi API admin trả 403.
+  if (isTenantHost()) return adminUrlFor(rootDomain);
+  return "/admin";
+};
+
+/**
+ * Vào admin bằng replace: trang auth không nằm lại trong history, nên Back
+ * từ Tổng quan sẽ rời ứng dụng thay vì quay về màn hình đăng nhập.
+ */
+const enterAdmin = (router: Router, destination: string) => {
+  if (destination.startsWith("/")) {
+    router.replace(destination);
+  } else {
+    window.location.replace(destination);
+  }
+};
+
+// localStorage chỉ tồn tại ở client. Snapshot phía server luôn là false để
+// SSR và hydration khớp nhau, sau đó client tự cập nhật.
+const subscribeToStorage = () => () => {};
+
+const hasResumableSession = () => {
+  if (typeof window === "undefined") return false;
+  if (new URLSearchParams(window.location.search).get("switch") === "1") {
+    return false;
+  }
+  return Boolean(localStorage.getItem("access_token"));
+};
+
+const noSessionOnServer = () => false;
+
 export default function LoginPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [sessionRejected, setSessionRejected] = useState(false);
+  const canResumeSession = useSyncExternalStore(
+    subscribeToStorage,
+    hasResumableSession,
+    noSessionOnServer,
+  );
+  // Đang xác minh token cũ: hiển thị trạng thái chuyển trang thay vì form
+  // đăng nhập — người đã đăng nhập không phải thấy lại màn hình login.
+  const checkingSession = canResumeSession && !sessionRejected;
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -29,12 +108,43 @@ export default function LoginPage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  useEffect(() => {
+    // Còn token nghĩa là phiên đăng nhập vẫn sống: xác minh rồi vào thẳng
+    // Tổng quan thay vì bắt đăng nhập lại. `?switch=1` (đổi tài khoản) đã
+    // được loại trừ trong canResumeSession.
+    if (!canResumeSession) return;
+
+    const token = localStorage.getItem("access_token");
+    if (!token) return;
+
+    let active = true;
+    axios
+      .get(`${AUTH_API}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((response) => {
+        if (!active) return;
+        const user: LoginUser = response.data.user ?? response.data;
+        enterAdmin(router, adminDestination(user, token));
+      })
+      .catch(() => {
+        if (!active) return;
+        // Token hết hạn/bị thu hồi: dọn sạch để form đăng nhập hiển thị lại.
+        localStorage.removeItem("access_token");
+        setSessionRejected(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router, canResumeSession]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const response = await axios.post("http://localhost:8000/api/auth/login", formData, {
+      const response = await axios.post(`${AUTH_API}/auth/login`, formData, {
         headers: { "Content-Type": "application/json" }
       });
 
@@ -45,9 +155,8 @@ export default function LoginPage() {
 
       toast.success("Đăng nhập thành công!");
 
-      // Tạm thời chuyển về trang tạo store. Thực tế có thể check API me() xem user đã có store chưa
-      // Nếu có store rồi, chuyển tới subdomain store đó
-      // Nếu chưa có, chuyển tới trang tạo store
+      // Điều hướng tới Merchant Admin của cửa hàng đang có (hoặc Tổng quan
+      // trung tâm nếu chưa có cửa hàng).
       checkUserStores(token);
 
     } catch (error: unknown) {
@@ -59,52 +168,33 @@ export default function LoginPage() {
 
   const checkUserStores = async (token: string) => {
     try {
-      const response = await axios.get("http://localhost:8000/api/auth/me", {
+      const response = await axios.get(`${AUTH_API}/auth/me`, {
         headers: {
           "Authorization": `Bearer ${token}`
         }
       });
 
-      const user = response.data.user ?? response.data;
-      if (user.is_super_admin) {
-        router.push("/superadmin");
-        return;
-      }
-      const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
-      const port = window.location.port ? `:${window.location.port}` : "";
-      const origin = window.location.protocol;
-
-      // localStorage tách theo origin: khi sang subdomain cửa hàng, token phải
-      // được chuyển qua URL fragment để origin mới lưu lại và dùng ngay.
-      const adminUrlFor = (hostname: string) => {
-        if (window.location.hostname === hostname) {
-          return "/admin";
-        }
-        const centralOrigin = encodeURIComponent(window.location.origin);
-        return `${origin}//${hostname}${port}/admin#access_token=${encodeURIComponent(token)}&central_origin=${centralOrigin}`;
-      };
-
-      if (user.tenants && user.tenants.length > 0) {
-        // Tenant roles (owner/admin/staff) share the Merchant Admin entry point.
-        // Điều hướng theo domain thật của cửa hàng thay vì ghép cứng
-        // `${id}.localhost:3000`.
-        const tenant = user.tenants[0];
-        const domain =
-          tenant.domains?.[0]?.domain || `${tenant.id}.${rootDomain}`;
-        router.push(adminUrlFor(domain));
-      } else if (isTenantHost()) {
-        // Người dùng chưa có cửa hàng: đưa về host trung tâm. Ở lại subdomain
-        // của cửa hàng khác sẽ khiến mọi API admin trả 403.
-        router.push(adminUrlFor(rootDomain));
-      } else {
-        // Người dùng mới chưa có cửa hàng: vào thẳng dashboard,
-        // việc tạo cửa hàng sẽ được gợi ý từ đó.
-        router.push("/admin");
-      }
+      const user: LoginUser = response.data.user ?? response.data;
+      enterAdmin(router, adminDestination(user, token));
     } catch {
-      router.push("/admin");
+      enterAdmin(router, "/admin");
     }
   };
+
+  if (checkingSession) {
+    return (
+      <AuthShell>
+        <AuthCard>
+          <div className="flex flex-col items-center gap-4 py-16 text-center">
+            <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
+            <p className="text-sm text-slate-500">
+              Đang mở cửa hàng của bạn…
+            </p>
+          </div>
+        </AuthCard>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell>

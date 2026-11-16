@@ -50,7 +50,8 @@ export default function AdminHeader() {
       return;
     }
 
-    router.push("/auth/login");
+    // replace để nút Back không đưa ngược vào khu admin vừa đăng xuất.
+    router.replace("/auth/login");
   };
 
   return (

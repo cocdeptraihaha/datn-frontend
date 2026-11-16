@@ -33,6 +33,7 @@ const navigation = [
 export default function AdminSidebar() {
   const pathname = usePathname();
   const { can, loading } = useAdminAccess();
+  const onOverview = pathname === "/admin";
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0 border-r border-slate-800">
@@ -60,6 +61,11 @@ export default function AdminSidebar() {
             <Link
               key={item.name}
               href={item.href}
+              // Giữ history của khu admin "nông": chỉ mục đầu tiên rời Tổng
+              // quan được push, các mục sau thay thế lẫn nhau. Nhờ vậy Back
+              // luôn về /admin, và Back lần nữa sẽ rời khỏi ứng dụng thay vì
+              // phát lại các danh mục đã ghé.
+              replace={!onOverview || item.href === "/admin"}
               className={cn(
                 "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
                 isActive

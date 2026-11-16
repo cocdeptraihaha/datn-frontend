@@ -36,7 +36,9 @@ export default function AdminStoreGate({
           đăng nhập bằng tài khoản thuộc cửa hàng để tiếp tục.
         </p>
         <Link
-          href="/auth/login"
+          // ?switch=1: bỏ qua auto-redirect, để người dùng thật sự đổi được
+          // tài khoản dù token cũ vẫn còn.
+          href="/auth/login?switch=1"
           className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
         >
           Đăng nhập tài khoản khác

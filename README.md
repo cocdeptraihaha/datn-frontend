@@ -1,7 +1,15 @@
+## Host Separation - Completed (2026-11-16)
+
+- Root domain (`localhost`): marketing, tenant auth, create-store, and merchant `/admin`.
+- Platform domain (`platform.localhost`): `/auth/login` for superadmins and `/superadmin`.
+- Tenant subdomains (`lshop.localhost`): storefront and customer flows only; `/admin`, `/auth`, `/superadmin` redirect to the correct host.
+- Admin API requests from the root host send `X-Tenant-Id` and no longer call the tenant host.
+- `NEXT_PUBLIC_PLATFORM_DOMAIN` configures the platform host (default `platform.<root-domain>`).
+
 ## Store Creation Pool - Completed (2026-11-16)
 
 - `/auth/create-store` now sends `store_name` together with the requested domain.
-- The backend claims a pre-provisioned tenant (sample product + six default pages); the admin header and storefront read the store name from `GET /api/tenant-info` (`name` / `store_name`).
+- The backend claims a pre-provisioned tenant (sample product + six default pages); the admin header reads the store name from `GET /api/admin/access-context`, while the storefront reads `GET /api/tenant-info`.
 
 ## Puck Storefront Pages - Completed (2026-11-16)
 
@@ -13,7 +21,7 @@
 - Frontend verification: Vitest 21 tests passed, `npx tsc --noEmit` passed, production build passed, Playwright 4 tests passed (API mocked).
 - Full repository ESLint still reports pre-existing errors in unrelated admin/storefront files; files changed for Puck pass scoped ESLint.
 - Phase 5 smoke on tenant `lshop` (PostgreSQL): home/about/contact/shipping-policy returned 200 with server-rendered Puck content; admin access/draft/publish returned 200, stale draft returned 409. Warm dev TTFB ~0.79–1.05 s. Middleware now avoids the tenant-root trailing-slash redirect and server fetch preserves the tenant `Host` header.
-- Real-backend E2E: `npm run test:e2e:real` with `E2E_REAL_TOKEN`; passed against tenant `lshop` (open designer, confirm saved draft, publish, reload public About).
+- Real-backend E2E: `npm run test:e2e:real` with `E2E_REAL_TOKEN`; merchant admin runs at the root host (`E2E_REAL_CENTRAL_URL`, default `http://localhost:3000`) and the public About page is checked at `E2E_REAL_STORE_URL` (default `http://lshop.localhost:3000`).
 - Core Web Vitals: `npm run test:e2e:perf` with `E2E_PERF=1`; measured TTFB ~0.92–1.05 s, FCP/LCP ~1.08–1.19 s, CLS ~0.010. INP is not captured reliably in headless Chromium.
 
 ## Task 36 - Completed

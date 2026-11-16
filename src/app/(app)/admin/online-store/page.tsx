@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
@@ -18,12 +18,8 @@ const getStorefrontUrl = (domain?: string | null): string | null => {
 export default function OnlineStorePage() {
   const { tenantName, domain, loading } = useAdminAccess();
   const [previewKey, setPreviewKey] = useState(0);
-  const [storefrontUrl, setStorefrontUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    setStorefrontUrl(getStorefrontUrl(domain));
-  }, [domain]);
-
+  const storefrontUrl = getStorefrontUrl(domain);
   const storeName = tenantName ?? "Cửa hàng";
 
   return (

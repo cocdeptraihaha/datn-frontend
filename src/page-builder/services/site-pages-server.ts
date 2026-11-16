@@ -1,0 +1,42 @@
+import { headers } from "next/headers";
+import type { PublicSitePage } from "@/page-builder/types";
+
+/**
+ * Public storefront pages are fetched directly from the tenant API.
+ * The tenant is resolved by the backend from the request host, so the
+ * server-side call must keep the tenant hostname.
+ */
+async function tenantApiBaseUrl(): Promise<string> {
+  const configured = process.env.BACKEND_API_URL;
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost";
+  const hostname = host.split(":")[0];
+  const scheme = process.env.BACKEND_API_SCHEME ?? "http";
+  const port = process.env.BACKEND_API_PORT ?? "8000";
+
+  return `${scheme}://${hostname}:${port}/api`;
+}
+
+export async function getPublishedSitePage(slug: string): Promise<PublicSitePage | null> {
+  const baseUrl = await tenantApiBaseUrl();
+  const response = await fetch(`${baseUrl}/site-pages/${encodeURIComponent(slug)}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const payload = (await response.json()) as { page?: PublicSitePage };
+
+  return payload.page ?? null;
+}

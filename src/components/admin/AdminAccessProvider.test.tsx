@@ -26,6 +26,10 @@ const mockAccess = (role: string, permissions: string[]) => {
           domain: "shop1.localhost",
           role,
           permissions,
+          stores: [
+            { id: "shop1", name: "Cửa hàng Một", domain: "shop1.localhost", role },
+            { id: "shop2", name: "Cửa hàng Hai", domain: "shop2.localhost", role: "staff" },
+          ],
         },
       });
     }
@@ -47,6 +51,9 @@ describe("AdminAccessProvider", () => {
     expect(result.current.role).toBe("owner");
     expect(result.current.tenantName).toBe("Cửa hàng Một");
     expect(result.current.domain).toBe("shop1.localhost");
+    expect(result.current.tenantId).toBe("shop1");
+    expect(result.current.stores).toHaveLength(2);
+    expect(result.current.stores[1].name).toBe("Cửa hàng Hai");
     expect(result.current.can("dashboard.view")).toBe(true);
     expect(result.current.can("staff.manage")).toBe(true);
   });

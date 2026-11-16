@@ -1,32 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, User, Store, Loader2 } from "lucide-react";
-import api, { CENTRAL_ORIGIN_KEY, isTenantHost } from "@/lib/api";
+import api, { TENANT_ID_KEY } from "@/lib/api";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 export default function AdminHeader() {
   const router = useRouter();
-  const [tenantInfo, setTenantInfo] = useState<{ id: string; name: string; domain: string } | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchTenant = async () => {
-      try {
-        const res = await api.get("/tenant-info");
-        setTenantInfo({
-          id: res.data.tenant ?? res.data.tenant_id,
-          name: res.data.name ?? res.data.tenant ?? res.data.tenant_id,
-          domain: res.data.domain,
-        });
-      } catch {
-        // Fallback
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTenant();
-  }, []);
+  const { tenantName, loading } = useAdminAccess();
 
   const handleLogout = async () => {
     // Thu hồi token phía server trước khi xóa phiên cục bộ.
@@ -37,21 +18,7 @@ export default function AdminHeader() {
     }
 
     localStorage.removeItem("access_token");
-
-    // Trên subdomain cửa hàng: quay về trang đăng nhập của host trung tâm
-    // (đúng host người dùng đã đăng nhập, nếu có), không ở lại subdomain shop.
-    if (isTenantHost()) {
-      const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
-      const port = window.location.port ? `:${window.location.port}` : "";
-      const fallbackOrigin = `${window.location.protocol}//app.${rootDomain}${port}`;
-      const centralOrigin =
-        localStorage.getItem(CENTRAL_ORIGIN_KEY) || fallbackOrigin;
-
-      window.location.replace(`${centralOrigin}/auth/login`);
-      return;
-    }
-
-    // replace để nút Back không đưa ngược vào khu admin vừa đăng xuất.
+    localStorage.removeItem(TENANT_ID_KEY);
     router.replace("/auth/login");
   };
 
@@ -64,7 +31,7 @@ export default function AdminHeader() {
             {loading ? (
               <Loader2 className="h-3 w-3 animate-spin inline" />
             ) : (
-              `Store: ${tenantInfo?.name || "Local Store"}`
+              `Store: ${tenantName || "Local Store"}`
             )}
           </span>
         </div>

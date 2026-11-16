@@ -71,7 +71,7 @@ export default function CreateStorePage() {
     setLoading(true);
 
     try {
-      const response = await axios.post(
+      await axios.post(
         "http://localhost:8000/api/auth/stores",
         {
           store_id: formData.domain,
@@ -88,18 +88,8 @@ export default function CreateStorePage() {
 
       toast.success("Cửa hàng đã được tạo thành công!");
 
-      const { store_url } = response.data;
-
-      // Chuyển hướng tới store vừa tạo. Store lấy từ pool sẵn sàng ngay;
-      // fallback tạo đồng bộ khi pool rỗng có thể cần thêm thời gian.
-      // Token được chuyển qua URL fragment vì subdomain mới có localStorage riêng.
-      setTimeout(() => {
-        const params = new URLSearchParams({
-          access_token: token,
-          central_origin: window.location.origin,
-        });
-        router.push(`${store_url}:3000/admin#${params.toString()}`);
-      }, 2000);
+      // Admin merchant chạy trên domain gốc, cùng origin với trang này.
+      router.push("/admin");
 
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string, errors?: { domain?: string } } } }).response?.data?.message || "Đã có lỗi xảy ra khi tạo cửa hàng.";

@@ -1,16 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+const centralApi = "http://127.0.0.1:8000/api";
 const tenantApi = "http://demo-shop.localhost:8000/api";
 
 test("staff can enter assigned merchant sections but cannot manage members", async ({ page }) => {
   let staffApiCalled = false;
-  await page.route(`${tenantApi}/auth/me`, (route) => route.fulfill({
+  await page.route(`${centralApi}/auth/me`, (route) => route.fulfill({
     json: { user: { tenants: [{ id: "demo-shop", pivot: { role: "staff" } }] } },
   }));
-  await page.route(`${tenantApi}/tenant-info`, (route) => route.fulfill({
-    json: { tenant: "demo-shop", domain: "demo-shop.localhost" },
-  }));
-  await page.route(`${tenantApi}/admin/access-context`, (route) => route.fulfill({
+  await page.route(`${centralApi}/admin/access-context`, (route) => route.fulfill({
     json: {
       tenant: "demo-shop",
       role: "staff",
@@ -25,12 +23,12 @@ test("staff can enter assigned merchant sections but cannot manage members", asy
       ],
     },
   }));
-  await page.route(`${tenantApi}/admin/staff`, (route) => {
+  await page.route(`${centralApi}/admin/staff`, (route) => {
     staffApiCalled = true;
     return route.fulfill({ status: 403, json: { message: "Forbidden" } });
   });
 
-  await page.goto("http://demo-shop.localhost:3000/admin/staff");
+  await page.goto("/admin/staff");
 
   await expect(page.getByText("Bạn không có quyền quản lý nhân viên.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Đơn hàng" })).toBeVisible();
@@ -40,16 +38,13 @@ test("staff can enter assigned merchant sections but cannot manage members", asy
 
 test("owner creates a staff account from Merchant Admin", async ({ page }) => {
   const members = [{ id: 1, role: "owner", user: { id: 1, name: "Store Owner", email: "owner@example.test" } }];
-  await page.route(`${tenantApi}/auth/me`, (route) => route.fulfill({
+  await page.route(`${centralApi}/auth/me`, (route) => route.fulfill({
     json: { user: { tenants: [{ id: "demo-shop", pivot: { role: "owner" } }] } },
   }));
-  await page.route(`${tenantApi}/tenant-info`, (route) => route.fulfill({
-    json: { tenant: "demo-shop", domain: "demo-shop.localhost" },
-  }));
-  await page.route(`${tenantApi}/admin/access-context`, (route) => route.fulfill({
+  await page.route(`${centralApi}/admin/access-context`, (route) => route.fulfill({
     json: { tenant: "demo-shop", role: "owner", permissions: ["*"] },
   }));
-  await page.route(`${tenantApi}/admin/staff`, async (route) => {
+  await page.route(`${centralApi}/admin/staff`, async (route) => {
     if (route.request().method() === "POST") {
       const payload = route.request().postDataJSON();
       members.push({
@@ -63,7 +58,7 @@ test("owner creates a staff account from Merchant Admin", async ({ page }) => {
     await route.fulfill({ json: { staff: members } });
   });
 
-  await page.goto("http://demo-shop.localhost:3000/admin/staff");
+  await page.goto("/admin/staff");
   await expect(page.getByRole("heading", { name: "Quản lý nhân viên" })).toBeVisible();
   await page.getByLabel("Họ tên").fill("Lan Staff");
   await page.getByLabel("Email đăng nhập").fill("lan@example.test");

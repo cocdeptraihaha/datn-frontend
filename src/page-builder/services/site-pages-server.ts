@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { headers } from "next/headers";
 import type { PublicSitePage } from "@/page-builder/types";
 
@@ -23,7 +24,8 @@ async function tenantApiBaseUrl(): Promise<string> {
   return `${scheme}://${hostname}:${port}/api`;
 }
 
-export async function getPublishedSitePage(slug: string): Promise<PublicSitePage | null> {
+// `cache` deduplicates the page + metadata fetch within one server request.
+export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSitePage | null> => {
   try {
     const baseUrl = await tenantApiBaseUrl();
     const response = await fetch(`${baseUrl}/site-pages/${encodeURIComponent(slug)}`, {
@@ -42,4 +44,4 @@ export async function getPublishedSitePage(slug: string): Promise<PublicSitePage
     // A missing/unreachable tenant API must not break the storefront shell.
     return null;
   }
-}
+});

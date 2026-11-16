@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import api, { isTenantHost, TENANT_API_HOST_KEY } from "@/lib/api";
+import api, { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
 
 export type StoreStatus = "loading" | "has-store" | "no-store" | "no-access";
 
@@ -9,9 +9,6 @@ type TenantSummary = {
   id?: string;
   domains?: Array<{ domain?: string }>;
 };
-
-const getCentralDomain = () =>
-  process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
 
 /**
  * Kiểm tra tài khoản hiện tại có phải thành viên của tenant trên host hiện tại
@@ -40,8 +37,8 @@ export function belongsToCurrentHost(
  *
  * - Trên subdomain của cửa hàng: xác minh tài khoản đang đăng nhập là thành
  *   viên của cửa hàng đó, tránh gọi API admin của tenant và nhận 403.
- * - Trên host trung tâm: ghi nhớ subdomain của cửa hàng để các API admin gọi
- *   đúng tenant.
+ * - Trên host trung tâm: ghi nhớ tenant ID của cửa hàng để các API admin gửi
+ *   kèm header X-Tenant-Id.
  * - Nếu không kiểm tra được (lỗi mạng...) thì trả về "has-store" để các trang
  *   tự xử lý như trước đây, tránh chặn nhầm.
  */
@@ -73,18 +70,17 @@ export function useStoreStatus(): StoreStatus {
         }
 
         if (tenants.length === 0) {
-          localStorage.removeItem(TENANT_API_HOST_KEY);
+          localStorage.removeItem(TENANT_ID_KEY);
           setStatus("no-store");
           return;
         }
 
-        // Trên host trung tâm (app.localhost) không có tenant context, nên ghi
-        // nhớ subdomain của cửa hàng để các API admin gọi đúng tenant.
-        const domain =
-          tenants[0]?.domains?.[0]?.domain ||
-          `${tenants[0]?.id}.${getCentralDomain()}`;
-        if (domain) {
-          localStorage.setItem(TENANT_API_HOST_KEY, domain);
+        // Admin APIs run on the root host and select the store by tenant ID.
+        const tenantId = tenants[0]?.id;
+        if (tenantId) {
+          localStorage.setItem(TENANT_ID_KEY, tenantId);
+        } else {
+          localStorage.removeItem(TENANT_ID_KEY);
         }
 
         setStatus("has-store");

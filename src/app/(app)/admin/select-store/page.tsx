@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Boxes, Loader2, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAdminAccess, type AdminStoreOption } from "@/components/admin/AdminAccessProvider";
@@ -91,7 +92,8 @@ function StoreCard({
 }
 
 export default function SelectStorePage() {
-  const { stores, tenantId, loading } = useAdminAccess();
+  const router = useRouter();
+  const { stores, tenantId, loading, refresh } = useAdminAccess();
 
   const selectStore = (store: AdminStoreOption) => {
     try {
@@ -100,7 +102,8 @@ export default function SelectStorePage() {
       // localStorage can be unavailable in private or restricted contexts.
     }
 
-    window.location.assign("/admin");
+    refresh();
+    router.push("/admin");
   };
 
   return (

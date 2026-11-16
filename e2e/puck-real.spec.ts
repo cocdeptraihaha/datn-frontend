@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const token = process.env.E2E_REAL_TOKEN;
+const storeUrl = process.env.E2E_REAL_STORE_URL ?? "http://lshop.localhost:3000";
 
 test.skip(!token, "Set E2E_REAL_TOKEN and a running tenant backend to run this suite.");
 
@@ -28,7 +29,7 @@ test("owner opens the page designer and publishes a page against the real backen
 
   await expect(page.getByText("Đã xuất bản trang.")).toBeVisible({ timeout: 30_000 });
 
-  await page.goto("/about");
+  await page.goto(`${storeUrl}/about`);
   await expect(page.getByRole("heading", { name: "Về cửa hàng" })).toBeVisible({
     timeout: 30_000,
   });

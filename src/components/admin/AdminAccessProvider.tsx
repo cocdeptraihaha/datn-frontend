@@ -4,11 +4,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import api, { TENANT_ID_KEY } from "@/lib/api";
 
 type TenantRole = "owner" | "admin" | "staff" | string;
+
+export type AdminStoreOption = {
+  id: string;
+  name: string;
+  domain: string | null;
+  role: TenantRole;
+};
+
 type AdminAccessContextValue = {
+  tenantId: string | null;
   role: TenantRole | null;
   permissions: string[];
   tenantName: string | null;
   domain: string | null;
+  stores: AdminStoreOption[];
   loading: boolean;
   can: (permission: string) => boolean;
 };
@@ -19,6 +29,7 @@ type AccessContextResponse = {
   domain?: string;
   role?: TenantRole;
   permissions?: string[];
+  stores?: AdminStoreOption[];
 };
 
 const rememberTenant = (tenantId?: string) => {
@@ -37,10 +48,12 @@ const rememberTenant = (tenantId?: string) => {
 const AdminAccessContext = createContext<AdminAccessContextValue | null>(null);
 
 export function AdminAccessProvider({ children }: { children: React.ReactNode }) {
+  const [tenantId, setTenantId] = useState<string | null>(null);
   const [role, setRole] = useState<TenantRole | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [tenantName, setTenantName] = useState<string | null>(null);
   const [domain, setDomain] = useState<string | null>(null);
+  const [stores, setStores] = useState<AdminStoreOption[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -52,18 +65,22 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
         // truth for the current membership, role and permissions.
         const response = await api.get<AccessContextResponse>("/admin/access-context");
         if (active) {
+          setTenantId(response.data.tenant ?? null);
           setRole(response.data.role ?? null);
           setPermissions(Array.isArray(response.data.permissions) ? response.data.permissions : []);
           setTenantName(response.data.name ?? null);
           setDomain(response.data.domain ?? null);
+          setStores(Array.isArray(response.data.stores) ? response.data.stores : []);
           rememberTenant(response.data.tenant);
         }
       } catch {
         if (active) {
+          setTenantId(null);
           setRole(null);
           setPermissions([]);
           setTenantName(null);
           setDomain(null);
+          setStores([]);
           rememberTenant();
         }
       } finally {
@@ -84,8 +101,8 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ role, permissions, tenantName, domain, loading, can }),
-    [role, permissions, tenantName, domain, loading, can],
+    () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, can }),
+    [tenantId, role, permissions, tenantName, domain, stores, loading, can],
   );
 
   return <AdminAccessContext.Provider value={value}>{children}</AdminAccessContext.Provider>;

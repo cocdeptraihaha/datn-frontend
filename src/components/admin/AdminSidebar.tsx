@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -34,8 +35,19 @@ const navigation = [
 
 export default function AdminSidebar() {
   const pathname = usePathname();
-  const { can, loading } = useAdminAccess();
+  const { can, loading, domain } = useAdminAccess();
   const onOverview = pathname === "/admin";
+  const [storefrontUrl, setStorefrontUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!domain) {
+      setStorefrontUrl(null);
+      return;
+    }
+
+    const port = window.location.port ? `:${window.location.port}` : "";
+    setStorefrontUrl(`${window.location.protocol}//${domain}${port}/`);
+  }, [domain]);
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-100 flex flex-col shrink-0 border-r border-slate-800">
@@ -83,14 +95,17 @@ export default function AdminSidebar() {
       </div>
 
       <div className="p-4 border-t border-slate-800">
-        <Link
-          href="/"
-          target="_blank"
-          className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 rounded-md transition-colors"
-        >
-          <span>Xem Storefront</span>
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
+        {storefrontUrl ? (
+          <a
+            href={storefrontUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between px-3 py-2 text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 rounded-md transition-colors"
+          >
+            <span>Xem Storefront</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        ) : null}
       </div>
     </aside>
   );

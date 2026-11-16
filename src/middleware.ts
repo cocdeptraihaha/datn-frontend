@@ -48,6 +48,12 @@ export default function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Storefront subdomain -> /[store]/... (the dynamic segment receives the hostname)
-  return NextResponse.rewrite(new URL(`/${hostname}${path}`, req.url));
+  // Storefront subdomain -> /[store]/... (the dynamic segment receives the hostname).
+  // Avoid a trailing slash on the tenant root; Next would answer /store/ with a
+  // 308 to /store, which then rewrites again.
+  const destination = url.pathname === '/'
+    ? `/${hostname}${url.search}`
+    : `/${hostname}${path}`;
+
+  return NextResponse.rewrite(new URL(destination, req.url));
 }

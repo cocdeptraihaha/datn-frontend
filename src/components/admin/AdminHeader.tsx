@@ -7,7 +7,7 @@ import api, { CENTRAL_ORIGIN_KEY, isTenantHost } from "@/lib/api";
 
 export default function AdminHeader() {
   const router = useRouter();
-  const [tenantInfo, setTenantInfo] = useState<{ id: string; domain: string } | null>(null);
+  const [tenantInfo, setTenantInfo] = useState<{ id: string; name: string; domain: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -16,6 +16,7 @@ export default function AdminHeader() {
         const res = await api.get("/tenant-info");
         setTenantInfo({
           id: res.data.tenant ?? res.data.tenant_id,
+          name: res.data.name ?? res.data.tenant ?? res.data.tenant_id,
           domain: res.data.domain,
         });
       } catch {
@@ -63,7 +64,7 @@ export default function AdminHeader() {
             {loading ? (
               <Loader2 className="h-3 w-3 animate-spin inline" />
             ) : (
-              `Store: ${tenantInfo?.id || "Local Store"}`
+              `Store: ${tenantInfo?.name || "Local Store"}`
             )}
           </span>
         </div>

@@ -16,9 +16,7 @@ import {
   SocialButtons,
   PasskeyButton,
 } from "@/components/auth/auth-ui";
-import { isTenantHost } from "@/lib/api";
-
-const AUTH_API = "http://localhost:8000/api";
+import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost } from "@/lib/api";
 
 type LoginUser = {
   is_super_admin?: boolean;
@@ -31,34 +29,37 @@ type LoginUser = {
 type Router = ReturnType<typeof useRouter>;
 
 /**
- * Đích đến sau khi xác thực: superadmin hoặc Merchant Admin của cửa hàng đầu
- * tiên. Không bao giờ là trang đăng nhập — người có token hợp lệ vào thẳng
- * Tổng quan, chỉ nút Đăng xuất mới đưa về login.
+ * Đích đến sau khi xác thực theo host:
+ * - platform: chỉ superadmin được vào /superadmin.
+ * - root: tenant user vào /admin; superadmin được chuyển sang platform.
  */
-const adminDestination = (user: LoginUser, token: string): string => {
-  if (user.is_super_admin) return "/superadmin";
-
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
+const adminDestination = (user: LoginUser): { url: string; message?: string } => {
   const port = window.location.port ? `:${window.location.port}` : "";
+  const originFor = (hostname: string) =>
+    `${window.location.protocol}//${hostname}${port}`;
+  const onPlatform = isPlatformHost();
 
-  const adminUrlFor = (hostname: string) => {
-    if (window.location.hostname === hostname) return "/admin";
-    const centralOrigin = encodeURIComponent(window.location.origin);
-    return `${window.location.protocol}//${hostname}${port}/admin#access_token=${encodeURIComponent(token)}&central_origin=${centralOrigin}`;
-  };
+  if (user.is_super_admin) {
+    if (onPlatform) return { url: "/superadmin" };
 
-  const tenants = user.tenants ?? [];
-  if (tenants.length > 0) {
-    const tenant = tenants[0];
-    const domain =
-      tenant.domains?.[0]?.domain || `${tenant.id}.${rootDomain}`;
-    return adminUrlFor(domain);
+    localStorage.removeItem("access_token");
+
+    return {
+      url: `${originFor(getPlatformHost())}/auth/login?switch=1`,
+      message: "Vui lòng đăng nhập Super Admin tại platform.",
+    };
   }
 
-  // Chưa có cửa hàng: ở lại host trung tâm, vì đứng trên subdomain của shop
-  // khác sẽ khiến mọi API admin trả 403.
-  if (isTenantHost()) return adminUrlFor(rootDomain);
-  return "/admin";
+  if (onPlatform) {
+    localStorage.removeItem("access_token");
+
+    return {
+      url: `${originFor(getRootDomain())}/auth/login?switch=1`,
+      message: "Tài khoản cửa hàng đăng nhập tại domain gốc.",
+    };
+  }
+
+  return { url: "/admin" };
 };
 
 /**
@@ -119,13 +120,15 @@ export default function LoginPage() {
 
     let active = true;
     axios
-      .get(`${AUTH_API}/auth/me`, {
+      .get(`${getApiBaseUrl()}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       .then((response) => {
         if (!active) return;
         const user: LoginUser = response.data.user ?? response.data;
-        enterAdmin(router, adminDestination(user, token));
+        const destination = adminDestination(user);
+        if (destination.message) toast.error(destination.message);
+        enterAdmin(router, destination.url);
       })
       .catch(() => {
         if (!active) return;
@@ -144,7 +147,7 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await axios.post(`${AUTH_API}/auth/login`, formData, {
+      const response = await axios.post(`${getApiBaseUrl()}/auth/login`, formData, {
         headers: { "Content-Type": "application/json" }
       });
 
@@ -168,14 +171,16 @@ export default function LoginPage() {
 
   const checkUserStores = async (token: string) => {
     try {
-      const response = await axios.get(`${AUTH_API}/auth/me`, {
+      const response = await axios.get(`${getApiBaseUrl()}/auth/me`, {
         headers: {
           "Authorization": `Bearer ${token}`
         }
       });
 
       const user: LoginUser = response.data.user ?? response.data;
-      enterAdmin(router, adminDestination(user, token));
+      const destination = adminDestination(user);
+      if (destination.message) toast.error(destination.message);
+      enterAdmin(router, destination.url);
     } catch {
       enterAdmin(router, "/admin");
     }

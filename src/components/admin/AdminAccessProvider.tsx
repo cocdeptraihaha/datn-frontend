@@ -20,6 +20,7 @@ type AdminAccessContextValue = {
   domain: string | null;
   stores: AdminStoreOption[];
   loading: boolean;
+  refresh: () => void;
   can: (permission: string) => boolean;
 };
 
@@ -55,6 +56,12 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const [domain, setDomain] = useState<string | null>(null);
   const [stores, setStores] = useState<AdminStoreOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -93,7 +100,7 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   const can = useCallback(
     (permission: string) => permissions.includes("*") || permissions.includes(permission),
@@ -101,8 +108,8 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   );
 
   const value = useMemo(
-    () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, can }),
-    [tenantId, role, permissions, tenantName, domain, stores, loading, can],
+    () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can }),
+    [tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can],
   );
 
   return <AdminAccessContext.Provider value={value}>{children}</AdminAccessContext.Provider>;

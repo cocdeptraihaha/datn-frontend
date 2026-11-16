@@ -12,6 +12,8 @@ async function tenantApiBaseUrl(): Promise<string> {
     return configured.replace(/\/$/, "");
   }
 
+  // shortcut: derives the API host from the tenant hostname + port 8000;
+  // set BACKEND_API_URL (or scheme/port) when the deployment layout differs.
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost";
   const hostname = host.split(":")[0];

@@ -9,14 +9,16 @@ const icons = {
   sparkles: Sparkles,
 } as const;
 
-export default function BenefitsSection({ title, items }: BenefitsProps) {
+export default function BenefitsSection({ title, items = [] }: BenefitsProps) {
+  const safeItems = Array.isArray(items) ? items : [];
+
   return (
     <section className="space-y-4">
       {title ? (
         <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{title}</h2>
       ) : null}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {items.map((item, index) => {
+        {safeItems.map((item, index) => {
           const Icon = icons[item.icon as keyof typeof icons] ?? Sparkles;
 
           return (

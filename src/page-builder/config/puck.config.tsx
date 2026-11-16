@@ -34,6 +34,8 @@ const mediaField = {
   placeholder: "Chọn ảnh JPEG, PNG hoặc WebP",
   showSearch: true,
   fetchList: async ({ query }: { query: string }) => {
+    // shortcut: the media endpoint returns one page (20 items); add pagination
+    // if the library grows beyond that.
     const res = await api.get("/media");
     const rows: MediaRow[] = res.data?.data ?? res.data ?? [];
 

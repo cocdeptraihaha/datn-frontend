@@ -12,6 +12,7 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
 
   useEffect(() => {
     let active = true;
+    // shortcut: "featured" uses the latest catalog because the API has no featured flag.
     const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 24);
 
     const load = async () => {

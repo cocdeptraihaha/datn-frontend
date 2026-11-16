@@ -1,3 +1,8 @@
+## Store Creation Pool - Completed (2026-11-16)
+
+- `/auth/create-store` now sends `store_name` together with the requested domain.
+- The backend claims a pre-provisioned tenant (sample product + six default pages); the admin header and storefront read the store name from `GET /api/tenant-info` (`name` / `store_name`).
+
 ## Puck Storefront Pages - Completed (2026-11-16)
 
 - Added `@puckeditor/core@0.24.0` and `src/page-builder/` for the shared editor/renderer config.

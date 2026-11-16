@@ -75,7 +75,8 @@ export default function CreateStorePage() {
         "http://localhost:8000/api/auth/stores",
         {
           store_id: formData.domain,
-          domain: formData.domain
+          domain: formData.domain,
+          store_name: formData.store_name
         },
         {
           headers: {
@@ -89,7 +90,8 @@ export default function CreateStorePage() {
 
       const { store_url } = response.data;
 
-      // Chuyển hướng tới store vừa tạo (cần chờ database sinh ra nên set timeout nhẹ).
+      // Chuyển hướng tới store vừa tạo. Store lấy từ pool sẵn sàng ngay;
+      // fallback tạo đồng bộ khi pool rỗng có thể cần thêm thời gian.
       // Token được chuyển qua URL fragment vì subdomain mới có localStorage riêng.
       setTimeout(() => {
         const params = new URLSearchParams({

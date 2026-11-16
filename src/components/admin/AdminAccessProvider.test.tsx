@@ -16,18 +16,10 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 
 const renderAccess = () => renderHook(() => useAdminAccess(), { wrapper });
 
-const mockResponses = (
-  role: string,
-  tenantInfo: Record<string, string>,
-) => {
+const mockAccess = (role: string, permissions: string[]) => {
   getRequest.mockImplementation((url: string) => {
-    if (url === "/auth/me") {
-      return Promise.resolve({
-        data: { user: { tenants: [{ id: "shop1", pivot: { role } }] } },
-      });
-    }
-    if (url === "/tenant-info") {
-      return Promise.resolve({ data: tenantInfo });
+    if (url === "/admin/access-context") {
+      return Promise.resolve({ data: { tenant: "shop1", role, permissions } });
     }
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   });
@@ -38,8 +30,8 @@ describe("AdminAccessProvider", () => {
     getRequest.mockReset();
   });
 
-  it("resolves the owner role from the `tenant` key used by the API", async () => {
-    mockResponses("owner", { tenant: "shop1" });
+  it("uses server permissions and lets owner access manager sections", async () => {
+    mockAccess("owner", ["*"]);
 
     const { result } = renderAccess();
 
@@ -49,24 +41,26 @@ describe("AdminAccessProvider", () => {
     expect(result.current.can("staff.manage")).toBe(true);
   });
 
-  it("still resolves the role when the API returns `tenant_id`", async () => {
-    mockResponses("owner", { tenant_id: "shop1" });
-
-    const { result } = renderAccess();
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.role).toBe("owner");
-    expect(result.current.can("products.view")).toBe(true);
-  });
-
-  it("hides the revenue dashboard from staff", async () => {
-    mockResponses("staff", { tenant: "shop1" });
+  it("fails closed for staff permissions that are not granted", async () => {
+    mockAccess("staff", ["orders.view", "site_pages.manage"]);
 
     const { result } = renderAccess();
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.role).toBe("staff");
-    expect(result.current.can("dashboard.view")).toBe(false);
+    expect(result.current.can("site_pages.manage")).toBe(true);
     expect(result.current.can("orders.view")).toBe(true);
+    expect(result.current.can("dashboard.view")).toBe(false);
+    expect(result.current.can("staff.manage")).toBe(false);
+  });
+
+  it("fails closed when the access context cannot be loaded", async () => {
+    getRequest.mockRejectedValue(new Error("network"));
+
+    const { result } = renderAccess();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.role).toBeNull();
+    expect(result.current.can("products.view")).toBe(false);
   });
 });

@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   ExternalLink,
   Globe,
+  Palette,
   Store,
   Star,
   Users,
@@ -21,6 +22,7 @@ import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 const navigation = [
   { name: "Tổng quan", href: "/admin", icon: LayoutDashboard, permission: "dashboard.view" },
   { name: "Cửa hàng trực tuyến", href: "/admin/online-store", icon: Globe, permission: "storefront.view" },
+  { name: "Thiết kế trang", href: "/admin/online-store/pages", icon: Palette, permission: "site_pages.manage" },
   { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag, permission: "orders.view" },
   { name: "Danh mục", href: "/admin/categories", icon: FolderTree, permission: "categories.view" },
   { name: "Thuộc tính EAV", href: "/admin/attributes", icon: Sliders, permission: "attributes.view" },

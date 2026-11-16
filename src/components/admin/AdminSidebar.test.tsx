@@ -17,32 +17,46 @@ describe("AdminSidebar role access", () => {
   beforeEach(() => apiGet.mockReset());
   afterEach(() => cleanup());
 
-  it("shows assigned staff sections and hides manager-only navigation", async () => {
-    apiGet.mockImplementation((path: string) => {
-      if (path === "/auth/me") {
-        return Promise.resolve({ data: { user: { tenants: [{ id: "shop-a", pivot: { role: "staff" } }] } } });
+  it("shows assigned staff sections including the page designer", async () => {
+    apiGet.mockImplementation((path?: string) => {
+      // Vitest invokes the spy once without arguments during test cleanup.
+      if (!path || path === "/admin/access-context") {
+        return Promise.resolve({
+          data: {
+            tenant: "shop-a",
+            role: "staff",
+            permissions: [
+              "categories.view",
+              "attributes.view",
+              "products.view",
+              "reviews.view",
+              "orders.view",
+              "media.view",
+              "site_pages.manage",
+            ],
+          },
+        });
       }
-      return Promise.resolve({ data: { tenant: "shop-a" } });
+      return Promise.reject(new Error(`Unexpected request: ${path}`));
     });
 
     render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>);
 
     await waitFor(() => expect(screen.getByText("Đơn hàng")).toBeTruthy());
     expect(screen.getByText("Sản phẩm & Biến thể")).toBeTruthy();
+    expect(screen.getByText("Thiết kế trang")).toBeTruthy();
     expect(screen.queryByText("Nhân viên")).toBeNull();
     expect(screen.queryByText("Tổng quan")).toBeNull();
   });
 
   it("shows staff management navigation to an owner", async () => {
-    apiGet.mockImplementation((path: string) => {
-      if (path === "/auth/me") {
-        return Promise.resolve({ data: { user: { tenants: [{ id: "shop-a", pivot: { role: "owner" } }] } } });
-      }
-      return Promise.resolve({ data: { tenant: "shop-a" } });
+    apiGet.mockResolvedValue({
+      data: { tenant: "shop-a", role: "owner", permissions: ["*"] },
     });
 
     render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>);
 
     await waitFor(() => expect(screen.getByText("Nhân viên")).toBeTruthy());
+    expect(screen.getByText("Thiết kế trang")).toBeTruthy();
   });
 });

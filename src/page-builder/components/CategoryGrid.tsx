@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FolderTree, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import type { CategoryGridProps } from "@/page-builder/types";
@@ -15,6 +16,9 @@ type CategoryItem = {
 export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  // The editor runs on the root host where only /api/admin/* exists; the public
+  // storefront endpoints are served on tenant hosts only.
+  const isAdminPreview = (usePathname() ?? "").startsWith("/admin");
 
   useEffect(() => {
     let active = true;
@@ -23,8 +27,12 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await api.get("/categories", { params: { per_page: safeLimit } });
-        const rows = res.data?.data ?? res.data ?? [];
+        const res = isAdminPreview
+          ? await api.get("/admin/categories", { params: { per_page: safeLimit } })
+          : await api.get("/categories", { params: { per_page: safeLimit } });
+        const rows = isAdminPreview
+          ? res.data?.data ?? []
+          : res.data?.data ?? res.data ?? [];
         if (active) setCategories(Array.isArray(rows) ? rows.slice(0, safeLimit) : []);
       } catch {
         if (active) setCategories([]);
@@ -38,7 +46,7 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
     return () => {
       active = false;
     };
-  }, [limit]);
+  }, [limit, isAdminPreview]);
 
   return (
     <section className="space-y-4">

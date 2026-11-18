@@ -2,6 +2,43 @@
 
 Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án nằm ở `../context.md`; hướng dẫn vận hành nằm ở `../README.md`.
 
+## NHẬT KÝ PHIÊN 2026-11-18
+
+> Đọc mục này trước. Đây là trạng thái mới nhất; các mục 1–8 bên dưới là bản giao cũ và có chỗ đã lỗi thời.
+
+### Đang ở bước nào
+
+- Nhóm A: **A1, A2 xong phía frontend**; A3 do backend sửa; A4 (queue) đã đổi config nhưng chưa verify vì DB remote chặn IP.
+- Việc tiếp theo: khi DB truy cập lại → verify queue/pool/store selector; sau đó C1/C2/D2.
+
+### Đã làm trong phiên
+
+1. **A1 — media picker: ĐÃ SỬA.**
+   - `src/page-builder/config/puck.config.tsx`: `api.get("/media")` → `/admin/media`; export `mediaField`.
+   - Test mới `src/page-builder/config/puck.config.test.tsx` (2 test: endpoint + lọc query).
+2. **A2 — ProductGrid/CategoryGrid: ĐÃ SỬA.**
+   - Dùng `usePathname()` để biết đang ở editor:
+     - `/admin/...` → `GET /admin/products` (kèm `is_active=1`, `category_slug`) và `GET /admin/categories`, đọc `res.data.data`.
+     - storefront giữ `GET /products`, `/categories`.
+   - Test mới: `ProductGrid.test.tsx` (3), `CategoryGrid.test.tsx` (2).
+3. **A3 — autosave 422**: backend đã nới rule (`zones`, `readOnly`, mảng rỗng); frontend không cần đổi.
+4. Môi trường: `node_modules` từng thiếu `@puckeditor/core`, đã `npm install` (66 package); `package.json`/lock không đổi.
+
+### Kết quả test
+
+- Vitest **26/26 pass**, `tsc --noEmit` pass, `next build` pass.
+- Backend: 74 tests / 379 assertions pass.
+
+### Trạng thái git (chưa commit)
+
+- HEAD `3f4a7db` = `origin/main`.
+- Modified: `src/page-builder/components/ProductGrid.tsx`, `src/page-builder/components/CategoryGrid.tsx`, `src/page-builder/config/puck.config.tsx`.
+- Untracked: `src/page-builder/components/ProductGrid.test.tsx`, `src/page-builder/components/CategoryGrid.test.tsx`, `src/page-builder/config/puck.config.test.tsx`.
+
+### Blocker hiện tại
+
+- PostgreSQL `<db-host>:5432` chặn IP hiện tại (`pg_hba.conf` no entry, host `<client-ip>`/`.212`) → không chạy được backend/E2E real, không verify queue/pool/store selector.
+
 ## 0. Tóm tắt dự án & trạng thái tổng thể
 
 > `../context.md` nằm ở root workspace, **không thuộc Git repo nào** và không được publish. Mục này là bản tóm tắt đầy đủ để agent remote đọc được từ repo.
@@ -35,15 +72,15 @@ Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án n
 ### Trạng thái kiểm thử gần nhất
 
 - Backend: **70 tests / 364 assertions** pass (`php artisan test`, SQLite).
-- Frontend: Vitest **19 tests**, `tsc --noEmit` pass, `next build` pass.
+- Frontend: Vitest **26 tests**, `tsc --noEmit` pass, `next build` pass — cập nhật 2026-11-18.
 - Playwright mock: **5 pass / 2 skip**; real-backend E2E pass.
 - PostgreSQL thật: `site-pages:verify-isolation` PASS; tenant `lshop` có 6 site page; pool có **3 tenant available**.
 - Admin API root 200; admin API tenant/platform 404; superadmin API platform 200/root 404; public storefront API chỉ tenant host 200.
 
 ### Việc còn mở (tóm tắt)
 
-- Autosave Puck draft có lúc 422 (nghi request rule `array:type,props,id` chặt hơn payload Puck).
-- Frontend ProductGrid/CategoryGrid vẫn gọi public API trên root → 404; media picker gọi `/media` thay vì `/admin/media`.
+- ~~Autosave Puck draft có lúc 422~~ → **đã sửa 2026-11-18** (backend nới rule).
+- ~~ProductGrid/CategoryGrid gọi public API trên root; media picker gọi `/media`~~ → **đã sửa 2026-11-18**.
 - Chưa có UI đủ để test store selector thật vì `lshop` chỉ có 1 store.
 - Off-peak pool đủ 10 chưa chạy thật; mới test unit/threshold.
 - Production còn cần DNS/TLS wildcard, cấu hình API URL, Redis/cache dùng chung cho worker.
@@ -51,9 +88,9 @@ Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án n
 ## 1. Git
 
 - Branch: `main`
-- HEAD: `e8926ea docs: clarify frontend route tree`
+- HEAD: `3f4a7db docs: include full project summary in frontend handoff` (= `origin/main`)
 - Remote: đã push, `origin/main` = HEAD
-- Working tree: sạch
+- Working tree (2026-11-18): 3 file sửa + 3 file test mới, chưa commit
 - Repo này độc lập với `../backend` (Git repo riêng)
 
 ## 2. Đã hoàn thành gần đây
@@ -98,8 +135,10 @@ Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án n
 
 ```dotenv
 NEXT_PUBLIC_ROOT_DOMAIN=localhost
-NEXT_PUBLIC_PLATFORM_DOMAIN=platform.localhost
 ```
+
+`NEXT_PUBLIC_PLATFORM_DOMAIN` không bắt buộc: code fallback về `platform.<root>`
+(`platform.localhost`). Hiện `.env.local` chỉ có dòng ROOT_DOMAIN.
 
 Server đã dừng, port 3000 DOWN. Backend cần chạy ở `:8000`.
 
@@ -146,7 +185,7 @@ npm run test:e2e:real
 
 ## 6. Lỗi còn mở (từ console khi test UI)
 
-### 6.1. ProductGrid/CategoryGrid gọi public API trên root → 404
+### 6.1. ProductGrid/CategoryGrid gọi public API trên root → 404 — ✅ ĐÃ SỬA 2026-11-18
 
 - Log: `GET /api/products` 404, `GET /api/categories` 404.
 - File:
@@ -161,14 +200,14 @@ npm run test:e2e:real
   - Storefront giữ endpoint public `/products`, `/categories`.
   - Giữ response mapping hiện tại cho public.
 
-### 6.2. Media picker gọi sai endpoint → 404
+### 6.2. Media picker gọi sai endpoint → 404 — ✅ ĐÃ SỬA 2026-11-18
 
 - Log: `GET /api/media` 404.
 - File: `src/page-builder/config/puck.config.tsx:39` → `api.get("/media")`.
 - Sửa thành `api.get("/admin/media")`; response paginator vẫn là `res.data.data`.
 - Media picker chỉ dùng trong editor admin nên luôn dùng admin endpoint.
 
-### 6.3. Autosave draft trả 422
+### 6.3. Autosave draft trả 422 — ✅ ĐÃ SỬA 2026-11-18 (phía backend)
 
 - Log: `PUT /api/admin/site-pages/home/draft` 422.
 - Đây là contract backend/frontend; backend đang nghi request rule `array:type,props,id` chặt hơn payload Puck.
@@ -184,10 +223,10 @@ npm run test:e2e:real
 - `/api/auth/login` 422: sai credentials.
 - `/api/admin/access-context` 403: user không có membership với `tenant_id` đang chọn hoặc token cũ; kiểm tra localStorage `tenant_id`/`access_token`.
 
-## 8. Ưu tiên phiên sau
+## 8. Ưu tiên phiên sau (cập nhật 2026-11-18)
 
-1. Sửa ProductGrid/CategoryGrid endpoint theo host/mode.
-2. Sửa media picker sang `/admin/media`.
-3. Phối hợp backend sửa 422 autosave + test.
-4. Kiểm tra store selector thật: user phải có ≥2 store; hiện `lshop` chỉ có 1.
-5. Chạy lại tsc/Vitest/build/Playwright mock + real E2E sau khi sửa.
+1. Mở lại DB (whitelist IP hoặc SSH tunnel) → chạy backend thật.
+2. Verify editor admin thật: media picker, ProductGrid/CategoryGrid, autosave.
+3. Kiểm tra store selector thật: user phải có ≥2 store; hiện `lshop` chỉ có 1.
+4. Chạy lại Playwright mock + real E2E; verify queue/pool phía backend.
+5. Cập nhật handoff/dọn dẹp (C1/C2).

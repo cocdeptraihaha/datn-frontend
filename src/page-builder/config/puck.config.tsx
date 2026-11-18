@@ -28,7 +28,7 @@ type MediaRow = {
 
 const IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
-const mediaField = {
+export const mediaField = {
   type: "external" as const,
   label: "Ảnh từ thư viện",
   placeholder: "Chọn ảnh JPEG, PNG hoặc WebP",
@@ -36,7 +36,7 @@ const mediaField = {
   fetchList: async ({ query }: { query: string }) => {
     // shortcut: the media endpoint returns one page (20 items); add pagination
     // if the library grows beyond that.
-    const res = await api.get("/media");
+    const res = await api.get("/admin/media");
     const rows: MediaRow[] = res.data?.data ?? res.data ?? [];
 
     return rows

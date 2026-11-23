@@ -34,19 +34,14 @@ export const mediaField = {
   placeholder: "Chọn ảnh JPEG, PNG hoặc WebP",
   showSearch: true,
   fetchList: async ({ query }: { query: string }) => {
-    // shortcut: the media endpoint returns one page (20 items); add pagination
-    // if the library grows beyond that.
-    const res = await api.get("/admin/media");
+    // shortcut: one page up to 100 items; add pagination if the library grows.
+    const res = await api.get("/admin/media", {
+      params: { per_page: 100, search: query || undefined },
+    });
     const rows: MediaRow[] = res.data?.data ?? res.data ?? [];
 
     return rows
       .filter((row) => IMAGE_MIME_TYPES.has(row.mime_type ?? ""))
-      .filter((row) => {
-        if (!query) return true;
-        const label = `${row.alt_text ?? ""} ${row.path ?? ""}`.toLowerCase();
-
-        return label.includes(query.toLowerCase());
-      })
       .map((row) => ({
         id: row.id,
         label: row.alt_text || row.path || `Media #${row.id}`,

@@ -135,6 +135,7 @@ Mở:
   - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`.
 - `src/lib/customerApi.ts`: client riêng cho khách hàng storefront; token lưu `sessionStorage` theo hostname (`customer_token:<host>`), không dùng `localStorage`, không gắn token merchant.
 - `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant; đăng nhập/đăng ký tại `/account/login`, `/account/register`; quên/đặt lại mật khẩu tại `/account/forgot-password`, `/account/reset-password`.
+- SSO handoff: nút "Đăng nhập bằng tài khoản chung (SSO)" đưa sang root `/customer/sso?domain=<shop>`; root giữ token SSO trong `sessionStorage` (`customer_sso_token`), đổi mã one-time và quay lại `/account/sso-callback` của tenant để lấy token riêng. Không dùng cookie chung cross-domain.
 - Merchant quên/đặt lại mật khẩu tại `/auth/forgot-password`, `/auth/reset-password`; liên kết trong email trỏ về các trang này (`FRONTEND_URL` backend).
 - `AdminAccessProvider` gọi `GET /api/admin/access-context` để lấy role, permissions, store hiện tại và danh sách store.
 - Superadmin dùng token lưu trên platform origin; merchant dùng token trên root origin. Token không chia sẻ giữa các origin.
@@ -212,7 +213,7 @@ selenium/                     # Selenium E2E (Python, checkout thật)
 
 ## Giới hạn hiện tại
 
-- Chưa có SSO im lặng giữa các shop: mỗi hostname là một phiên riêng, phải đăng nhập lại ở shop khác (cookie chung cross-domain chưa triển khai).
+- SSO dùng handoff code, không dùng cookie chung cross-domain: đã có phiên SSO ở root thì vào shop khác tự động đăng nhập; nếu chưa có phiên SSO root, vẫn phải nhập email/password. Mỗi shop giữ phiên riêng.
 - Địa chỉ hiện chỉ lưu một địa chỉ giao hàng mặc định (chưa CRUD nhiều địa chỉ).
 - API base URL đang hardcode cổng `:8000`; production cần cấu hình URL API theo môi trường.
 - `npm run lint` toàn repo còn lỗi ở một số file cũ ngoài phạm vi các thay đổi gần đây; file mới/sửa được lint scoped.

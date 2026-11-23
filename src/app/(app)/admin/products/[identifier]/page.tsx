@@ -52,11 +52,6 @@ const mapGallery = (product: {
 
   return {
     images,
-    thumbnailUrl:
-      product.thumbnail?.media?.url ??
-      images.find((img) => img.is_thumbnail)?.url ??
-      images[0]?.url ??
-      "",
   };
 };
 
@@ -93,7 +88,6 @@ export default function AdminProductDetailPage() {
     is_active: true,
   });
 
-  const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [productImages, setProductImages] = useState<
     Array<{ id: number; url: string; is_thumbnail: boolean }>
   >([]);
@@ -135,7 +129,6 @@ export default function AdminProductDetailPage() {
 
       const gallery = mapGallery(product);
       setProductImages(gallery.images);
-      setThumbnailUrl(gallery.thumbnailUrl);
 
       // Populate Specs
       if (product.specs && typeof product.specs === "object") {
@@ -241,7 +234,6 @@ export default function AdminProductDetailPage() {
     const res = await api.get(`/admin/products/${productId}`);
     const gallery = mapGallery(res.data.data || res.data);
     setProductImages(gallery.images);
-    setThumbnailUrl(gallery.thumbnailUrl);
   };
 
   const handleUploadImages = async (files: FileList | null) => {
@@ -376,13 +368,13 @@ export default function AdminProductDetailPage() {
       <div className="flex items-center gap-4">
         <Link
           href="/admin/products"
-          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors dark:hover:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Chi tiết sản phẩm</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <h1 className="text-2xl font-bold text-slate-900">Chỉnh sửa sản phẩm</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
             Cập nhật thông tin, thông số kỹ thuật và các biến thể SKU.
           </p>
         </div>
@@ -390,203 +382,76 @@ export default function AdminProductDetailPage() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* 1. Thông tin chung */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
-            <Package className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <Package className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-base font-semibold text-slate-900">
               Thông tin chung
             </h2>
           </div>
 
-          <div className="flex gap-4">
-             {/* Thumbnail Section */}
-             <button
-              type="button"
-              onClick={() => imageInputRef.current?.click()}
-              disabled={imageBusy}
-              className="w-32 h-32 shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden flex flex-col items-center justify-center relative group"
-             >
-              {thumbnailUrl ? (
-                <>
-                  <Image src={thumbnailUrl} alt="Thumbnail" fill sizes="128px" className="object-cover" />
-                  <div className="absolute inset-0 bg-black/50 hidden group-hover:flex items-center justify-center">
-                    <span className="text-white text-xs">Đổi ảnh</span>
-                  </div>
-                </>
-              ) : (
-                <div className="text-center text-slate-400 p-2">
-                  <Package className="h-8 w-8 mx-auto mb-1 opacity-50" />
-                  <span className="text-[10px] uppercase font-semibold">Thêm ảnh</span>
-                </div>
-              )}
-            </button>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 mb-1">
-                  Tên sản phẩm *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 mb-1">
-                  Danh mục
-                </label>
-                <select
-                  value={formData.category_id}
-                  onChange={(e) =>
-                    setFormData({ ...formData, category_id: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+          {/* Ảnh sản phẩm */}
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              {productImages.map((image) => (
+                <div
+                  key={image.id}
+                  className="relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 group"
                 >
-                  <option value="">Chọn danh mục...</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 mb-1">
-                  Thương hiệu (Brand)
-                </label>
-                <input
-                  type="text"
-                  value={formData.brand}
-                  onChange={(e) =>
-                    setFormData({ ...formData, brand: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 mb-1">
-                  Giá niêm yết cơ bản (VND) *
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  required
-                  value={formData.base_price}
-                  onChange={(e) =>
-                    setFormData({ ...formData, base_price: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-semibold"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 mb-1">
-                  Đường dẫn (Slug)
-                </label>
-                <input
-                  type="text"
-                  value={formData.slug}
-                  onChange={(e) =>
-                    setFormData({ ...formData, slug: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold uppercase text-slate-600 dark:text-slate-400 mb-1">
-                  Mô tả chi tiết
-                </label>
-                <textarea
-                  rows={3}
-                  value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_active}
-                    onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
-                    className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 dark:bg-slate-800"
+                  <Image
+                    src={image.url}
+                    alt="Ảnh sản phẩm"
+                    fill
+                    sizes="96px"
+                    className="object-cover"
                   />
-                  Sản phẩm đang kích hoạt (Hiển thị trên store)
-                </label>
-              </div>
-            </div>
-          </div>
+                  {image.is_thumbnail ? (
+                    <span className="absolute bottom-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      Ảnh chính
+                    </span>
+                  ) : null}
+                  <div className="absolute inset-0 hidden items-center justify-center gap-1 bg-black/40 group-hover:flex">
+                    {!image.is_thumbnail ? (
+                      <button
+                        type="button"
+                        onClick={() => setMainImage(image.id)}
+                        disabled={imageBusy}
+                        className="rounded-md bg-white/90 p-1.5 text-slate-700 shadow-sm hover:text-indigo-600 disabled:opacity-50"
+                        title="Đặt làm ảnh chính"
+                      >
+                        <Star className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => removeProductImage(image.id)}
+                      disabled={imageBusy}
+                      className="rounded-md bg-white/90 p-1.5 text-slate-700 shadow-sm hover:text-rose-600 disabled:opacity-50"
+                      title="Xóa ảnh"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
 
-          <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">
-                Ảnh sản phẩm ({productImages.length})
-              </span>
               <button
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
                 disabled={imageBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-50"
               >
-                {imageBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
-                Thêm ảnh
+                {imageBusy ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <UploadCloud className="h-5 w-5" />
+                )}
+                <span className="text-xs">{imageBusy ? "Đang tải" : "Chọn ảnh"}</span>
               </button>
             </div>
-
-            {productImages.length === 0 ? (
-              <p className="text-xs text-slate-400">Chưa có ảnh. Bấm “Thêm ảnh” để tải lên R2.</p>
-            ) : (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                {productImages.map((image) => (
-                  <div
-                    key={image.id}
-                    className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-                  >
-                    <Image src={image.url} alt="Ảnh sản phẩm" fill sizes="96px" className="object-cover" />
-                    {image.is_thumbnail ? (
-                      <span className="absolute top-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                        Ảnh chính
-                      </span>
-                    ) : null}
-                    <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-black/50 p-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      {!image.is_thumbnail ? (
-                        <button
-                          type="button"
-                          onClick={() => setMainImage(image.id)}
-                          disabled={imageBusy}
-                          className="rounded bg-white/90 p-1 text-slate-700 hover:text-indigo-600"
-                          title="Đặt làm ảnh chính"
-                        >
-                          <Star className="h-3.5 w-3.5" />
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => removeProductImage(image.id)}
-                        disabled={imageBusy}
-                        className="rounded bg-white/90 p-1 text-slate-700 hover:text-rose-600"
-                        title="Xóa ảnh"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
+            <p className="mt-2 text-xs text-slate-500">
+              JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh. Di chuột lên ảnh để đặt ảnh chính hoặc xóa.
+            </p>
             <input
               ref={imageInputRef}
               type="file"
@@ -596,21 +461,133 @@ export default function AdminProductDetailPage() {
               className="hidden"
             />
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Tên sản phẩm *
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.name}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                placeholder="Ví dụ: Áo Phông Nam Cotton Cao Cấp"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Danh mục
+              </label>
+              <select
+                value={formData.category_id}
+                onChange={(e) =>
+                  setFormData({ ...formData, category_id: e.target.value })
+                }
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              >
+                <option value="">Chọn danh mục...</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Thương hiệu (Brand)
+              </label>
+              <input
+                type="text"
+                value={formData.brand}
+                onChange={(e) =>
+                  setFormData({ ...formData, brand: e.target.value })
+                }
+                placeholder="Ví dụ: Coolmate, Apple, Asus..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Giá niêm yết cơ bản (VND) *
+              </label>
+              <input
+                type="number"
+                min="0"
+                required
+                value={formData.base_price}
+                onChange={(e) =>
+                  setFormData({ ...formData, base_price: e.target.value })
+                }
+                placeholder="250000"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900 font-semibold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Đường dẫn (Slug)
+              </label>
+              <input
+                type="text"
+                value={formData.slug}
+                onChange={(e) =>
+                  setFormData({ ...formData, slug: e.target.value })
+                }
+                placeholder="Tự sinh nếu để trống"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                Mô tả chi tiết
+              </label>
+              <textarea
+                rows={3}
+                value={formData.description}
+                onChange={(e) =>
+                  setFormData({ ...formData, description: e.target.value })
+                }
+                placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-white text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={formData.is_active}
+                  onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Sản phẩm đang kích hoạt (Hiển thị trên store)
+              </label>
+            </div>
+          </div>
         </div>
 
         {/* 2. Thông số kỹ thuật động (Specs JSON) */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Thông số động
+              <Sparkles className="h-5 w-5 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Thông số động (EAV Hybrid Specs)
               </h2>
             </div>
             <button
               type="button"
               onClick={handleAddSpec}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
             >
               <Plus className="h-3.5 w-3.5" /> Thêm thông số
             </button>
@@ -621,22 +598,22 @@ export default function AdminProductDetailPage() {
               <div key={idx} className="flex items-center gap-3">
                 <input
                   type="text"
-                  placeholder="Mã thuộc tính"
+                  placeholder="Mã thuộc tính (VD: material, cpu, origin)"
                   value={spec.key}
                   onChange={(e) => handleSpecChange(idx, "key", e.target.value)}
-                  className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
                 />
                 <input
                   type="text"
-                  placeholder="Giá trị"
+                  placeholder="Giá trị (VD: 100% Cotton, Intel i7, Việt Nam)"
                   value={spec.value}
                   onChange={(e) => handleSpecChange(idx, "value", e.target.value)}
-                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
                 />
                 <button
                   type="button"
                   onClick={() => handleRemoveSpec(idx)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                  className="p-1.5 text-slate-400 hover:text-red-600"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -646,35 +623,35 @@ export default function AdminProductDetailPage() {
         </div>
 
         {/* 3. Quản lý biến thể SKU */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
-              <Layers className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Biến thể sản phẩm
+              <Layers className="h-5 w-5 text-indigo-600" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Biến thể sản phẩm (SKU Variants)
               </h2>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
               <input
                 type="checkbox"
                 checked={hasVariants}
                 onChange={(e) => setHasVariants(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 dark:bg-slate-800"
+                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
               />
-              Sản phẩm có nhiều phiên bản
+              Sản phẩm có nhiều phiên bản (Size, Màu, Dung lượng)
             </label>
           </div>
 
           {hasVariants ? (
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Tạo danh sách các SKU cụ thể:
+                <span className="text-xs text-slate-500">
+                  Tạo danh sách các SKU cụ thể kèm giá và tồn kho:
                 </span>
                 <button
                   type="button"
                   onClick={handleAddVariant}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-indigo-50 text-indigo-700 rounded-md hover:bg-indigo-100"
                 >
                   <Plus className="h-3.5 w-3.5" /> Thêm biến thể SKU
                 </button>
@@ -687,16 +664,16 @@ export default function AdminProductDetailPage() {
                 return (
                 <div
                   key={variant.id || `temp-${vIdx}`}
-                  className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700 space-y-3"
+                  className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-slate-700 dark:text-slate-300">
+                    <span className="text-xs font-bold uppercase text-slate-700">
                       Biến thể #{displayIdx + 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveVariant(vIdx)}
-                      className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                      className="text-slate-400 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -704,7 +681,7 @@ export default function AdminProductDetailPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
                         Mã SKU *
                       </label>
                       <input
@@ -714,11 +691,11 @@ export default function AdminProductDetailPage() {
                         onChange={(e) =>
                           handleVariantChange(vIdx, "sku", e.target.value)
                         }
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono"
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 font-mono"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
                         Giá bán (VND) *
                       </label>
                       <input
@@ -729,11 +706,11 @@ export default function AdminProductDetailPage() {
                         onChange={(e) =>
                           handleVariantChange(vIdx, "price", e.target.value)
                         }
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
                         Tồn kho
                       </label>
                       <input
@@ -747,7 +724,7 @@ export default function AdminProductDetailPage() {
                             e.target.value
                           )
                         }
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-600 rounded bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                       />
                     </div>
                   </div>
@@ -755,7 +732,7 @@ export default function AdminProductDetailPage() {
                   {/* Attributes selection for this variant */}
                   {attributes.length > 0 && (
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
                         Thuộc tính:
                       </label>
                       <div className="flex flex-wrap gap-2">
@@ -765,12 +742,12 @@ export default function AdminProductDetailPage() {
 
                           return (
                           <div key={attr.id} className="flex items-center gap-1">
-                            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                            <span className="text-xs text-slate-500 font-medium">
                               {attr.name}:
                             </span>
                             <select
                               value={selectedVal || ""}
-                              className="text-xs border border-slate-300 dark:border-slate-600 rounded px-2 py-1 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                              className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-900"
                               onChange={(e) => {
                                 const valId = Number(e.target.value);
                                 const current = variant.attribute_value_ids.filter(
@@ -798,7 +775,7 @@ export default function AdminProductDetailPage() {
               )})}
             </div>
           ) : (
-            <p className="text-xs text-slate-400 dark:text-slate-500">
+            <p className="text-xs text-slate-400">
               Sản phẩm đơn giản sẽ tự động tạo/cập nhật một biến thể chuẩn theo giá cơ bản.
             </p>
           )}
@@ -808,14 +785,14 @@ export default function AdminProductDetailPage() {
         <div className="flex justify-end gap-3">
           <Link
             href="/admin/products"
-            className="px-5 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+            className="px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
           >
             Hủy bỏ
           </Link>
           <button
             type="submit"
             disabled={submitting}
-            className="px-6 py-2.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
+            className="px-6 py-2.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Lưu thay đổi

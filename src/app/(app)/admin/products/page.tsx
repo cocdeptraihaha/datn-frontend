@@ -6,6 +6,7 @@ import {
   Plus,
   Search,
   Package,
+  Pencil,
   Trash2,
   Loader2,
   CheckCircle2,
@@ -250,14 +251,23 @@ export default function AdminProductsPage() {
                       )}
                     </td>
 
-                    <td className="px-6 py-4 text-right space-x-2">
-                      <button
-                        onClick={() => handleDelete(prod.id)}
-                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                        title="Xóa sản phẩm"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center justify-end gap-1">
+                        <Link
+                          href={`/admin/products/${prod.id}`}
+                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
+                          title="Chỉnh sửa sản phẩm"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Link>
+                        <button
+                          onClick={() => handleDelete(prod.id)}
+                          className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                          title="Xóa sản phẩm"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -56,9 +56,15 @@ export function useStoreStatus(): StoreStatus {
         if (!active) return;
 
         const rawTenants = res.data?.user?.tenants;
-        const tenants: TenantSummary[] = Array.isArray(rawTenants)
-          ? rawTenants
-          : [];
+
+        // A truncated/empty response must not lock the admin out; let the
+        // tenant APIs decide. Only an explicit empty list means "no store".
+        if (!Array.isArray(rawTenants)) {
+          setStatus("has-store");
+          return;
+        }
+
+        const tenants: TenantSummary[] = rawTenants;
 
         if (onTenantHost) {
           setStatus(

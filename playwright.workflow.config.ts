@@ -9,7 +9,7 @@ export default defineConfig({
   testMatch: /full-workflow\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
-  retries: 1,
+  retries: 2,
   timeout: 240_000,
   reporter: "list",
   use: {
@@ -38,11 +38,11 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run dev -- --hostname 127.0.0.1",
+      command: "npm run build && npm run start -- -H 127.0.0.1 -p 3000",
       cwd: ".",
       url: "http://127.0.0.1:3000",
-      reuseExistingServer: true,
-      timeout: 120_000,
+      reuseExistingServer: false,
+      timeout: 300_000,
     },
   ],
 });

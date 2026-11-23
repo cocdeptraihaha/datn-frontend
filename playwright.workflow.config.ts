@@ -24,8 +24,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "php artisan serve --host=127.0.0.1 --port=8000",
-      cwd: "../backend",
+      command: "node scripts/e2e-backend.cjs",
+      cwd: ".",
       url: "http://127.0.0.1:8000/up",
       reuseExistingServer: false,
       timeout: 120_000,

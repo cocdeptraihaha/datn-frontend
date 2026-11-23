@@ -291,7 +291,7 @@ export default function CheckoutPage() {
                     <div className="relative w-12 h-12 shrink-0">
                       <Image
                         src={
-                          item.variant?.product?.thumbnail?.media?.file_url ||
+                          item.variant?.product?.thumbnail?.media?.url ||
                           "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100"
                         }
                         alt={item.variant?.product?.name || "Product"}

@@ -1,3 +1,5 @@
+import { CustomerAuthProvider } from "@/components/storefront/CustomerAuthProvider";
+
 export default function StorefrontLayout({
   children,
 }: Readonly<{
@@ -5,7 +7,7 @@ export default function StorefrontLayout({
 }>) {
   return (
     <div className="storefront-layout">
-      {children}
+      <CustomerAuthProvider>{children}</CustomerAuthProvider>
     </div>
   );
 }

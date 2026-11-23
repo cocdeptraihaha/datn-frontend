@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { useCustomerAuth } from "@/components/storefront/CustomerAuthProvider";
+import { getRootDomain } from "@/lib/api";
 
 export default function CustomerLoginPage() {
   const router = useRouter();
@@ -35,6 +36,13 @@ export default function CustomerLoginPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const goToSso = () => {
+    const port = window.location.port ? `:${window.location.port}` : "";
+    const rootHost = getRootDomain();
+    const domain = encodeURIComponent(window.location.hostname);
+    window.location.href = `${window.location.protocol}//${rootHost}${port}/customer/sso?domain=${domain}`;
   };
 
   return (
@@ -89,6 +97,19 @@ export default function CustomerLoginPage() {
             {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
         </form>
+
+        <div className="mt-6 border-t border-gray-100 pt-4">
+          <button
+            type="button"
+            onClick={goToSso}
+            className="w-full rounded-md border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+          >
+            Đăng nhập bằng tài khoản chung (SSO)
+          </button>
+          <p className="mt-2 text-xs text-gray-500">
+            Đã đăng nhập ở cửa hàng khác? Dùng SSO để vào nhanh.
+          </p>
+        </div>
 
         <p className="mt-6 text-sm text-gray-600">
           Chưa có tài khoản?{" "}

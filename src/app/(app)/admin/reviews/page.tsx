@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Star } from "lucide-react";
 import api from "@/lib/api";
 
@@ -12,6 +12,7 @@ interface Review {
   comment: string;
   status: "pending" | "approved" | "rejected";
   created_at: string;
+  images?: Array<{ id: number; media?: { url?: string } | null }>;
 }
 
 export default function AdminReviewsPage() {
@@ -19,28 +20,29 @@ export default function AdminReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
 
-  const fetchReviews = async () => {
+  const fetchReviews = useCallback(async () => {
     try {
       setLoading(true);
       const url = statusFilter ? `/admin/reviews?status=${statusFilter}` : `/admin/reviews`;
       const res = await api.get(url);
       setReviews(res.data.data || []);
-    } catch (error) {
-      console.error(error);
+    } catch {
+      console.error("Failed to load reviews");
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchReviews();
-  }, [statusFilter]);
+  }, [fetchReviews]);
 
   const updateStatus = async (id: number, newStatus: string) => {
     try {
       await api.put(`/admin/reviews/${id}/status`, { status: newStatus });
-      setReviews(reviews.map(r => (r.id === id ? { ...r, status: newStatus as any } : r)));
-    } catch (error) {
+      setReviews(reviews.map(r => (r.id === id ? { ...r, status: newStatus as Review["status"] } : r)));
+    } catch {
       alert("Lỗi khi cập nhật trạng thái");
     }
   };
@@ -89,6 +91,21 @@ export default function AdminReviewsPage() {
                     ))}
                   </div>
                   <p className="text-gray-600 line-clamp-2">{review.comment}</p>
+                  {review.images && review.images.length > 0 ? (
+                    <div className="mt-2 flex gap-1">
+                      {review.images.map((image) =>
+                        image.media?.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={image.id}
+                            src={image.media.url}
+                            alt="Ảnh đánh giá"
+                            className="h-12 w-12 rounded-md border border-gray-200 object-cover"
+                          />
+                        ) : null,
+                      )}
+                    </div>
+                  ) : null}
                 </td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-1 text-xs font-semibold rounded-full ${

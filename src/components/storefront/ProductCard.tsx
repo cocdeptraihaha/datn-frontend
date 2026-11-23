@@ -20,8 +20,8 @@ export interface ProductData {
   brand?: string | null;
   base_price: string | number;
   category?: { id: number; name: string; slug: string } | null;
-  thumbnail?: { media?: { file_url: string; original_name: string } } | null;
-  images?: Array<{ media?: { file_url: string; original_name: string } }>;
+  thumbnail?: { media?: { url: string; original_name?: string } } | null;
+  images?: Array<{ media?: { url: string; original_name?: string } }>;
   variants?: ProductVariantData[];
 }
 
@@ -33,8 +33,8 @@ const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency
 
 export default function ProductCard({ product }: ProductCardProps) {
   const imageUrl =
-    product.thumbnail?.media?.file_url ||
-    product.images?.[0]?.media?.file_url ||
+    product.thumbnail?.media?.url ||
+    product.images?.[0]?.media?.url ||
     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop&q=60";
 
   const minPrice =

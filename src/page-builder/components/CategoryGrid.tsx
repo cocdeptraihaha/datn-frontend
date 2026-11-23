@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { FolderTree, Loader2 } from "lucide-react";
 import api from "@/lib/api";
@@ -11,6 +12,8 @@ type CategoryItem = {
   id: number;
   name: string;
   slug: string;
+  parent_id?: number | null;
+  media?: { url?: string } | null;
 };
 
 export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
@@ -70,9 +73,20 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
             <Link
               key={category.id}
               href={`/collections/${category.slug}`}
-              className="rounded-2xl border border-gray-100 bg-white p-5 text-sm font-semibold text-gray-900 shadow-sm transition-colors hover:border-indigo-200 hover:text-indigo-600 dark:border-gray-800 dark:bg-gray-900 dark:text-white dark:hover:border-indigo-800 dark:hover:text-indigo-400"
+              className="group overflow-hidden rounded-2xl border border-gray-100 bg-white text-sm font-semibold text-gray-900 shadow-sm transition-colors hover:border-indigo-200 hover:text-indigo-600 dark:border-gray-800 dark:bg-gray-900 dark:text-white dark:hover:border-indigo-800 dark:hover:text-indigo-400"
             >
-              {category.name}
+              {category.media?.url ? (
+                <div className="relative aspect-[4/3] w-full bg-gray-50 dark:bg-gray-800">
+                  <Image
+                    src={category.media.url}
+                    alt={category.name}
+                    fill
+                    sizes="(max-width: 640px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+              ) : null}
+              <span className="block p-5">{category.name}</span>
             </Link>
           ))}
         </div>

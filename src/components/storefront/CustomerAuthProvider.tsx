@@ -54,7 +54,9 @@ const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null)
 export function CustomerAuthProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<CustomerAccount | null>(null);
   const [customer, setCustomer] = useState<TenantCustomer | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(
+    () => typeof window !== "undefined" && Boolean(getCustomerToken()),
+  );
 
   const applySession = useCallback((data: { account: CustomerAccount; customer: TenantCustomer }) => {
     setAccount(data.account);
@@ -82,8 +84,27 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   }, [applySession]);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (!getCustomerToken()) {
+      return;
+    }
+
+    let cancelled = false;
+    customerApi
+      .get("/customer/me")
+      .then((res) => {
+        if (!cancelled) applySession(res.data);
+      })
+      .catch(() => {
+        clearCustomerToken();
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [applySession]);
 
   const login = useCallback(
     async (email: string, password: string) => {

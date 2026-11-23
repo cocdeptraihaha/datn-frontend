@@ -38,7 +38,10 @@ describe("mediaField", () => {
 
     const items = await mediaField.fetchList({ query: "" });
 
-    expect(getRequest).toHaveBeenCalledWith("/admin/media");
+    expect(getRequest).toHaveBeenCalledWith(
+      "/admin/media",
+      expect.objectContaining({ params: expect.objectContaining({ per_page: 100 }) }),
+    );
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
       id: 1,
@@ -47,11 +50,10 @@ describe("mediaField", () => {
     });
   });
 
-  it("filters media by query on alt text or path", async () => {
+  it("sends the search query to the media endpoint", async () => {
     getRequest.mockResolvedValue({
       data: {
         data: [
-          { id: 1, url: "http://x/a.png", alt_text: "Ảnh A", path: "a.png", mime_type: "image/png" },
           { id: 2, url: "http://x/b.png", alt_text: null, path: "banner-hero.png", mime_type: "image/png" },
         ],
       },
@@ -59,6 +61,10 @@ describe("mediaField", () => {
 
     const items = await mediaField.fetchList({ query: "banner" });
 
+    expect(getRequest).toHaveBeenCalledWith(
+      "/admin/media",
+      expect.objectContaining({ params: expect.objectContaining({ search: "banner" }) }),
+    );
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: 2, label: "banner-hero.png" });
   });

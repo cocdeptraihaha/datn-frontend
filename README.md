@@ -71,7 +71,7 @@ src/app/
 ### Merchant Admin
 
 - Dashboard doanh thu, đơn hàng, khách hàng, tồn kho.
-- Quản lý sản phẩm/biến thể, danh mục, thuộc tính EAV, media.
+- Quản lý sản phẩm/biến thể, danh mục, thuộc tính EAV, media (upload/sửa tên/xóa; ảnh lưu R2 và trả URL CDN).
 - Đơn hàng, fulfillment, hóa đơn, khuyến mãi, đánh giá, khách hàng.
 - Tồn kho, location, điều chuyển, hoàn trả.
 - Nhân viên và phân quyền theo role/permission từ backend.
@@ -171,6 +171,18 @@ E2E_REAL_STORE_URL=http://lshop.localhost:3000 \
 npm run test:e2e:perf
 ```
 
+Selenium E2E (checkout COD thật trên tenant `lshop`, cần backend + frontend đang chạy):
+
+```bash
+cd selenium
+python -m venv .venv
+.venv/Scripts/activate
+pip install -r requirements.txt
+python -m pytest -v
+```
+
+Chi tiết biến môi trường trong `selenium/README.md`. Test tạo đơn thật và trừ tồn kho 1 mỗi lần chạy.
+
 ## Cấu trúc thư mục
 
 ```text
@@ -191,6 +203,7 @@ src/
     └── services/             # Site page API client
 
 e2e/                          # Playwright specs
+selenium/                     # Selenium E2E (Python, checkout thật)
 ```
 
 ## Giới hạn hiện tại

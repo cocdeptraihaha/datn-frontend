@@ -37,7 +37,7 @@ Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án n
 
 ### Blocker hiện tại
 
-- PostgreSQL `<db-host>:5432` chặn IP hiện tại (`pg_hba.conf` no entry, host `<client-ip>`/`.212`) → không chạy được backend/E2E real, không verify queue/pool/store selector.
+- PostgreSQL `<db-host>:5432` chặn IP hiện tại (`pg_hba.conf` no entry) → không chạy được backend/E2E real, không verify queue/pool/store selector.
 
 ## 0. Tóm tắt dự án & trạng thái tổng thể
 

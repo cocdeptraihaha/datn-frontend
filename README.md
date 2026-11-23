@@ -65,7 +65,7 @@ src/app/
 - Trang chủ và các trang nội dung render từ dữ liệu Puck đã publish.
 - Danh mục, sản phẩm, biến thể, tìm kiếm, lọc/sắp xếp.
 - Giỏ hàng guest theo session, checkout COD/VNPay, tra cứu đơn.
-- Tài khoản khách: đăng ký/đăng nhập, đơn hàng, địa chỉ, profile, đánh giá sản phẩm.
+- Tài khoản khách: đăng ký/đăng nhập bằng tài khoản central dùng chung mọi shop, phiên riêng theo từng shop; lịch sử đơn, địa chỉ giao hàng mặc định, hồ sơ/mật khẩu; gửi đánh giá sản phẩm khi đã đăng nhập.
 - Fallback khi trang chưa publish.
 
 ### Merchant Admin
@@ -133,6 +133,8 @@ Mở:
   - Gắn `Authorization: Bearer <token>` từ localStorage.
   - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant.
   - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`.
+- `src/lib/customerApi.ts`: client riêng cho khách hàng storefront; token lưu `sessionStorage` theo hostname (`customer_token:<host>`), không dùng `localStorage`, không gắn token merchant.
+- `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant; đăng nhập/đăng ký tại `/account/login`, `/account/register`.
 - `AdminAccessProvider` gọi `GET /api/admin/access-context` để lấy role, permissions, store hiện tại và danh sách store.
 - Superadmin dùng token lưu trên platform origin; merchant dùng token trên root origin. Token không chia sẻ giữa các origin.
 
@@ -209,6 +211,8 @@ selenium/                     # Selenium E2E (Python, checkout thật)
 
 ## Giới hạn hiện tại
 
+- Khách hàng dùng chung tài khoản central nhưng chưa có SSO im lặng giữa các shop: mỗi hostname là một phiên riêng, phải đăng nhập lại ở shop khác (cookie chung cross-domain chưa triển khai).
+- Chưa có luồng quên/đặt lại mật khẩu khách hàng; địa chỉ hiện chỉ lưu một địa chỉ giao hàng mặc định (chưa CRUD nhiều địa chỉ).
 - API base URL đang hardcode cổng `:8000`; production cần cấu hình URL API theo môi trường.
 - `npm run lint` toàn repo còn lỗi ở một số file cũ ngoài phạm vi các thay đổi gần đây; file mới/sửa được lint scoped.
 - Playwright mock không gọi backend thật; real E2E cần token và server đang chạy.

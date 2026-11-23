@@ -12,6 +12,7 @@ const inputClass =
 function SsoContent() {
   const params = useSearchParams();
   const domain = params.get("domain") ?? "";
+  const state = params.get("state") ?? "";
   const [checking, setChecking] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -22,7 +23,7 @@ function SsoContent() {
       axios
         .post(
           `${getApiBaseUrl()}/customer/sso/code`,
-          { domain },
+          { domain, state },
           { headers: { Authorization: `Bearer ${token}` } },
         )
         .then((res) => {

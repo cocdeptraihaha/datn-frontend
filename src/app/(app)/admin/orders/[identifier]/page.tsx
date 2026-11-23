@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import {
@@ -11,7 +11,9 @@ import {
   CreditCard,
   CheckCircle2,
   Clock,
-  XCircle
+  XCircle,
+  UploadCloud,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -21,12 +23,14 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rmaFiles, setRmaFiles] = useState<Array<{ file: File; preview: string }>>([]);
+  const rmaInputRef = useRef<HTMLInputElement>(null);
 
   const fetchOrder = useCallback(async () => {
     try {
       setLoading(true);
       const res = await api.get(`/admin/orders/${identifier}`);
-      setOrder(res.data.data);
+      setOrder(res.data.order ?? res.data.data ?? res.data);
     } catch (err: unknown) {
       setError((err as { response?: { data?: { message?: string } } }).response?.data?.message || 'Failed to load order');
       toast.error('Failed to load order details');
@@ -75,11 +79,40 @@ export default function OrderDetailPage() {
     }
   };
 
+  const handleRmaFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    setRmaFiles((prev) =>
+      [...prev, ...files.map((file) => ({ file, preview: URL.createObjectURL(file) }))].slice(0, 5),
+    );
+    e.target.value = '';
+  };
+
+  const removeRmaFile = (index: number) => {
+    URL.revokeObjectURL(rmaFiles[index].preview);
+    setRmaFiles(rmaFiles.filter((_, i) => i !== index));
+  };
+
   const handleRMA = async () => {
     try {
-      await api.post(`/orders/${typedOrder.id}/returns`, {
+      const imageMediaIds: number[] = [];
+
+      for (const { file } of rmaFiles) {
+        const mediaData = new FormData();
+        mediaData.append('file', file);
+        mediaData.append('alt_text', `Return ${String(typedOrder.order_number ?? '')}`);
+        const mediaRes = await api.post('/admin/media', mediaData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        const mediaId = mediaRes.data?.media?.id;
+        if (mediaId) imageMediaIds.push(mediaId);
+      }
+
+      await api.post(`/admin/orders/${identifier}/returns`, {
         reason: 'Customer returned item',
-        status: 'restocked'
+        status: 'restocked',
+        image_media_ids: imageMediaIds,
       });
 
       // Update order status after RMA
@@ -87,6 +120,8 @@ export default function OrderDetailPage() {
         fulfillment_status: 'returned'
       });
 
+      rmaFiles.forEach((image) => URL.revokeObjectURL(image.preview));
+      setRmaFiles([]);
       toast.success('RMA processed and items restocked');
       fetchOrder();
     } catch {
@@ -222,15 +257,52 @@ export default function OrderDetailPage() {
             </button>
           )}
           {['delivered', 'shipped', 'fulfilled'].includes(typedOrder.fulfillment_status as string) && (
-            <button
-              onClick={handleRMA}
-              className="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700 transition-colors"
-            >
-              Return to Inventory (RMA)
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => rmaInputRef.current?.click()}
+                className="px-4 py-2 bg-white dark:bg-gray-800 border border-purple-200 dark:border-purple-900/50 text-purple-600 dark:text-purple-400 rounded-md text-sm font-medium hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors inline-flex items-center gap-1.5"
+              >
+                <UploadCloud className="w-4 h-4" />
+                Ảnh minh chứng ({rmaFiles.length})
+              </button>
+              <input
+                ref={rmaInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                onChange={handleRmaFiles}
+                className="hidden"
+              />
+              <button
+                onClick={handleRMA}
+                className="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700 transition-colors"
+              >
+                Return to Inventory (RMA)
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {rmaFiles.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {rmaFiles.map((image, index) => (
+            <div key={image.preview} className="relative h-16 w-16 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image.preview} alt={`Ảnh minh chứng ${index + 1}`} className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => removeRmaFile(index)}
+                className="absolute top-0.5 right-0.5 rounded bg-white/90 p-0.5 text-gray-600 hover:text-red-600"
+                title="Bỏ ảnh"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content - Left Column */}
@@ -286,6 +358,35 @@ export default function OrderDetailPage() {
               </table>
             </div>
           </div>
+
+          {Array.isArray(typedOrder.returns) && typedOrder.returns.length > 0 ? (
+            <div className="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700 p-6">
+              <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">Returns</h2>
+              <div className="space-y-4">
+                {(typedOrder.returns as Array<Record<string, unknown>>).map((ret) => (
+                  <div key={ret.id as number} className="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-700 dark:text-gray-300">{String(ret.reason ?? '')}</span>
+                      <span className="font-medium text-gray-900 dark:text-white">{String(ret.status ?? '')}</span>
+                    </div>
+                    {Array.isArray(ret.images) && ret.images.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(ret.images as Array<{ id: number; url: string }>).map((image) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={image.id}
+                            src={image.url}
+                            alt="Ảnh đổi trả"
+                            className="h-16 w-16 rounded-md border border-gray-200 object-cover"
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {/* Financial Summary */}
           <div className="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-200 dark:border-gray-700 p-6">

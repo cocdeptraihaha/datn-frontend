@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:workflow": "playwright test -c playwright.workflow.config.ts",
     "test:e2e:real": "playwright test -c playwright.real.config.ts",
     "test:e2e:perf": "playwright test -c playwright.perf.config.ts"
   },

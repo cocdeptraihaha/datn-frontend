@@ -244,15 +244,12 @@ export default function LoginPage() {
             onChange={handleChange}
             placeholder="••••••••"
             action={
-              <button
-                type="button"
-                onClick={() =>
-                  toast.info("Khôi phục mật khẩu chưa được hỗ trợ trên hệ thống.")
-                }
+              <Link
+                href="/auth/forgot-password"
                 className="text-[13px] font-medium text-ml-steel underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:text-ml-ink hover:decoration-ml-ink"
               >
                 Quên mật khẩu?
-              </button>
+              </Link>
             }
           />
 

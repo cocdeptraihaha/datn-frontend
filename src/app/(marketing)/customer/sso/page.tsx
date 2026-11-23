@@ -40,7 +40,7 @@ function SsoContent() {
           setChecking(false);
         });
     },
-    [domain],
+    [domain, state],
   );
 
   useEffect(() => {

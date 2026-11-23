@@ -45,7 +45,7 @@ function ExchangeContent() {
     return () => {
       cancelled = true;
     };
-  }, [code, router]);
+  }, [code, router, state]);
 
   return (
     <div className="container mx-auto py-16 px-4 max-w-md min-h-[70vh]">

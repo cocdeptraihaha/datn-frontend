@@ -34,8 +34,8 @@ interface ProductDetail {
   description?: string | null;
   specs?: Record<string, unknown> | null;
   category?: { id: number; name: string; slug: string } | null;
-  thumbnail?: { media?: { file_url: string; original_name: string } } | null;
-  images?: Array<{ media?: { file_url: string; original_name: string } }>;
+  thumbnail?: { media?: { url: string; original_name?: string } } | null;
+  images?: Array<{ media?: { url: string; original_name?: string } }>;
   variants?: Variant[];
 }
 
@@ -72,8 +72,8 @@ export default function ProductDetailPage({
           setProduct(prod);
 
           const defaultImg =
-            prod.thumbnail?.media?.file_url ||
-            prod.images?.[0]?.media?.file_url ||
+            prod.thumbnail?.media?.url ||
+            prod.images?.[0]?.media?.url ||
             "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=60";
           setSelectedImage(defaultImg);
 
@@ -199,8 +199,8 @@ export default function ProductDetailPage({
   const inStock = selectedVariant ? selectedVariant.stock_quantity > 0 : true;
 
   const galleryImages = [
-    product.thumbnail?.media?.file_url,
-    ...(product.images?.map((img) => img.media?.file_url) || []),
+    product.thumbnail?.media?.url,
+    ...(product.images?.map((img) => img.media?.url) || []),
   ].filter(Boolean) as string[];
 
   return (

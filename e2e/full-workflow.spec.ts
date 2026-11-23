@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-const stamp = Date.now().toString(36);
-const password = "secret-pass";
-const merchantEmail = `e2e-merchant-${stamp}@example.test`;
-const customerEmail = `e2e-customer-${stamp}@example.test`;
-const shopSlug = `e2e${stamp}`;
-const shopOrigin = `http://${shopSlug}.localhost:3000`;
-
 test("merchant tạo shop, khách đăng ký, đặt hàng và đơn hoàn tất", async ({ page }) => {
   test.setTimeout(300_000);
+
+  const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const password = "secret-pass";
+  const merchantEmail = `e2e-merchant-${stamp}@example.test`;
+  const customerEmail = `e2e-customer-${stamp}@example.test`;
+  const shopSlug = `e2e${stamp}`;
+  const shopOrigin = `http://${shopSlug}.localhost:3000`;
 
   // 1. Merchant đăng ký
   await page.goto("/auth/register");

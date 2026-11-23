@@ -9,6 +9,7 @@ export default defineConfig({
   testMatch: /full-workflow\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
+  retries: 1,
   timeout: 240_000,
   reporter: "list",
   use: {

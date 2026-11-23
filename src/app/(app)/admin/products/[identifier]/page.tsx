@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -12,7 +12,9 @@ import {
   Package,
   Layers,
   Sparkles,
-  Save
+  Save,
+  Star,
+  UploadCloud,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -29,6 +31,34 @@ interface Attribute {
   code: string;
   values: Array<{ id: number; value: string; label?: string }>;
 }
+
+interface ApiProductImage {
+  id: number;
+  is_thumbnail?: boolean;
+  media?: { url?: string };
+}
+
+const mapGallery = (product: {
+  images?: ApiProductImage[];
+  thumbnail?: { media?: { url?: string } };
+}) => {
+  const images = (product.images ?? [])
+    .map((img) => ({
+      id: img.id,
+      url: img.media?.url ?? "",
+      is_thumbnail: Boolean(img.is_thumbnail),
+    }))
+    .filter((img) => img.url !== "");
+
+  return {
+    images,
+    thumbnailUrl:
+      product.thumbnail?.media?.url ??
+      images.find((img) => img.is_thumbnail)?.url ??
+      images[0]?.url ??
+      "",
+  };
+};
 
 interface VariantInput {
   id?: number;
@@ -64,6 +94,11 @@ export default function AdminProductDetailPage() {
   });
 
   const [thumbnailUrl, setThumbnailUrl] = useState("");
+  const [productImages, setProductImages] = useState<
+    Array<{ id: number; url: string; is_thumbnail: boolean }>
+  >([]);
+  const [imageBusy, setImageBusy] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Dynamic Specs (EAV Hybrid Key-Value)
   const [specs, setSpecs] = useState<Array<{ key: string; value: string }>>([]);
@@ -98,9 +133,9 @@ export default function AdminProductDetailPage() {
         is_active: product.is_active ?? true,
       });
 
-      if (product.thumbnail?.media?.url) {
-        setThumbnailUrl(product.thumbnail.media.url);
-      }
+      const gallery = mapGallery(product);
+      setProductImages(gallery.images);
+      setThumbnailUrl(gallery.thumbnailUrl);
 
       // Populate Specs
       if (product.specs && typeof product.specs === "object") {
@@ -202,6 +237,74 @@ export default function AdminProductDetailPage() {
     setVariants(updated);
   };
 
+  const refreshImages = async (productId: number) => {
+    const res = await api.get(`/admin/products/${productId}`);
+    const gallery = mapGallery(res.data.data || res.data);
+    setProductImages(gallery.images);
+    setThumbnailUrl(gallery.thumbnailUrl);
+  };
+
+  const handleUploadImages = async (files: FileList | null) => {
+    if (!files?.length || !formData.id) return;
+
+    setImageBusy(true);
+    try {
+      const startOrder = productImages.length;
+      const hasThumbnail = productImages.some((image) => image.is_thumbnail);
+
+      for (const [index, file] of Array.from(files).entries()) {
+        const mediaData = new FormData();
+        mediaData.append("file", file);
+        mediaData.append("alt_text", formData.name || file.name);
+        const mediaRes = await api.post("/admin/media", mediaData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        const mediaId = mediaRes.data?.media?.id;
+
+        if (!mediaId) throw new Error("Media upload failed");
+        await api.post(`/admin/products/${formData.id}/images`, {
+          media_id: mediaId,
+          is_thumbnail: !hasThumbnail && index === 0,
+          sort_order: startOrder + index,
+        });
+      }
+
+      await refreshImages(formData.id);
+      toast.success("Đã thêm ảnh sản phẩm");
+    } catch {
+      toast.error("Không tải được ảnh lên. Thử lại.");
+    } finally {
+      setImageBusy(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  };
+
+  const setMainImage = async (imageId: number) => {
+    setImageBusy(true);
+    try {
+      await api.patch(`/admin/products/${formData.id}/images/${imageId}`, { is_thumbnail: true });
+      await refreshImages(formData.id);
+    } catch {
+      toast.error("Không đặt được ảnh chính");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const removeProductImage = async (imageId: number) => {
+    if (!window.confirm("Xóa ảnh này khỏi sản phẩm?")) return;
+
+    setImageBusy(true);
+    try {
+      await api.delete(`/admin/products/${formData.id}/images/${imageId}`);
+      await refreshImages(formData.id);
+    } catch {
+      toast.error("Không xóa được ảnh");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -297,12 +400,17 @@ export default function AdminProductDetailPage() {
 
           <div className="flex gap-4">
              {/* Thumbnail Section */}
-             <div className="w-32 h-32 shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden flex flex-col items-center justify-center relative group">
+             <button
+              type="button"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={imageBusy}
+              className="w-32 h-32 shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden flex flex-col items-center justify-center relative group"
+             >
               {thumbnailUrl ? (
                 <>
                   <Image src={thumbnailUrl} alt="Thumbnail" fill sizes="128px" className="object-cover" />
                   <div className="absolute inset-0 bg-black/50 hidden group-hover:flex items-center justify-center">
-                    <span className="text-white text-xs">Đổi ảnh (Media)</span>
+                    <span className="text-white text-xs">Đổi ảnh</span>
                   </div>
                 </>
               ) : (
@@ -311,8 +419,7 @@ export default function AdminProductDetailPage() {
                   <span className="text-[10px] uppercase font-semibold">Thêm ảnh</span>
                 </div>
               )}
-              {/* Media Assignment Integration can happen here. For now it's visual. */}
-            </div>
+            </button>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
               <div className="sm:col-span-2">
@@ -420,6 +527,74 @@ export default function AdminProductDetailPage() {
                 </label>
               </div>
             </div>
+          </div>
+
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-400">
+                Ảnh sản phẩm ({productImages.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={imageBusy}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                {imageBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
+                Thêm ảnh
+              </button>
+            </div>
+
+            {productImages.length === 0 ? (
+              <p className="text-xs text-slate-400">Chưa có ảnh. Bấm “Thêm ảnh” để tải lên R2.</p>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {productImages.map((image) => (
+                  <div
+                    key={image.id}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  >
+                    <Image src={image.url} alt="Ảnh sản phẩm" fill sizes="96px" className="object-cover" />
+                    {image.is_thumbnail ? (
+                      <span className="absolute top-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        Ảnh chính
+                      </span>
+                    ) : null}
+                    <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-black/50 p-1 opacity-0 transition-opacity group-hover:opacity-100">
+                      {!image.is_thumbnail ? (
+                        <button
+                          type="button"
+                          onClick={() => setMainImage(image.id)}
+                          disabled={imageBusy}
+                          className="rounded bg-white/90 p-1 text-slate-700 hover:text-indigo-600"
+                          title="Đặt làm ảnh chính"
+                        >
+                          <Star className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => removeProductImage(image.id)}
+                        disabled={imageBusy}
+                        className="rounded bg-white/90 p-1 text-slate-700 hover:text-rose-600"
+                        title="Xóa ảnh"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={(e) => handleUploadImages(e.target.files)}
+              className="hidden"
+            />
           </div>
         </div>
 

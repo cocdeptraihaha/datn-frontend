@@ -30,21 +30,26 @@ export function ProductReviews({ productId }: { productId: string | number }) {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
 
-  const fetchReviews = async () => {
-    try {
-      const res = await api.get(`/products/${productId}/reviews`);
-      setReviews(res.data.reviews.data || []);
-      setAverageRating(res.data.average_rating || 0);
-      setTotalReviews(res.data.total_reviews || 0);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchReviews();
+    let cancelled = false;
+
+    api
+      .get(`/products/${productId}/reviews`)
+      .then((res) => {
+        if (!cancelled) {
+          setReviews(res.data.reviews.data || []);
+          setAverageRating(res.data.average_rating || 0);
+          setTotalReviews(res.data.total_reviews || 0);
+        }
+      })
+      .catch((err) => console.error(err))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [productId]);
 
   const handleSubmit = async (e: React.FormEvent) => {

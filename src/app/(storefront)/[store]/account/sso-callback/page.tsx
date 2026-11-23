@@ -9,14 +9,18 @@ function ExchangeContent() {
   const router = useRouter();
   const params = useSearchParams();
   const code = params.get("code") ?? "";
+  const state = params.get("state") ?? "";
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
 
-    if (!code) {
+    const expectedState = sessionStorage.getItem("customer_sso_state");
+    sessionStorage.removeItem("customer_sso_state");
+
+    if (!code || !state || state !== expectedState) {
       Promise.resolve().then(() => {
-        if (!cancelled) setError("Thiếu mã đăng nhập.");
+        if (!cancelled) setError("Phiên SSO không hợp lệ. Vui lòng đăng nhập lại.");
       });
       return () => {
         cancelled = true;

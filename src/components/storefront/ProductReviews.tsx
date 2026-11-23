@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
+import customerApi, { getCustomerToken } from "@/lib/customerApi";
 
 interface Review {
   id: number;
@@ -55,8 +57,14 @@ export function ProductReviews({ productId }: { productId: string | number }) {
     setSubmitting(true);
     setError("");
 
+    if (!getCustomerToken()) {
+      setError("Vui lòng đăng nhập để gửi đánh giá.");
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      await api.post(`/products/${productId}/reviews`, {
+      await customerApi.post(`/customer/products/${productId}/reviews`, {
         rating,
         comment,
       });
@@ -64,8 +72,11 @@ export function ProductReviews({ productId }: { productId: string | number }) {
       setComment("");
       setRating(5);
       setShowForm(false);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi khi gửi đánh giá. Vui lòng đăng nhập.");
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } }).response?.data
+          ?.message || "Lỗi khi gửi đánh giá. Vui lòng đăng nhập.";
+      setError(message);
     } finally {
       setSubmitting(false);
     }
@@ -109,7 +120,14 @@ export function ProductReviews({ productId }: { productId: string | number }) {
               required
             />
           </div>
-          {error && <div className="text-xs text-red-500 font-medium">{error}</div>}
+          {error && (
+            <div className="text-xs text-red-500 font-medium">
+              {error}{" "}
+              <Link href="/account/login" className="underline">
+                Đăng nhập
+              </Link>
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <button
               type="button"

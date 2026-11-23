@@ -29,6 +29,8 @@ interface Attribute {
   values: Array<{ id: number; value: string; label?: string }>;
 }
 
+const MAX_PRODUCT_IMAGES = 8;
+
 interface VariantInput {
   sku: string;
   price: string;
@@ -65,26 +67,42 @@ export default function AdminNewProductPage() {
   const [hasVariants, setHasVariants] = useState(false);
   const [variants, setVariants] = useState<VariantInput[]>([]);
 
-  // Thumbnail upload (stored on R2 via /admin/media)
+  // Product gallery (uploaded to R2 via /admin/media)
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [images, setImages] = useState<Array<{ file: File; preview: string }>>([]);
+  const imagesRef = useRef<Array<{ file: File; preview: string }>>([]);
+
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
 
   useEffect(() => {
     return () => {
-      if (imagePreview) URL.revokeObjectURL(imagePreview);
+      imagesRef.current.forEach((image) => URL.revokeObjectURL(image.preview));
     };
-  }, [imagePreview]);
+  }, []);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setImageFile(e.target.files?.[0] ?? null);
-    setImagePreview(e.target.files?.[0] ? URL.createObjectURL(e.target.files[0]) : null);
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+
+    const next = [
+      ...images,
+      ...files.map((file) => ({ file, preview: URL.createObjectURL(file) })),
+    ];
+
+    if (next.length > MAX_PRODUCT_IMAGES) {
+      toast.warning(`Chỉ chọn tối đa ${MAX_PRODUCT_IMAGES} ảnh.`);
+      next.slice(MAX_PRODUCT_IMAGES).forEach((image) => URL.revokeObjectURL(image.preview));
+    }
+
+    setImages(next.slice(0, MAX_PRODUCT_IMAGES));
+    e.target.value = "";
   };
 
-  const clearImage = () => {
-    setImageFile(null);
-    setImagePreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+  const removeImage = (index: number) => {
+    URL.revokeObjectURL(images[index].preview);
+    setImages(images.filter((_, i) => i !== index));
   };
 
   const fetchFormData = useCallback(async () => {
@@ -197,23 +215,26 @@ export default function AdminNewProductPage() {
       const res = await api.post("/admin/products", payload);
       const productId = res.data?.product?.id as number | undefined;
 
-      if (imageFile && productId) {
+      if (images.length > 0 && productId) {
         try {
-          const mediaData = new FormData();
-          mediaData.append("file", imageFile);
-          mediaData.append("alt_text", formData.name || imageFile.name);
-          const mediaRes = await api.post("/admin/media", mediaData, {
-            headers: { "Content-Type": "multipart/form-data" },
-          });
-          const mediaId = mediaRes.data?.media?.id;
+          for (const [index, image] of images.entries()) {
+            const mediaData = new FormData();
+            mediaData.append("file", image.file);
+            mediaData.append("alt_text", formData.name || image.file.name);
+            const mediaRes = await api.post("/admin/media", mediaData, {
+              headers: { "Content-Type": "multipart/form-data" },
+            });
+            const mediaId = mediaRes.data?.media?.id;
 
-          if (!mediaId) throw new Error("Media upload failed");
-          await api.post(`/admin/products/${productId}/images`, {
-            media_id: mediaId,
-            is_thumbnail: true,
-          });
+            if (!mediaId) throw new Error("Media upload failed");
+            await api.post(`/admin/products/${productId}/images`, {
+              media_id: mediaId,
+              is_thumbnail: index === 0,
+              sort_order: index,
+            });
+          }
         } catch {
-          toast.warning("Đã tạo sản phẩm nhưng tải ảnh thất bại. Thêm ảnh lại trong trang sửa sản phẩm.");
+          toast.warning("Đã tạo sản phẩm nhưng không tải đủ ảnh. Thêm ảnh lại trong trang sửa sản phẩm.");
         }
       }
 
@@ -253,47 +274,53 @@ export default function AdminNewProductPage() {
             </h2>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center">
-              {imagePreview ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={imagePreview} alt="Ảnh sản phẩm" className="h-full w-full object-cover" />
-              ) : (
-                <Package className="h-8 w-8 text-slate-300" />
-              )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              {images.map((image, index) => (
+                <div
+                  key={image.preview}
+                  className="relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 group"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={image.preview} alt={`Ảnh ${index + 1}`} className="h-full w-full object-cover" />
+                  {index === 0 ? (
+                    <span className="absolute bottom-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      Ảnh chính
+                    </span>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    className="absolute top-1 right-1 rounded-md bg-white/90 p-1 text-slate-600 shadow-sm hover:text-rose-600"
+                    title="Bỏ ảnh"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+
+              {images.length < MAX_PRODUCT_IMAGES ? (
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-indigo-400 hover:text-indigo-600"
                 >
-                  <UploadCloud className="h-4 w-4" />
-                  Chọn ảnh
+                  <UploadCloud className="h-5 w-5" />
+                  <span className="text-xs">Chọn ảnh</span>
                 </button>
-                {imageFile ? (
-                  <button
-                    type="button"
-                    onClick={clearImage}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-slate-500 hover:text-rose-600"
-                  >
-                    <X className="h-4 w-4" />
-                    Bỏ chọn
-                  </button>
-                ) : null}
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                JPEG/PNG/WebP, tối đa 10 MB. Ảnh được tải lên R2 khi tạo sản phẩm.
-              </p>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageChange}
-                className="hidden"
-              />
+              ) : null}
             </div>
+            <p className="mt-2 text-xs text-slate-500">
+              JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh, tối đa {MAX_PRODUCT_IMAGES} ảnh. Ảnh đầu tiên là ảnh chính.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={handleImageChange}
+              className="hidden"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

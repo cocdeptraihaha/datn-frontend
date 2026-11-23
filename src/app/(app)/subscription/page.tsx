@@ -44,10 +44,10 @@ type SubscriptionState = {
 type Choice = "trial" | "paid";
 
 const formatMoney = (value: number) =>
-  new Intl.NumberFormat("en-US", {
+  new Intl.NumberFormat("vi-VN", {
     style: "currency",
-    currency: "USD",
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    currency: "VND",
+    maximumFractionDigits: 0,
   }).format(value);
 
 const formatDate = (value: string | null | undefined) => {
@@ -242,7 +242,9 @@ export default function SubscriptionPage() {
                 </p>
 
                 <div className="mt-6 flex items-end gap-1.5">
-                  <span className="text-[40px] font-semibold leading-none tracking-tight">$0</span>
+                  <span className="text-[40px] font-semibold leading-none tracking-tight">
+                    {formatMoney(0)}
+                  </span>
                   <span className="pb-1 text-sm text-ml-steel">/ {trialDays} ngày đầu</span>
                 </div>
                 <p className="mt-1 text-[13px] text-ml-stone">
@@ -523,7 +525,9 @@ function ConfirmationDialog({
           </div>
           <div className="flex items-center justify-between gap-4">
             <dt className="text-ml-slate">{choice === "trial" ? "Hôm nay" : "Thanh toán"}</dt>
-            <dd className="font-medium">{choice === "trial" ? "$0" : `${formatMoney(price)} / tháng`}</dd>
+            <dd className="font-medium">
+              {choice === "trial" ? formatMoney(0) : `${formatMoney(price)} / tháng`}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-4">
             <dt className="text-ml-slate">

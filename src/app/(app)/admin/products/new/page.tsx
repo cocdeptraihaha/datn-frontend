@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -11,6 +11,8 @@ import {
   Package,
   Layers,
   Sparkles,
+  UploadCloud,
+  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -62,6 +64,28 @@ export default function AdminNewProductPage() {
   // Variants management
   const [hasVariants, setHasVariants] = useState(false);
   const [variants, setVariants] = useState<VariantInput[]>([]);
+
+  // Thumbnail upload (stored on R2 via /admin/media)
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview);
+    };
+  }, [imagePreview]);
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setImageFile(e.target.files?.[0] ?? null);
+    setImagePreview(e.target.files?.[0] ? URL.createObjectURL(e.target.files[0]) : null);
+  };
+
+  const clearImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const fetchFormData = useCallback(async () => {
     try {
@@ -170,7 +194,29 @@ export default function AdminNewProductPage() {
         variants: formattedVariants,
       };
 
-      await api.post("/admin/products", payload);
+      const res = await api.post("/admin/products", payload);
+      const productId = res.data?.product?.id as number | undefined;
+
+      if (imageFile && productId) {
+        try {
+          const mediaData = new FormData();
+          mediaData.append("file", imageFile);
+          mediaData.append("alt_text", formData.name || imageFile.name);
+          const mediaRes = await api.post("/admin/media", mediaData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          const mediaId = mediaRes.data?.media?.id;
+
+          if (!mediaId) throw new Error("Media upload failed");
+          await api.post(`/admin/products/${productId}/images`, {
+            media_id: mediaId,
+            is_thumbnail: true,
+          });
+        } catch {
+          toast.warning("Đã tạo sản phẩm nhưng tải ảnh thất bại. Thêm ảnh lại trong trang sửa sản phẩm.");
+        }
+      }
+
       toast.success("Tạo sản phẩm thành công!");
       router.push("/admin/products");
     } catch (err: unknown) {
@@ -205,6 +251,49 @@ export default function AdminNewProductPage() {
             <h2 className="text-base font-semibold text-slate-900">
               Thông tin chung
             </h2>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center">
+              {imagePreview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={imagePreview} alt="Ảnh sản phẩm" className="h-full w-full object-cover" />
+              ) : (
+                <Package className="h-8 w-8 text-slate-300" />
+              )}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <UploadCloud className="h-4 w-4" />
+                  Chọn ảnh
+                </button>
+                {imageFile ? (
+                  <button
+                    type="button"
+                    onClick={clearImage}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-sm text-slate-500 hover:text-rose-600"
+                  >
+                    <X className="h-4 w-4" />
+                    Bỏ chọn
+                  </button>
+                ) : null}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                JPEG/PNG/WebP, tối đa 10 MB. Ảnh được tải lên R2 khi tạo sản phẩm.
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

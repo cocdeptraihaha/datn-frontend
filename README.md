@@ -71,7 +71,7 @@ src/app/
 ### Merchant Admin
 
 - Dashboard doanh thu, đơn hàng, khách hàng, tồn kho.
-- Quản lý sản phẩm/biến thể, danh mục, thuộc tính EAV, media (upload/sửa tên/xóa; ảnh lưu R2 và trả URL CDN).
+- Quản lý sản phẩm/biến thể (tạo sản phẩm kèm chọn ảnh đại diện tải lên R2), danh mục, thuộc tính EAV, media (upload/sửa tên/xóa; ảnh lưu R2 và trả URL CDN).
 - Đơn hàng, fulfillment, hóa đơn, khuyến mãi, đánh giá, khách hàng.
 - Tồn kho, location, điều chuyển, hoàn trả.
 - Nhân viên và phân quyền theo role/permission từ backend.

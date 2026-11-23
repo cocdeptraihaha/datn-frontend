@@ -110,7 +110,7 @@ export default function CartPage() {
               <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
                 {items.map((item) => {
                   const img =
-                    item.variant?.product?.thumbnail?.media?.file_url ||
+                    item.variant?.product?.thumbnail?.media?.url ||
                     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200";
                   const isUpdating = updatingId === item.id;
 

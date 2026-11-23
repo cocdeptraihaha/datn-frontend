@@ -18,6 +18,22 @@ export const clearCustomerToken = () => {
   sessionStorage.removeItem(tokenKey());
 };
 
+// Root-host SSO session (not tenant scoped). Separate key on the root origin.
+const SSO_TOKEN_KEY = "customer_sso_token";
+
+export const getSsoToken = (): string | null => {
+  if (typeof window === "undefined") return null;
+  return sessionStorage.getItem(SSO_TOKEN_KEY);
+};
+
+export const setSsoToken = (token: string) => {
+  sessionStorage.setItem(SSO_TOKEN_KEY, token);
+};
+
+export const clearSsoToken = () => {
+  sessionStorage.removeItem(SSO_TOKEN_KEY);
+};
+
 export const customerApi = axios.create({
   headers: {
     "Content-Type": "application/json",

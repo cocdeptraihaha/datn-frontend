@@ -69,6 +69,14 @@ export default function CustomerLoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary"
             />
+            <div className="mt-1 text-right">
+              <Link
+                href="/account/forgot-password"
+                className="text-xs font-medium text-tenant-primary hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
           </div>
 
           {error && <p className="text-sm text-red-600">{error}</p>}

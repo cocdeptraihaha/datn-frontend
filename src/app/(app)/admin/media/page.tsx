@@ -9,6 +9,8 @@ import {
   Check,
   Film,
   File,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -75,6 +77,32 @@ export default function AdminMediaPage() {
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
+    }
+  };
+
+  const handleRename = async (media: MediaItem) => {
+    const altText = window.prompt("Tên ảnh", media.alt_text ?? "");
+    if (altText === null) return;
+
+    try {
+      await api.put(`/admin/media/${media.id}`, { alt_text: altText });
+      toast.success("Đã cập nhật tên ảnh");
+      fetchMedia();
+    } catch {
+      toast.error("Không cập nhật được media");
+    }
+  };
+
+  const handleDelete = async (media: MediaItem) => {
+    if (!window.confirm("Xóa ảnh này? Không thể hoàn tác.")) return;
+
+    try {
+      await api.delete(`/admin/media/${media.id}`);
+      toast.success("Đã xóa media");
+      fetchMedia();
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
+      toast.error(message || "Không xóa được media");
     }
   };
 
@@ -159,6 +187,23 @@ export default function AdminMediaPage() {
                   ) : (
                     <File className="h-8 w-8 text-slate-400" />
                   )}
+
+                  <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                      onClick={() => handleRename(media)}
+                      className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-indigo-600 shadow-sm"
+                      title="Đổi tên ảnh"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(media)}
+                      className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-rose-600 shadow-sm"
+                      title="Xóa ảnh"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
 
                   {/* Copy link overlay button */}
                   <button

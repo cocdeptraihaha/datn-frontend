@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ShoppingBag, Search, Store, Menu, X, ShieldCheck } from "lucide-react";
+import { ShoppingBag, Search, Store, Menu, X, ShieldCheck, User } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 
 interface StoreHeaderProps {
@@ -60,6 +60,14 @@ export default function StoreHeader({
             >
               <ShieldCheck className="w-3.5 h-3.5 text-tenant-primary dark:text-tenant-primary" />
               Quản trị Shop
+            </Link>
+
+            <Link
+              href="/account"
+              className="p-2 text-gray-700 dark:text-gray-200 hover:text-tenant-primary dark:hover:text-tenant-primary hover:bg-tenant-primary/10 dark:hover:bg-tenant-primary/20 rounded-full transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              title="Tài khoản"
+            >
+              <User className="w-6 h-6" />
             </Link>
 
             <button
@@ -161,6 +169,14 @@ export default function StoreHeader({
                 </button>
               ))}
             </div>
+
+            <Link
+              href="/account"
+              className="flex items-center justify-center gap-1.5 w-full py-2 mt-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors"
+            >
+              <User className="w-4 h-4 text-tenant-primary dark:text-tenant-primary" />
+              Tài khoản
+            </Link>
 
             <Link
               href="/admin"

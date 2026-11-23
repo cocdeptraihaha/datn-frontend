@@ -42,8 +42,10 @@ export default function CustomerLoginPage() {
     const port = window.location.port ? `:${window.location.port}` : "";
     const rootHost = getRootDomain();
     const domain = encodeURIComponent(window.location.hostname);
+    const state = crypto.randomUUID();
+    sessionStorage.setItem("customer_sso_state", state);
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- navigating to another origin (root SSO host)
-    window.location.href = `${window.location.protocol}//${rootHost}${port}/customer/sso?domain=${domain}`;
+    window.location.href = `${window.location.protocol}//${rootHost}${port}/customer/sso?domain=${domain}&state=${state}`;
   };
 
   return (

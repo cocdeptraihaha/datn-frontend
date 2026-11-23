@@ -20,7 +20,7 @@ export interface CartItemData {
       id: number;
       name: string;
       slug: string;
-      thumbnail?: { media?: { file_url: string } } | null;
+      thumbnail?: { media?: { url: string } } | null;
     };
   };
 }
@@ -149,7 +149,7 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
             ) : (
               items.map((item) => {
                 const img =
-                  item.variant?.product?.thumbnail?.media?.file_url ||
+                  item.variant?.product?.thumbnail?.media?.url ||
                   "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=60";
                 const isUpdating = updatingId === item.id;
 

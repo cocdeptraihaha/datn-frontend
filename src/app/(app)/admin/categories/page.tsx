@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Trash2, Edit2, Loader2, FolderTree, Search } from "lucide-react";
+import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
 
@@ -12,6 +12,8 @@ interface Category {
   parent_id: number | null;
   parent?: Category;
   children?: Category[];
+  media_id?: number | null;
+  media?: { id: number; url: string } | null;
 }
 
 export default function AdminCategoriesPage() {
@@ -31,6 +33,10 @@ export default function AdminCategoriesPage() {
     slug: "",
     parent_id: "",
   });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [existingMediaId, setExistingMediaId] = useState<number | null>(null);
+  const [imageRemoved, setImageRemoved] = useState(false);
 
   const fetchCategories = useCallback(async () => {
     setLoading(true);
@@ -66,11 +72,35 @@ export default function AdminCategoriesPage() {
         slug: category.slug,
         parent_id: category.parent_id ? String(category.parent_id) : "",
       });
+      setExistingMediaId(category.media_id ?? category.media?.id ?? null);
+      setImagePreview(category.media?.url ?? null);
     } else {
       setEditingId(null);
       setFormData({ name: "", slug: "", parent_id: "" });
+      setExistingMediaId(null);
+      setImagePreview(null);
     }
+    setImageFile(null);
+    setImageRemoved(false);
     setModalOpen(true);
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (imagePreview && imageFile) URL.revokeObjectURL(imagePreview);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setImageRemoved(false);
+  };
+
+  const handleRemoveImage = () => {
+    if (imagePreview && imageFile) URL.revokeObjectURL(imagePreview);
+    setImageFile(null);
+    setImagePreview(null);
+    setExistingMediaId(null);
+    setImageRemoved(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -78,10 +108,23 @@ export default function AdminCategoriesPage() {
     setSubmitting(true);
 
     try {
+      let mediaId = formData.parent_id ? null : (imageRemoved ? null : existingMediaId);
+
+      if (imageFile && !formData.parent_id) {
+        const mediaData = new FormData();
+        mediaData.append("file", imageFile);
+        mediaData.append("alt_text", formData.name || imageFile.name);
+        const mediaRes = await api.post("/admin/media", mediaData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        mediaId = mediaRes.data?.media?.id ?? null;
+      }
+
       const payload = {
         name: formData.name,
         slug: formData.slug || undefined,
         parent_id: formData.parent_id ? Number(formData.parent_id) : null,
+        media_id: mediaId,
       };
 
       if (editingId) {
@@ -271,6 +314,46 @@ export default function AdminCategoriesPage() {
                     ))}
                 </select>
               </div>
+
+              {!formData.parent_id ? (
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                    Ảnh danh mục
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                      {imagePreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={imagePreview} alt="Ảnh danh mục" className="h-full w-full object-cover" />
+                      ) : (
+                        <FolderTree className="h-7 w-7 text-slate-300" />
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                        <UploadCloud className="h-3.5 w-3.5" />
+                        Chọn ảnh
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleImageChange}
+                          className="hidden"
+                        />
+                      </label>
+                      {imagePreview ? (
+                        <button
+                          type="button"
+                          onClick={handleRemoveImage}
+                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Bỏ ảnh
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="flex justify-end gap-3 pt-2">
                 <button

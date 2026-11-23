@@ -1,9 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Loader2, LogOut, MapPin, Package, User } from "lucide-react";
-import { useCustomerAuth } from "@/components/storefront/CustomerAuthProvider";
+import {
+  CustomerAccount,
+  TenantCustomer,
+  useCustomerAuth,
+} from "@/components/storefront/CustomerAuthProvider";
 import customerApi from "@/lib/customerApi";
 
 interface OrderItem {
@@ -36,25 +40,14 @@ const EMPTY_ADDRESS: AddressForm = {
 const formatMoney = (value: number | string) =>
   Number(value).toLocaleString("vi-VN", { style: "currency", currency: "VND" });
 
+const inputClass =
+  "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary";
+
 type Tab = "orders" | "profile" | "address";
 
 export default function AccountPage() {
   const router = useRouter();
   const { account, customer, loading, logout, refresh } = useCustomerAuth();
-  const [activeTab, setActiveTab] = useState<Tab>("orders");
-  const [orders, setOrders] = useState<CustomerOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  const [profile, setProfile] = useState({ name: "", gender: "" });
-  const [passwords, setPasswords] = useState({
-    current_password: "",
-    password: "",
-    password_confirmation: "",
-  });
-  const [address, setAddress] = useState<AddressForm>(EMPTY_ADDRESS);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!loading && !customer) {
@@ -62,32 +55,78 @@ export default function AccountPage() {
     }
   }, [customer, loading, router]);
 
-  useEffect(() => {
-    if (!customer) return;
-    setProfile({ name: customer.name ?? "", gender: customer.gender ?? "" });
-    setAddress((prev) => ({
-      ...prev,
-      ...(customer.default_address ?? {}),
-    }));
-  }, [customer]);
+  if (loading || !customer) {
+    return (
+      <div className="container mx-auto py-16 px-4 max-w-6xl flex items-center justify-center min-h-[60vh]">
+        <Loader2 className="w-6 h-6 animate-spin text-tenant-primary" />
+      </div>
+    );
+  }
 
-  const fetchOrders = useCallback(async () => {
-    setOrdersLoading(true);
-    try {
-      const res = await customerApi.get("/customer/orders");
-      setOrders(res.data.data ?? []);
-    } catch {
-      setError("Không thể tải lịch sử đơn hàng");
-    } finally {
-      setOrdersLoading(false);
-    }
+  return (
+    <AccountContent
+      account={account}
+      customer={customer}
+      onLogout={async () => {
+        await logout();
+        router.replace("/account/login");
+      }}
+      onRefresh={refresh}
+    />
+  );
+}
+
+function AccountContent({
+  account,
+  customer,
+  onLogout,
+  onRefresh,
+}: {
+  account: CustomerAccount | null;
+  customer: TenantCustomer;
+  onLogout: () => Promise<void>;
+  onRefresh: () => Promise<void>;
+}) {
+  const [activeTab, setActiveTab] = useState<Tab>("orders");
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const [profile, setProfile] = useState({
+    name: customer.name ?? "",
+    gender: customer.gender ?? "",
+  });
+  const [passwords, setPasswords] = useState({
+    current_password: "",
+    password: "",
+    password_confirmation: "",
+  });
+  const [address, setAddress] = useState<AddressForm>(() => ({
+    ...EMPTY_ADDRESS,
+    ...(customer.default_address ?? {}),
+  }));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    customerApi
+      .get("/customer/orders")
+      .then((res) => {
+        if (!cancelled) setOrders(res.data.data ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Không thể tải lịch sử đơn hàng");
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  useEffect(() => {
-    if (customer) {
-      fetchOrders();
-    }
-  }, [customer, fetchOrders]);
 
   const handleProfileSave = async (event: FormEvent) => {
     event.preventDefault();
@@ -100,7 +139,7 @@ export default function AccountPage() {
         gender: profile.gender || null,
       });
       setMessage("Đã cập nhật hồ sơ");
-      await refresh();
+      await onRefresh();
     } catch {
       setError("Không thể cập nhật hồ sơ");
     } finally {
@@ -133,29 +172,13 @@ export default function AccountPage() {
     try {
       await customerApi.put("/customer/addresses", { address });
       setMessage("Đã lưu địa chỉ giao hàng");
-      await refresh();
+      await onRefresh();
     } catch {
       setError("Không thể lưu địa chỉ");
     } finally {
       setSaving(false);
     }
   };
-
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/account/login");
-  };
-
-  if (loading || !customer) {
-    return (
-      <div className="container mx-auto py-16 px-4 max-w-6xl flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-6 h-6 animate-spin text-tenant-primary" />
-      </div>
-    );
-  }
-
-  const inputClass =
-    "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary";
 
   return (
     <div className="container mx-auto py-10 px-4 md:px-6 max-w-6xl min-h-[70vh]">
@@ -199,7 +222,7 @@ export default function AccountPage() {
               </button>
             ))}
             <button
-              onClick={handleLogout}
+              onClick={onLogout}
               className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-md text-red-600 hover:bg-red-50 transition-colors"
             >
               <LogOut size={20} />

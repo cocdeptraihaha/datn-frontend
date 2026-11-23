@@ -22,7 +22,7 @@ test("merchant tạo shop, khách đăng ký, đặt hàng và đơn hoàn tất
   // 2. Đăng nhập merchant
   await page.locator("#email").fill(merchantEmail);
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.waitForURL("**/admin", { timeout: 30_000 });
 
   // 3. Tạo shop qua frontend

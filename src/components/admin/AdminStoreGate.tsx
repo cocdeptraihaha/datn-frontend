@@ -60,7 +60,7 @@ export default function AdminStoreGate({
           phẩm và bán hàng.
         </p>
         <Link
-          href="/auth/create-store"
+          href="/subscription"
           className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
         >
           Tạo cửa hàng

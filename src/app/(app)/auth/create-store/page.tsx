@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import axios from "axios";
 import { toast } from "sonner";
+import api from "@/lib/api";
 import {
   AuthShell,
   AuthCard,
@@ -17,6 +17,7 @@ import {
 export default function CreateStorePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [token, setToken] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
@@ -25,16 +26,39 @@ export default function CreateStorePage() {
   });
 
   useEffect(() => {
-    // Chỉ cho phép vào trang này nếu đã đăng nhập
+    // Chỉ cho phép vào trang này khi đã đăng nhập và có gói cước còn hiệu lực.
     const load = async () => {
       const storedToken = localStorage.getItem("access_token");
       if (!storedToken) {
         toast.error("Vui lòng đăng nhập trước");
-        router.push("/auth/login");
-      } else {
-        setToken(storedToken);
+        router.replace("/auth/login");
+        return;
       }
+
+      try {
+        const response = await api.get<{ can_create_store?: boolean }>("/subscription");
+        if (response.data?.can_create_store === false) {
+          toast.info("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
+          router.replace("/subscription");
+          return;
+        }
+      } catch (error: unknown) {
+        const status = (error as { response?: { status?: number } }).response?.status;
+
+        if (status === 401) {
+          localStorage.removeItem("access_token");
+          toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+          router.replace("/auth/login");
+          return;
+        }
+
+        // Không kiểm tra được thì để lần submit xử lý tiếp.
+      }
+
+      setToken(storedToken);
+      setChecking(false);
     };
+
     load();
   }, [router]);
 
@@ -71,20 +95,11 @@ export default function CreateStorePage() {
     setLoading(true);
 
     try {
-      await axios.post(
-        "http://localhost:8000/api/auth/stores",
-        {
-          store_id: formData.domain,
-          domain: formData.domain,
-          store_name: formData.store_name
-        },
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-          }
-        }
-      );
+      await api.post("/auth/stores", {
+        store_id: formData.domain,
+        domain: formData.domain,
+        store_name: formData.store_name,
+      });
 
       toast.success("Cửa hàng đã được tạo thành công!");
 
@@ -92,10 +107,24 @@ export default function CreateStorePage() {
       router.push("/admin");
 
     } catch (error: unknown) {
-      const message = (error as { response?: { data?: { message?: string, errors?: { domain?: string } } } }).response?.data?.message || "Đã có lỗi xảy ra khi tạo cửa hàng.";
+      const response = (error as {
+        response?: {
+          status?: number;
+          data?: { message?: string; errors?: { domain?: string } };
+        };
+      }).response;
+
+      // Server chặn khi tài khoản chưa có gói cước còn hiệu lực.
+      if (response?.status === 402) {
+        toast.error("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
+        router.replace("/subscription");
+        return;
+      }
+
+      const message = response?.data?.message || "Đã có lỗi xảy ra khi tạo cửa hàng.";
 
       // Xử lý lỗi validation (VD: trùng domain)
-      if ((error as { response?: { data?: { errors?: { domain?: string } } } }).response?.data?.errors?.domain) {
+      if (response?.data?.errors?.domain) {
         toast.error("Tên miền này đã có người sử dụng. Vui lòng chọn tên khác.");
       } else {
         toast.error(message);
@@ -103,6 +132,19 @@ export default function CreateStorePage() {
       setLoading(false);
     }
   };
+
+  if (checking) {
+    return (
+      <AuthShell>
+        <AuthCard>
+          <div className="flex flex-col items-center gap-4 py-16 text-center">
+            <Loader2 className="h-6 w-6 animate-spin text-ml-ink" />
+            <p className="text-sm text-ml-slate">Đang kiểm tra gói cước của bạn…</p>
+          </div>
+        </AuthCard>
+      </AuthShell>
+    );
+  }
 
   if (!token) return null;
 

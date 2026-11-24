@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, User, Store, Loader2 } from "lucide-react";
 import api, { TENANT_ID_KEY } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
+import SubscriptionStatusBadge from "@/components/admin/SubscriptionStatusBadge";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -24,28 +25,28 @@ export default function AdminHeader() {
   };
 
   return (
-    <header className="h-16 bg-white border-b border-gray-200 px-6 flex items-center justify-between shrink-0">
-      <div className="flex items-center gap-3">
+    <header className="h-16 bg-white border-b border-gray-200 px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         {stores.length > 1 ? (
           <Link
             href="/admin/select-store"
             title="Chọn cửa hàng"
-            className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-900 transition-colors hover:bg-indigo-100"
+            className="flex min-w-0 items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-900 transition-colors hover:bg-indigo-100"
           >
-            <Store className="h-4 w-4 text-indigo-600" />
+            <Store className="h-4 w-4 shrink-0 text-indigo-600" />
             {loading ? (
               <Loader2 className="h-3 w-3 animate-spin" />
             ) : (
               <>
-                <span>Store: {tenantName || "Local Store"}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-indigo-500" />
+                <span className="truncate">Store: {tenantName || "Local Store"}</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
               </>
             )}
           </Link>
         ) : (
-          <div className="flex items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-1.5">
-            <Store className="h-4 w-4 text-indigo-600" />
-            <span className="text-xs font-semibold text-indigo-900">
+          <div className="flex min-w-0 items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-1.5">
+            <Store className="h-4 w-4 shrink-0 text-indigo-600" />
+            <span className="truncate text-xs font-semibold text-indigo-900">
               {loading ? (
                 <Loader2 className="h-3 w-3 animate-spin inline" />
               ) : (
@@ -54,9 +55,10 @@ export default function AdminHeader() {
             </span>
           </div>
         )}
+        <SubscriptionStatusBadge />
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex shrink-0 items-center gap-4">
         <div className="flex items-center gap-2 text-sm text-gray-700 font-medium">
           <div className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200">
             <User className="h-4 w-4 text-slate-600" />

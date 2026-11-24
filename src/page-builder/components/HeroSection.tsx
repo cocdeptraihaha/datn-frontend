@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, Sparkles } from "lucide-react";
 import type { HeroProps } from "@/page-builder/types";
 
 export default function HeroSection({
@@ -13,28 +14,47 @@ export default function HeroSection({
   const imageUrl = image?.media?.url;
 
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-lg shadow-blue-500/10">
-      <div className="grid gap-8 p-8 sm:p-12 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-        <div className="relative z-10 max-w-2xl space-y-4">
+    <section className="sf-hero relative overflow-hidden rounded-[2rem] border border-slate-200/80 shadow-sm shadow-slate-900/5">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-tenant-primary/10 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-tenant-primary/5 blur-3xl"
+      />
+
+      <div className="relative grid gap-10 p-8 sm:p-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:p-16">
+        <div className="max-w-2xl space-y-5">
           {eyebrow ? (
-            <span className="inline-flex rounded-full bg-white/20 px-3 py-1 text-xs font-medium backdrop-blur-md">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-tenant-primary/25 bg-white/80 px-3 py-1 text-xs font-semibold text-tenant-primary shadow-sm backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5" />
               {eyebrow}
             </span>
           ) : null}
-          <h1 className="text-3xl font-black leading-tight tracking-tight sm:text-5xl">{title}</h1>
-          {description ? <p className="text-sm text-blue-100 sm:text-base">{description}</p> : null}
+          <h1 className="text-3xl font-black leading-[1.1] tracking-tight text-slate-900 sm:text-5xl">
+            {title}
+          </h1>
+          {description ? (
+            <p className="max-w-xl text-sm leading-relaxed text-slate-500 sm:text-base">
+              {description}
+            </p>
+          ) : null}
           {buttonLabel && buttonHref ? (
-            <Link
-              href={buttonHref}
-              className="inline-flex items-center rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-blue-700 transition-colors hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              {buttonLabel}
-            </Link>
+            <div className="pt-1">
+              <Link
+                href={buttonHref}
+                className="inline-flex items-center gap-2 rounded-full bg-tenant-primary px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+              >
+                {buttonLabel}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           ) : null}
         </div>
 
         {imageUrl ? (
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/20 bg-white/10">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-white/70 bg-white shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5">
             <Image
               src={imageUrl}
               alt={image?.alt || title}
@@ -46,7 +66,18 @@ export default function HeroSection({
             />
           </div>
         ) : (
-          <div className="pointer-events-none absolute -bottom-10 -right-10 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
+          <div aria-hidden className="relative hidden items-center justify-center lg:flex">
+            <div className="relative h-64 w-64">
+              <div className="absolute inset-0 rounded-full border border-tenant-primary/15" />
+              <div className="absolute inset-8 rounded-full border border-tenant-primary/20" />
+              <div className="absolute inset-16 rounded-full bg-white shadow-xl shadow-tenant-primary/10 ring-1 ring-slate-900/5" />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-tenant-primary text-white shadow-lg shadow-tenant-primary/30">
+                  <Sparkles className="h-7 w-7" />
+                </span>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </section>

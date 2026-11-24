@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Loader2, ShoppingBag } from "lucide-react";
+import { ArrowRight, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import type { ProductGridProps } from "@/page-builder/types";
@@ -57,23 +58,44 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
   }, [source, categorySlug, limit, isAdminPreview]);
 
   return (
-    <section className="space-y-4">
-      {title ? (
-        <h2 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{title}</h2>
-      ) : null}
+    <section className="space-y-5">
+      <div className="flex items-end justify-between gap-4">
+        {title ? (
+          <h2 className="text-2xl font-black tracking-tight text-slate-900">{title}</h2>
+        ) : (
+          <span />
+        )}
+        <Link
+          href="/collections/all"
+          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-slate-500 transition-colors hover:text-tenant-primary"
+        >
+          Xem tất cả
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 py-8 text-sm text-gray-500 dark:text-gray-400">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Đang tải sản phẩm...
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
+          {Array.from({ length: Math.min(Math.max(Number(limit) || 8, 1), 8) }).map((_, index) => (
+            <div
+              key={index}
+              className="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm"
+            >
+              <div className="aspect-square w-full animate-pulse bg-slate-100" />
+              <div className="space-y-2 p-4">
+                <div className="h-3 w-2/3 animate-pulse rounded-full bg-slate-100" />
+                <div className="h-4 w-1/2 animate-pulse rounded-full bg-slate-100" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : products.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-gray-200 bg-white py-12 text-gray-400 dark:border-gray-800 dark:bg-gray-900">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 py-12 text-slate-400">
           <ShoppingBag className="h-8 w-8" />
           <p className="text-sm">Chưa có sản phẩm để hiển thị.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4">
           {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}

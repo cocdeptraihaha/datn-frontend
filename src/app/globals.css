@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Dark styles are opt-in via a `.dark` class instead of following the OS
+   preference. The admin shell re-applies `.dark` on dark systems, while the
+   storefront stays on its bright palette on every device. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -43,4 +48,38 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* ---------------------------------------------------------------------------
+   Storefront: bright canvas + tenant-tinted surfaces
+   --------------------------------------------------------------------------- */
+.storefront-layout {
+  color-scheme: light;
+}
+
+.sf-canvas {
+  background-color: #f7f8fa;
+}
+
+.sf-hero {
+  background:
+    radial-gradient(1100px 520px at 6% -15%, color-mix(in oklab, var(--tenant-primary) 16%, transparent) 0%, transparent 62%),
+    radial-gradient(900px 460px at 100% 0%, color-mix(in oklab, var(--tenant-primary) 7%, transparent) 0%, transparent 68%),
+    linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+}
+
+.sf-tint {
+  background-color: color-mix(in oklab, var(--tenant-primary) 8%, #ffffff);
+}
+
+.sf-tint-strong {
+  background-color: color-mix(in oklab, var(--tenant-primary) 14%, #ffffff);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

@@ -48,18 +48,22 @@ export default function ProductCard({ product }: ProductCardProps) {
       : 10;
 
   const isOutOfStock = totalStock <= 0;
+  const productHref = `/products/${product.slug || product.id}`;
 
   return (
-    <div className="group relative bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl hover:border-gray-200 dark:hover:border-gray-700 transition-all duration-300 flex flex-col overflow-hidden">
-      <Link href={`/products/${product.slug || product.id}`} className="relative aspect-square w-full bg-gray-50 dark:bg-gray-800/50 overflow-hidden">
-        <div className="absolute top-3 left-3 z-10 flex flex-col gap-1">
+    <article className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm shadow-slate-900/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10">
+      <Link
+        href={productHref}
+        className="relative block aspect-square w-full overflow-hidden bg-slate-50"
+      >
+        <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-1.5">
           {product.category && (
-            <span className="px-2.5 py-1 bg-white/90 dark:bg-gray-900/90 backdrop-blur text-[11px] font-semibold text-gray-700 dark:text-gray-300 rounded-full shadow-sm">
+            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm ring-1 ring-slate-900/5 backdrop-blur">
               {product.category.name}
             </span>
           )}
           {isOutOfStock && (
-            <span className="px-2.5 py-1 bg-rose-500 text-white text-[11px] font-bold rounded-full shadow-sm">
+            <span className="rounded-full bg-rose-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
               Hết hàng
             </span>
           )}
@@ -70,52 +74,55 @@ export default function ProductCard({ product }: ProductCardProps) {
           alt={product.name}
           width={400}
           height={400}
-          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
           unoptimized
         />
 
-        <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-          <span className="p-2.5 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 rounded-full shadow-lg hover:bg-tenant-primary dark:hover:bg-tenant-primary hover:text-white dark:hover:text-white transition-colors">
-            <Eye className="w-5 h-5" />
+        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 opacity-0 transition-all duration-300 group-hover:bg-slate-900/10 group-hover:opacity-100">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-700 shadow-lg">
+            <Eye className="h-5 w-5" />
           </span>
         </div>
       </Link>
 
-      <div className="p-4 flex-1 flex flex-col justify-between">
+      <div className="flex flex-1 flex-col p-4">
         <div>
           {product.brand && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {product.brand}
             </span>
           )}
-          <Link href={`/products/${product.slug || product.id}`}>
-            <h3 className="font-semibold text-gray-900 dark:text-gray-100 line-clamp-2 text-sm sm:text-base hover:text-tenant-primary dark:hover:text-tenant-primary transition-colors mt-0.5">
+          <Link href={productHref}>
+            <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900 transition-colors hover:text-tenant-primary sm:text-base">
               {product.name}
             </h3>
           </Link>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-gray-50 dark:border-gray-800/50 flex items-center justify-between">
-          <div>
-            <div className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+        <div className="mt-auto flex items-end justify-between gap-2 pt-4">
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-lg">
               {formatPrice(minPrice)}
             </div>
             {product.variants && product.variants.length > 1 && (
-              <span className="text-[11px] text-gray-400 dark:text-gray-500">
+              <span className="text-[11px] text-slate-400">
                 {product.variants.length} biến thể
               </span>
             )}
           </div>
 
           <Link
-            href={`/products/${product.slug || product.id}`}
-            className="p-2 bg-tenant-primary/10 dark:bg-tenant-primary/20 text-tenant-primary dark:text-tenant-primary hover:bg-tenant-primary dark:hover:bg-tenant-primary/100 hover:text-white dark:hover:text-white rounded-xl transition-colors font-medium text-xs flex items-center gap-1"
+            href={productHref}
+            aria-label={`Chọn mua ${product.name}`}
+            title="Chọn mua"
+            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary/10 px-2.5 text-xs font-semibold text-tenant-primary transition-colors hover:bg-tenant-primary hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
           >
-            <ShoppingCart className="w-4 h-4" />
-            <span className="hidden sm:inline">Chọn mua</span>
+            <ShoppingCart className="h-4 w-4" />
+            {/* The label only appears once the card is wide enough for it. */}
+            <span className="hidden @[13.5rem]:inline">Chọn mua</span>
           </Link>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

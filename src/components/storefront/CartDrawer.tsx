@@ -107,42 +107,42 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in"
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white dark:bg-gray-900 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+      <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
+        <div className="flex w-screen max-w-md flex-col bg-white shadow-2xl">
           {/* Header */}
-          <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+          <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-6">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-tenant-primary dark:text-tenant-primary" />
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Giỏ hàng của bạn</h2>
-              <span className="text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 px-2.5 py-0.5 rounded-full">
+              <ShoppingBag className="h-5 w-5 text-tenant-primary" />
+              <h2 className="text-lg font-bold text-slate-900">Giỏ hàng của bạn</h2>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
                 {items.reduce((acc, i) => acc + i.quantity, 0)}
               </span>
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               aria-label="Đóng giỏ hàng"
             >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </button>
           </div>
 
           {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {loading ? (
-              <div className="h-full flex items-center justify-center">
-                <Loader2 className="w-8 h-8 text-tenant-primary animate-spin" />
+              <div className="flex h-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-tenant-primary" />
               </div>
             ) : items.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center py-12">
-                <div className="w-16 h-16 rounded-full bg-gray-50 dark:bg-gray-800/50 flex items-center justify-center text-gray-300 dark:text-gray-600 mb-4">
-                  <ShoppingBag className="w-8 h-8" />
+              <div className="flex h-full flex-col items-center justify-center py-12 text-center">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-50 text-slate-300">
+                  <ShoppingBag className="h-8 w-8" />
                 </div>
-                <p className="font-semibold text-gray-700 dark:text-gray-200">Giỏ hàng đang trống</p>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 max-w-[200px]">
+                <p className="font-semibold text-slate-700">Giỏ hàng đang trống</p>
+                <p className="mt-1 max-w-[200px] text-xs text-slate-400">
                   Khám phá các sản phẩm và thêm vào giỏ hàng nhé!
                 </p>
               </div>
@@ -156,8 +156,8 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
                 return (
                   <div
                     key={item.id}
-                    className={`flex gap-4 p-3 bg-gray-50/50 dark:bg-gray-800/30 rounded-2xl border border-gray-100 dark:border-gray-800 relative group transition-opacity ${
-                      isUpdating ? "opacity-60 pointer-events-none" : "opacity-100"
+                    className={`relative flex gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition-opacity ${
+                      isUpdating ? "pointer-events-none opacity-60" : "opacity-100"
                     }`}
                   >
                     <Image
@@ -165,57 +165,57 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
                       alt={item.variant?.product?.name || "Product"}
                       width={80}
                       height={80}
-                      className="w-18 h-18 sm:w-20 sm:h-20 object-cover rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 shrink-0"
+                      className="h-18 w-18 shrink-0 rounded-xl border border-slate-100 bg-white object-cover sm:h-20 sm:w-20"
                     />
 
-                    <div className="flex-1 flex flex-col justify-between">
+                    <div className="flex flex-1 flex-col justify-between">
                       <div>
-                        <h4 className="text-sm font-semibold text-gray-900 dark:text-white line-clamp-1">
+                        <h4 className="line-clamp-1 text-sm font-semibold text-slate-900">
                           {item.variant?.product?.name}
                         </h4>
                         {item.variant?.options_summary && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                          <p className="mt-0.5 text-xs text-slate-500">
                             {Object.entries(item.variant.options_summary)
                               .map(([k, v]) => `${k}: ${v}`)
                               .join(" / ")}
                           </p>
                         )}
-                        <div className="text-sm font-bold text-gray-900 dark:text-white mt-1">
+                        <div className="mt-1 text-sm font-bold text-slate-900">
                           {formatPrice(Number(item.variant?.price || 0))}
                         </div>
                       </div>
 
                       {/* Quantity Selector */}
-                      <div className="flex items-center justify-between mt-2">
-                        <div className="flex items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                      <div className="mt-2 flex items-center justify-between">
+                        <div className="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
                           <button
                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
                             disabled={item.quantity <= 1 || isUpdating}
-                            className="p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
+                            className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
                             aria-label="Giảm số lượng"
                           >
-                            <Minus className="w-3.5 h-3.5" />
+                            <Minus className="h-3.5 w-3.5" />
                           </button>
-                          <span className="w-8 text-center text-xs font-semibold text-gray-800 dark:text-gray-200">
+                          <span className="w-8 text-center text-xs font-semibold text-slate-800">
                             {item.quantity}
                           </span>
                           <button
                             onClick={() => updateQuantity(item.id, item.quantity + 1)}
                             disabled={isUpdating}
-                            className="p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
+                            className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
                             aria-label="Tăng số lượng"
                           >
-                            <Plus className="w-3.5 h-3.5" />
+                            <Plus className="h-3.5 w-3.5" />
                           </button>
                         </div>
 
                         <button
                           onClick={() => removeItem(item.id)}
                           disabled={isUpdating}
-                          className="text-gray-400 hover:text-rose-600 dark:hover:text-rose-500 p-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                          className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                           title="Xóa khỏi giỏ"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </div>
@@ -227,14 +227,14 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
 
           {/* Footer & Checkout button */}
           {items.length > 0 && (
-            <div className="p-4 sm:p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 space-y-4">
-              <div className="flex items-center justify-between text-base font-medium text-gray-900 dark:text-white">
+            <div className="space-y-4 border-t border-slate-100 bg-slate-50/70 p-4 sm:p-6">
+              <div className="flex items-center justify-between text-base font-medium text-slate-900">
                 <span>Tạm tính</span>
-                <span className="font-bold text-lg text-tenant-primary dark:text-tenant-primary">
+                <span className="text-lg font-bold text-tenant-primary">
                   {formatPrice(subtotal)}
                 </span>
               </div>
-              <p className="text-[11px] text-gray-400 dark:text-gray-500">
+              <p className="text-[11px] text-slate-400">
                 Phí vận chuyển và voucher sẽ được tính khi thanh toán.
               </p>
 
@@ -242,17 +242,17 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
                 <Link
                   href="/cart"
                   onClick={onClose}
-                  className="w-full py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-3 text-center text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                 >
                   Xem giỏ hàng
                 </Link>
                 <Link
                   href="/checkout"
                   onClick={onClose}
-                  className="w-full py-3 text-center text-sm font-semibold text-white bg-tenant-primary rounded-xl hover:bg-tenant-primary/90 transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-tenant-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ring-offset-2 dark:ring-offset-gray-900"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-white shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
                 >
                   Thanh toán
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>

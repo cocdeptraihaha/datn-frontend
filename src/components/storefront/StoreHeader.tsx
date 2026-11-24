@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ShoppingBag, Search, Store, Menu, X, ShieldCheck, User } from "lucide-react";
-import { CommandPalette } from "./CommandPalette";
+import { useEffect, useState } from "react";
+import { ShoppingBag, Store, Menu, X, ShieldCheck, User } from "lucide-react";
+import api from "@/lib/api";
+import HeaderSearch from "./HeaderSearch";
 
 interface StoreHeaderProps {
   tenantName?: string;
@@ -12,96 +13,120 @@ interface StoreHeaderProps {
   categories?: Array<{ id: number; name: string; slug: string }>;
   selectedCategory?: string;
   onSelectCategory?: (slug: string) => void;
-  onSearchChange?: (q: string) => void;
 }
 
 export default function StoreHeader({
-  tenantName = "Storefront",
+  tenantName,
   cartCount = 0,
   onOpenCart,
   categories = [],
   selectedCategory = "",
   onSelectCategory,
-    onSearchChange,
 }: StoreHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [resolvedName, setResolvedName] = useState("");
+
+  // Pages that render the header on their own (product, cart, checkout) do not
+  // know the tenant name, so resolve it from the tenant API once.
+  useEffect(() => {
+    if (tenantName) return;
+
+    let active = true;
+
+    api
+      .get("/tenant-info")
+      .then((res) => {
+        const info = res.data ?? {};
+        if (active) setResolvedName(info.name || info.store_name || "");
+      })
+      .catch(() => {
+        // The fallback label is good enough when tenant info is unavailable.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [tenantName]);
+
+  const storeName = tenantName || resolvedName || "Cửa hàng";
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-100 dark:border-gray-800 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
-          <Link href="/" className="flex items-center gap-2.5 font-bold text-xl text-gray-900 dark:text-white tracking-tight shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary rounded-lg">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr bg-tenant-primary flex items-center justify-center text-white shadow-md shadow-tenant-primary/20">
-              <Store className="w-5 h-5" />
-            </div>
-            <span className="truncate max-w-[150px] sm:max-w-[250px]">{tenantName}</span>
+    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2.5 rounded-xl text-lg font-bold tracking-tight text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:text-xl"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tenant-primary text-white shadow-md shadow-tenant-primary/25">
+              <Store className="h-5 w-5" />
+            </span>
+            <span className="max-w-[130px] truncate sm:max-w-[220px]">{storeName}</span>
           </Link>
 
-          {onSearchChange && (
-            <div className="hidden sm:flex flex-1 max-w-md relative">
-              <button
-                onClick={() => setIsCommandPaletteOpen(true)}
-                className="w-full pl-10 pr-4 py-2 text-left bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 text-sm text-gray-500 dark:text-gray-400 rounded-full border border-gray-200 dark:border-gray-700 transition-all flex items-center justify-between group"
-              >
-                <span>Tìm kiếm sản phẩm, thương hiệu...</span>
-                <kbd className="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded">
-                  <span className="text-xs">⌘</span>K
-                </kbd>
-              </button>
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-tenant-primary transition-colors" />
+          {/* Search stays in the header flow on every breakpoint; on phones it
+              wraps to its own full-width row under the brand. */}
+          <div className="order-last w-full md:order-none md:min-w-0 md:flex-1">
+            <div className="md:mx-auto md:max-w-xl">
+              <HeaderSearch />
             </div>
-          )}
+          </div>
 
-          <div className="flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/admin"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-tenant-primary/40 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary md:inline-flex"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-tenant-primary dark:text-tenant-primary" />
+              <ShieldCheck className="h-3.5 w-3.5 text-tenant-primary" />
               Quản trị Shop
             </Link>
 
             <Link
               href="/account"
-              className="p-2 text-gray-700 dark:text-gray-200 hover:text-tenant-primary dark:hover:text-tenant-primary hover:bg-tenant-primary/10 dark:hover:bg-tenant-primary/20 rounded-full transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               title="Tài khoản"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-tenant-primary/10 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
-              <User className="w-6 h-6" />
+              <User className="h-5 w-5" />
             </Link>
 
             <button
+              type="button"
               onClick={onOpenCart}
-              className="relative p-2 text-gray-700 dark:text-gray-200 hover:text-tenant-primary dark:hover:text-tenant-primary hover:bg-tenant-primary/10 dark:hover:bg-tenant-primary/20 rounded-full transition-colors flex items-center justify-center focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               title="Giỏ hàng"
+              className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-tenant-primary/10 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
-              <ShoppingBag className="w-6 h-6" />
+              <ShoppingBag className="h-5 w-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-tenant-primary text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-950 animate-in zoom-in">
+                <span className="absolute -top-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-tenant-primary text-[11px] font-bold text-white ring-2 ring-white">
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
             </button>
 
             <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="sm:hidden p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary transition-colors"
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:hidden"
               aria-expanded={menuOpen}
-              aria-label="Toggle menu"
+              aria-label="Mở menu"
             >
-              {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
         {categories.length > 0 && (
-          <div className="hidden sm:flex items-center gap-2 py-2 overflow-x-auto no-scrollbar border-t border-gray-50 dark:border-gray-800/50 text-sm">
+          <nav
+            aria-label="Danh mục sản phẩm"
+            className="no-scrollbar hidden items-center gap-2 overflow-x-auto pb-2.5 sm:flex"
+          >
             <button
+              type="button"
               onClick={() => onSelectCategory?.("")}
-              className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors font-medium text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
+              className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                 selectedCategory === ""
-                  ? "bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900"
-                  : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                  ? "bg-tenant-primary text-white shadow-sm shadow-tenant-primary/25"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
               }`}
             >
               Tất cả
@@ -109,45 +134,36 @@ export default function StoreHeader({
             {categories.map((cat) => (
               <button
                 key={cat.id}
+                type="button"
                 onClick={() => onSelectCategory?.(cat.slug)}
-                className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors font-medium text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
+                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                   selectedCategory === cat.slug
-                    ? "bg-tenant-primary text-white"
-                    : "text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    ? "bg-tenant-primary text-white shadow-sm shadow-tenant-primary/25"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                 }`}
               >
                 {cat.name}
               </button>
             ))}
-          </div>
+          </nav>
         )}
 
         {menuOpen && (
-          <div className="sm:hidden py-3 border-t border-gray-100 dark:border-gray-800 space-y-3 animate-in slide-in-from-top-2 duration-200">
-            {onSearchChange && (
-              <div className="relative">
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setIsCommandPaletteOpen(true);
-                  }}
-                  className="w-full pl-10 pr-4 py-2 text-left bg-gray-50 dark:bg-gray-900 text-gray-500 dark:text-gray-400 text-sm rounded-lg border border-gray-200 dark:border-gray-700 transition-colors"
-                >
-                  Tìm kiếm sản phẩm...
-                </button>
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            )}
-            <div className="flex flex-wrap gap-1.5 pt-1">
+          <div className="space-y-3 border-t border-slate-100 py-3 sm:hidden">
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Danh mục
+            </p>
+            <div className="flex flex-wrap gap-2">
               <button
+                type="button"
                 onClick={() => {
                   onSelectCategory?.("");
                   setMenuOpen(false);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                   selectedCategory === ""
-                    ? "bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900"
-                    : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+                    ? "bg-tenant-primary text-white"
+                    : "bg-slate-100 text-slate-600"
                 }`}
               >
                 Tất cả
@@ -155,14 +171,15 @@ export default function StoreHeader({
               {categories.map((cat) => (
                 <button
                   key={cat.id}
+                  type="button"
                   onClick={() => {
                     onSelectCategory?.(cat.slug);
                     setMenuOpen(false);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedCategory === cat.slug
                       ? "bg-tenant-primary text-white"
-                      : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300"
+                      : "bg-slate-100 text-slate-600"
                   }`}
                 >
                   {cat.name}
@@ -170,29 +187,27 @@ export default function StoreHeader({
               ))}
             </div>
 
-            <Link
-              href="/account"
-              className="flex items-center justify-center gap-1.5 w-full py-2 mt-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors"
-            >
-              <User className="w-4 h-4 text-tenant-primary dark:text-tenant-primary" />
-              Tài khoản
-            </Link>
-
-            <Link
-              href="/admin"
-              className="flex items-center justify-center gap-1.5 w-full py-2 mt-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 transition-colors"
-            >
-              <ShieldCheck className="w-4 h-4 text-tenant-primary dark:text-tenant-primary" />
-              Quản trị Shop
-            </Link>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Link
+                href="/account"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-sm font-semibold text-slate-600"
+              >
+                <User className="h-4 w-4 text-tenant-primary" />
+                Tài khoản
+              </Link>
+              <Link
+                href="/admin"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-sm font-semibold text-slate-600"
+              >
+                <ShieldCheck className="h-4 w-4 text-tenant-primary" />
+                Quản trị Shop
+              </Link>
+            </div>
           </div>
         )}
       </div>
-
-      <CommandPalette
-        isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
-      />
     </header>
   );
 }

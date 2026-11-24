@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Store } from "lucide-react";
 import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
@@ -68,7 +69,7 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
   }, [tenantName]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50/50 transition-colors dark:bg-gray-950">
+    <div className="sf-canvas flex min-h-screen flex-col">
       <StoreHeader
         tenantName={storeName}
         cartCount={cartCount}
@@ -78,29 +79,53 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
         onSelectCategory={(slug) => router.push(slug ? `/collections/${slug}` : "/collections/all")}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+        {children}
+      </main>
 
-      <footer className="mt-12 border-t border-gray-100 bg-white py-8 text-center text-xs text-gray-400 dark:border-gray-800 dark:bg-gray-950 dark:text-gray-500">
-        <nav className="mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-gray-500 dark:text-gray-400">
-          <Link href="/about" className="hover:text-indigo-600">
-            Giới thiệu
-          </Link>
-          <Link href="/contact" className="hover:text-indigo-600">
-            Liên hệ
-          </Link>
-          <Link href="/policies/shipping-policy" className="hover:text-indigo-600">
-            Giao hàng
-          </Link>
-          <Link href="/policies/return-policy" className="hover:text-indigo-600">
-            Đổi trả
-          </Link>
-          <Link href="/policies/privacy-policy" className="hover:text-indigo-600">
-            Bảo mật
-          </Link>
-        </nav>
-        <p>
-          © {new Date().getFullYear()} {storeName}. Powered by Tenantify Multi-Tenant SaaS.
-        </p>
+      <footer className="mt-16 border-t border-slate-200/70 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center gap-5 text-center">
+            <span className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-tenant-primary text-white">
+                <Store className="h-4 w-4" />
+              </span>
+              {storeName}
+            </span>
+            <p className="max-w-md text-sm text-slate-500">
+              Mua sắm trực tuyến với giao hàng toàn quốc và chính sách đổi trả minh bạch.
+            </p>
+            <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-slate-600">
+              <Link href="/about" className="transition-colors hover:text-tenant-primary">
+                Giới thiệu
+              </Link>
+              <Link href="/contact" className="transition-colors hover:text-tenant-primary">
+                Liên hệ
+              </Link>
+              <Link
+                href="/policies/shipping-policy"
+                className="transition-colors hover:text-tenant-primary"
+              >
+                Giao hàng
+              </Link>
+              <Link
+                href="/policies/return-policy"
+                className="transition-colors hover:text-tenant-primary"
+              >
+                Đổi trả
+              </Link>
+              <Link
+                href="/policies/privacy-policy"
+                className="transition-colors hover:text-tenant-primary"
+              >
+                Bảo mật
+              </Link>
+            </nav>
+          </div>
+          <p className="mt-8 border-t border-slate-100 pt-6 text-center text-xs text-slate-400">
+            © {new Date().getFullYear()} {storeName}. Powered by Tenantify Multi-Tenant SaaS.
+          </p>
+        </div>
       </footer>
 
       <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} onCartChange={setCartCount} />

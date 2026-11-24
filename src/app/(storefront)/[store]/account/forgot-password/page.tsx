@@ -2,68 +2,103 @@
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { ArrowLeft, KeyRound, Loader2, Mail } from "lucide-react";
 import customerApi from "@/lib/customerApi";
+import StorefrontAuthShell from "@/components/storefront/StorefrontAuthShell";
+import {
+  AuthField,
+  AuthNotice,
+  authLinkClass,
+  authPrimaryButtonClass,
+} from "@/components/storefront/AuthFields";
 
-const inputClass =
-  "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary";
+interface Feedback {
+  tone: "success" | "error";
+  text: string;
+}
 
 export default function CustomerForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitting(true);
-    setMessage("");
+    setFeedback(null);
 
     try {
       await customerApi.post("/customer/password/forgot", { email });
-      setMessage("Nếu email tồn tại, liên kết đặt lại mật khẩu đã được gửi.");
+      setFeedback({
+        tone: "success",
+        text: "Nếu email tồn tại, liên kết đặt lại mật khẩu đã được gửi. Hãy kiểm tra hộp thư của bạn.",
+      });
     } catch {
-      setMessage("Không thể gửi yêu cầu. Vui lòng thử lại.");
+      setFeedback({
+        tone: "error",
+        text: "Không thể gửi yêu cầu. Vui lòng thử lại sau ít phút.",
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="container mx-auto py-16 px-4 max-w-md min-h-[70vh]">
-      <div className="bg-white rounded-lg border border-gray-200 p-8 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-900">Quên mật khẩu</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Nhập email tài khoản để nhận liên kết đặt lại mật khẩu.
-        </p>
+    <StorefrontAuthShell>
+      <div className="rounded-[2rem] border border-slate-200/70 bg-white p-6 shadow-xl shadow-slate-900/[0.06] sm:p-8">
+        <div className="mb-6">
+          <span className="sf-tint mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl text-tenant-primary ring-1 ring-tenant-primary/10">
+            <KeyRound className="h-5 w-5" />
+          </span>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">Quên mật khẩu</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+            Nhập email tài khoản để nhận liên kết đặt lại mật khẩu.
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={inputClass}
-            />
+        <form onSubmit={handleSubmit} className="space-y-4" aria-busy={submitting}>
+          <AuthField
+            label="Email"
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="ban@vidu.com"
+            required
+            icon={<Mail />}
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (feedback) setFeedback(null);
+            }}
+          />
+
+          {feedback ? <AuthNotice tone={feedback.tone}>{feedback.text}</AuthNotice> : null}
+
+          <div className="pt-1">
+            <button type="submit" disabled={submitting} className={authPrimaryButtonClass}>
+              {submitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Đang gửi...
+                </>
+              ) : (
+                "Gửi liên kết đặt lại"
+              )}
+            </button>
           </div>
-
-          {message && <p className="text-sm text-gray-600">{message}</p>}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {submitting ? "Đang gửi..." : "Gửi liên kết"}
-          </button>
         </form>
 
-        <p className="mt-6 text-sm text-gray-600">
-          <Link href="/account/login" className="text-tenant-primary font-medium">
+        <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm">
+          <Link
+            href="/account/login"
+            className={`inline-flex items-center gap-1.5 ${authLinkClass}`}
+          >
+            <ArrowLeft className="h-4 w-4" />
             Quay lại đăng nhập
           </Link>
         </p>
       </div>
-    </div>
+    </StorefrontAuthShell>
   );
 }

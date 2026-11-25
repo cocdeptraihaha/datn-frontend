@@ -31,20 +31,12 @@ export interface TenantCustomer {
   loyalty_points?: number;
 }
 
-interface RegisterPayload {
-  name: string;
-  email: string;
-  phone?: string;
-  password: string;
-  password_confirmation: string;
-}
-
 interface CustomerAuthContextValue {
   account: CustomerAccount | null;
   customer: TenantCustomer | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  requestOtp: (email: string) => Promise<void>;
+  verifyOtp: (email: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -106,18 +98,13 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     };
   }, [applySession]);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const res = await customerApi.post("/customer/login", { email, password });
-      setCustomerToken(res.data.token);
-      applySession(res.data);
-    },
-    [applySession],
-  );
+  const requestOtp = useCallback(async (email: string) => {
+    await customerApi.post("/customer/otp/request", { email });
+  }, []);
 
-  const register = useCallback(
-    async (payload: RegisterPayload) => {
-      const res = await customerApi.post("/customer/register", payload);
+  const verifyOtp = useCallback(
+    async (email: string, code: string) => {
+      const res = await customerApi.post("/customer/otp/verify", { email, code });
       setCustomerToken(res.data.token);
       applySession(res.data);
     },
@@ -137,8 +124,8 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const value = useMemo(
-    () => ({ account, customer, loading, login, register, logout, refresh }),
-    [account, customer, loading, login, register, logout, refresh],
+    () => ({ account, customer, loading, requestOtp, verifyOtp, logout, refresh }),
+    [account, customer, loading, requestOtp, verifyOtp, logout, refresh],
   );
 
   return (

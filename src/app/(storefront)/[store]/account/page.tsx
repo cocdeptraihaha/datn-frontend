@@ -1,13 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { Loader2, LogOut, MapPin, Package, User } from "lucide-react";
+import { Loader2, LogIn, LogOut, MapPin, Package, User } from "lucide-react";
 import {
   CustomerAccount,
   TenantCustomer,
   useCustomerAuth,
 } from "@/components/storefront/CustomerAuthProvider";
+import { useCustomerLogin } from "@/components/storefront/CustomerLoginProvider";
 import customerApi from "@/lib/customerApi";
 
 interface OrderItem {
@@ -46,19 +46,36 @@ const inputClass =
 type Tab = "orders" | "profile" | "address";
 
 export default function AccountPage() {
-  const router = useRouter();
   const { account, customer, loading, logout, refresh } = useCustomerAuth();
+  const { openLogin } = useCustomerLogin();
 
-  useEffect(() => {
-    if (!loading && !customer) {
-      router.replace("/account/login");
-    }
-  }, [customer, loading, router]);
-
-  if (loading || !customer) {
+  if (loading) {
     return (
       <div className="container mx-auto py-16 px-4 max-w-6xl flex items-center justify-center min-h-[60vh]">
         <Loader2 className="w-6 h-6 animate-spin text-tenant-primary" />
+      </div>
+    );
+  }
+
+  if (!customer) {
+    return (
+      <div className="container mx-auto py-16 px-4 max-w-md min-h-[60vh]">
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tenant-primary/10 text-tenant-primary">
+            <LogIn className="h-6 w-6" />
+          </span>
+          <h1 className="text-xl font-bold text-gray-900">Đăng nhập để xem tài khoản</h1>
+          <p className="mt-2 text-sm text-gray-500">
+            Theo dõi đơn hàng, lưu địa chỉ giao hàng và quản lý hồ sơ của bạn.
+          </p>
+          <button
+            type="button"
+            onClick={openLogin}
+            className="mt-6 w-full rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Đăng nhập
+          </button>
+        </div>
       </div>
     );
   }
@@ -69,7 +86,6 @@ export default function AccountPage() {
       customer={customer}
       onLogout={async () => {
         await logout();
-        router.replace("/account/login");
       }}
       onRefresh={refresh}
     />
@@ -96,11 +112,6 @@ function AccountContent({
   const [profile, setProfile] = useState({
     name: customer.name ?? "",
     gender: customer.gender ?? "",
-  });
-  const [passwords, setPasswords] = useState({
-    current_password: "",
-    password: "",
-    password_confirmation: "",
   });
   const [address, setAddress] = useState<AddressForm>(() => ({
     ...EMPTY_ADDRESS,
@@ -147,23 +158,6 @@ function AccountContent({
     }
   };
 
-  const handlePasswordSave = async (event: FormEvent) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setMessage("");
-    try {
-      await customerApi.put("/customer/password", passwords);
-      setPasswords({ current_password: "", password: "", password_confirmation: "" });
-      setMessage("Đã đổi mật khẩu");
-    } catch (err: unknown) {
-      const data = (err as { response?: { data?: { message?: string } } }).response?.data;
-      setError(data?.message || "Không thể đổi mật khẩu");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const handleAddressSave = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
@@ -202,7 +196,7 @@ function AccountContent({
             {[
               { key: "orders" as Tab, label: "Lịch sử đơn hàng", icon: Package },
               { key: "address" as Tab, label: "Địa chỉ giao hàng", icon: MapPin },
-              { key: "profile" as Tab, label: "Hồ sơ & mật khẩu", icon: User },
+              { key: "profile" as Tab, label: "Hồ sơ", icon: User },
             ].map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
@@ -346,38 +340,6 @@ function AccountContent({
                   className="rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
                 >
                   {saving ? "Đang lưu..." : "Cập nhật hồ sơ"}
-                </button>
-              </form>
-
-              <form onSubmit={handlePasswordSave} className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-                <h2 className="font-semibold text-gray-900">Đổi mật khẩu</h2>
-                {(
-                  [
-                    ["current_password", "Mật khẩu hiện tại"],
-                    ["password", "Mật khẩu mới"],
-                    ["password_confirmation", "Nhập lại mật khẩu mới"],
-                  ] as const
-                ).map(([field, label]) => (
-                  <div key={field}>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
-                    <input
-                      type="password"
-                      required
-                      minLength={field === "current_password" ? undefined : 8}
-                      value={passwords[field]}
-                      onChange={(event) =>
-                        setPasswords({ ...passwords, [field]: event.target.value })
-                      }
-                      className={inputClass}
-                    />
-                  </div>
-                ))}
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-                >
-                  {saving ? "Đang lưu..." : "Đổi mật khẩu"}
                 </button>
               </form>
             </div>

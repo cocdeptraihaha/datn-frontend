@@ -65,7 +65,7 @@ src/app/
 - Trang chủ và các trang nội dung render từ dữ liệu Puck đã publish.
 - Danh mục, sản phẩm, biến thể, tìm kiếm, lọc/sắp xếp.
 - Giỏ hàng guest theo session, checkout COD/VNPay, tra cứu đơn.
-- Tài khoản khách: đăng ký/đăng nhập bằng tài khoản central dùng chung mọi shop, phiên riêng theo từng shop; quên/đặt lại mật khẩu qua email; lịch sử đơn, địa chỉ giao hàng mặc định, hồ sơ/mật khẩu; gửi đánh giá sản phẩm khi đã đăng nhập.
+- Tài khoản khách: đăng nhập **không mật khẩu** bằng OTP 6 số gửi tới email, dùng chung tài khoản central cho mọi shop nhưng phiên riêng theo từng shop; tài khoản tự tạo ở lần xác minh OTP đầu tiên; lịch sử đơn, địa chỉ giao hàng mặc định, hồ sơ; gửi đánh giá sản phẩm khi đã đăng nhập.
 - Fallback khi trang chưa publish.
 
 ### Merchant Admin
@@ -123,6 +123,7 @@ Mở:
 | `npm run test` | Vitest |
 | `npm run test:watch` | Vitest watch |
 | `npm run test:e2e` | Playwright (API mock) |
+| `npm run test:e2e:workflow` | Playwright full merchant → khách OTP → đơn hàng (backend + DB thật) |
 | `npm run test:e2e:real` | Playwright với backend thật |
 | `npm run test:e2e:perf` | Đo Core Web Vitals trên storefront thật |
 
@@ -134,8 +135,8 @@ Mở:
   - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant.
   - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`.
 - `src/lib/customerApi.ts`: client riêng cho khách hàng storefront; token lưu `sessionStorage` theo hostname (`customer_token:<host>`), không dùng `localStorage`, không gắn token merchant.
-- `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant; đăng nhập/đăng ký tại `/account/login`, `/account/register`; quên/đặt lại mật khẩu tại `/account/forgot-password`, `/account/reset-password`.
-- SSO handoff: nút "Đăng nhập bằng tài khoản chung (SSO)" đưa sang root `/customer/sso?domain=<shop>`; root giữ token SSO trong `sessionStorage` (`customer_sso_token`), đổi mã one-time và quay lại `/account/sso-callback` của tenant để lấy token riêng. Không dùng cookie chung cross-domain.
+- `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant. Đăng nhập là popup OTP email dùng chung (`CustomerLoginProvider` + `CustomerLoginDialog`): bấm "Đăng nhập" trên header hoặc nút đăng nhập khi gửi đánh giá; nhập email → nhận mã 6 số → xác minh. Không còn trang `/account/login`, `/account/register`, `/account/forgot-password`, `/account/reset-password`; `/account` khi chưa đăng nhập hiện nút mở popup. Lỗi định dạng email hiện dưới ô nhập; lỗi API hiện dưới ô hoặc toast.
+- Không còn SSO root host hay handoff code: tenant tự xác thực OTP và nhận token riêng, không gọi API/trang nào trên domain gốc.
 - Merchant quên/đặt lại mật khẩu tại `/auth/forgot-password`, `/auth/reset-password`; liên kết trong email trỏ về các trang này (`FRONTEND_URL` backend).
 - `AdminAccessProvider` gọi `GET /api/admin/access-context` để lấy role, permissions, store hiện tại và danh sách store.
 - Superadmin dùng token lưu trên platform origin; merchant dùng token trên root origin. Token không chia sẻ giữa các origin.
@@ -167,6 +168,14 @@ E2E_REAL_CENTRAL_URL=http://localhost:3000 \
 E2E_REAL_STORE_URL=http://lshop.localhost:3000 \
 npm run test:e2e:real
 ```
+
+Full workflow (merchant tạo shop → khách đăng nhập OTP → đặt hàng):
+
+```bash
+npm run test:e2e:workflow
+```
+
+Config này tự chạy backend với `CUSTOMER_OTP_LOG=true` và `MAIL_MAILER=log`; test đọc mã OTP từ `backend/storage/logs/laravel.log` nên không cần hộp thư thật. Không bật `CUSTOMER_OTP_LOG` ngoài môi trường test.
 
 Đo hiệu năng storefront:
 
@@ -213,7 +222,7 @@ selenium/                     # Selenium E2E (Python, checkout thật)
 
 ## Giới hạn hiện tại
 
-- SSO dùng handoff code, không dùng cookie chung cross-domain: đã có phiên SSO ở root thì vào shop khác tự động đăng nhập; nếu chưa có phiên SSO root, vẫn phải nhập email/password. Mỗi shop giữ phiên riêng.
+- Đăng nhập khách hoàn toàn bằng OTP email, không mật khẩu và không phụ thuộc root host. Mỗi shop giữ phiên riêng; tài khoản central dùng chung nhưng người dùng phải xác minh OTP tại từng shop.
 - Địa chỉ hiện chỉ lưu một địa chỉ giao hàng mặc định (chưa CRUD nhiều địa chỉ).
 - API base URL đang hardcode cổng `:8000`; production cần cấu hình URL API theo môi trường.
 - `npm run lint` toàn repo còn lỗi ở một số file cũ ngoài phạm vi các thay đổi gần đây; file mới/sửa được lint scoped.

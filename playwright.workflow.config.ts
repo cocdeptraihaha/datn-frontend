@@ -9,7 +9,7 @@ export default defineConfig({
   testMatch: /full-workflow\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
-  retries: 2,
+  retries: 0,
   timeout: 240_000,
   reporter: "list",
   use: {
@@ -35,10 +35,13 @@ export default defineConfig({
         TENANCY_TEMPLATE_CONNECTION: "pgsql",
         PGCONNECT_TIMEOUT: "5",
         PGOPTIONS: "-c statement_timeout=20000 -c lock_timeout=5000",
+        // E2E reads the OTP from this log line instead of a real inbox.
+        CUSTOMER_OTP_LOG: "true",
+        MAIL_MAILER: "log",
       },
     },
     {
-      command: "npm run build && npm run start -- -H 127.0.0.1 -p 3000",
+      command: "npm run start -- -H 127.0.0.1 -p 3000",
       cwd: ".",
       url: "http://127.0.0.1:3000",
       reuseExistingServer: false,

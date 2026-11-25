@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ShoppingBag, Store, Menu, X, ShieldCheck, User } from "lucide-react";
 import api from "@/lib/api";
+import { useCustomerAuth } from "./CustomerAuthProvider";
+import { useCustomerLogin } from "./CustomerLoginProvider";
 import HeaderSearch from "./HeaderSearch";
 
 interface StoreHeaderProps {
@@ -25,6 +28,19 @@ export default function StoreHeader({
 }: StoreHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [resolvedName, setResolvedName] = useState("");
+  const router = useRouter();
+  const { account } = useCustomerAuth();
+  const { openLogin } = useCustomerLogin();
+
+  const handleAccountClick = () => {
+    setMenuOpen(false);
+
+    if (account) {
+      router.push("/account");
+    } else {
+      openLogin();
+    }
+  };
 
   // Pages that render the header on their own (product, cart, checkout) do not
   // know the tenant name, so resolve it from the tenant API once.
@@ -81,13 +97,18 @@ export default function StoreHeader({
               Quản trị Shop
             </Link>
 
-            <Link
-              href="/account"
-              title="Tài khoản"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-tenant-primary/10 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+            <button
+              type="button"
+              onClick={handleAccountClick}
+              title={account ? "Tài khoản" : "Đăng nhập"}
+              aria-label={account ? "Tài khoản" : "Đăng nhập"}
+              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-slate-600 transition-colors hover:bg-tenant-primary/10 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               <User className="h-5 w-5" />
-            </Link>
+              <span className="hidden text-xs font-semibold sm:inline">
+                {account ? "Tài khoản" : "Đăng nhập"}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -188,14 +209,14 @@ export default function StoreHeader({
             </div>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <Link
-                href="/account"
-                onClick={() => setMenuOpen(false)}
+              <button
+                type="button"
+                onClick={handleAccountClick}
                 className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-sm font-semibold text-slate-600"
               >
                 <User className="h-4 w-4 text-tenant-primary" />
-                Tài khoản
-              </Link>
+                {account ? "Tài khoản" : "Đăng nhập"}
+              </button>
               <Link
                 href="/admin"
                 onClick={() => setMenuOpen(false)}

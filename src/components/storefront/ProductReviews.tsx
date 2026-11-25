@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
 import customerApi, { getCustomerToken } from "@/lib/customerApi";
+import { useCustomerLogin } from "./CustomerLoginProvider";
 
 interface Review {
   id: number;
@@ -19,6 +19,7 @@ interface Review {
 }
 
 export function ProductReviews({ productId }: { productId: string | number }) {
+  const { openLogin } = useCustomerLogin();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [averageRating, setAverageRating] = useState<number>(0);
   const [totalReviews, setTotalReviews] = useState<number>(0);
@@ -65,6 +66,7 @@ export function ProductReviews({ productId }: { productId: string | number }) {
     if (!getCustomerToken()) {
       setError("Vui lòng đăng nhập để gửi đánh giá.");
       setSubmitting(false);
+      openLogin();
       return;
     }
 
@@ -128,9 +130,13 @@ export function ProductReviews({ productId }: { productId: string | number }) {
           {error && (
             <div className="text-xs text-red-500 font-medium">
               {error}{" "}
-              <Link href="/account/login" className="underline">
+              <button
+                type="button"
+                onClick={openLogin}
+                className="cursor-pointer underline"
+              >
                 Đăng nhập
-              </Link>
+              </button>
             </div>
           )}
           <div className="flex justify-end gap-2">

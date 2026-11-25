@@ -1,4 +1,6 @@
+import { Toaster } from "sonner";
 import { CustomerAuthProvider } from "@/components/storefront/CustomerAuthProvider";
+import { CustomerLoginProvider } from "@/components/storefront/CustomerLoginProvider";
 
 export default function StorefrontLayout({
   children,
@@ -7,7 +9,10 @@ export default function StorefrontLayout({
 }>) {
   return (
     <div className="storefront-layout">
-      <CustomerAuthProvider>{children}</CustomerAuthProvider>
+      <CustomerAuthProvider>
+        <CustomerLoginProvider>{children}</CustomerLoginProvider>
+      </CustomerAuthProvider>
+      <Toaster richColors position="top-center" />
     </div>
   );
 }

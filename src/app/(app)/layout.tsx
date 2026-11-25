@@ -1,13 +1,11 @@
 import { Toaster } from "sonner";
+import { AppThemeSync } from "@/components/ui/AppThemeSync";
 
 /**
- * The app shell (admin, auth, superadmin) keeps following the OS colour
- * preference: `globals.css` only enables `dark:` utilities under a `.dark`
- * class, and this script adds that class before first paint on dark systems.
- * The storefront deliberately skips it so it always renders its bright theme.
+ * Dark mode for this group is applied by the pre-paint script in the root
+ * layout (`src/app/layout.tsx`) and kept in sync on client navigation by
+ * `AppThemeSync`, which also keeps the storefront bright.
  */
-const SYSTEM_THEME_SCRIPT = `try{var m=window.matchMedia('(prefers-color-scheme: dark)');if(m.matches)document.documentElement.classList.add('dark');}catch(e){}`;
-
 export default function AppLayout({
   children,
 }: Readonly<{
@@ -15,7 +13,7 @@ export default function AppLayout({
 }>) {
   return (
     <div className="app-layout">
-      <script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }} />
+      <AppThemeSync />
       {children}
       <Toaster richColors position="top-right" />
     </div>

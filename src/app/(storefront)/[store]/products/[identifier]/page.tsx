@@ -100,6 +100,42 @@ export default function ProductDetailPage({
     fetchProduct();
   }, [identifier]);
 
+  // JSON-LD is injected imperatively: React 19 never executes a <script>
+  // rendered on the client from a component.
+  useEffect(() => {
+    if (!product) return;
+    const price = selectedVariant ? Number(selectedVariant.price) : Number(product.base_price);
+    const inStockNow = selectedVariant ? selectedVariant.stock_quantity > 0 : true;
+    const images = [
+      product.thumbnail?.media?.url,
+      ...(product.images?.map((img) => img.media?.url) || []),
+    ].filter(Boolean);
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.text = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: product.name,
+      image: images,
+      description: product.description || `Mua ${product.name} chính hãng với giá tốt nhất.`,
+      brand: {
+        "@type": "Brand",
+        name: product.brand || "Khác",
+      },
+      offers: {
+        "@type": "Offer",
+        url: `https://tenantify.com/products/${identifier}`,
+        priceCurrency: "VND",
+        price,
+        availability: inStockNow
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+      },
+    });
+    document.head.appendChild(script);
+    return () => script.remove();
+  }, [product, selectedVariant, identifier]);
+
   // Extract distinct attribute keys and values available for selection
   const attributeGroups: Record<string, string[]> = {};
   if (product?.variants) {
@@ -207,29 +243,6 @@ export default function ProductDetailPage({
     <div className="min-h-screen flex flex-col bg-gray-50/50">
       <title>{`${product.name} | Mua sắm ngay`}</title>
       <meta name="description" content={product.description ? product.description.substring(0, 160) : `Mua ${product.name} chính hãng với giá tốt nhất.`} />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Product",
-            name: product.name,
-            image: galleryImages,
-            description: product.description || `Mua ${product.name} chính hãng với giá tốt nhất.`,
-            brand: {
-              "@type": "Brand",
-              name: product.brand || "Khác",
-            },
-            offers: {
-              "@type": "Offer",
-              url: `https://tenantify.com/products/${identifier}`,
-              priceCurrency: "VND",
-              price: currentPrice,
-              availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-            },
-          }),
-        }}
-      />
       <StoreHeader cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">

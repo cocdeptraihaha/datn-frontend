@@ -1,4 +1,4 @@
-import PageEditor from "@/page-builder/editor/PageEditor";
+import PageEditorLoader from "./PageEditorLoader";
 
 export default async function Page({
   params,
@@ -7,5 +7,5 @@ export default async function Page({
 }) {
   const { slug } = await params;
 
-  return <PageEditor key={slug} slug={slug} />;
+  return <PageEditorLoader key={slug} slug={slug} />;
 }

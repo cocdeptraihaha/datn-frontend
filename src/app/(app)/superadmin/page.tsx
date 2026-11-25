@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface DashboardData {
@@ -39,26 +41,20 @@ interface DashboardData {
 }
 
 export default function SuperAdminDashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const fetchDashboard = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/superadmin/dashboard");
-      setData(res.data);
-    } catch (error: unknown) {
-      toast.error(
-        (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải dữ liệu Super Admin Dashboard"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const dashboardQuery = useQuery({
+    queryKey: queryKeys.superadminDashboard,
+    queryFn: async () => (await api.get("/superadmin/dashboard")).data as DashboardData,
+  });
+  const data: DashboardData | null = dashboardQuery.data ?? null;
+  const loading = dashboardQuery.isLoading;
 
   useEffect(() => {
-    fetchDashboard();
-  }, []);
+    if (!dashboardQuery.isError) return;
+    toast.error(
+      (dashboardQuery.error as { response?: { data?: { message?: string } } }).response?.data
+        ?.message || "Không thể tải dữ liệu Super Admin Dashboard",
+    );
+  }, [dashboardQuery.isError, dashboardQuery.error]);
 
   if (loading) {
     return (
@@ -82,7 +78,7 @@ export default function SuperAdminDashboardPage() {
           </p>
         </div>
         <button
-          onClick={fetchDashboard}
+          onClick={() => void dashboardQuery.refetch()}
           className="flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors bg-slate-100 hover:bg-slate-200 px-4 py-2 rounded-md"
         >
           <RefreshCw className="h-4 w-4" />

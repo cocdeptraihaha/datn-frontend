@@ -3,25 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, ShieldCheck, User as UserIcon } from "lucide-react";
-import api from "@/lib/api";
+import { useAuthMeQuery } from "@/lib/queries";
 
 export default function SuperAdminHeader() {
   const router = useRouter();
-  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [mounted, setMounted] = useState(false);
+  const { data } = useAuthMeQuery();
+  const user: { name: string; email: string } | null = data?.user ?? null;
 
   useEffect(() => {
     // Let hydration handle mounted
     queueMicrotask(() => setMounted(true));
-    const load = async () => {
-      try {
-        const res = await api.get("/auth/me");
-        setUser(res.data.user);
-      } catch (error) {
-        console.error("Failed to fetch super admin user", error);
-      }
-    };
-    load();
   }, []);
 
   const handleLogout = () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,6 +20,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
+import { useAccessToken } from "@/lib/useAccessToken";
 
 type Plan = {
   id: number;
@@ -79,53 +82,47 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function SubscriptionPage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [state, setState] = useState<SubscriptionState | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [submitting, setSubmitting] = useState<Choice | null>(null);
 
+  const accessToken = useAccessToken();
+  const enabled = Boolean(accessToken);
+
+  const plansQuery = useQuery({
+    queryKey: queryKeys.subscriptionPlans,
+    queryFn: async () => {
+      const response = await api.get<Plan[]>("/subscription/plans");
+      return Array.isArray(response.data) ? response.data : [];
+    },
+    enabled,
+  });
+  const stateQuery = useQuery({
+    queryKey: queryKeys.subscriptionState,
+    queryFn: async () => (await api.get<SubscriptionState>("/subscription")).data,
+    enabled,
+  });
+
+  const plans = plansQuery.data ?? [];
+  const state = stateQuery.data ?? null;
+  const loading = !enabled || plansQuery.isLoading || stateQuery.isLoading;
+
   useEffect(() => {
-    let active = true;
+    if (!accessToken) router.replace("/auth/login");
+  }, [accessToken, router]);
 
-    const load = async () => {
-      const token = localStorage.getItem("access_token");
-      if (!token) {
-        router.replace("/auth/login");
-        return;
-      }
+  const queryError = plansQuery.error ?? stateQuery.error;
+  useEffect(() => {
+    if (!queryError) return;
 
-      try {
-        const [plansResponse, stateResponse] = await Promise.all([
-          api.get<Plan[]>("/subscription/plans"),
-          api.get<SubscriptionState>("/subscription"),
-        ]);
+    const status = (queryError as { response?: { status?: number } }).response?.status;
+    if (status === 401) {
+      localStorage.removeItem("access_token");
+      router.replace("/auth/login");
+      return;
+    }
 
-        if (!active) return;
-        setPlans(Array.isArray(plansResponse.data) ? plansResponse.data : []);
-        setState(stateResponse.data);
-      } catch (error: unknown) {
-        if (!active) return;
-
-        const status = (error as { response?: { status?: number } }).response?.status;
-        if (status === 401) {
-          localStorage.removeItem("access_token");
-          router.replace("/auth/login");
-          return;
-        }
-
-        toast.error("Không thể tải thông tin gói cước. Vui lòng thử lại.");
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      active = false;
-    };
-  }, [router]);
+    toast.error("Không thể tải thông tin gói cước. Vui lòng thử lại.");
+  }, [queryError, router]);
 
   useEffect(() => {
     if (!choice) return;

@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
+  adminRows,
+  useSuperadminInvalidate,
+  useSuperadminListQuery,
+} from "@/lib/queries";
+import {
   Building2,
   Search,
   Filter,
@@ -42,9 +47,6 @@ interface PlanItem {
 }
 
 export default function SuperAdminTenantsPage() {
-  const [tenants, setTenants] = useState<TenantItem[]>([]);
-  const [plans, setPlans] = useState<PlanItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
@@ -53,38 +55,28 @@ export default function SuperAdminTenantsPage() {
   const [selectedPlanId, setSelectedPlanId] = useState<number | string>("");
   const [isSubmittingSub, setIsSubmittingSub] = useState(false);
 
-  const fetchTenants = async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (search) params.search = search;
-      if (statusFilter) params.status = statusFilter;
+  const params: Record<string, string> = {};
+  if (search) params.search = search;
+  if (statusFilter) params.status = statusFilter;
 
-      const [tenantsRes, plansRes] = await Promise.all([
-        api.get("/superadmin/tenants", { params }),
-        api.get("/superadmin/plans"),
-      ]);
-
-      setTenants(tenantsRes.data.data || tenantsRes.data);
-      setPlans(plansRes.data);
-    } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách Tenants");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const tenantsQuery = useSuperadminListQuery("tenants", params);
+  const plansQuery = useSuperadminListQuery("plans");
+  const invalidateSuperadmin = useSuperadminInvalidate();
+  const tenants = adminRows<TenantItem>(tenantsQuery.data);
+  const plans = adminRows<PlanItem>(plansQuery.data);
+  const loading = tenantsQuery.isLoading;
 
   useEffect(() => {
-    const load = async () => {
-      await fetchTenants();
-    };
-    load();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+    if (!tenantsQuery.isError) return;
+    toast.error(
+      (tenantsQuery.error as { response?: { data?: { message?: string } } }).response?.data
+        ?.message || "Không thể tải danh sách Tenants",
+    );
+  }, [tenantsQuery.isError, tenantsQuery.error]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchTenants();
+    void tenantsQuery.refetch();
   };
 
   const handleToggleStatus = async (tenant: TenantItem) => {
@@ -101,9 +93,7 @@ export default function SuperAdminTenantsPage() {
         status: nextStatus,
       });
       toast.success(`Đã cập nhật trạng thái tenant thành "${nextStatus}"`);
-      setTenants((prev) =>
-        prev.map((t) => (t.id === tenant.id ? { ...t, status: nextStatus } : t))
-      );
+      invalidateSuperadmin("tenants");
     } catch (error: unknown) {
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Cập nhật trạng thái thất bại");
     }
@@ -122,7 +112,7 @@ export default function SuperAdminTenantsPage() {
 
       toast.success("Đã gán gói cước cho tenant thành công!");
       setSelectedTenant(null);
-      fetchTenants();
+      invalidateSuperadmin("tenants");
     } catch (error: unknown) {
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Gán gói cước thất bại");
     } finally {
@@ -144,7 +134,7 @@ export default function SuperAdminTenantsPage() {
         </div>
 
         <button
-          onClick={fetchTenants}
+          onClick={() => void tenantsQuery.refetch()}
           className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-rose-600" : ""}`} />

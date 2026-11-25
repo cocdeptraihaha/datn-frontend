@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Mock } from "vitest";
 import api from "@/lib/api";
+import { QueryWrapper } from "@/test-utils";
 import SubscriptionPage from "./page";
 
 const { routerMock } = vi.hoisted(() => ({
@@ -106,7 +107,7 @@ describe("SubscriptionPage", () => {
     mockState(noSubscription);
     postRequest.mockResolvedValue({ data: { status: "trialing" } });
 
-    render(<SubscriptionPage />);
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
 
     await screen.findByText("Dùng thử 7 ngày");
     fireEvent.click(screen.getByRole("button", { name: /Bắt đầu dùng thử/ }));
@@ -128,7 +129,7 @@ describe("SubscriptionPage", () => {
     mockState(noSubscription);
     postRequest.mockResolvedValue({ data: { status: "active" } });
 
-    render(<SubscriptionPage />);
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
 
     await screen.findByText("Starter");
     fireEvent.click(screen.getByRole("button", { name: /Đăng ký ngay/ }));
@@ -147,7 +148,7 @@ describe("SubscriptionPage", () => {
   it("shows the active trial with a continue link", async () => {
     mockState(trialSubscription);
 
-    render(<SubscriptionPage />);
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
 
     await screen.findByText("Bạn đang trong thời gian dùng thử");
     expect(
@@ -159,7 +160,7 @@ describe("SubscriptionPage", () => {
     storage.clear();
     getRequest.mockReset();
 
-    render(<SubscriptionPage />);
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
 
     await waitFor(() =>
       expect(routerMock.replace).toHaveBeenCalledWith("/auth/login"),

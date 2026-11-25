@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
+import { useAccessToken } from "@/lib/useAccessToken";
 import {
   AuthShell,
   AuthCard,
@@ -17,50 +20,43 @@ import {
 export default function CreateStorePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(true);
-  const [token, setToken] = useState<string | null>(null);
+  const token = useAccessToken();
 
   const [formData, setFormData] = useState({
     store_name: "",
     domain: "",
   });
 
+  // Only logged-in accounts with a live plan may open this page.
+  const subscriptionQuery = useQuery({
+    queryKey: queryKeys.subscriptionState,
+    queryFn: async () => (await api.get<{ can_create_store?: boolean }>("/subscription")).data,
+    enabled: Boolean(token),
+  });
+  const checking = !token || subscriptionQuery.isLoading;
+
   useEffect(() => {
-    // Chỉ cho phép vào trang này khi đã đăng nhập và có gói cước còn hiệu lực.
-    const load = async () => {
-      const storedToken = localStorage.getItem("access_token");
-      if (!storedToken) {
-        toast.error("Vui lòng đăng nhập trước");
-        router.replace("/auth/login");
-        return;
-      }
+    if (token) return;
+    toast.error("Vui lòng đăng nhập trước");
+    router.replace("/auth/login");
+  }, [token, router]);
 
-      try {
-        const response = await api.get<{ can_create_store?: boolean }>("/subscription");
-        if (response.data?.can_create_store === false) {
-          toast.info("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
-          router.replace("/subscription");
-          return;
-        }
-      } catch (error: unknown) {
-        const status = (error as { response?: { status?: number } }).response?.status;
+  useEffect(() => {
+    if (subscriptionQuery.data?.can_create_store === false) {
+      toast.info("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
+      router.replace("/subscription");
+    }
+  }, [subscriptionQuery.data, router]);
 
-        if (status === 401) {
-          localStorage.removeItem("access_token");
-          toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-          router.replace("/auth/login");
-          return;
-        }
-
-        // Không kiểm tra được thì để lần submit xử lý tiếp.
-      }
-
-      setToken(storedToken);
-      setChecking(false);
-    };
-
-    load();
-  }, [router]);
+  useEffect(() => {
+    if (!subscriptionQuery.isError) return;
+    const status = (subscriptionQuery.error as { response?: { status?: number } }).response?.status;
+    if (status !== 401) return;
+    localStorage.removeItem("access_token");
+    toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+    router.replace("/auth/login");
+    // Không kiểm tra được vì lỗi khác thì để lần submit xử lý tiếp.
+  }, [subscriptionQuery.isError, subscriptionQuery.error, router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;

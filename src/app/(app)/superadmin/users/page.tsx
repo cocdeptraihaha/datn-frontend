@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
+  adminRows,
+  useSuperadminInvalidate,
+  useSuperadminListQuery,
+} from "@/lib/queries";
+import {
   Users,
   Search,
   RefreshCw,
@@ -29,38 +34,29 @@ interface UserItem {
 }
 
 export default function SuperAdminUsersPage() {
-  const [users, setUsers] = useState<UserItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterSuperAdmin, setFilterSuperAdmin] = useState("");
 
-  const fetchUsers = async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (search) params.search = search;
-      if (filterSuperAdmin) params.is_super_admin = filterSuperAdmin;
+  const params: Record<string, string> = {};
+  if (search) params.search = search;
+  if (filterSuperAdmin) params.is_super_admin = filterSuperAdmin;
 
-      const res = await api.get("/superadmin/users", { params });
-      setUsers(res.data.data || res.data);
-    } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách người dùng");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const usersQuery = useSuperadminListQuery("users", params);
+  const invalidateSuperadmin = useSuperadminInvalidate();
+  const users = adminRows<UserItem>(usersQuery.data);
+  const loading = usersQuery.isLoading;
 
   useEffect(() => {
-    const load = async () => {
-      await fetchUsers();
-    };
-    load();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterSuperAdmin]);
+    if (!usersQuery.isError) return;
+    toast.error(
+      (usersQuery.error as { response?: { data?: { message?: string } } }).response?.data
+        ?.message || "Không thể tải danh sách người dùng",
+    );
+  }, [usersQuery.isError, usersQuery.error]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchUsers();
+    void usersQuery.refetch();
   };
 
   const handleToggleSuperAdmin = async (user: UserItem) => {
@@ -80,9 +76,7 @@ export default function SuperAdminUsersPage() {
           ? `Đã cấp quyền Super Admin cho ${user.email}`
           : `Đã thu hồi quyền Super Admin của ${user.email}`
       );
-      setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, is_super_admin: nextVal } : u))
-      );
+      invalidateSuperadmin("users");
     } catch (error: unknown) {
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Thao tác phân quyền thất bại");
     }
@@ -102,7 +96,7 @@ export default function SuperAdminUsersPage() {
         </div>
 
         <button
-          onClick={fetchUsers}
+          onClick={() => void usersQuery.refetch()}
           className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-rose-600" : ""}`} />

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import api, { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
+import { useEffect, useMemo } from "react";
+import { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
+import { useAuthMeQuery } from "@/lib/queries";
 
 export type StoreStatus = "loading" | "has-store" | "no-store" | "no-access";
 
@@ -32,6 +33,11 @@ export function belongsToCurrentHost(
   });
 }
 
+const tenantsOf = (data: unknown): TenantSummary[] | null => {
+  const raw = (data as { user?: { tenants?: unknown } } | undefined)?.user?.tenants;
+  return Array.isArray(raw) ? (raw as TenantSummary[]) : null;
+};
+
 /**
  * Kiểm tra người dùng hiện tại đã có cửa hàng (tenant) chưa.
  *
@@ -43,65 +49,42 @@ export function belongsToCurrentHost(
  *   tự xử lý như trước đây, tránh chặn nhầm.
  */
 export function useStoreStatus(): StoreStatus {
-  const [status, setStatus] = useState<StoreStatus>("loading");
+  const { data, isLoading, isError } = useAuthMeQuery();
 
   useEffect(() => {
-    let active = true;
+    if (isLoading || isError) return;
 
-    const checkStore = async () => {
-      const onTenantHost = isTenantHost();
+    const tenants = tenantsOf(data);
+    if (!tenants) return;
+    if (isTenantHost()) return;
 
-      try {
-        const res = await api.get("/auth/me");
-        if (!active) return;
+    if (tenants.length === 0) {
+      localStorage.removeItem(TENANT_ID_KEY);
+      return;
+    }
 
-        const rawTenants = res.data?.user?.tenants;
+    // Admin APIs run on the root host and select the store by tenant ID.
+    const tenantId = tenants[0]?.id;
+    if (tenantId) {
+      localStorage.setItem(TENANT_ID_KEY, tenantId);
+    } else {
+      localStorage.removeItem(TENANT_ID_KEY);
+    }
+  }, [data, isLoading, isError]);
 
-        // A truncated/empty response must not lock the admin out; let the
-        // tenant APIs decide. Only an explicit empty list means "no store".
-        if (!Array.isArray(rawTenants)) {
-          setStatus("has-store");
-          return;
-        }
+  return useMemo<StoreStatus>(() => {
+    if (isLoading) return "loading";
+    if (isError) return "has-store";
 
-        const tenants: TenantSummary[] = rawTenants;
+    const tenants = tenantsOf(data);
+    if (!tenants) return "has-store";
 
-        if (onTenantHost) {
-          setStatus(
-            belongsToCurrentHost(tenants, window.location.hostname)
-              ? "has-store"
-              : "no-access",
-          );
-          return;
-        }
+    if (isTenantHost()) {
+      return belongsToCurrentHost(tenants, window.location.hostname)
+        ? "has-store"
+        : "no-access";
+    }
 
-        if (tenants.length === 0) {
-          localStorage.removeItem(TENANT_ID_KEY);
-          setStatus("no-store");
-          return;
-        }
-
-        // Admin APIs run on the root host and select the store by tenant ID.
-        const tenantId = tenants[0]?.id;
-        if (tenantId) {
-          localStorage.setItem(TENANT_ID_KEY, tenantId);
-        } else {
-          localStorage.removeItem(TENANT_ID_KEY);
-        }
-
-        setStatus("has-store");
-      } catch {
-        // Không kiểm tra được thì không chặn trang.
-        if (active) setStatus("has-store");
-      }
-    };
-
-    checkStore();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return status;
+    return tenants.length === 0 ? "no-store" : "has-store";
+  }, [data, isLoading, isError]);
 }

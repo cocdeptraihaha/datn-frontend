@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { adminRows, useSuperadminInvalidate, useSuperadminListQuery } from "@/lib/queries";
 import {
   CreditCard,
   Plus,
@@ -30,8 +31,10 @@ interface PlanItem {
 }
 
 export default function SuperAdminPlansPage() {
-  const [plans, setPlans] = useState<PlanItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const plansQuery = useSuperadminListQuery("plans");
+  const invalidateSuperadmin = useSuperadminInvalidate();
+  const plans = adminRows<PlanItem>(plansQuery.data);
+  const loading = plansQuery.isLoading;
 
   // Form Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,24 +49,13 @@ export default function SuperAdminPlansPage() {
   const [isActive, setIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchPlans = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/superadmin/plans");
-      setPlans(res.data);
-    } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách gói cước");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    const load = async () => {
-      await fetchPlans();
-    };
-    load();
-  }, []);
+    if (!plansQuery.isError) return;
+    toast.error(
+      (plansQuery.error as { response?: { data?: { message?: string } } }).response?.data?.message ||
+        "Không thể tải danh sách gói cước",
+    );
+  }, [plansQuery.isError, plansQuery.error]);
 
   const openCreateModal = () => {
     setEditingPlan(null);
@@ -122,7 +114,7 @@ export default function SuperAdminPlansPage() {
         toast.success("Tạo gói cước SaaS mới thành công!");
       }
       setModalOpen(false);
-      fetchPlans();
+      invalidateSuperadmin("plans");
     } catch (error: unknown) {
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi lưu gói cước");
     } finally {
@@ -136,7 +128,7 @@ export default function SuperAdminPlansPage() {
     try {
       await api.delete(`/superadmin/plans/${plan.id}`);
       toast.success("Đã xóa gói cước!");
-      setPlans((prev) => prev.filter((p) => p.id !== plan.id));
+      invalidateSuperadmin("plans");
     } catch (error: unknown) {
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể xóa gói cước");
     }

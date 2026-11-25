@@ -3,6 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { belongsToCurrentHost, useStoreStatus } from "./useStoreStatus";
 import api, { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
+import { QueryWrapper } from "@/test-utils";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn() },
@@ -84,7 +85,7 @@ describe("useStoreStatus", () => {
     localStorage.setItem(TENANT_ID_KEY, "shopld.localhost");
     mockTenants([]);
 
-    const { result } = renderHook(() => useStoreStatus());
+    const { result } = renderHook(() => useStoreStatus(), { wrapper: QueryWrapper });
 
     await waitFor(() => expect(result.current).toBe("no-store"));
     expect(localStorage.getItem(TENANT_ID_KEY)).toBeNull();
@@ -93,7 +94,7 @@ describe("useStoreStatus", () => {
   it("remembers the store id on the central host", async () => {
     mockTenants([{ id: "shopld", domains: [{ domain: "shopld.localhost" }] }]);
 
-    const { result } = renderHook(() => useStoreStatus());
+    const { result } = renderHook(() => useStoreStatus(), { wrapper: QueryWrapper });
 
     await waitFor(() => expect(result.current).toBe("has-store"));
     expect(localStorage.getItem(TENANT_ID_KEY)).toBe("shopld");
@@ -104,7 +105,7 @@ describe("useStoreStatus", () => {
     tenantHostCheck.mockReturnValue(true);
     mockTenants([{ id: "some-other-store" }]);
 
-    const { result } = renderHook(() => useStoreStatus());
+    const { result } = renderHook(() => useStoreStatus(), { wrapper: QueryWrapper });
 
     await waitFor(() => expect(result.current).toBe("no-access"));
   });
@@ -114,7 +115,7 @@ describe("useStoreStatus", () => {
     tenantHostCheck.mockReturnValue(true);
     mockTenants([{ id: "shopld", domains: [{ domain: "shopld.localhost" }] }]);
 
-    const { result } = renderHook(() => useStoreStatus());
+    const { result } = renderHook(() => useStoreStatus(), { wrapper: QueryWrapper });
 
     await waitFor(() => expect(result.current).toBe("has-store"));
   });

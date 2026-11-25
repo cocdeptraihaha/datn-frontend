@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { QueryProvider } from "@/components/providers/QueryProvider";
 import "./globals.css";
 
 /**
@@ -32,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }} />
-        {children}
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

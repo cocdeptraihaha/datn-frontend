@@ -126,6 +126,7 @@ Mở:
 | `npm run test:e2e:workflow` | Playwright full merchant → khách OTP → đơn hàng (backend + DB thật) |
 | `npm run test:e2e:real` | Playwright với backend thật |
 | `npm run test:e2e:perf` | Đo Core Web Vitals trên storefront thật |
+| `npm run measure:load <url> [runs] [selector]` | Đo chi tiết từng pha tải trang: TTFB, JS, paint, API, long tasks |
 
 ## API client và xác thực
 
@@ -134,6 +135,11 @@ Mở:
   - Gắn `Authorization: Bearer <token>` từ localStorage.
   - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant.
   - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`.
+  - TanStack Query bọc toàn app qua `src/components/providers/QueryProvider.tsx`: `staleTime` 60 giây, không refetch khi focus, không retry lỗi 4xx, `gcTime` 5 phút.
+  - Query/mutation dùng chung trong `src/lib/queries.ts`: `queryKeys`, các hook đọc (`useTenantInfoQuery`, `useCategoriesQuery`, `useProductsQuery`, `useProductQuery`, `useProductReviewsQuery`, `useCartQuery`, `useOrderQuery`, `useVnpayCallbackQuery`, `useAccessContextQuery`, `useAuthMeQuery`, `useAdminListQuery` + `adminRows`, `useSuperadminListQuery`), mutation cart/checkout (ghi snapshot cart vào cache để header/drawer/trang cart đồng bộ), helper invalidate (`useAdminInvalidate`, `useSuperadminInvalidate`).
+  - `useAccessToken` (`src/lib/useAccessToken.ts`) đọc token qua `useSyncExternalStore`, dùng để gate query subscription/create-store mà không setState trong effect.
+  - Đã migrate: toàn bộ storefront (chrome/header/search/grids/reviews/collections/product detail/cart/checkout/success/vnpay-return/`CustomerAuthProvider`), toàn bộ trang dữ liệu admin (dashboard, products list, categories, attributes, media, staff, orders list/detail, shipments, inventory, reviews, discounts, customers, online-store pages list), superadmin (dashboard/plans/tenants/users), subscription, create-store gate, `useStoreStatus`, `AdminAccessProvider`, `SuperAdminHeader`.
+  - Cố ý giữ fetch thủ công (form/imperative, cache không giúp hoặc dễ đè dữ liệu đang nhập): `admin/products/new`, `admin/products/[identifier]` (khởi tạo form), `PageEditor` + site-pages save/publish service, `mediaField.fetchList` của Puck, mutation đăng nhập/tạo store/submit checkout.
 - `src/lib/customerApi.ts`: client riêng cho khách hàng storefront; token lưu `sessionStorage` theo hostname (`customer_token:<host>`), không dùng `localStorage`, không gắn token merchant.
 - `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant. Đăng nhập là popup OTP email dùng chung (`CustomerLoginProvider` + `CustomerLoginDialog`): bấm "Đăng nhập" trên header hoặc nút đăng nhập khi gửi đánh giá; nhập email → nhận mã 6 số → xác minh. Không còn trang `/account/login`, `/account/register`, `/account/forgot-password`, `/account/reset-password`; `/account` khi chưa đăng nhập hiện nút mở popup. Lỗi định dạng email hiện dưới ô nhập; lỗi API hiện dưới ô hoặc toast.
 - Không còn SSO root host hay handoff code: tenant tự xác thực OTP và nhận token riêng, không gọi API/trang nào trên domain gốc.
@@ -142,6 +148,8 @@ Mở:
 - Superadmin dùng token lưu trên platform origin; merchant dùng token trên root origin. Token không chia sẻ giữa các origin.
 
 ## Puck Page Builder
+
+Trang editor (`/admin/online-store/pages/[slug]`) được lazy-load qua `PageEditorLoader` (`next/dynamic`, `ssr: false`) nên bundle Puck chỉ tải khi vào trình soạn thảo. Dashboard `/admin` lazy-load `DashboardCharts` để recharts tách khỏi JS first-load.
 
 - Config/component dùng chung: `src/page-builder/config/puck.config.tsx`.
 - Block: Hero, Rich Text, Image, Product Grid, Category Grid, Benefits.

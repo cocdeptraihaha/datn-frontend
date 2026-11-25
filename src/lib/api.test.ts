@@ -49,7 +49,7 @@ describe("host helpers", () => {
     expect(isPlatformHost()).toBe(false);
   });
 
-  it("falls back to same-origin /api when NEXT_PUBLIC_API_BASE_URL is unset", () => {
-    expect(getApiBaseUrl()).toBe("/api");
+  it("falls back to the local backend when NEXT_PUBLIC_API_BASE_URL is unset", () => {
+    expect(getApiBaseUrl()).toBe("http://localhost:8000/api");
   });
 });

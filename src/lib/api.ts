@@ -51,8 +51,8 @@ export const isPlatformHost = () => {
 };
 
 // API base URL comes from NEXT_PUBLIC_API_BASE_URL (e.g. https://example.com/api).
-// "/api" keeps requests same-origin when the value is not configured.
-const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
+// Local dev fallback keeps the monorepo working without extra env setup.
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api";
 
 export const getApiBaseUrl = () => configuredApiBaseUrl;
 

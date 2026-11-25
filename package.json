@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "test:e2e:workflow": "playwright test -c playwright.workflow.config.ts",
     "test:e2e:real": "playwright test -c playwright.real.config.ts",
-    "test:e2e:perf": "playwright test -c playwright.perf.config.ts"
+    "test:e2e:perf": "playwright test -c playwright.perf.config.ts",
+    "measure:load": "node scripts/measure-load.mjs"
   },
   "dependencies": {
     "@puckeditor/core": "^0.24.0",
@@ -20,6 +21,7 @@
     "@radix-ui/react-dropdown-menu": "^2.2.0",
     "@radix-ui/react-scroll-area": "^1.4.0",
     "@radix-ui/react-slot": "^1.5.0",
+    "@tanstack/react-query": "^5.108.4",
     "axios": "^1.20.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

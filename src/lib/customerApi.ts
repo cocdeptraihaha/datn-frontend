@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getApiBaseUrl } from "@/lib/api";
+import { attachNetworkRetry } from "@/lib/axiosRetry";
 
 // Customer sessions are per storefront host; sessionStorage avoids persisted
 // localStorage tokens and keeps each shop's session independent.
@@ -24,6 +25,8 @@ export const customerApi = axios.create({
     Accept: "application/json",
   },
 });
+
+attachNetworkRetry(customerApi);
 
 customerApi.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {

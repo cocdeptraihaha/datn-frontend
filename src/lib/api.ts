@@ -1,4 +1,5 @@
 import axios from "axios";
+import { attachNetworkRetry } from "@/lib/axiosRetry";
 
 // Lỗi HTTP chỉ hiện toast, vẫn cần log đầy đủ để debug.
 const logRequestError = (source: string, error: unknown) => {
@@ -78,6 +79,8 @@ const api = axios.create({
   },
 });
 
+attachNetworkRetry(api);
+
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
     // 1. Set dynamic Base URL based on current host
@@ -128,6 +131,7 @@ api.interceptors.response.use(
 );
 
 // Interceptor của instance `api` không áp dụng cho các trang gọi `axios` trực tiếp (auth).
+attachNetworkRetry(axios);
 axios.interceptors.response.use(
   (response) => response,
   (error) => {

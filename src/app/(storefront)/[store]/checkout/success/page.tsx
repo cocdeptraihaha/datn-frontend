@@ -1,36 +1,17 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Package, ArrowRight, Home, Loader2, Copy } from "lucide-react";
-import api from "@/lib/api";
+import { useOrderQuery } from "@/lib/queries";
 
 function SuccessContent() {
   const searchParams = useSearchParams();
   const orderNumber = searchParams.get("order_number");
-
-  const [loading, setLoading] = useState(true);
-  const [order, setOrder] = useState<unknown>(null);
-
-  useEffect(() => {
-    const load = async () => {
-      if (!orderNumber) {
-        setLoading(false);
-        return;
-      }
-      try {
-        setLoading(true);
-        const res = await api.get(`/orders/${orderNumber}`);
-        setOrder(res.data?.order);
-      } catch (err) {
-        console.error("Fetch order detail error", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, [orderNumber]);
+  const orderQuery = useOrderQuery(orderNumber);
+  const loading = orderQuery.isLoading;
+  const order = orderQuery.data?.order ?? null;
 
   if (loading) {
     return (

@@ -1,43 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, Trash2, Plus, Minus, ShoppingBag, ShoppingCart, Loader2 } from "lucide-react";
-import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import { CartItemData } from "@/components/storefront/CartDrawer";
+import {
+  useCartQuery,
+  useRemoveCartItemMutation,
+  useUpdateCartItemMutation,
+} from "@/lib/queries";
 
 export default function CartPage() {
-  const [items, setItems] = useState<CartItemData[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cartQuery = useCartQuery();
+  const updateMutation = useUpdateCartItemMutation();
+  const removeMutation = useRemoveCartItemMutation();
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const fetchCart = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get("/cart");
-      setItems(res.data?.cart?.items || []);
-    } catch (err) {
-      console.error("Fetch cart page error", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchCart();
-    };
-    load();
-  }, []);
+  const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
+  const loading = cartQuery.isLoading;
 
   const updateQuantity = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
     setUpdatingId(itemId);
     try {
-      const res = await api.put(`/cart/items/${itemId}`, { quantity: newQty });
-      setItems(res.data?.cart?.items || []);
+      await updateMutation.mutateAsync({ itemId, quantity: newQty });
     } catch (err: unknown) {
       alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể cập nhật số lượng");
     } finally {
@@ -48,8 +36,7 @@ export default function CartPage() {
   const removeItem = async (itemId: number) => {
     setUpdatingId(itemId);
     try {
-      const res = await api.delete(`/cart/items/${itemId}`);
-      setItems(res.data?.cart?.items || []);
+      await removeMutation.mutateAsync(itemId);
     } catch (err) {
       console.error("Remove item error", err);
     } finally {

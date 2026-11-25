@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ArrowLeft, ShoppingBag, ShoppingCart, Check, ShieldCheck, Truck, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
-import api from "@/lib/api";
+import {
+  useAddCartItemMutation,
+  useCartQuery,
+  useProductQuery,
+} from "@/lib/queries";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
 import { ProductReviews } from "@/components/storefront/ProductReviews";
@@ -48,57 +52,43 @@ export default function ProductDetailPage({
   const resolvedParams = use(params);
   const identifier = resolvedParams.identifier;
 
-  const [product, setProduct] = useState<ProductDetail | null>(null);
-  const [selectedImage, setSelectedImage] = useState<string>("");
-  const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
-  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
+  const productQuery = useProductQuery(identifier);
+  const cartQuery = useCartQuery();
+  const addToCartMutation = useAddCartItemMutation();
+
+  const product: ProductDetail | null = productQuery.data?.product ?? null;
+  const loading = productQuery.isLoading;
+  const addingToCart = addToCartMutation.isPending;
+  const cartCount: number = (cartQuery.data?.cart?.items ?? []).reduce(
+    (total: number, item: { quantity: number }) => total + item.quantity,
+    0,
+  );
+
   const [quantity, setQuantity] = useState<number>(1);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [addingToCart, setAddingToCart] = useState<boolean>(false);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
-  const [cartCount, setCartCount] = useState<number>(0);
 
-  useEffect(() => {
-    const fetchProduct = async () => {
-      try {
-        setLoading(true);
-        const [prodRes, cartRes] = await Promise.allSettled([
-          api.get(`/products/${identifier}`),
-          api.get("/cart"),
-        ]);
+  // Selection lives in lightweight overrides scoped to the current product id;
+  // defaults come from the query data, so no initialisation effect is needed.
+  const [imageChoice, setImageChoice] = useState<{ productId: number; url: string } | null>(null);
+  const [variantChoice, setVariantChoice] = useState<{ productId: number; variant: Variant | null } | null>(null);
+  const [optionsChoice, setOptionsChoice] = useState<{ productId: number; options: Record<string, string> } | null>(null);
 
-        if (prodRes.status === "fulfilled") {
-          const prod: ProductDetail = prodRes.value.data?.product;
-          setProduct(prod);
+  const defaultVariant = product?.variants?.[0] ?? null;
+  const defaultImage =
+    product?.thumbnail?.media?.url ||
+    product?.images?.[0]?.media?.url ||
+    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=60";
 
-          const defaultImg =
-            prod.thumbnail?.media?.url ||
-            prod.images?.[0]?.media?.url ||
-            "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=60";
-          setSelectedImage(defaultImg);
-
-          if (prod.variants && prod.variants.length > 0) {
-            const firstVariant = prod.variants[0];
-            setSelectedVariant(firstVariant);
-            if (firstVariant.options_summary) {
-              setSelectedOptions(firstVariant.options_summary);
-            }
-          }
-        }
-
-        if (cartRes.status === "fulfilled") {
-          const items = cartRes.value.data?.cart?.items || [];
-          setCartCount(items.reduce((acc: number, item: { quantity: number }) => acc + item.quantity, 0));
-        }
-      } catch (err) {
-        console.error("Fetch product detail error", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchProduct();
-  }, [identifier]);
+  const selectedImage =
+    imageChoice && product && imageChoice.productId === product.id ? imageChoice.url : defaultImage;
+  const selectedVariant =
+    variantChoice && product && variantChoice.productId === product.id
+      ? variantChoice.variant
+      : defaultVariant;
+  const selectedOptions =
+    optionsChoice && product && optionsChoice.productId === product.id
+      ? optionsChoice.options
+      : defaultVariant?.options_summary ?? {};
 
   // JSON-LD is injected imperatively: React 19 never executes a <script>
   // rendered on the client from a component.
@@ -155,11 +145,13 @@ export default function ProductDetailPage({
 
   // Handle choosing option value
   const handleSelectOption = (attrKey: string, val: string) => {
+    if (!product) return;
+
     const newOptions = { ...selectedOptions, [attrKey]: val };
-    setSelectedOptions(newOptions);
+    setOptionsChoice({ productId: product.id, options: newOptions });
 
     // Find matching variant
-    if (product?.variants) {
+    if (product.variants) {
       const matched = product.variants.find((v) => {
         if (!v.options_summary) return false;
         return Object.entries(newOptions).every(
@@ -167,7 +159,7 @@ export default function ProductDetailPage({
         );
       });
       if (matched) {
-        setSelectedVariant(matched);
+        setVariantChoice({ productId: product.id, variant: matched });
       }
     }
   };
@@ -184,15 +176,7 @@ export default function ProductDetailPage({
     }
 
     try {
-      setAddingToCart(true);
-      const res = await api.post("/cart/items", {
-        variant_id: selectedVariant.id,
-        quantity,
-      });
-
-      const items = res.data?.cart?.items || [];
-      const total = items.reduce((acc: number, item: { quantity: number }) => acc + item.quantity, 0);
-      setCartCount(total);
+      await addToCartMutation.mutateAsync({ variant_id: selectedVariant.id, quantity });
 
       if (buyNow) {
         router.push("/checkout");
@@ -201,8 +185,6 @@ export default function ProductDetailPage({
       }
     } catch (err: unknown) {
       alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể thêm vào giỏ hàng");
-    } finally {
-      setAddingToCart(false);
     }
   };
 
@@ -279,7 +261,7 @@ export default function ProductDetailPage({
                   {galleryImages.map((imgUrl, idx) => (
                     <button
                       key={idx}
-                      onClick={() => setSelectedImage(imgUrl)}
+                      onClick={() => setImageChoice({ productId: product.id, url: imgUrl })}
                       className={`relative w-20 h-20 rounded-xl overflow-hidden bg-gray-50 border-2 shrink-0 transition-all ${
                         selectedImage === imgUrl
                           ? "border-blue-600 ring-2 ring-blue-100"
@@ -458,11 +440,7 @@ export default function ProductDetailPage({
         </div>
       </main>
 
-      <CartDrawer
-        isOpen={cartOpen}
-        onClose={() => setCartOpen(false)}
-        onCartChange={setCartCount}
-      />
+      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
   );
 }

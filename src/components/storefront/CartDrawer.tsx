@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Loader2 } from "lucide-react";
-import api from "@/lib/api";
+import {
+  useCartQuery,
+  useRemoveCartItemMutation,
+  useUpdateCartItemMutation,
+} from "@/lib/queries";
 
 export interface CartItemData {
   id: number;
@@ -28,53 +32,26 @@ export interface CartItemData {
 interface CartDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  onCartChange?: (itemsCount: number) => void;
 }
 
 const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format;
 
-export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawerProps) {
-  const [items, setItems] = useState<CartItemData[]>([]);
-  const [loading, setLoading] = useState(false);
+export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
+  const cartQuery = useCartQuery(isOpen);
+  const updateMutation = useUpdateCartItemMutation();
+  const removeMutation = useRemoveCartItemMutation();
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const fetchCart = async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/cart");
-      const cartItems = res.data?.cart?.items || [];
-      setItems(cartItems);
-      const totalCount = cartItems.reduce((acc: number, item: CartItemData) => acc + item.quantity, 0);
-      onCartChange?.(totalCount);
-    } catch (err) {
-      console.error("Fetch cart error", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen) {
-      const load = async () => {
-        await fetchCart();
-      };
-      load();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
+  const loading = isOpen && cartQuery.isLoading;
 
   const updateQuantity = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
     setUpdatingId(itemId);
     try {
-      const res = await api.put(`/cart/items/${itemId}`, { quantity: newQty });
-      const cartItems = res.data?.cart?.items || [];
-      setItems(cartItems);
-      const totalCount = cartItems.reduce((acc: number, item: CartItemData) => acc + item.quantity, 0);
-      onCartChange?.(totalCount);
+      await updateMutation.mutateAsync({ itemId, quantity: newQty });
     } catch (err: unknown) {
-      
-      alert((err as {response?:{data?:{message?:string}}}).response?.data?.message || "Không thể cập nhật số lượng");
+      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể cập nhật số lượng");
     } finally {
       setUpdatingId(null);
     }
@@ -83,11 +60,7 @@ export default function CartDrawer({ isOpen, onClose, onCartChange }: CartDrawer
   const removeItem = async (itemId: number) => {
     setUpdatingId(itemId);
     try {
-      const res = await api.delete(`/cart/items/${itemId}`);
-      const cartItems = res.data?.cart?.items || [];
-      setItems(cartItems);
-      const totalCount = cartItems.reduce((acc: number, item: CartItemData) => acc + item.quantity, 0);
-      onCartChange?.(totalCount);
+      await removeMutation.mutateAsync(itemId);
     } catch (err) {
       console.error("Remove item error", err);
     } finally {

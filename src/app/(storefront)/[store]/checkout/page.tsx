@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, CreditCard, Banknote, Loader2 } from "lucide-react";
-import api from "@/lib/api";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import { CartItemData } from "@/components/storefront/CartDrawer";
+import { useCartQuery, useCheckoutMutation } from "@/lib/queries";
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const [items, setItems] = useState<CartItemData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const cartQuery = useCartQuery();
+  const checkoutMutation = useCheckoutMutation();
+
+  const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
+  const loading = cartQuery.isLoading;
+  const submitting = checkoutMutation.isPending;
 
   // Form State
   const [name, setName] = useState("");
@@ -23,21 +26,6 @@ export default function CheckoutPage() {
   const [city] = useState("Hà Nội");
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [notes, setNotes] = useState("");
-
-  useEffect(() => {
-    const fetchCart = async () => {
-      try {
-        setLoading(true);
-        const res = await api.get("/cart");
-        setItems(res.data?.cart?.items || []);
-      } catch (err) {
-        console.error("Fetch checkout cart error", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchCart();
-  }, []);
 
   const subtotal = items.reduce(
     (acc, item) => acc + Number(item.variant?.price || 0) * item.quantity,
@@ -58,8 +46,7 @@ export default function CheckoutPage() {
     const sessionId = localStorage.getItem("cart_session_id") || "";
 
     try {
-      setSubmitting(true);
-      const res = await api.post("/checkout", {
+      const res = await checkoutMutation.mutateAsync({
         session_id: sessionId,
         customer_name: name,
         customer_phone: phone,
@@ -72,8 +59,8 @@ export default function CheckoutPage() {
         notes: notes || null,
       });
 
-      const orderNumber = res.data?.order?.order_number;
-      const paymentUrl = res.data?.payment_url;
+      const orderNumber = res?.order?.order_number;
+      const paymentUrl = res?.payment_url;
 
       // Clear cart session id
       localStorage.removeItem("cart_session_id");
@@ -85,8 +72,6 @@ export default function CheckoutPage() {
       }
     } catch (err: unknown) {
       alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
-    } finally {
-      setSubmitting(false);
     }
   };
 

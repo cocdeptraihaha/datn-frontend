@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import customerApi, {
   clearCustomerToken,
   getCustomerToken,
@@ -43,60 +37,36 @@ interface CustomerAuthContextValue {
 
 const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null);
 
+// The token is part of the key so a new session never reuses the old cache.
+const customerMeKey = (token: string | null) => ["customer", "me", token ?? "anonymous"] as const;
+
 export function CustomerAuthProvider({ children }: { children: React.ReactNode }) {
-  const [account, setAccount] = useState<CustomerAccount | null>(null);
-  const [customer, setCustomer] = useState<TenantCustomer | null>(null);
-  const [loading, setLoading] = useState(
-    () => typeof window !== "undefined" && Boolean(getCustomerToken()),
+  const queryClient = useQueryClient();
+  const [token, setToken] = useState<string | null>(() =>
+    typeof window !== "undefined" ? getCustomerToken() : null,
   );
 
-  const applySession = useCallback((data: { account: CustomerAccount; customer: TenantCustomer }) => {
-    setAccount(data.account);
-    setCustomer(data.customer);
-  }, []);
+  const meQuery = useQuery({
+    queryKey: customerMeKey(token),
+    queryFn: async () => (await customerApi.get("/customer/me")).data,
+    enabled: Boolean(token),
+    retry: false,
+  });
+
+  // A failed /customer/me means the stored token is dead: render this session
+  // as anonymous. customerApi already clears the stored token on 401.
+  const sessionToken = meQuery.isError ? null : token;
+  const account: CustomerAccount | null = sessionToken ? meQuery.data?.account ?? null : null;
+  const customer: TenantCustomer | null = sessionToken ? meQuery.data?.customer ?? null : null;
+  const loading = Boolean(sessionToken) && meQuery.isLoading;
 
   const refresh = useCallback(async () => {
     if (!getCustomerToken()) {
-      setAccount(null);
-      setCustomer(null);
-      setLoading(false);
+      setToken(null);
       return;
     }
-
-    try {
-      const res = await customerApi.get("/customer/me");
-      applySession(res.data);
-    } catch {
-      clearCustomerToken();
-      setAccount(null);
-      setCustomer(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [applySession]);
-
-  useEffect(() => {
-    if (!getCustomerToken()) {
-      return;
-    }
-
-    let cancelled = false;
-    customerApi
-      .get("/customer/me")
-      .then((res) => {
-        if (!cancelled) applySession(res.data);
-      })
-      .catch(() => {
-        clearCustomerToken();
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [applySession]);
+    await queryClient.invalidateQueries({ queryKey: ["customer", "me"] });
+  }, [queryClient]);
 
   const requestOtp = useCallback(async (email: string) => {
     await customerApi.post("/customer/otp/request", { email });
@@ -106,9 +76,10 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     async (email: string, code: string) => {
       const res = await customerApi.post("/customer/otp/verify", { email, code });
       setCustomerToken(res.data.token);
-      applySession(res.data);
+      queryClient.setQueryData(customerMeKey(res.data.token), res.data);
+      setToken(res.data.token);
     },
-    [applySession],
+    [queryClient],
   );
 
   const logout = useCallback(async () => {
@@ -118,10 +89,10 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       // Token may already be expired; clearing it locally is enough.
     } finally {
       clearCustomerToken();
-      setAccount(null);
-      setCustomer(null);
+      setToken(null);
+      queryClient.removeQueries({ queryKey: ["customer"] });
     }
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(
     () => ({ account, customer, loading, requestOtp, verifyOtp, logout, refresh }),

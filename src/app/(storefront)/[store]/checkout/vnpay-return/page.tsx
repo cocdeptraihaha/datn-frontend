@@ -1,57 +1,20 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, XCircle, Loader2, ArrowRight, Home } from "lucide-react";
-import api from "@/lib/api";
+import { useVnpayCallbackQuery, type VnpayCallbackResult } from "@/lib/queries";
 
 function VNPayReturnContent() {
   const searchParams = useSearchParams();
-  const [loading, setLoading] = useState(true);
-  const [result, setResult] = useState<{
-    success: boolean;
-    message: string;
-    order?: {
-      order_number?: string;
-      financial_status?: string;
-      grand_total?: string | number;
-    };
-  } | null>(null);
+  const params = useMemo(() => Object.fromEntries(searchParams.entries()), [searchParams]);
+  const callbackQuery = useVnpayCallbackQuery(params);
 
-  useEffect(() => {
-    const params = Object.fromEntries(searchParams.entries());
-
-    const load = async () => {
-      if (!params.vnp_TxnRef) {
-        setLoading(false);
-        setResult({
-          success: false,
-          message: "Không tìm thấy thông tin giao dịch VNPAY",
-        });
-        return;
-      }
-
-      try {
-        setLoading(true);
-        const res = await api.get("/checkout/vnpay-callback", {
-          params,
-        });
-        setResult(res.data);
-      } catch (err: unknown) {
-        setResult({
-          success: false,
-          message:
-            (err as { response?: { data?: { message?: string } } }).response?.data?.message || "Xác thực giao dịch VNPAY không thành công",
-          order: (err as { response?: { data?: { order?: { order_number?: string, financial_status?: string, grand_total?: string | number } } } }).response?.data?.order,
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    load();
-  }, [searchParams]);
+  const loading = callbackQuery.isLoading;
+  const result: VnpayCallbackResult | null = params.vnp_TxnRef
+    ? callbackQuery.data ?? null
+    : { success: false, message: "Không tìm thấy thông tin giao dịch VNPAY" };
 
   if (loading) {
     return (

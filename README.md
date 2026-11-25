@@ -93,11 +93,13 @@ cd frontend
 npm install
 ```
 
-Tạo `.env.local`:
+Tạo `.env.local` (mẫu đầy đủ ở `.env.example`):
 
 ```dotenv
 NEXT_PUBLIC_ROOT_DOMAIN=localhost
 NEXT_PUBLIC_PLATFORM_DOMAIN=platform.localhost
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
+BACKEND_API_URL=http://127.0.0.1:8000/api
 ```
 
 Chạy dev:
@@ -228,11 +230,3 @@ e2e/                          # Playwright specs
 selenium/                     # Selenium E2E (Python, checkout thật)
 ```
 
-## Giới hạn hiện tại
-
-- Đăng nhập khách hoàn toàn bằng OTP email, không mật khẩu và không phụ thuộc root host. Mỗi shop giữ phiên riêng; tài khoản central dùng chung nhưng người dùng phải xác minh OTP tại từng shop.
-- Địa chỉ hiện chỉ lưu một địa chỉ giao hàng mặc định (chưa CRUD nhiều địa chỉ).
-- API base URL đang hardcode cổng `:8000`; production cần cấu hình URL API theo môi trường.
-- `npm run lint` toàn repo còn lỗi ở một số file cũ ngoài phạm vi các thay đổi gần đây; file mới/sửa được lint scoped.
-- Playwright mock không gọi backend thật; real E2E cần token và server đang chạy.
-- INP không đo ổn định trong headless Chromium; các chỉ số khác (TTFB, LCP, CLS) đo được qua `test:e2e:perf`.

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X } from "lucide-react";
 import api from "@/lib/api";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface Category {
@@ -17,9 +18,6 @@ interface Category {
 }
 
 export default function AdminCategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [allCategories, setAllCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -38,31 +36,17 @@ export default function AdminCategoriesPage() {
   const [existingMediaId, setExistingMediaId] = useState<number | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
 
-  const fetchCategories = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get(`/admin/categories`, {
-        params: { search: search || undefined },
-      });
-      const data = res.data.data || res.data;
-      setCategories(Array.isArray(data) ? data : []);
+  const categoriesQuery = useAdminListQuery("categories", { search: search || undefined });
+  const allCategoriesQuery = useAdminListQuery("categories");
+  const invalidateCategories = useAdminInvalidate();
 
-      if (!search) {
-        setAllCategories(Array.isArray(data) ? data : []);
-      }
-    } catch {
-      toast.error("Không thể tải danh sách danh mục");
-    } finally {
-      setLoading(false);
-    }
-  }, [search]);
+  const categories = adminRows<Category>(categoriesQuery.data);
+  const allCategories = adminRows<Category>(allCategoriesQuery.data);
+  const loading = categoriesQuery.isLoading;
 
   useEffect(() => {
-    const load = async () => {
-      await fetchCategories();
-    };
-    load();
-  }, [fetchCategories]);
+    if (categoriesQuery.isError) toast.error("Không thể tải danh sách danh mục");
+  }, [categoriesQuery.isError]);
 
   const handleOpenModal = (category?: Category) => {
     if (category) {
@@ -136,7 +120,7 @@ export default function AdminCategoriesPage() {
       }
 
       setModalOpen(false);
-      fetchCategories();
+      invalidateCategories("categories", true);
     } catch (err: unknown) {
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
@@ -150,7 +134,7 @@ export default function AdminCategoriesPage() {
     try {
       await api.delete(`/admin/categories/${id}`);
       toast.success("Xóa danh mục thành công");
-      fetchCategories();
+      invalidateCategories("categories", true);
     } catch {
       toast.error("Không thể xóa danh mục");
     }

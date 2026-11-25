@@ -1,25 +1,22 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import {
-  Loader2,
-  ArrowRight,
-  TrendingUp,
-  Package,
-} from "lucide-react";
+import dynamic from "next/dynamic";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, ArrowRight } from "lucide-react";
 import api from "@/lib/api";
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+import { queryKeys } from "@/lib/queries";
+
+// recharts is heavy; keep it out of the dashboard's first-load bundle.
+const DashboardCharts = dynamic(() => import("@/components/admin/DashboardCharts"), {
+  ssr: false,
+  loading: () => (
+    <section className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+      <div className="h-72 w-full animate-pulse rounded-lg bg-slate-100" />
+      <div className="h-72 w-full animate-pulse rounded-lg bg-slate-100" />
+    </section>
+  ),
+});
 
 interface KpiValue {
   value: number;
@@ -48,28 +45,14 @@ const formatChange = (change: number) =>
   `${change > 0 ? "+" : ""}${Number(change).toLocaleString("vi-VN")}% so với 30 ngày trước`;
 
 export default function AdminDashboardPage() {
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<DashboardData | null>(null);
+  // AdminStoreGate đã chặn trường hợp chưa có cửa hàng, nên chỉ cần tải dữ liệu tenant.
+  const dashboardQuery = useQuery({
+    queryKey: queryKeys.adminDashboard,
+    queryFn: async () => (await api.get("/admin/dashboard")).data as DashboardData,
+  });
 
-  const fetchDashboardData = useCallback(async () => {
-    try {
-      const res = await api.get("/admin/dashboard");
-      setData(res.data);
-    } catch (error) {
-      console.error("Failed to load dashboard data", error);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // AdminStoreGate đã chặn trường hợp chưa có cửa hàng,
-    // nên ở đây chỉ cần tải dữ liệu của tenant.
-    const load = async () => {
-      await fetchDashboardData();
-    };
-    load();
-  }, [fetchDashboardData]);
+  const data: DashboardData | null = dashboardQuery.data ?? null;
+  const loading = dashboardQuery.isLoading;
 
   const kpis = data?.kpis;
 
@@ -149,51 +132,7 @@ export default function AdminDashboardPage() {
         ))}
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        <div className="space-y-6">
-          <h3 className="text-xl font-medium text-slate-900">Doanh thu 30 ngày qua</h3>
-          {revenueChartData.length === 0 ? (
-            <div className="flex h-72 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-400">
-              <TrendingUp className="h-8 w-8" />
-              <p className="mt-2 text-sm">Không có dữ liệu</p>
-            </div>
-          ) : (
-            <div className="h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={revenueChartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} tickFormatter={(value) => `${value / 1000000}M`} dx={-10} />
-                  <Tooltip cursor={{ fill: 'transparent' }} contentStyle={{ borderRadius: '0', border: '1px solid #e2e8f0', boxShadow: 'none' }} />
-                  <Line type="monotone" dataKey="total" stroke="var(--tenant-primary, #0f172a)" strokeWidth={2} dot={{ r: 4, fill: "var(--tenant-primary, #0f172a)" }} activeDot={{ r: 6 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-6">
-          <h3 className="text-xl font-medium text-slate-900">Top sản phẩm</h3>
-          {topProductChartData.length === 0 ? (
-            <div className="flex h-72 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-400">
-              <Package className="h-8 w-8" />
-              <p className="mt-2 text-sm">Không có dữ liệu</p>
-            </div>
-          ) : (
-            <div className="h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topProductChartData} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 40 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                  <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} />
-                  <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: '#64748b' }} width={120} />
-                  <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '0', border: '1px solid #e2e8f0', boxShadow: 'none' }} />
-                  <Bar dataKey="sales" fill="var(--tenant-primary, #0f172a)" barSize={20} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-      </section>
+      <DashboardCharts revenue={revenueChartData} topProducts={topProductChartData} />
     </div>
   );
 }

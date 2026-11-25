@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import api from "@/lib/api";
+import { adminRows, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface Category {
@@ -43,8 +44,10 @@ interface VariantInput {
 export default function AdminNewProductPage() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [attributes, setAttributes] = useState<Attribute[]>([]);
+  const categoriesQuery = useAdminListQuery("categories");
+  const attributesQuery = useAdminListQuery("attributes");
+  const categories = adminRows<Category>(categoriesQuery.data);
+  const attributes = adminRows<Attribute>(attributesQuery.data);
 
   // Base product fields
   const [formData, setFormData] = useState({
@@ -105,25 +108,11 @@ export default function AdminNewProductPage() {
     setImages(images.filter((_, i) => i !== index));
   };
 
-  const fetchFormData = useCallback(async () => {
-    try {
-      const [catsRes, attrsRes] = await Promise.all([
-        api.get("/admin/categories"),
-        api.get("/admin/attributes"),
-      ]);
-      setCategories(catsRes.data.data || catsRes.data || []);
-      setAttributes(attrsRes.data || []);
-    } catch {
+  useEffect(() => {
+    if (categoriesQuery.isError || attributesQuery.isError) {
       toast.error("Không thể tải danh mục và thuộc tính");
     }
-  }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchFormData();
-    };
-    load();
-  }, [fetchFormData]);
+  }, [categoriesQuery.isError, attributesQuery.isError]);
 
   const handleAddSpec = () => {
     setSpecs([...specs, { key: "", value: "" }]);

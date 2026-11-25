@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { Star } from "lucide-react";
 import api from "@/lib/api";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 
 interface Review {
   id: number;
@@ -16,32 +17,21 @@ interface Review {
 }
 
 export default function AdminReviewsPage() {
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
 
-  const fetchReviews = useCallback(async () => {
-    try {
-      setLoading(true);
-      const url = statusFilter ? `/admin/reviews?status=${statusFilter}` : `/admin/reviews`;
-      const res = await api.get(url);
-      setReviews(res.data.data || []);
-    } catch {
-      console.error("Failed to load reviews");
-    } finally {
-      setLoading(false);
-    }
-  }, [statusFilter]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchReviews();
-  }, [fetchReviews]);
+  const reviewsQuery = useAdminListQuery(
+    "reviews",
+    statusFilter ? { status: statusFilter } : undefined,
+  );
+  const invalidateAdmin = useAdminInvalidate();
+  const reviews = adminRows<Review>(reviewsQuery.data);
+  const loading = reviewsQuery.isLoading;
 
   const updateStatus = async (id: number, newStatus: string) => {
     try {
       await api.put(`/admin/reviews/${id}/status`, { status: newStatus });
-      setReviews(reviews.map(r => (r.id === id ? { ...r, status: newStatus as Review["status"] } : r)));
+      // Only approved reviews are public, so refresh storefront review lists too.
+      invalidateAdmin("reviews", true);
     } catch {
       alert("Lỗi khi cập nhật trạng thái");
     }

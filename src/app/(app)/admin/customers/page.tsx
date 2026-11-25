@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, User, Star, Loader2, Users } from "lucide-react";
@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import api from "@/lib/api";
+import { adminRows, useAdminListQuery } from "@/lib/queries";
 
 interface Customer {
   id: number;
@@ -38,32 +38,11 @@ const formatAddress = (address: Record<string, unknown> | null) => {
 };
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const fetchCustomers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/customers", {
-        params: { per_page: 100 },
-      });
-      const list = res.data?.data ?? res.data;
-      setCustomers(Array.isArray(list) ? list : []);
-    } catch (error) {
-      console.error("Failed to load customers", error);
-      setCustomers([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchCustomers();
-    };
-    load();
-  }, [fetchCustomers]);
+  const customersQuery = useAdminListQuery("customers", { per_page: 100 });
+  const customers = adminRows<Customer>(customersQuery.data);
+  const loading = customersQuery.isLoading;
 
   const filteredCustomers = customers.filter((customer) => {
     const term = searchTerm.toLowerCase();

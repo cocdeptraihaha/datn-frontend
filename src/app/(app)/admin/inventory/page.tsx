@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import {
   Package,
   Search,
@@ -11,6 +11,7 @@ import {
   MinusSquare,
 } from "lucide-react";
 import api from "@/lib/api";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface InventoryLevel {
@@ -31,9 +32,6 @@ interface Location {
 }
 
 export default function AdminInventoryPage() {
-  const [levels, setLevels] = useState<InventoryLevel[]>([]);
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedLocation, setSelectedLocation] = useState<string>("all");
   const [search, setSearch] = useState("");
 
@@ -42,35 +40,28 @@ export default function AdminInventoryPage() {
   const [adjustType, setAdjustType] = useState<"add" | "subtract">("add");
   const [isAdjusting, setIsAdjusting] = useState(false);
 
-  const fetchInventory = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (selectedLocation !== "all") params.location_id = selectedLocation;
-      if (search) params.search = search;
+  const params: Record<string, string> = {};
+  if (selectedLocation !== "all") params.location_id = selectedLocation;
+  if (search) params.search = search;
 
-      const res = await api.get("/admin/inventory/levels", { params });
-      setLevels(res.data.data || res.data || []);
-      if (res.data.locations) {
-        setLocations(res.data.locations);
-      }
-    } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi tải dữ liệu tồn kho");
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedLocation, search]);
+  const inventoryQuery = useAdminListQuery("inventory/levels", params);
+  const invalidateAdmin = useAdminInvalidate();
+  const levels = adminRows<InventoryLevel>(inventoryQuery.data);
+  const locations: Location[] = inventoryQuery.data?.locations ?? [];
+  const loading = inventoryQuery.isLoading;
 
   useEffect(() => {
-    const load = async () => {
-      await fetchInventory();
-    };
-    load();
-  }, [fetchInventory]);
+    if (inventoryQuery.isError) {
+      toast.error(
+        (inventoryQuery.error as { response?: { data?: { message?: string } } })
+          .response?.data?.message || "Lỗi tải dữ liệu tồn kho",
+      );
+    }
+  }, [inventoryQuery.isError, inventoryQuery.error]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchInventory();
+    void inventoryQuery.refetch();
   };
 
   const handleAdjustSubmit = async (e: React.FormEvent) => {
@@ -90,7 +81,7 @@ export default function AdminInventoryPage() {
       toast.success("Điều chỉnh tồn kho thành công!");
       setAdjustModal(null);
       setAdjustQty("");
-      fetchInventory();
+      invalidateAdmin("inventory/levels", true);
     } catch (error: unknown) {
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Điều chỉnh tồn kho thất bại");
     } finally {
@@ -112,7 +103,7 @@ export default function AdminInventoryPage() {
         </div>
 
         <button
-          onClick={fetchInventory}
+          onClick={() => void inventoryQuery.refetch()}
           className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors shadow-sm self-start sm:self-auto"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-indigo-600 dark:text-indigo-400" : ""}`} />

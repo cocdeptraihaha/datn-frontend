@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 import api from "@/lib/api";
+import { QueryWrapper } from "@/test-utils";
 import { AdminAccessProvider, useAdminAccess } from "./AdminAccessProvider";
 
 vi.mock("@/lib/api", () => ({
@@ -11,7 +12,9 @@ vi.mock("@/lib/api", () => ({
 const getRequest = api.get as unknown as Mock;
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
-  <AdminAccessProvider>{children}</AdminAccessProvider>
+  <QueryWrapper>
+    <AdminAccessProvider>{children}</AdminAccessProvider>
+  </QueryWrapper>
 );
 
 const renderAccess = () => renderHook(() => useAdminAccess(), { wrapper });

@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import api, { TENANT_ID_KEY } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
+import { TENANT_ID_KEY } from "@/lib/api";
+import { useAccessContextQuery } from "@/lib/queries";
 
 type TenantRole = "owner" | "admin" | "staff" | string;
 
@@ -49,63 +50,39 @@ const rememberTenant = (tenantId?: string) => {
 const AdminAccessContext = createContext<AdminAccessContextValue | null>(null);
 
 export function AdminAccessProvider({ children }: { children: React.ReactNode }) {
-  const [tenantId, setTenantId] = useState<string | null>(null);
-  const [role, setRole] = useState<TenantRole | null>(null);
-  const [permissions, setPermissions] = useState<string[]>([]);
-  const [tenantName, setTenantName] = useState<string | null>(null);
-  const [domain, setDomain] = useState<string | null>(null);
-  const [stores, setStores] = useState<AdminStoreOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
+  const query = useAccessContextQuery();
+  const data = query.data as AccessContextResponse | undefined;
 
-  const refresh = useCallback(() => {
-    setLoading(true);
-    setReloadKey((key) => key + 1);
-  }, []);
+  const tenantId = data?.tenant ?? null;
+  const role = data?.role ?? null;
+  const permissions = useMemo(
+    () => (Array.isArray(data?.permissions) ? data.permissions : []),
+    [data],
+  );
+  const tenantName = data?.name ?? null;
+  const domain = data?.domain ?? null;
+  const stores = useMemo(() => (Array.isArray(data?.stores) ? data.stores : []), [data]);
 
+  // Mirror the tenant id for admin requests made from the root host.
   useEffect(() => {
-    let active = true;
+    if (query.isSuccess) {
+      rememberTenant(data?.tenant);
+    } else if (query.isError) {
+      rememberTenant();
+    }
+  }, [query.isSuccess, query.isError, data]);
 
-    const loadContext = async () => {
-      try {
-        // The endpoint runs in tenant context and is the server-side source of
-        // truth for the current membership, role and permissions.
-        const response = await api.get<AccessContextResponse>("/admin/access-context");
-        if (active) {
-          setTenantId(response.data.tenant ?? null);
-          setRole(response.data.role ?? null);
-          setPermissions(Array.isArray(response.data.permissions) ? response.data.permissions : []);
-          setTenantName(response.data.name ?? null);
-          setDomain(response.data.domain ?? null);
-          setStores(Array.isArray(response.data.stores) ? response.data.stores : []);
-          rememberTenant(response.data.tenant);
-        }
-      } catch {
-        if (active) {
-          setTenantId(null);
-          setRole(null);
-          setPermissions([]);
-          setTenantName(null);
-          setDomain(null);
-          setStores([]);
-          rememberTenant();
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    loadContext();
-
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
+  const { refetch } = query;
+  const refresh = useCallback(() => {
+    void refetch();
+  }, [refetch]);
 
   const can = useCallback(
     (permission: string) => permissions.includes("*") || permissions.includes(permission),
     [permissions],
   );
+
+  const loading = query.isPending || query.isFetching;
 
   const value = useMemo(
     () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can }),

@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { queryKeys, useAdminInvalidate } from '@/lib/queries';
 import {
   ArrowLeft,
   Package,
@@ -20,37 +22,33 @@ import { toast } from 'sonner';
 export default function OrderDetailPage() {
   const { identifier } = useParams();
   const router = useRouter();
-  const [order, setOrder] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [rmaFiles, setRmaFiles] = useState<Array<{ file: File; preview: string }>>([]);
   const rmaInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchOrder = useCallback(async () => {
-    try {
-      setLoading(true);
+  const orderQuery = useQuery({
+    queryKey: queryKeys.adminOrderDetail(String(identifier)),
+    queryFn: async () => {
       const res = await api.get(`/admin/orders/${identifier}`);
-      setOrder(res.data.order ?? res.data.data ?? res.data);
-    } catch (err: unknown) {
-      setError((err as { response?: { data?: { message?: string } } }).response?.data?.message || 'Failed to load order');
-      toast.error('Failed to load order details');
-    } finally {
-      setLoading(false);
-    }
-  }, [identifier]);
+      return res.data.order ?? res.data.data ?? res.data;
+    },
+  });
+  const invalidateAdmin = useAdminInvalidate();
+  const order: unknown = orderQuery.data ?? null;
+  const loading = orderQuery.isLoading;
+  const error = orderQuery.isError
+    ? (orderQuery.error as { response?: { data?: { message?: string } } }).response?.data?.message ||
+      'Failed to load order'
+    : null;
 
   useEffect(() => {
-    const load = async () => {
-      await fetchOrder();
-    };
-    load();
-  }, [fetchOrder]);
+    if (orderQuery.isError) toast.error('Failed to load order details');
+  }, [orderQuery.isError]);
 
   const updateStatus = async (status: string) => {
     try {
       await api.patch(`/admin/orders/${identifier}/status`, { status });
       toast.success(`Order marked as ${status}`);
-      fetchOrder();
+      invalidateAdmin('orders', true);
     } catch {
       toast.error('Failed to update status');
     }
@@ -60,7 +58,7 @@ export default function OrderDetailPage() {
     try {
       await api.patch(`/admin/orders/${identifier}/status`, { financial_status });
       toast.success(`Payment marked as ${financial_status}`);
-      fetchOrder();
+      invalidateAdmin('orders', true);
     } catch {
       toast.error('Failed to update financial status');
     }
@@ -73,7 +71,7 @@ export default function OrderDetailPage() {
         fulfillment_status: 'refused'
       });
       toast.success('Order marked as refused and cancelled');
-      fetchOrder();
+      invalidateAdmin('orders', true);
     } catch {
       toast.error('Failed to mark order as refused');
     }
@@ -123,7 +121,7 @@ export default function OrderDetailPage() {
       rmaFiles.forEach((image) => URL.revokeObjectURL(image.preview));
       setRmaFiles([]);
       toast.success('RMA processed and items restocked');
-      fetchOrder();
+      invalidateAdmin('orders', true);
     } catch {
       toast.error('Failed to process RMA');
     }

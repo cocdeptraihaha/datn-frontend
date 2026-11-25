@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus, Search, Loader2, Trash2, TicketPercent } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import api from "@/lib/api";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 
 type DiscountStatus = "active" | "expired" | "scheduled";
 
@@ -64,38 +65,18 @@ const emptyForm = {
 };
 
 export default function DiscountsPage() {
-  const [discounts, setDiscounts] = useState<Discount[]>([]);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const [formData, setFormData] = useState(emptyForm);
 
-  const fetchDiscounts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/discounts");
-      const list = res.data?.data ?? res.data;
-      setDiscounts(
-        (Array.isArray(list) ? list : []).map((item: Omit<Discount, "status">) =>
-          withStatus(item)
-        )
-      );
-    } catch (error) {
-      console.error("Failed to load discounts", error);
-      setDiscounts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchDiscounts();
-    };
-    load();
-  }, [fetchDiscounts]);
+  const discountsQuery = useAdminListQuery("discounts");
+  const invalidateAdmin = useAdminInvalidate();
+  const discounts: Discount[] = adminRows<Omit<Discount, "status">>(discountsQuery.data).map(
+    withStatus,
+  );
+  const loading = discountsQuery.isLoading;
 
   const filteredDiscounts = discounts.filter((d) =>
     d.code.toLowerCase().includes(searchQuery.toLowerCase())
@@ -171,7 +152,7 @@ export default function DiscountsPage() {
       toast.success("Tạo mã giảm giá thành công");
       setIsCreateModalOpen(false);
       resetForm();
-      await fetchDiscounts();
+      invalidateAdmin("discounts");
     } catch (error: unknown) {
       const message =
         (error as { response?: { data?: { message?: string } } }).response?.data
@@ -188,7 +169,7 @@ export default function DiscountsPage() {
     try {
       await api.delete(`/admin/discounts/${id}`);
       toast.success("Xóa mã giảm giá thành công");
-      await fetchDiscounts();
+      invalidateAdmin("discounts");
     } catch {
       toast.error("Không thể xóa mã giảm giá");
     }

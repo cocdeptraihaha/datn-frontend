@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, FileText, Loader2, Palette } from "lucide-react";
+import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
-import { fetchSitePages, type SitePageSummary } from "@/page-builder/services/site-pages";
+import { type SitePageSummary } from "@/page-builder/services/site-pages";
 
 const typeLabels: Record<string, string> = {
   home: "Trang chủ",
@@ -14,30 +16,20 @@ const typeLabels: Record<string, string> = {
 
 export default function OnlineStorePagesPage() {
   const { can, loading: accessLoading } = useAdminAccess();
-  const [pages, setPages] = useState<SitePageSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const hasAccess = can("site_pages.manage");
 
-  useEffect(() => {
-    if (accessLoading || !hasAccess) return;
+  const pagesQuery = useQuery({
+    queryKey: queryKeys.adminList("site-pages"),
+    queryFn: async () => {
+      const res = await api.get<{ pages: SitePageSummary[] }>("/admin/site-pages");
+      return res.data.pages ?? [];
+    },
+    enabled: !accessLoading && hasAccess,
+  });
 
-    let active = true;
-    fetchSitePages()
-      .then((rows) => {
-        if (active) setPages(rows);
-      })
-      .catch(() => {
-        if (active) setError("Không tải được danh sách trang.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [accessLoading, hasAccess]);
+  const pages = pagesQuery.data ?? [];
+  const loading = pagesQuery.isLoading;
+  const error = pagesQuery.isError ? "Không tải được danh sách trang." : null;
 
   if (accessLoading || (hasAccess && loading)) {
     return (

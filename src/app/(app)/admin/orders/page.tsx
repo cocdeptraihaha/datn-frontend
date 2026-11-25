@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
 import {
   ShoppingBag,
   Search,
@@ -15,6 +15,7 @@ import {
   User,
 } from "lucide-react";
 import api from "@/lib/api";
+import { useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface OrderItem {
@@ -51,15 +52,6 @@ interface OrderItem {
 }
 
 export default function AdminOrdersPage() {
-  const [orders, setOrders] = useState<OrderItem[]>([]);
-  const [statusCounts, setStatusCounts] = useState({
-    all: 0,
-    open: 0,
-    confirmed: 0,
-    completed: 0,
-    cancelled: 0,
-  });
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
 
@@ -67,35 +59,25 @@ export default function AdminOrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
 
-  const fetchOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = {};
-      if (activeTab !== "all") params.status = activeTab;
-      if (search) params.search = search;
+  const params: Record<string, string> = {};
+  if (activeTab !== "all") params.status = activeTab;
+  if (search) params.search = search;
 
-      const res = await api.get("/admin/orders", { params });
-      setOrders(res.data.orders?.data || res.data.orders || []);
-      if (res.data.status_counts) {
-        setStatusCounts(res.data.status_counts);
-      }
-    } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể tải danh sách đơn hàng");
-    } finally {
-      setLoading(false);
-    }
-  }, [activeTab, search]);
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchOrders();
-    };
-    load();
-  }, [fetchOrders]);
+  const ordersQuery = useAdminListQuery("orders", params);
+  const invalidateAdmin = useAdminInvalidate();
+  const orders: OrderItem[] = ordersQuery.data?.orders?.data ?? ordersQuery.data?.orders ?? [];
+  const statusCounts: Record<string, number> = ordersQuery.data?.status_counts ?? {
+    all: 0,
+    open: 0,
+    confirmed: 0,
+    completed: 0,
+    cancelled: 0,
+  };
+  const loading = ordersQuery.isLoading;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchOrders();
+    void ordersQuery.refetch();
   };
 
   const handleUpdateStatus = async (
@@ -111,12 +93,9 @@ export default function AdminOrdersPage() {
       const res = await api.put(`/admin/orders/${orderId}/status`, updates);
       toast.success(res.data.message || "Cập nhật đơn hàng thành công!");
 
-      // Update in list
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, ...updates } : o))
-      );
+      // Refresh the list/counts; the detail modal keeps its local copy in sync.
+      invalidateAdmin("orders", true);
 
-      // Update in modal
       if (selectedOrder && selectedOrder.id === orderId) {
         setSelectedOrder((prev) => (prev ? { ...prev, ...updates } : null));
       }
@@ -184,7 +163,7 @@ export default function AdminOrdersPage() {
         </div>
 
         <button
-          onClick={fetchOrders}
+          onClick={() => void ordersQuery.refetch()}
           className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, Sliders, X } from "lucide-react";
 import api from "@/lib/api";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface AttributeValue {
@@ -22,8 +23,11 @@ interface Attribute {
 }
 
 export default function AdminAttributesPage() {
-  const [attributes, setAttributes] = useState<Attribute[]>([]);
-  const [loading, setLoading] = useState(true);
+  const attributesQuery = useAdminListQuery("attributes");
+  const invalidateAdmin = useAdminInvalidate();
+  const attributes = adminRows<Attribute>(attributesQuery.data);
+  const loading = attributesQuery.isLoading;
+
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -42,24 +46,9 @@ export default function AdminAttributesPage() {
   });
   const [submittingValue, setSubmittingValue] = useState(false);
 
-  const fetchAttributes = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/attributes");
-      setAttributes(Array.isArray(res.data) ? res.data : []);
-    } catch {
-      toast.error("Không thể tải danh sách thuộc tính EAV");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    const load = async () => {
-      await fetchAttributes();
-    };
-    load();
-  }, [fetchAttributes]);
+    if (attributesQuery.isError) toast.error("Không thể tải danh sách thuộc tính EAV");
+  }, [attributesQuery.isError]);
 
   const handleOpenModal = (attr?: Attribute) => {
     if (attr) {
@@ -90,7 +79,7 @@ export default function AdminAttributesPage() {
       }
 
       setModalOpen(false);
-      fetchAttributes();
+      invalidateAdmin("attributes");
     } catch (err: unknown) {
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
@@ -105,7 +94,7 @@ export default function AdminAttributesPage() {
     try {
       await api.delete(`/admin/attributes/${id}`);
       toast.success("Xóa thuộc tính thành công");
-      fetchAttributes();
+      invalidateAdmin("attributes");
     } catch {
       toast.error("Không thể xóa thuộc tính");
     }
@@ -125,7 +114,7 @@ export default function AdminAttributesPage() {
 
       toast.success("Thêm giá trị thành công");
       setNewValueData({ value: "", label: "", color_code: "" });
-      fetchAttributes();
+      invalidateAdmin("attributes");
 
       // Refresh open modal state
       const res = await api.get(`/admin/attributes/${valueModalAttr.id}`);
@@ -143,7 +132,7 @@ export default function AdminAttributesPage() {
     try {
       await api.delete(`/admin/attributes/values/${valId}`);
       toast.success("Đã xóa giá trị");
-      fetchAttributes();
+      invalidateAdmin("attributes");
       if (valueModalAttr) {
         const res = await api.get(`/admin/attributes/${valueModalAttr.id}`);
         setValueModalAttr(res.data);

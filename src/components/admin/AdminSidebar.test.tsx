@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminAccessProvider } from "@/components/admin/AdminAccessProvider";
 import AdminSidebar from "@/components/admin/AdminSidebar";
+import { QueryWrapper } from "@/test-utils";
 
 const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
 
@@ -40,9 +41,11 @@ describe("AdminSidebar role access", () => {
       return Promise.reject(new Error(`Unexpected request: ${path}`));
     });
 
-    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>);
+    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
 
-    await waitFor(() => expect(screen.getByText("Đơn hàng")).toBeTruthy());
+    // While loading, every section renders; wait until permissions have applied.
+    await waitFor(() => expect(screen.queryByText("Tổng quan")).toBeNull());
+    expect(screen.getByText("Đơn hàng")).toBeTruthy();
     expect(screen.getByText("Sản phẩm & Biến thể")).toBeTruthy();
     expect(screen.getByText("Thiết kế trang")).toBeTruthy();
     expect(screen.queryByText("Nhân viên")).toBeNull();
@@ -54,7 +57,7 @@ describe("AdminSidebar role access", () => {
       data: { tenant: "shop-a", role: "owner", permissions: ["*"] },
     });
 
-    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>);
+    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
 
     await waitFor(() => expect(screen.getByText("Nhân viên")).toBeTruthy());
     expect(screen.getByText("Thiết kế trang")).toBeTruthy();

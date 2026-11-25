@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   UploadCloud,
   Image as ImageIcon,
@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import api from "@/lib/api";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -26,31 +27,18 @@ interface MediaItem {
 }
 
 export default function AdminMediaPage() {
-  const [mediaList, setMediaList] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchMedia = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/media");
-      const data = res.data.data || res.data;
-      setMediaList(Array.isArray(data) ? data : []);
-    } catch {
-      toast.error("Không thể tải thư viện Media");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const mediaQuery = useAdminListQuery("media");
+  const invalidateAdmin = useAdminInvalidate();
+  const mediaList = adminRows<MediaItem>(mediaQuery.data);
+  const loading = mediaQuery.isLoading;
 
   useEffect(() => {
-    const load = async () => {
-      await fetchMedia();
-    };
-    load();
-  }, [fetchMedia]);
+    if (mediaQuery.isError) toast.error("Không thể tải thư viện Media");
+  }, [mediaQuery.isError]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -69,7 +57,7 @@ export default function AdminMediaPage() {
         },
       });
       toast.success("Tải lên tệp tin thành công!");
-      fetchMedia();
+      invalidateAdmin("media", true);
     } catch (err: unknown) {
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi tải lên tệp");
     } finally {
@@ -87,7 +75,7 @@ export default function AdminMediaPage() {
     try {
       await api.put(`/admin/media/${media.id}`, { alt_text: altText });
       toast.success("Đã cập nhật tên ảnh");
-      fetchMedia();
+      invalidateAdmin("media", true);
     } catch {
       toast.error("Không cập nhật được media");
     }
@@ -99,7 +87,7 @@ export default function AdminMediaPage() {
     try {
       await api.delete(`/admin/media/${media.id}`);
       toast.success("Đã xóa media");
-      fetchMedia();
+      invalidateAdmin("media", true);
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(message || "Không xóa được media");

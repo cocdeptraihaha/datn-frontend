@@ -1,6 +1,5 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -18,7 +17,7 @@ import {
   TableRow
 } from "@/components/ui/table";
 import { Package, Truck, Loader2 } from "lucide-react";
-import api from "@/lib/api";
+import { adminRows, useAdminListQuery } from "@/lib/queries";
 
 interface Fulfillment {
   id: number;
@@ -56,29 +55,9 @@ const formatAddress = (address: Record<string, unknown> | null | undefined) => {
 };
 
 export default function ShipmentsPage() {
-  const [shipments, setShipments] = useState<Fulfillment[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchShipments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/fulfillments");
-      const list = res.data?.data ?? res.data;
-      setShipments(Array.isArray(list) ? list : []);
-    } catch (error) {
-      console.error("Failed to load fulfillments", error);
-      setShipments([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchShipments();
-    };
-    load();
-  }, [fetchShipments]);
+  const shipmentsQuery = useAdminListQuery("fulfillments");
+  const shipments = adminRows<Fulfillment>(shipmentsQuery.data);
+  const loading = shipmentsQuery.isLoading;
 
   const pendingCount = shipments.filter((s) =>
     ["pending", "processing"].includes(s.status)

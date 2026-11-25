@@ -1,8 +1,9 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 type StaffMember = {
@@ -13,25 +14,17 @@ type StaffMember = {
 
 export default function StaffPage() {
   const { can, loading: accessLoading } = useAdminAccess();
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "" });
 
-  const loadStaff = useCallback(async () => {
-    try {
-      const response = await api.get<{ staff: StaffMember[] }>("/admin/staff");
-      setStaff(response.data.staff);
-    } catch {
-      toast.error("Không thể tải danh sách nhân viên.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const staffQuery = useAdminListQuery("staff", undefined, !accessLoading && can("staff.manage"));
+  const invalidateAdmin = useAdminInvalidate();
+  const staff: StaffMember[] = staffQuery.data?.staff ?? [];
+  const loading = staffQuery.isLoading;
 
   useEffect(() => {
-    if (!accessLoading && can("staff.manage")) loadStaff();
-  }, [accessLoading, can, loadStaff]);
+    if (staffQuery.isError) toast.error("Không thể tải danh sách nhân viên.");
+  }, [staffQuery.isError]);
 
   const addStaff = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -40,7 +33,7 @@ export default function StaffPage() {
       await api.post("/admin/staff", form);
       setForm({ name: "", email: "", password: "" });
       toast.success("Đã tạo tài khoản nhân viên.");
-      await loadStaff();
+      invalidateAdmin("staff");
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(message || "Không thể tạo tài khoản nhân viên.");
@@ -54,7 +47,7 @@ export default function StaffPage() {
     try {
       await api.delete(`/admin/staff/${member.id}`);
       toast.success("Đã gỡ thành viên khỏi cửa hàng.");
-      await loadStaff();
+      invalidateAdmin("staff");
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(message || "Không thể gỡ thành viên.");

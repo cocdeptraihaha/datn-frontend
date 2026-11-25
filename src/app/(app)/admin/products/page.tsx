@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import Image from "next/image";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -36,49 +37,23 @@ interface Product {
 }
 
 export default function AdminProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [categories, setCategories] = useState<Array<{ id: number; name: string }>>([]);
+
+  const categoriesQuery = useAdminListQuery("categories");
+  const productsQuery = useAdminListQuery("products", {
+    search: search || undefined,
+    category_id: categoryFilter || undefined,
+  });
+  const invalidateAdmin = useAdminInvalidate();
+
+  const categories = adminRows<{ id: number; name: string }>(categoriesQuery.data);
+  const products = adminRows<Product>(productsQuery.data);
+  const loading = productsQuery.isLoading;
 
   useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const res = await api.get("/admin/categories");
-        const data = res.data.data || res.data;
-        setCategories(Array.isArray(data) ? data : []);
-      } catch {
-        // Ignore
-      }
-    };
-    loadCategories();
-  }, []);
-
-  const fetchProducts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.get("/admin/products", {
-        params: {
-          search: search || undefined,
-          category_id: categoryFilter || undefined,
-        },
-      });
-      const data = res.data.data || res.data;
-      setProducts(Array.isArray(data) ? data : []);
-    } catch {
-      toast.error("Không thể tải danh sách sản phẩm");
-    } finally {
-      setLoading(false);
-    }
-  }, [search, categoryFilter]);
-
-  useEffect(() => {
-    const load = async () => {
-      await fetchProducts();
-    };
-    load();
-  }, [fetchProducts]);
+    if (productsQuery.isError) toast.error("Không thể tải danh sách sản phẩm");
+  }, [productsQuery.isError]);
 
   const handleDelete = async (id: number) => {
     if (!confirm("Bạn có chắc chắn muốn xóa sản phẩm này cùng toàn bộ biến thể?"))
@@ -87,7 +62,7 @@ export default function AdminProductsPage() {
     try {
       await api.delete(`/admin/products/${id}`);
       toast.success("Xóa sản phẩm thành công");
-      fetchProducts();
+      invalidateAdmin("products", true);
     } catch {
       toast.error("Không thể xóa sản phẩm");
     }

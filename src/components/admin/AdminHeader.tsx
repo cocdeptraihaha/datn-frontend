@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, User, Store, Loader2 } from "lucide-react";
@@ -10,8 +11,12 @@ import SubscriptionStatusBadge from "@/components/admin/SubscriptionStatusBadge"
 export default function AdminHeader() {
   const router = useRouter();
   const { tenantName, loading, stores } = useAdminAccess();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+
     // Thu hồi token phía server trước khi xóa phiên cục bộ.
     try {
       await api.post("/auth/logout");
@@ -68,7 +73,8 @@ export default function AdminHeader() {
 
         <button
           onClick={handleLogout}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors border border-transparent hover:border-red-200"
+          disabled={loggingOut}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors border border-transparent hover:border-red-200 disabled:opacity-60"
           title="Đăng xuất"
         >
           <LogOut className="h-4 w-4" />

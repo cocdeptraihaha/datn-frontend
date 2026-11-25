@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import axios from "axios";
 import { toast } from "sonner";
+import api from "@/lib/api";
 import {
   AuthShell,
   AuthCard,
@@ -40,9 +40,7 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      await axios.post("http://localhost:8000/api/auth/register", formData, {
-        headers: { "Content-Type": "application/json" }
-      });
+      await api.post("/auth/register", formData);
 
       toast.success("Đăng ký thành công! Vui lòng đăng nhập.");
 

@@ -11,26 +11,23 @@ type ApiTarget = {
 
 /**
  * Public storefront pages are fetched directly from the tenant API.
- * The tenant is resolved by the backend from the request host.
+ * The tenant is resolved by the backend from the request host, so the
+ * storefront hostname is preserved in the Host header.
  *
- * In local development Node does not resolve `*.localhost`, so the request
- * goes to 127.0.0.1 with the tenant hostname preserved in the Host header.
- * `BACKEND_API_URL` takes precedence for deployments with a reachable API host.
+ * The backend origin comes from `BACKEND_API_URL` (no hardcoded host).
  */
-async function tenantApiTarget(): Promise<ApiTarget> {
+async function tenantApiTarget(): Promise<ApiTarget | null> {
   const configured = process.env.BACKEND_API_URL;
-  if (configured) {
-    return { baseUrl: configured.replace(/\/$/, "") };
+  if (!configured) {
+    return null;
   }
 
   const requestHeaders = await headers();
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost";
-  const scheme = process.env.BACKEND_API_SCHEME ?? "http";
-  const port = process.env.BACKEND_API_PORT ?? "8000";
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "";
 
   return {
-    baseUrl: `${scheme}://127.0.0.1:${port}/api`,
-    tenantHost: host.split(":")[0],
+    baseUrl: configured.replace(/\/$/, ""),
+    tenantHost: host.split(":")[0] || undefined,
   };
 }
 
@@ -75,6 +72,10 @@ function requestJson(url: string, tenantHost: string): Promise<JsonResponse> {
 export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSitePage | null> => {
   try {
     const target = await tenantApiTarget();
+    if (!target) {
+      return null;
+    }
+
     const url = `${target.baseUrl}/site-pages/${encodeURIComponent(slug)}`;
     const response = target.tenantHost
       ? await requestJson(url, target.tenantHost)

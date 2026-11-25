@@ -49,8 +49,7 @@ describe("host helpers", () => {
     expect(isPlatformHost()).toBe(false);
   });
 
-  it("builds the API base url from the current host", () => {
-    setHostname("platform.localhost");
-    expect(getApiBaseUrl()).toBe("http://platform.localhost:8000/api");
+  it("falls back to same-origin /api when NEXT_PUBLIC_API_BASE_URL is unset", () => {
+    expect(getApiBaseUrl()).toBe("/api");
   });
 });

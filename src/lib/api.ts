@@ -50,16 +50,11 @@ export const isPlatformHost = () => {
   return window.location.hostname === getPlatformHost();
 };
 
-// The API always lives on the current host in development.
-export const getApiBaseUrl = () => {
-  if (typeof window !== "undefined") {
-    const protocol = window.location.protocol;
+// API base URL comes from NEXT_PUBLIC_API_BASE_URL (e.g. https://example.com/api).
+// "/api" keeps requests same-origin when the value is not configured.
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
 
-    return `${protocol}//${window.location.hostname}:8000/api`;
-  }
-
-  return "http://localhost:8000/api";
-};
+export const getApiBaseUrl = () => configuredApiBaseUrl;
 
 export const getCartSessionId = (): string => {
   if (typeof window === "undefined") return "";
@@ -72,7 +67,7 @@ export const getCartSessionId = (): string => {
 };
 
 const api = axios.create({
-  baseURL: "http://localhost:8000/api",
+  baseURL: configuredApiBaseUrl,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",

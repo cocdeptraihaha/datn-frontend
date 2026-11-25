@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryWrapper } from "@/test-utils";
 import ProductGrid from "./ProductGrid";
 
 const { apiGet, pathState } = vi.hoisted(() => ({
@@ -34,7 +35,7 @@ describe("ProductGrid data source", () => {
       data: { data: [{ id: 1, name: "Áo thun", slug: "ao-thun", base_price: 100000 }] },
     });
 
-    render(<ProductGrid title="Sản phẩm" />);
+    render(<ProductGrid title="Sản phẩm" />, { wrapper: QueryWrapper });
 
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith(
@@ -53,7 +54,7 @@ describe("ProductGrid data source", () => {
       data: { products: { data: [{ id: 2, name: "Quần jean", slug: "quan-jean", base_price: 200000 }] } },
     });
 
-    render(<ProductGrid title="Sản phẩm" />);
+    render(<ProductGrid title="Sản phẩm" />, { wrapper: QueryWrapper });
 
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/products", expect.anything()));
     expect(await screen.findByText("Quần jean")).toBeTruthy();
@@ -62,7 +63,7 @@ describe("ProductGrid data source", () => {
   it("forwards the category slug filter to the admin endpoint", async () => {
     apiGet.mockResolvedValue({ data: { data: [] } });
 
-    render(<ProductGrid title="Sản phẩm" source="category" categorySlug="ao-thun" />);
+    render(<ProductGrid title="Sản phẩm" source="category" categorySlug="ao-thun" />, { wrapper: QueryWrapper });
 
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith(

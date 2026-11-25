@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronRight, ShoppingBag } from "lucide-react";
-import api from "@/lib/api";
+import { useCategoriesQuery, useProductsQuery } from "@/lib/queries";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import StorefrontPageChrome from "@/components/storefront/StorefrontPageChrome";
 
@@ -21,53 +21,20 @@ export default function CollectionPage() {
   const slugParam = params?.slug;
   const slug = (Array.isArray(slugParam) ? slugParam[0] : slugParam) || "all";
 
-  const [products, setProducts] = useState<ProductData[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [sort, setSort] = useState("latest");
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await api.get("/categories", { params: { per_page: 100 } });
-        const list = res.data?.data ?? res.data;
-        setCategories(Array.isArray(list) ? list : []);
-      } catch (error) {
-        console.error("Failed to load categories", error);
-      }
-    };
-    load();
-  }, []);
+  const categoriesQuery = useCategoriesQuery({ per_page: 100 });
+  const categoryRows = categoriesQuery.data?.data ?? categoriesQuery.data;
+  const categories: CategoryItem[] = Array.isArray(categoryRows) ? categoryRows : [];
 
-  useEffect(() => {
-    let active = true;
-
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await api.get("/products", {
-          params: {
-            category_slug: slug === "all" ? undefined : slug,
-            sort,
-            per_page: 24,
-          },
-        });
-        const list = res.data?.products?.data ?? res.data?.products ?? [];
-        if (active) setProducts(Array.isArray(list) ? list : []);
-      } catch (error) {
-        console.error("Failed to load products", error);
-        if (active) setProducts([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      active = false;
-    };
-  }, [slug, sort]);
+  const productsQuery = useProductsQuery({
+    category_slug: slug === "all" ? undefined : slug,
+    sort,
+    per_page: 24,
+  });
+  const productRows = productsQuery.data?.products?.data ?? productsQuery.data?.products ?? [];
+  const products: ProductData[] = Array.isArray(productRows) ? productRows : [];
+  const loading = productsQuery.isPending;
 
   const currentCategory = categories.find((category) => category.slug === slug);
   const title = slug === "all" ? "Tất cả sản phẩm" : currentCategory?.name || slug;

@@ -1,61 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import type { ProductGridProps } from "@/page-builder/types";
 
 export default function ProductGrid({ title, source = "latest", categorySlug, limit = 8 }: ProductGridProps) {
-  const [products, setProducts] = useState<ProductData[]>([]);
-  const [loading, setLoading] = useState(true);
   // The editor runs on the root host where only /api/admin/* exists; the public
   // storefront endpoints are served on tenant hosts only.
   const isAdminPreview = (usePathname() ?? "").startsWith("/admin");
 
-  useEffect(() => {
-    let active = true;
-    // shortcut: "featured" uses the latest catalog because the API has no featured flag.
-    const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 24);
-    const categoryFilter = source === "category" ? categorySlug || undefined : undefined;
+  // shortcut: "featured" uses the latest catalog because the API has no featured flag.
+  const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 24);
+  const categoryFilter = source === "category" ? categorySlug || undefined : undefined;
+  const params = isAdminPreview
+    ? { per_page: safeLimit, is_active: 1, category_slug: categoryFilter }
+    : { per_page: safeLimit, sort: "latest", category_slug: categoryFilter };
 
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = isAdminPreview
-          ? await api.get("/admin/products", {
-              params: {
-                per_page: safeLimit,
-                is_active: 1,
-                category_slug: categoryFilter,
-              },
-            })
-          : await api.get("/products", {
-              params: {
-                per_page: safeLimit,
-                sort: "latest",
-                category_slug: categoryFilter,
-              },
-            });
-        const rows = isAdminPreview
-          ? res.data?.data ?? []
-          : res.data?.products?.data ?? res.data?.products ?? [];
-        if (active) setProducts(Array.isArray(rows) ? rows.slice(0, safeLimit) : []);
-      } catch {
-        if (active) setProducts([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
+  const query = useQuery({
+    queryKey: isAdminPreview ? queryKeys.adminProducts(params) : queryKeys.products(params),
+    queryFn: async () =>
+      (await api.get(isAdminPreview ? "/admin/products" : "/products", { params })).data,
+  });
 
-    load();
-
-    return () => {
-      active = false;
-    };
-  }, [source, categorySlug, limit, isAdminPreview]);
+  const rows = isAdminPreview
+    ? query.data?.data ?? []
+    : query.data?.products?.data ?? query.data?.products ?? [];
+  const products: ProductData[] = Array.isArray(rows) ? rows.slice(0, safeLimit) : [];
+  const loading = query.isPending;
 
   return (
     <section className="space-y-5">

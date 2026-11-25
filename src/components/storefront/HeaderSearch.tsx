@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Package, Search, X } from "lucide-react";
-import api from "@/lib/api";
+import { useProductsQuery } from "@/lib/queries";
 
 interface ProductItem {
   id: number;
@@ -33,10 +33,15 @@ export default function HeaderSearch() {
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [products, setProducts] = useState<ProductItem[]>([]);
-  const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const loadedRef = useRef(false);
+
+  // Fetch on first open; reopening within the stale window reuses the cache.
+  const productsQuery = useProductsQuery({ per_page: 50 }, open);
+  const products = useMemo<ProductItem[]>(() => {
+    const rows = productsQuery.data?.products?.data ?? productsQuery.data?.products ?? [];
+    return Array.isArray(rows) ? rows : [];
+  }, [productsQuery.data]);
+  const loading = open && productsQuery.isPending;
 
   const results = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -52,35 +57,19 @@ export default function HeaderSearch() {
       .slice(0, 8);
   }, [products, query]);
 
-  const loadProducts = useCallback(async () => {
-    if (loadedRef.current) return;
-    loadedRef.current = true;
-    setLoading(true);
-    try {
-      const res = await api.get("/products", { params: { per_page: 50 } });
-      const list = res.data?.products?.data ?? res.data?.products ?? [];
-      setProducts(Array.isArray(list) ? list : []);
-    } catch {
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   // ⌘K / Ctrl+K focuses the field from anywhere on the page.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         inputRef.current?.focus();
-        void loadProducts();
         setOpen(true);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [loadProducts]);
+  }, []);
 
   // Clicking anywhere else closes the results panel.
   useEffect(() => {
@@ -155,10 +144,7 @@ export default function HeaderSearch() {
             setQuery(event.target.value);
             setActiveIndex(0);
           }}
-          onFocus={() => {
-            setOpen(true);
-            void loadProducts();
-          }}
+          onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder="Tìm kiếm sản phẩm, thương hiệu..."
           aria-label="Tìm kiếm sản phẩm"

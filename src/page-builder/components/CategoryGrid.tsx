@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FolderTree } from "lucide-react";
 import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
 import type { CategoryGridProps } from "@/page-builder/types";
 
 type CategoryItem = {
@@ -19,41 +21,25 @@ type CategoryItem = {
 const cardWidthClass = "w-32 shrink-0 snap-start sm:w-36 lg:w-40";
 
 export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const railRef = useRef<HTMLDivElement | null>(null);
   const [canScroll, setCanScroll] = useState({ start: false, end: false });
   // The editor runs on the root host where only /api/admin/* exists; the public
   // storefront endpoints are served on tenant hosts only.
   const isAdminPreview = (usePathname() ?? "").startsWith("/admin");
+  const safeLimit = Math.min(Math.max(Number(limit) || 6, 1), 24);
+  const params = { per_page: safeLimit };
 
-  useEffect(() => {
-    let active = true;
-    const safeLimit = Math.min(Math.max(Number(limit) || 6, 1), 24);
+  const query = useQuery({
+    queryKey: isAdminPreview ? queryKeys.adminCategories(params) : queryKeys.categories(params),
+    queryFn: async () =>
+      (await api.get(isAdminPreview ? "/admin/categories" : "/categories", { params })).data,
+  });
 
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = isAdminPreview
-          ? await api.get("/admin/categories", { params: { per_page: safeLimit } })
-          : await api.get("/categories", { params: { per_page: safeLimit } });
-        const rows = isAdminPreview
-          ? res.data?.data ?? []
-          : res.data?.data ?? res.data ?? [];
-        if (active) setCategories(Array.isArray(rows) ? rows.slice(0, safeLimit) : []);
-      } catch {
-        if (active) setCategories([]);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      active = false;
-    };
-  }, [limit, isAdminPreview]);
+  const categories = useMemo<CategoryItem[]>(() => {
+    const rows = isAdminPreview ? query.data?.data ?? [] : query.data?.data ?? query.data ?? [];
+    return Array.isArray(rows) ? rows.slice(0, safeLimit) : [];
+  }, [query.data, isAdminPreview, safeLimit]);
+  const loading = query.isPending;
 
   const updateScrollState = useCallback(() => {
     const rail = railRef.current;

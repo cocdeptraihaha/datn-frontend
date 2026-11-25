@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
-import api from "@/lib/api";
+import { queryKeys, useProductReviewsQuery } from "@/lib/queries";
 import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 
@@ -20,38 +21,18 @@ interface Review {
 
 export function ProductReviews({ productId }: { productId: string | number }) {
   const { openLogin } = useCustomerLogin();
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [averageRating, setAverageRating] = useState<number>(0);
-  const [totalReviews, setTotalReviews] = useState<number>(0);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const reviewsQuery = useProductReviewsQuery(productId);
+  const reviews: Review[] = reviewsQuery.data?.reviews?.data ?? [];
+  const averageRating: number = reviewsQuery.data?.average_rating ?? 0;
+  const totalReviews: number = reviewsQuery.data?.total_reviews ?? 0;
+  const loading = reviewsQuery.isPending;
 
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    api
-      .get(`/products/${productId}/reviews`)
-      .then((res) => {
-        if (!cancelled) {
-          setReviews(res.data.reviews.data || []);
-          setAverageRating(res.data.average_rating || 0);
-          setTotalReviews(res.data.total_reviews || 0);
-        }
-      })
-      .catch((err) => console.error(err))
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [productId]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +60,7 @@ export function ProductReviews({ productId }: { productId: string | number }) {
       setComment("");
       setRating(5);
       setShowForm(false);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.reviews(productId) });
     } catch (err: unknown) {
       const message =
         (err as { response?: { data?: { message?: string } } }).response?.data

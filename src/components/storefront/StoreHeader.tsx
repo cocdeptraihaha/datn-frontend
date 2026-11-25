@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ShoppingBag, Store, Menu, X, ShieldCheck, User } from "lucide-react";
-import api from "@/lib/api";
+import { useTenantInfoQuery } from "@/lib/queries";
 import { useCustomerAuth } from "./CustomerAuthProvider";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 import HeaderSearch from "./HeaderSearch";
@@ -27,7 +27,6 @@ export default function StoreHeader({
   onSelectCategory,
 }: StoreHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [resolvedName, setResolvedName] = useState("");
   const router = useRouter();
   const { account } = useCustomerAuth();
   const { openLogin } = useCustomerLogin();
@@ -43,26 +42,10 @@ export default function StoreHeader({
   };
 
   // Pages that render the header on their own (product, cart, checkout) do not
-  // know the tenant name, so resolve it from the tenant API once.
-  useEffect(() => {
-    if (tenantName) return;
-
-    let active = true;
-
-    api
-      .get("/tenant-info")
-      .then((res) => {
-        const info = res.data ?? {};
-        if (active) setResolvedName(info.name || info.store_name || "");
-      })
-      .catch(() => {
-        // The fallback label is good enough when tenant info is unavailable.
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [tenantName]);
+  // know the tenant name; the shared tenant query resolves it once per stale
+  // window and reuses the same cache entry as the page chrome.
+  const infoQuery = useTenantInfoQuery(!tenantName);
+  const resolvedName: string = infoQuery.data?.name || infoQuery.data?.store_name || "";
 
   const storeName = tenantName || resolvedName || "Cửa hàng";
 

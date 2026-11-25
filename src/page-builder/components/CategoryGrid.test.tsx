@@ -1,5 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryWrapper } from "@/test-utils";
 import CategoryGrid from "./CategoryGrid";
 
 const { apiGet, pathState } = vi.hoisted(() => ({
@@ -30,7 +31,7 @@ describe("CategoryGrid data source", () => {
       data: { data: [{ id: 1, name: "Áo", slug: "ao" }] },
     });
 
-    render(<CategoryGrid title="Danh mục" />);
+    render(<CategoryGrid title="Danh mục" />, { wrapper: QueryWrapper });
 
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith(
@@ -47,7 +48,7 @@ describe("CategoryGrid data source", () => {
       data: { data: [{ id: 2, name: "Quần", slug: "quan" }] },
     });
 
-    render(<CategoryGrid title="Danh mục" />);
+    render(<CategoryGrid title="Danh mục" />, { wrapper: QueryWrapper });
 
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/categories", expect.anything()));
     expect(await screen.findByText("Quần")).toBeTruthy();

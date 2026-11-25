@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Store } from "lucide-react";
-import api from "@/lib/api";
+import { useCartQuery, useCategoriesQuery, useTenantInfoQuery } from "@/lib/queries";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
 
@@ -16,57 +16,28 @@ type StorefrontPageChromeProps = {
 export default function StorefrontPageChrome({ children, tenantName }: StorefrontPageChromeProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [storeName, setStoreName] = useState(tenantName);
-  const [categories, setCategories] = useState<Array<{ id: number; name: string; slug: string }>>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
   const selectedCategory = pathname.startsWith("/collections/")
     ? pathname.split("/collections/")[1]?.split("/")[0] ?? ""
     : "";
 
-  useEffect(() => {
-    let active = true;
+  // Shared with the drawer and header badge so a single request keeps the
+  // whole page shell in sync.
+  const cartQuery = useCartQuery();
+  const cartCount: number = (cartQuery.data?.cart?.items ?? []).reduce(
+    (total: number, item: { quantity: number }) => total + item.quantity,
+    0,
+  );
 
-    const load = async () => {
-      const [infoRes, categoriesRes] = await Promise.allSettled([
-        api.get("/tenant-info"),
-        api.get("/categories"),
-      ]);
+  const infoQuery = useTenantInfoQuery();
+  const info = infoQuery.data ?? {};
+  const storeName: string = info.name || info.tenant || info.tenant_id || tenantName;
 
-      if (!active) return;
-
-      if (infoRes.status === "fulfilled") {
-        const info = infoRes.value.data ?? {};
-        setStoreName(info.name || info.tenant || info.tenant_id || tenantName);
-      }
-
-      if (categoriesRes.status === "fulfilled") {
-        const rows = categoriesRes.value.data?.categories || categoriesRes.value.data || [];
-        setCategories(Array.isArray(rows) ? rows : []);
-      }
-    };
-
-    // Cart is intentionally loaded separately so the hero and page content
-    // are not blocked by the cart request.
-    const loadCart = async () => {
-      try {
-        const res = await api.get("/cart");
-        const items = res.data?.cart?.items || [];
-        if (active) {
-          setCartCount(items.reduce((total: number, item: { quantity: number }) => total + item.quantity, 0));
-        }
-      } catch {
-        // Cart is optional for the initial page shell.
-      }
-    };
-
-    load();
-    loadCart();
-
-    return () => {
-      active = false;
-    };
-  }, [tenantName]);
+  const categoriesQuery = useCategoriesQuery();
+  const categoryRows = categoriesQuery.data?.categories || categoriesQuery.data || [];
+  const categories: Array<{ id: number; name: string; slug: string }> = Array.isArray(categoryRows)
+    ? categoryRows
+    : [];
 
   return (
     <div className="sf-canvas flex min-h-screen flex-col">
@@ -128,7 +99,7 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
         </div>
       </footer>
 
-      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} onCartChange={setCartCount} />
+      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
   );
 }

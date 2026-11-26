@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "sonner";
 
@@ -43,7 +44,8 @@ interface DashboardData {
 export default function SuperAdminDashboardPage() {
   const dashboardQuery = useQuery({
     queryKey: queryKeys.superadminDashboard,
-    queryFn: async () => (await api.get("/superadmin/dashboard")).data as DashboardData,
+    queryFn: async () =>
+      unwrapData<DashboardData>((await api.get("/superadmin/dashboard")).data),
   });
   const data: DashboardData | null = dashboardQuery.data ?? null;
   const loading = dashboardQuery.isLoading;

@@ -11,6 +11,7 @@ import {
   useCartQuery,
   useProductQuery,
 } from "@/lib/queries";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
@@ -62,7 +63,7 @@ export default function ProductDetailPage({
   const product: ProductDetail | null = productQuery.data?.product ?? null;
   const loading = productQuery.isLoading;
   const addingToCart = addToCartMutation.isPending;
-  const cartCount: number = (cartQuery.data?.cart?.items ?? []).reduce(
+  const cartCount: number = (unwrapData<{ items?: { quantity: number }[] }>(cartQuery.data)?.items ?? []).reduce(
     (total: number, item: { quantity: number }) => total + item.quantity,
     0,
   );

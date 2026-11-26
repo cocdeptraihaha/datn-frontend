@@ -4,10 +4,11 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, CreditCard, Banknote, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, Banknote, Loader2 } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import AddressFields from "@/components/address/AddressFields";
 import { CartItemData } from "@/components/storefront/CartDrawer";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useCartQuery, useCheckoutMutation } from "@/lib/queries";
 import { emptyAddress, type AddressValue } from "@/lib/provinces";
 
@@ -22,7 +23,7 @@ function CheckoutContent() {
   const cartQuery = useCartQuery(true, buySession ?? undefined);
   const checkoutMutation = useCheckoutMutation();
 
-  const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
+  const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = cartQuery.isLoading;
   const submitting = checkoutMutation.isPending;
   // Buy-now seeds the cart with a temporary row so this page paints at once;
@@ -50,7 +51,7 @@ function CheckoutContent() {
 
     // Wait for the buy-now cart to exist on the server (Enter can submit the
     // form even while the button below is disabled).
-    if (syncing) return;
+    if (syncing || submitting) return;
 
     if (
       !name.trim() ||
@@ -256,30 +257,6 @@ function CheckoutContent() {
                     name="payment"
                     checked={paymentMethod === "vnpay"}
                     onChange={() => setPaymentMethod("vnpay")}
-                    className="text-blue-600"
-                  />
-                </label>
-
-                <label
-                  onClick={() => setPaymentMethod("banking")}
-                  className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                    paymentMethod === "banking"
-                      ? "border-blue-600 bg-blue-50/50 ring-2 ring-blue-100"
-                      : "border-gray-200 hover:border-gray-300"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <CreditCard className="w-5 h-5 text-indigo-600" />
-                    <div>
-                      <p className="text-sm font-semibold text-gray-900">Chuyển khoản VietQR</p>
-                      <p className="text-xs text-gray-500">Quét mã QR chuyển khoản ngân hàng nhanh chóng</p>
-                    </div>
-                  </div>
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={paymentMethod === "banking"}
-                    onChange={() => setPaymentMethod("banking")}
                     className="text-blue-600"
                   />
                 </label>

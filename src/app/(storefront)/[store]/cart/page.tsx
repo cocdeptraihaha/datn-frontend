@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, Trash2, Plus, Minus, ShoppingBag, ShoppingCart, Loader2 } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { CartItemData } from "@/components/storefront/CartDrawer";
 import {
   useCartQuery,
@@ -18,7 +19,7 @@ export default function CartPage() {
   const removeMutation = useRemoveCartItemMutation();
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
+  const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = cartQuery.isLoading;
 
   const updateQuantity = async (itemId: number, newQty: number) => {

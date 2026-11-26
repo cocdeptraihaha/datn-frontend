@@ -127,7 +127,7 @@ describe("queries", () => {
     const Wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
-    queryClient.setQueryData(queryKeys.cart, { cart: { items: [] } });
+    queryClient.setQueryData(queryKeys.cart, { data: { items: [] } });
 
     const { result } = renderHook(() => useAddCartItemMutation(), { wrapper: Wrapper });
 
@@ -147,26 +147,26 @@ describe("queries", () => {
 
     await waitFor(() => {
       const data = queryClient.getQueryData<{
-        cart: { items: Array<{ variant_id: number; quantity: number }> };
+        data: { items: Array<{ variant_id: number; quantity: number }> };
       }>(queryKeys.cart);
-      expect(data?.cart.items).toHaveLength(1);
-      expect(data?.cart.items[0]).toMatchObject({ variant_id: 5, quantity: 2 });
+      expect(data?.data.items).toHaveLength(1);
+      expect(data?.data.items[0]).toMatchObject({ variant_id: 5, quantity: 2 });
     });
 
     await act(async () => {
-      resolvePost({ data: { cart: { items: [{ id: 99, variant_id: 5, quantity: 2 }] } } });
+      resolvePost({ data: { data: { items: [{ id: 99, variant_id: 5, quantity: 2 }] } } });
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const data = queryClient.getQueryData<{ cart: { items: Array<{ id: number }> } }>(
+    const data = queryClient.getQueryData<{ data: { items: Array<{ id: number }> } }>(
       queryKeys.cart,
     );
-    expect(data?.cart.items[0].id).toBe(99);
+    expect(data?.data.items[0].id).toBe(99);
   });
 
   it("keeps the shopper cart untouched for a buy-now add", async () => {
     postRequest.mockResolvedValue({
-      data: { session_id: "buynow_x", cart: { items: [] } },
+      data: { meta: { session_id: "buynow_x" }, data: { items: [] } },
     });
 
     const queryClient = new QueryClient({
@@ -176,7 +176,7 @@ describe("queries", () => {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
     const existing = {
-      cart: {
+      data: {
         items: [
           {
             id: 1,
@@ -221,8 +221,8 @@ describe("queries", () => {
     // The checkout's seeded row is replaced by the server cart, so the price
     // shown there comes from the backend once the add settles.
     expect(queryClient.getQueryData(cartSessionKey("buynow_x"))).toEqual({
-      session_id: "buynow_x",
-      cart: { items: [] },
+      meta: { session_id: "buynow_x" },
+      data: { items: [] },
     });
   });
 
@@ -261,29 +261,29 @@ describe("queries", () => {
     // The checkout can navigate (and paint) before the request finishes.
     expect(cartSession).toMatch(/^buynow_/);
     const seeded = queryClient.getQueryData<{
-      cart: { items: Array<{ id: number; variant_id: number; quantity: number; variant: { price: number } }> };
+      data: { items: Array<{ id: number; variant_id: number; quantity: number; variant: { price: number } }> };
     }>(cartSessionKey(cartSession));
-    expect(seeded?.cart.items).toHaveLength(1);
-    expect(seeded?.cart.items[0]).toMatchObject({ variant_id: 7, quantity: 2 });
-    expect(seeded?.cart.items[0].id).toBeLessThan(0);
-    expect(seeded?.cart.items[0].variant.price).toBe(150000);
+    expect(seeded?.data.items).toHaveLength(1);
+    expect(seeded?.data.items[0]).toMatchObject({ variant_id: 7, quantity: 2 });
+    expect(seeded?.data.items[0].id).toBeLessThan(0);
+    expect(seeded?.data.items[0].variant.price).toBe(150000);
 
     // The server response replaces the seeded row with authoritative numbers.
     await act(async () => {
       resolvePost({
         data: {
-          session_id: cartSession,
-          cart: { items: [{ id: 42, variant_id: 7, quantity: 2, variant: { price: 140000 } }] },
+          meta: { session_id: cartSession },
+          data: { items: [{ id: 42, variant_id: 7, quantity: 2, variant: { price: 140000 } }] },
         },
       });
     });
 
     await waitFor(() => {
       const data = queryClient.getQueryData<{
-        cart: { items: Array<{ id: number; variant: { price: number } }> };
+        data: { items: Array<{ id: number; variant: { price: number } }> };
       }>(cartSessionKey(cartSession));
-      expect(data?.cart.items[0].id).toBe(42);
-      expect(data?.cart.items[0].variant.price).toBe(140000);
+      expect(data?.data.items[0].id).toBe(42);
+      expect(data?.data.items[0].variant.price).toBe(140000);
     });
   });
 

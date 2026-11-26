@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import api from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 import customerApi from "@/lib/customerApi";
 import { fetchProvinces, fetchWards } from "@/lib/provinces";
 import type { SitePageSummary } from "@/page-builder/services/site-pages";
@@ -363,7 +364,7 @@ export interface CartItemLike {
   };
 }
 
-type CartData = { cart?: { items?: CartItemLike[] } } | undefined;
+type CartData = { data?: { items?: CartItemLike[] } } | undefined;
 
 export interface AddCartItemInput {
   variant_id: number;
@@ -374,11 +375,11 @@ export interface AddCartItemInput {
   cartSession?: string;
 }
 
-const cartItems = (data: CartData): CartItemLike[] => data?.cart?.items ?? [];
+const cartItems = (data: CartData): CartItemLike[] => unwrapData<{ items?: CartItemLike[] }>(data)?.items ?? [];
 
 const withCartItems = (data: CartData, items: CartItemLike[]): CartData => ({
   ...(data ?? {}),
-  cart: { ...(data?.cart ?? {}), items },
+  data: { ...unwrapData<{ items?: CartItemLike[] }>(data), items },
 });
 
 // Temporary negative id marks an optimistic row so the drawer and checkout can
@@ -431,7 +432,8 @@ export const useAddCartItemMutation = () => {
       if (variables.cartSession) {
         // Drop the row the product page seeded into the buy-now checkout.
         queryClient.setQueryData(cartSessionKey(variables.cartSession), {
-          cart: { items: [] },
+          meta: { session_id: variables.cartSession },
+          data: { items: [] },
         });
         return;
       }
@@ -475,7 +477,8 @@ export const useBuyNowCheckout = () => {
       const cartSession = newBuyNowSession();
 
       queryClient.setQueryData(cartSessionKey(cartSession), {
-        cart: {
+        meta: { session_id: cartSession },
+        data: {
           items: [
             {
               id: optimisticCartItemId(),
@@ -555,7 +558,7 @@ export const useCheckoutMutation = () => {
         });
         return;
       }
-      queryClient.setQueryData(queryKeys.cart, { cart: { items: [] } });
+      queryClient.setQueryData(queryKeys.cart, { data: { items: [] } });
     },
   });
 };

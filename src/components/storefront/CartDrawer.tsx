@@ -1,5 +1,6 @@
 "use client";
 
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -43,7 +44,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const removeMutation = useRemoveCartItemMutation();
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
-  const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
+  const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = isOpen && cartQuery.isLoading;
 
   const updateQuantity = async (itemId: number, newQty: number) => {

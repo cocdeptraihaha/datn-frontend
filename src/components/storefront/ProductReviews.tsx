@@ -6,6 +6,7 @@ import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
 import { queryKeys, useProductReviewsQuery } from "@/lib/queries";
 import customerApi, { getCustomerToken } from "@/lib/customerApi";
+import { unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 
 interface Review {
@@ -14,8 +15,8 @@ interface Review {
   comment: string;
   created_at: string;
   customer?: {
-    first_name: string;
-    last_name: string;
+    id: number;
+    name: string;
   };
 }
 
@@ -23,9 +24,9 @@ export function ProductReviews({ productId }: { productId: string | number }) {
   const { openLogin } = useCustomerLogin();
   const queryClient = useQueryClient();
   const reviewsQuery = useProductReviewsQuery(productId);
-  const reviews: Review[] = reviewsQuery.data?.reviews?.data ?? [];
-  const averageRating: number = reviewsQuery.data?.average_rating ?? 0;
-  const totalReviews: number = reviewsQuery.data?.total_reviews ?? 0;
+  const reviews: Review[] = unwrapList<Review>(reviewsQuery.data);
+  const averageRating: number = (unwrapMeta(reviewsQuery.data).average_rating as number) ?? 0;
+  const totalReviews: number = (unwrapMeta(reviewsQuery.data).total_reviews as number) ?? 0;
   const loading = reviewsQuery.isPending;
 
   const [rating, setRating] = useState(5);
@@ -149,7 +150,7 @@ export function ProductReviews({ productId }: { productId: string | number }) {
               <div className="flex items-center gap-2 mb-1">
                 <StarRating value={rev.rating} readonly />
                 <span className="text-sm font-semibold text-gray-900">
-                  {rev.customer?.first_name} {rev.customer?.last_name}
+                  {rev.customer?.name}
                 </span>
                 <span className="text-xs text-gray-400">
                   {new Date(rev.created_at).toLocaleDateString("vi-VN")}

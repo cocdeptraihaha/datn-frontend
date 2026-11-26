@@ -8,7 +8,7 @@ import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries"
 interface Review {
   id: number;
   product: { id: number; name: string };
-  customer: { id: number; first_name: string; last_name: string };
+  customer: { id: number; name: string };
   rating: number;
   comment: string;
   status: "pending" | "approved" | "rejected";
@@ -73,7 +73,7 @@ export default function AdminReviewsPage() {
             {reviews.map((review) => (
               <tr key={review.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3 font-medium">{review.product.name}</td>
-                <td className="px-4 py-3">{review.customer.first_name} {review.customer.last_name}</td>
+                <td className="px-4 py-3">{review.customer?.name}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-1 text-yellow-500 mb-1">
                     {Array.from({ length: 5 }).map((_, i) => (

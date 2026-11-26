@@ -10,6 +10,7 @@ import {
   useCartQuery,
   useProductQuery,
 } from "@/lib/queries";
+import { toast } from "sonner";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
 import { ProductReviews } from "@/components/storefront/ProductReviews";
@@ -165,7 +166,7 @@ export default function ProductDetailPage({
   };
 
   const handleAddToCart = async (buyNow = false) => {
-    if (!selectedVariant) {
+    if (!selectedVariant || !product) {
       alert("Vui lòng chọn biến thể sản phẩm");
       return;
     }
@@ -175,17 +176,49 @@ export default function ProductDetailPage({
       return;
     }
 
-    try {
-      await addToCartMutation.mutateAsync({ variant_id: selectedVariant.id, quantity });
+    const payload = {
+      variant_id: selectedVariant.id,
+      quantity,
+      // Snapshot only for the optimistic cart row; not sent to the API.
+      variant: {
+        sku: selectedVariant.sku,
+        price: selectedVariant.price,
+        stock_quantity: selectedVariant.stock_quantity,
+        options_summary: selectedVariant.options_summary ?? null,
+        product: {
+          id: product.id,
+          name: product.name,
+          slug: product.slug,
+          thumbnail: product.thumbnail ?? null,
+        },
+      },
+    };
 
-      if (buyNow) {
-        router.push("/checkout");
-      } else {
-        setCartOpen(true);
+    const onError = (err: unknown) =>
+      toast.error(
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Không thể thêm vào giỏ hàng",
+      );
+
+    if (buyNow) {
+      // Buy-now uses a throwaway cart session so the shopper's existing cart
+      // is untouched; checkout reads that session from the URL.
+      const cartSession = `buynow_${Date.now().toString(36)}_${Math.random()
+        .toString(36)
+        .slice(2, 10)}`;
+      try {
+        await addToCartMutation.mutateAsync({ ...payload, cartSession });
+        router.push(`/checkout?buy_session=${encodeURIComponent(cartSession)}`);
+      } catch (err) {
+        onError(err);
       }
-    } catch (err: unknown) {
-      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể thêm vào giỏ hàng");
+      return;
     }
+
+    // Open the drawer right away; the optimistic cart row renders instantly
+    // while the slow backend request completes in the background.
+    setCartOpen(true);
+    void addToCartMutation.mutateAsync(payload).catch(onError);
   };
 
   if (loading) {
@@ -375,8 +408,12 @@ export default function ProductDetailPage({
                     disabled={!inStock || addingToCart}
                     className="w-full py-4 px-6 bg-blue-50 text-blue-600 font-bold rounded-2xl hover:bg-blue-100 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
-                    <ShoppingCart className="w-5 h-5" />
-                    Thêm vào giỏ
+                    {addingToCart ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <ShoppingCart className="w-5 h-5" />
+                    )}
+                    {addingToCart ? "Đang thêm..." : "Thêm vào giỏ"}
                   </button>
 
                   <button
@@ -384,8 +421,12 @@ export default function ProductDetailPage({
                     disabled={!inStock || addingToCart}
                     className="w-full py-4 px-6 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 disabled:opacity-50"
                   >
-                    <ShoppingBag className="w-5 h-5" />
-                    Mua ngay
+                    {addingToCart ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <ShoppingBag className="w-5 h-5" />
+                    )}
+                    {addingToCart ? "Đang xử lý..." : "Mua ngay"}
                   </button>
                 </div>
 

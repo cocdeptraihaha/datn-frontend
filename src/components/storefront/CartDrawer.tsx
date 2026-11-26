@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   useCartQuery,
   useRemoveCartItemMutation,
@@ -51,7 +52,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     try {
       await updateMutation.mutateAsync({ itemId, quantity: newQty });
     } catch (err: unknown) {
-      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể cập nhật số lượng");
+      console.error("Update item error", err);
+      toast.error(
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Không thể cập nhật số lượng",
+      );
     } finally {
       setUpdatingId(null);
     }
@@ -63,6 +68,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       await removeMutation.mutateAsync(itemId);
     } catch (err) {
       console.error("Remove item error", err);
+      toast.error("Không thể xóa sản phẩm khỏi giỏ hàng");
     } finally {
       setUpdatingId(null);
     }
@@ -124,14 +130,13 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 const img =
                   item.variant?.product?.thumbnail?.media?.url ||
                   "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=60";
-                const isUpdating = updatingId === item.id;
+                // Negative ids are optimistic rows until the server confirms them.
+                const isPending = updatingId === item.id || item.id < 0;
 
                 return (
                   <div
                     key={item.id}
-                    className={`relative flex gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition-opacity ${
-                      isUpdating ? "pointer-events-none opacity-60" : "opacity-100"
-                    }`}
+                    className="relative flex gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition-colors"
                   >
                     <Image
                       src={img}
@@ -160,31 +165,39 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
                       {/* Quantity Selector */}
                       <div className="mt-2 flex items-center justify-between">
-                        <div className="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
-                          <button
-                            onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                            disabled={item.quantity <= 1 || isUpdating}
-                            className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
-                            aria-label="Giảm số lượng"
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="w-8 text-center text-xs font-semibold text-slate-800">
-                            {item.quantity}
-                          </span>
-                          <button
-                            onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                            disabled={isUpdating}
-                            className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
-                            aria-label="Tăng số lượng"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                            <button
+                              onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                              disabled={item.quantity <= 1 || isPending}
+                              className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
+                              aria-label="Giảm số lượng"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="w-8 text-center text-xs font-semibold text-slate-800">
+                              {item.quantity}
+                            </span>
+                            <button
+                              onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                              disabled={isPending}
+                              className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
+                              aria-label="Tăng số lượng"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                          {isPending ? (
+                            <Loader2
+                              className="h-3.5 w-3.5 animate-spin text-slate-400"
+                              aria-label="Đang đồng bộ"
+                            />
+                          ) : null}
                         </div>
 
                         <button
                           onClick={() => removeItem(item.id)}
-                          disabled={isUpdating}
+                          disabled={isPending}
                           className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                           title="Xóa khỏi giỏ"
                         >

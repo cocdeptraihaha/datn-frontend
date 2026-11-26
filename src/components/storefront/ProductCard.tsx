@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useQueryClient } from "@tanstack/react-query";
 import { ShoppingCart, Eye } from "lucide-react";
+import api from "@/lib/api";
+import { queryKeys } from "@/lib/queries";
 
 export interface ProductVariantData {
   id: number;
@@ -32,6 +35,20 @@ interface ProductCardProps {
 const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format;
 
 export default function ProductCard({ product }: ProductCardProps) {
+  const queryClient = useQueryClient();
+  const identifier = product.slug || product.id;
+  const productHref = `/products/${identifier}`;
+
+  // Warm the detail query on hover so the product page paints from cache.
+  const prefetchProduct = () => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) return;
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.product(identifier),
+      queryFn: async () => (await api.get(`/products/${identifier}`)).data,
+      staleTime: 60_000,
+    });
+  };
+
   const imageUrl =
     product.thumbnail?.media?.url ||
     product.images?.[0]?.media?.url ||
@@ -48,10 +65,13 @@ export default function ProductCard({ product }: ProductCardProps) {
       : 10;
 
   const isOutOfStock = totalStock <= 0;
-  const productHref = `/products/${product.slug || product.id}`;
 
   return (
-    <article className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm shadow-slate-900/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10">
+    <article
+      onMouseEnter={prefetchProduct}
+      onFocus={prefetchProduct}
+      className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm shadow-slate-900/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10"
+    >
       <Link
         href={productHref}
         className="relative block aspect-square w-full overflow-hidden bg-slate-50"

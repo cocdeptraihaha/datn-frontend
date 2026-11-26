@@ -8,7 +8,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import api from "@/lib/api";
-import { unwrapData } from "@/lib/apiEnvelope";
+import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import customerApi from "@/lib/customerApi";
 import { fetchProvinces, fetchWards } from "@/lib/provinces";
 import type { SitePageSummary } from "@/page-builder/services/site-pages";
@@ -220,7 +220,7 @@ export const useAdminPrefetch = () => {
 export const useCustomerOrdersQuery = (enabled = true) =>
   useQuery({
     queryKey: queryKeys.customerOrders,
-    queryFn: async () => (await customerApi.get("/customer/orders")).data.data ?? [],
+    queryFn: async () => unwrapList<unknown>((await customerApi.get("/customer/orders")).data),
     enabled,
   });
 

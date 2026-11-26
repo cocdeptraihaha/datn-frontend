@@ -135,7 +135,7 @@ export default function AdminProductDetailPage() {
 
       const product = unwrapData<AdminProduct>(productRes.data);
 
-      setCategories(catsRes.data.data || catsRes.data || []);
+      setCategories(unwrapList<Category>(catsRes.data));
       setAttributes(unwrapList<Attribute>(attrsRes.data));
 
       // Populate Form Data

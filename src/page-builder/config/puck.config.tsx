@@ -1,5 +1,6 @@
 import type { Config } from "@puckeditor/core";
 import api from "@/lib/api";
+import { unwrapList } from "@/lib/apiEnvelope";
 import HeroSection from "@/page-builder/components/HeroSection";
 import RichTextSection from "@/page-builder/components/RichTextSection";
 import ImageSection from "@/page-builder/components/ImageSection";
@@ -38,7 +39,7 @@ export const mediaField = {
     const res = await api.get("/admin/media", {
       params: { per_page: 100, search: query || undefined },
     });
-    const rows: MediaRow[] = res.data?.data ?? res.data ?? [];
+    const rows: MediaRow[] = unwrapList<MediaRow>(res.data);
 
     return rows
       .filter((row) => IMAGE_MIME_TYPES.has(row.mime_type ?? ""))

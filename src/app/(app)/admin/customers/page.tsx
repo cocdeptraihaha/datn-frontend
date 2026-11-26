@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adminPageInfo, adminRows, useAdminListQuery } from "@/lib/queries";
+import { unwrapMeta } from "@/lib/apiEnvelope";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { AdminCard, EmptyState, PageHeader, StatCard } from "@/components/admin/AdminUI";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
@@ -60,7 +61,7 @@ export default function CustomersPage() {
 
   const customers = adminRows<Customer>(customersQuery.data);
   const pageInfo = adminPageInfo(customersQuery.data);
-  const summary = (customersQuery.data as { summary?: CustomerSummary } | undefined)?.summary;
+  const summary = (unwrapMeta(customersQuery.data).summary as CustomerSummary | undefined);
   const loading = customersQuery.isLoading;
 
   const handleSearch = (event: React.FormEvent) => {

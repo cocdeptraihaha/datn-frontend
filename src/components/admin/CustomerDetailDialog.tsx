@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import api from "@/lib/api";
+import { unwrapData, unwrapMeta } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import { StatusPill } from "@/components/admin/AdminUI";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
@@ -42,7 +43,7 @@ interface CustomerDetail {
 
 interface CustomerDetailResponse {
   data: CustomerDetail;
-  orders: CustomerOrder[];
+  meta: { orders: CustomerOrder[] };
 }
 
 const formatAddress = (address: Record<string, unknown> | null) => {
@@ -71,8 +72,8 @@ export default function CustomerDetailDialog({
     enabled: customerId !== null,
   });
 
-  const customer = detailQuery.data?.data;
-  const orders = detailQuery.data?.orders ?? [];
+  const customer = unwrapData<CustomerDetail | undefined>(detailQuery.data);
+  const orders = unwrapMeta(detailQuery.data).orders as CustomerOrder[] | undefined ?? [];
 
   return (
     <Dialog open={customerId !== null} onOpenChange={(open) => !open && onClose()}>

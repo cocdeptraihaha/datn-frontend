@@ -4,8 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, ArrowRight } from "lucide-react";
-import api from "@/lib/api";
-import { queryKeys } from "@/lib/queries";
+import { adminDashboardQueryOptions } from "@/lib/queries";
 
 // recharts is heavy; keep it out of the dashboard's first-load bundle.
 const DashboardCharts = dynamic(() => import("@/components/admin/DashboardCharts"), {
@@ -46,10 +45,7 @@ const formatChange = (change: number) =>
 
 export default function AdminDashboardPage() {
   // AdminStoreGate đã chặn trường hợp chưa có cửa hàng, nên chỉ cần tải dữ liệu tenant.
-  const dashboardQuery = useQuery({
-    queryKey: queryKeys.adminDashboard,
-    queryFn: async () => (await api.get("/admin/dashboard")).data as DashboardData,
-  });
+  const dashboardQuery = useQuery<DashboardData>(adminDashboardQueryOptions);
 
   const data: DashboardData | null = dashboardQuery.data ?? null;
   const loading = dashboardQuery.isLoading;

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import customerApi, {
   clearCustomerToken,
@@ -56,6 +56,13 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   // A failed /customer/me means the stored token is dead: render this session
   // as anonymous. customerApi already clears the stored token on 401.
   const sessionToken = meQuery.isError ? null : token;
+  // Dead/expired session: drop account-scoped caches so a later login cannot
+  // read stale orders from the previous customer.
+  useEffect(() => {
+    if (meQuery.isError) {
+      queryClient.removeQueries({ queryKey: ["customer", "orders"] });
+    }
+  }, [meQuery.isError, queryClient]);
   const account: CustomerAccount | null = sessionToken ? meQuery.data?.account ?? null : null;
   const customer: TenantCustomer | null = sessionToken ? meQuery.data?.customer ?? null : null;
   const loading = Boolean(sessionToken) && meQuery.isLoading;
@@ -76,6 +83,9 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     async (email: string, code: string) => {
       const res = await customerApi.post("/customer/otp/verify", { email, code });
       setCustomerToken(res.data.token);
+      // A new session must not inherit the previous account's cached data
+      // (orders, profile) when switching accounts in the same tab.
+      queryClient.removeQueries({ queryKey: ["customer"] });
       queryClient.setQueryData(customerMeKey(res.data.token), res.data);
       setToken(res.data.token);
     },

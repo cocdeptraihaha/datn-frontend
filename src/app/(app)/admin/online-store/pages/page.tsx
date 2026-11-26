@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, FileText, Loader2, Palette } from "lucide-react";
-import api from "@/lib/api";
-import { queryKeys } from "@/lib/queries";
+import { sitePagesQueryOptions } from "@/lib/queries";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
-import { type SitePageSummary } from "@/page-builder/services/site-pages";
 
 const typeLabels: Record<string, string> = {
   home: "Trang chủ",
@@ -19,11 +17,7 @@ export default function OnlineStorePagesPage() {
   const hasAccess = can("site_pages.manage");
 
   const pagesQuery = useQuery({
-    queryKey: queryKeys.adminList("site-pages"),
-    queryFn: async () => {
-      const res = await api.get<{ pages: SitePageSummary[] }>("/admin/site-pages");
-      return res.data.pages ?? [];
-    },
+    ...sitePagesQueryOptions,
     enabled: !accessLoading && hasAccess,
   });
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
+import { useAdminPrefetch } from "@/lib/queries";
 
 const navigation = [
   { name: "Tổng quan", href: "/admin", icon: LayoutDashboard, permission: "dashboard.view" },
@@ -35,6 +36,7 @@ const navigation = [
 export default function AdminSidebar() {
   const pathname = usePathname();
   const { can, loading, domain } = useAdminAccess();
+  const prefetch = useAdminPrefetch();
   const onOverview = pathname === "/admin";
   const storefrontUrl =
     domain && typeof window !== "undefined"
@@ -67,6 +69,8 @@ export default function AdminSidebar() {
             <Link
               key={item.name}
               href={item.href}
+              onMouseEnter={() => !loading && prefetch(item.href)}
+              onFocus={() => !loading && prefetch(item.href)}
               // Giữ history của khu admin "nông": chỉ mục đầu tiên rời Tổng
               // quan được push, các mục sau thay thế lẫn nhau. Nhờ vậy Back
               // luôn về /admin, và Back lần nữa sẽ rời khỏi ứng dụng thay vì

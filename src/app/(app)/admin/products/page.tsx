@@ -41,10 +41,12 @@ export default function AdminProductsPage() {
   const [categoryFilter, setCategoryFilter] = useState("");
 
   const categoriesQuery = useAdminListQuery("categories");
-  const productsQuery = useAdminListQuery("products", {
-    search: search || undefined,
-    category_id: categoryFilter || undefined,
-  });
+  const productsQuery = useAdminListQuery(
+    "products",
+    search || categoryFilter
+      ? { search: search || undefined, category_id: categoryFilter || undefined }
+      : undefined,
+  );
   const invalidateAdmin = useAdminInvalidate();
 
   const categories = adminRows<{ id: number; name: string }>(categoriesQuery.data);

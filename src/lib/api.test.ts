@@ -52,4 +52,9 @@ describe("host helpers", () => {
   it("falls back to the local backend when NEXT_PUBLIC_API_BASE_URL is unset", () => {
     expect(getApiBaseUrl()).toBe("http://localhost:8000/api");
   });
+
+  it("keeps the env-driven API base on every host", () => {
+    setHostname("shop.localhost");
+    expect(getApiBaseUrl()).toBe("http://localhost:8000/api");
+  });
 });

@@ -56,6 +56,10 @@ const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://loc
 
 export const getApiBaseUrl = () => configuredApiBaseUrl;
 
+/** Hostname of the storefront the browser is on, used by the backend to pick a tenant. */
+export const getRequestedTenantHost = (): string | null =>
+  typeof window === "undefined" ? null : window.location.hostname || null;
+
 export const getCartSessionId = (): string => {
   if (typeof window === "undefined") return "";
   let sessionId = localStorage.getItem("cart_session_id");
@@ -78,12 +82,18 @@ attachNetworkRetry(api);
 
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    // 1. Set dynamic Base URL based on current host
+    // 1. Base URL stays env-driven; the tenant is selected by a header instead
+    // of rewriting the host into the URL.
     config.baseURL = getApiBaseUrl();
+    const tenantHost = getRequestedTenantHost();
+    if (tenantHost) {
+      config.headers["X-Tenant-Host"] = tenantHost;
+    }
 
-    // 2. Attach cart session id
+    // 2. Attach cart session id unless the caller passed an explicit one
+    // (buy-now uses a throwaway session and must not touch the shopper's cart).
     const cartSessionId = getCartSessionId();
-    if (cartSessionId) {
+    if (cartSessionId && !config.headers["X-Cart-Session"]) {
       config.headers["X-Cart-Session"] = cartSessionId;
     }
 

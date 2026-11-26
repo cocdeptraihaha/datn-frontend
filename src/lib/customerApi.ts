@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getApiBaseUrl } from "@/lib/api";
+import { getApiBaseUrl, getRequestedTenantHost } from "@/lib/api";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
 
 // Customer sessions are per storefront host; sessionStorage avoids persisted
@@ -31,6 +31,10 @@ attachNetworkRetry(customerApi);
 customerApi.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
     config.baseURL = getApiBaseUrl();
+    const tenantHost = getRequestedTenantHost();
+    if (tenantHost) {
+      config.headers["X-Tenant-Host"] = tenantHost;
+    }
     const token = getCustomerToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;

@@ -7,6 +7,7 @@ import customerApi, {
   getCustomerToken,
   setCustomerToken,
 } from "@/lib/customerApi";
+import { unwrapData } from "@/lib/apiEnvelope";
 
 export interface CustomerAccount {
   id: number;
@@ -63,8 +64,12 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       queryClient.removeQueries({ queryKey: ["customer", "orders"] });
     }
   }, [meQuery.isError, queryClient]);
-  const account: CustomerAccount | null = sessionToken ? meQuery.data?.account ?? null : null;
-  const customer: TenantCustomer | null = sessionToken ? meQuery.data?.customer ?? null : null;
+  const account: CustomerAccount | null = sessionToken
+    ? (unwrapData<{ account?: CustomerAccount }>(meQuery.data)?.account ?? null)
+    : null;
+  const customer: TenantCustomer | null = sessionToken
+    ? (unwrapData<{ customer?: TenantCustomer }>(meQuery.data)?.customer ?? null)
+    : null;
   const loading = Boolean(sessionToken) && meQuery.isLoading;
 
   const refresh = useCallback(async () => {
@@ -82,12 +87,22 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   const verifyOtp = useCallback(
     async (email: string, code: string) => {
       const res = await customerApi.post("/customer/otp/verify", { email, code });
-      setCustomerToken(res.data.token);
+      // `otp/verify` giữ phẳng {token, account, customer} (payload giao thức),
+      // còn `/customer/me` bọc {data: {account, customer}} — nên phải dựng lại
+      // đúng shape của `me` trước khi seed cache.
+      const session = res.data as {
+        token: string;
+        account: CustomerAccount;
+        customer: TenantCustomer;
+      };
+      setCustomerToken(session.token);
       // A new session must not inherit the previous account's cached data
       // (orders, profile) when switching accounts in the same tab.
       queryClient.removeQueries({ queryKey: ["customer"] });
-      queryClient.setQueryData(customerMeKey(res.data.token), res.data);
-      setToken(res.data.token);
+      queryClient.setQueryData(customerMeKey(session.token), {
+        data: { account: session.account, customer: session.customer },
+      });
+      setToken(session.token);
     },
     [queryClient],
   );

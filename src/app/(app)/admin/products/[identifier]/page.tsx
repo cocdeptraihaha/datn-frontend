@@ -17,7 +17,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import api from "@/lib/api";
-import { unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
+import { unwrapData, unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -39,9 +39,31 @@ interface ApiProductImage {
   media?: { url?: string };
 }
 
+interface AdminProduct {
+  id: number;
+  name: string;
+  slug: string;
+  category_id?: number | null;
+  category?: { id: number; name: string } | null;
+  brand?: string | null;
+  base_price?: string | number | null;
+  description?: string | null;
+  is_active?: boolean;
+  specs?: Record<string, unknown> | null;
+  variants?: Array<{
+    id: number;
+    sku: string;
+    price: string | number;
+    stock_quantity?: number;
+    attribute_values?: Array<{ id: number }>;
+  }>;
+  images?: ApiProductImage[];
+  thumbnail?: { media?: { url?: string } } | null;
+}
+
 const mapGallery = (product: {
   images?: ApiProductImage[];
-  thumbnail?: { media?: { url?: string } };
+  thumbnail?: { media?: { url?: string } } | null;
 }) => {
   const images = (product.images ?? [])
     .map((img) => ({
@@ -111,7 +133,7 @@ export default function AdminProductDetailPage() {
         api.get("/admin/attributes"),
       ]);
 
-      const product = productRes.data.data || productRes.data;
+      const product = unwrapData<AdminProduct>(productRes.data);
 
       setCategories(catsRes.data.data || catsRes.data || []);
       setAttributes(unwrapList<Attribute>(attrsRes.data));
@@ -233,7 +255,7 @@ export default function AdminProductDetailPage() {
 
   const refreshImages = async (productId: number) => {
     const res = await api.get(`/admin/products/${productId}`);
-    const gallery = mapGallery(res.data.data || res.data);
+    const gallery = mapGallery(unwrapData<AdminProduct>(res.data));
     setProductImages(gallery.images);
   };
 

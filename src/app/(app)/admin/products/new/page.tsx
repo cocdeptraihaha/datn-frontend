@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import api from "@/lib/api";
-import { unwrapEntity } from "@/lib/apiEnvelope";
+import { unwrapData, unwrapEntity } from "@/lib/apiEnvelope";
 import { adminRows, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
@@ -203,7 +203,7 @@ export default function AdminNewProductPage() {
       };
 
       const res = await api.post("/admin/products", payload);
-      const productId = res.data?.product?.id as number | undefined;
+      const productId = unwrapData<{ id: number }>(res.data)?.id;
 
       if (images.length > 0 && productId) {
         try {

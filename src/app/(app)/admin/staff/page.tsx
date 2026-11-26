@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
@@ -19,7 +20,7 @@ export default function StaffPage() {
 
   const staffQuery = useAdminListQuery("staff", undefined, !accessLoading && can("staff.manage"));
   const invalidateAdmin = useAdminInvalidate();
-  const staff: StaffMember[] = staffQuery.data?.staff ?? [];
+  const staff: StaffMember[] = unwrapList<StaffMember>(staffQuery.data);
   const loading = staffQuery.isLoading;
 
   useEffect(() => {

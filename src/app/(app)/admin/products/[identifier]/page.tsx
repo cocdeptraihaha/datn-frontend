@@ -17,6 +17,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -113,7 +114,7 @@ export default function AdminProductDetailPage() {
       const product = productRes.data.data || productRes.data;
 
       setCategories(catsRes.data.data || catsRes.data || []);
-      setAttributes(attrsRes.data || []);
+      setAttributes(unwrapList<Attribute>(attrsRes.data));
 
       // Populate Form Data
       setFormData({

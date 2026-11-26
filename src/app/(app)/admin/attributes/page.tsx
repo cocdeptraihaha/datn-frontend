@@ -4,6 +4,7 @@ import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, Sliders, X } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapEntity, type ApiEnvelope } from "@/lib/apiEnvelope";
 import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
@@ -13,6 +14,8 @@ interface AttributeValue {
   value: string;
   label?: string;
   color_code?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 interface Attribute {
@@ -21,6 +24,8 @@ interface Attribute {
   code: string;
   type: string;
   values: AttributeValue[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 export default function AdminAttributesPage() {
@@ -118,8 +123,8 @@ export default function AdminAttributesPage() {
       invalidateAdmin("attributes");
 
       // Refresh open modal state
-      const res = await api.get(`/admin/attributes/${valueModalAttr.id}`);
-      setValueModalAttr(res.data);
+      const res = await api.get<ApiEnvelope<Attribute>>(`/admin/attributes/${valueModalAttr.id}`);
+      setValueModalAttr(unwrapEntity<Attribute>(res.data) ?? null);
     } catch (err: unknown) {
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
@@ -135,8 +140,8 @@ export default function AdminAttributesPage() {
       toast.success("Đã xóa giá trị");
       invalidateAdmin("attributes");
       if (valueModalAttr) {
-        const res = await api.get(`/admin/attributes/${valueModalAttr.id}`);
-        setValueModalAttr(res.data);
+        const res = await api.get<ApiEnvelope<Attribute>>(`/admin/attributes/${valueModalAttr.id}`);
+        setValueModalAttr(unwrapEntity<Attribute>(res.data) ?? null);
       }
     } catch {
       toast.error("Không thể xóa giá trị");

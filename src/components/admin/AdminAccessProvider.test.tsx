@@ -24,15 +24,17 @@ const mockAccess = (role: string, permissions: string[]) => {
     if (url === "/admin/access-context") {
       return Promise.resolve({
         data: {
-          tenant: "shop1",
-          name: "Cửa hàng Một",
-          domain: "shop1.localhost",
-          role,
-          permissions,
-          stores: [
-            { id: "shop1", name: "Cửa hàng Một", domain: "shop1.localhost", role },
-            { id: "shop2", name: "Cửa hàng Hai", domain: "shop2.localhost", role: "staff" },
-          ],
+          data: {
+            tenant: "shop1",
+            name: "Cửa hàng Một",
+            domain: "shop1.localhost",
+            role,
+            permissions,
+            stores: [
+              { id: "shop1", name: "Cửa hàng Một", domain: "shop1.localhost", role },
+              { id: "shop2", name: "Cửa hàng Hai", domain: "shop2.localhost", role: "staff" },
+            ],
+          },
         },
       });
     }

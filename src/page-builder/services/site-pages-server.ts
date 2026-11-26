@@ -87,9 +87,9 @@ export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSi
       return null;
     }
 
-    const payload = JSON.parse(response.body) as { page?: PublicSitePage };
+    const payload = JSON.parse(response.body) as { data?: PublicSitePage };
 
-    return payload.page ?? null;
+    return payload.data ?? null;
   } catch {
     // A missing/unreachable tenant API must not break the storefront shell.
     return null;

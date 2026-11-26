@@ -24,17 +24,19 @@ describe("AdminSidebar role access", () => {
       if (!path || path === "/admin/access-context") {
         return Promise.resolve({
           data: {
-            tenant: "shop-a",
-            role: "staff",
-            permissions: [
-              "categories.view",
-              "attributes.view",
-              "products.view",
-              "reviews.view",
-              "orders.view",
-              "media.view",
-              "site_pages.manage",
-            ],
+            data: {
+              tenant: "shop-a",
+              role: "staff",
+              permissions: [
+                "categories.view",
+                "attributes.view",
+                "products.view",
+                "reviews.view",
+                "orders.view",
+                "media.view",
+                "site_pages.manage",
+              ],
+            },
           },
         });
       }
@@ -54,7 +56,7 @@ describe("AdminSidebar role access", () => {
 
   it("shows staff management navigation to an owner", async () => {
     apiGet.mockResolvedValue({
-      data: { tenant: "shop-a", role: "owner", permissions: ["*"] },
+      data: { data: { tenant: "shop-a", role: "owner", permissions: ["*"] } },
     });
 
     render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });

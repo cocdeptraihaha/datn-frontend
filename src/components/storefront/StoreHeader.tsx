@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShoppingBag, Store, Menu, X, ShieldCheck, User } from "lucide-react";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useTenantInfoQuery } from "@/lib/queries";
 import { useCustomerAuth } from "./CustomerAuthProvider";
 import { useCustomerLogin } from "./CustomerLoginProvider";
@@ -45,7 +46,8 @@ export default function StoreHeader({
   // know the tenant name; the shared tenant query resolves it once per stale
   // window and reuses the same cache entry as the page chrome.
   const infoQuery = useTenantInfoQuery(!tenantName);
-  const resolvedName: string = infoQuery.data?.name || infoQuery.data?.store_name || "";
+  const info = unwrapData<{ name?: string; store_name?: string }>(infoQuery.data);
+  const resolvedName: string = info?.name || info?.store_name || "";
 
   const storeName = tenantName || resolvedName || "Cửa hàng";
 

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
 import { TENANT_ID_KEY } from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useAccessContextQuery } from "@/lib/queries";
 
 type TenantRole = "owner" | "admin" | "staff" | string;
@@ -51,7 +52,7 @@ const AdminAccessContext = createContext<AdminAccessContextValue | null>(null);
 
 export function AdminAccessProvider({ children }: { children: React.ReactNode }) {
   const query = useAccessContextQuery();
-  const data = query.data as AccessContextResponse | undefined;
+  const data = unwrapData<AccessContextResponse | undefined>(query.data);
 
   const tenantId = data?.tenant ?? null;
   const role = data?.role ?? null;

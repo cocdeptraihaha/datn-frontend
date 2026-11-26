@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Store } from "lucide-react";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useCartQuery, useCategoriesQuery, useTenantInfoQuery } from "@/lib/queries";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
@@ -30,7 +31,13 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
   );
 
   const infoQuery = useTenantInfoQuery();
-  const info = infoQuery.data ?? {};
+  const info =
+    unwrapData<{
+      name?: string;
+      store_name?: string;
+      tenant?: string;
+      tenant_id?: string;
+    }>(infoQuery.data) ?? {};
   const storeName: string = info.name || info.tenant || info.tenant_id || tenantName;
 
   const categoriesQuery = useCategoriesQuery();

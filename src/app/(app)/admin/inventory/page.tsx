@@ -90,37 +90,37 @@ export default function AdminInventoryPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-            <Package className="h-7 w-7 text-indigo-600 dark:text-indigo-400" />
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <Package className="h-7 w-7 text-emerald-600" />
             Tồn Kho Đa Điểm
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Quản lý số lượng tồn kho theo từng địa điểm, điều chỉnh nhanh chóng.
           </p>
         </div>
 
         <button
           onClick={() => void inventoryQuery.refetch()}
-          className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 transition-colors shadow-sm self-start sm:self-auto"
+          className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-indigo-600 dark:text-indigo-400" : ""}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-emerald-600" : ""}`} />
           Làm mới
         </button>
       </div>
 
       {/* Toolbar */}
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col md:flex-row items-center gap-4">
+      <div className="admin-card p-4 flex flex-col md:flex-row items-center gap-4">
         <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
           <MapPin className="h-4 w-4 text-slate-400 hidden md:block" />
           <select
             value={selectedLocation}
             onChange={(e) => setSelectedLocation(e.target.value)}
-            className="w-full md:w-48 pl-3 pr-8 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="w-full md:w-48 pl-3 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
           >
-            <option value="all">Tất cả chi nhánh (Locations)</option>
+            <option value="all">Tất cả chi nhánh</option>
             {locations.map((loc) => (
               <option key={loc.id} value={loc.id}>
                 {loc.name}
@@ -136,27 +136,27 @@ export default function AdminInventoryPage() {
             placeholder="Tìm theo mã SKU, tên sản phẩm..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
           />
         </form>
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div className="admin-card overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <RefreshCw className="h-8 w-8 animate-spin text-indigo-600 dark:text-indigo-400" />
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Đang nạp dữ liệu tồn kho...</p>
+            <RefreshCw className="h-8 w-8 animate-spin text-emerald-600" />
+            <p className="text-sm font-medium text-slate-500">Đang nạp dữ liệu tồn kho...</p>
           </div>
         ) : levels.length === 0 ? (
-          <div className="py-16 text-center text-slate-500 dark:text-slate-400 space-y-2">
-            <Package className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Không tìm thấy dữ liệu</p>
+          <div className="py-16 text-center text-slate-500 space-y-2">
+            <Package className="h-10 w-10 text-slate-300 mx-auto" />
+            <p className="text-sm font-semibold text-slate-700">Không tìm thấy dữ liệu</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider">
                 <tr>
                   <th className="py-3.5 px-6">Sản phẩm / SKU</th>
                   <th className="py-3.5 px-6">Chi nhánh (Location)</th>
@@ -167,30 +167,30 @@ export default function AdminInventoryPage() {
                   <th className="py-3.5 px-6 text-center">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-slate-100">
                 {levels.map((lvl) => (
-                  <tr key={lvl.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/50 transition-colors">
+                  <tr key={lvl.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900 dark:text-white">{lvl.product_name}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                      <div className="font-bold text-slate-900">{lvl.product_name}</div>
+                      <div className="text-xs text-slate-500 mt-0.5 font-mono">
                         {lvl.sku}
                       </div>
                     </td>
-                    <td className="py-4 px-6 text-slate-700 dark:text-slate-300 font-medium">
+                    <td className="py-4 px-6 text-slate-700 font-medium">
                       {lvl.location_name}
                     </td>
                     <td className="py-4 px-6 text-right">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
                         {lvl.available}
                       </span>
                     </td>
-                    <td className="py-4 px-6 text-right font-semibold text-slate-900 dark:text-slate-200">
+                    <td className="py-4 px-6 text-right font-semibold text-slate-900">
                       {lvl.on_hand}
                     </td>
-                    <td className="py-4 px-6 text-right text-slate-500 dark:text-slate-400">
+                    <td className="py-4 px-6 text-right text-slate-500">
                       {lvl.committed}
                     </td>
-                    <td className="py-4 px-6 text-right text-slate-500 dark:text-slate-400">
+                    <td className="py-4 px-6 text-right text-slate-500">
                       {lvl.incoming}
                     </td>
                     <td className="py-4 px-6 text-center">
@@ -200,7 +200,7 @@ export default function AdminInventoryPage() {
                           setAdjustQty("");
                           setAdjustType("add");
                         }}
-                        className="inline-flex items-center px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-900/50 dark:hover:text-indigo-300 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-lg transition-colors"
+                        className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                       >
                         Điều chỉnh
                       </button>
@@ -216,31 +216,31 @@ export default function AdminInventoryPage() {
       {/* Adjust Modal */}
       {adjustModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-700 relative animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150">
             <button
               onClick={() => setAdjustModal(null)}
-              className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700"
+              className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+            <h3 className="text-xl font-bold text-slate-900 mb-2">
               Điều chỉnh tồn kho
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+            <p className="text-sm text-slate-500 mb-6">
               {adjustModal.product_name} (<span className="font-mono">{adjustModal.sku}</span>) tại{" "}
               <strong>{adjustModal.location_name}</strong>
             </p>
 
             <form onSubmit={handleAdjustSubmit} className="space-y-4">
-              <div className="flex gap-2 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg">
+              <div className="flex gap-2 p-1 bg-slate-100 rounded-lg">
                 <button
                   type="button"
                   onClick={() => setAdjustType("add")}
                   className={`flex-1 py-2 text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition-colors ${
                     adjustType === "add"
-                      ? "bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+                      ? "bg-white text-emerald-600 shadow-sm"
+                      : "text-slate-500 hover:text-slate-700"
                   }`}
                 >
                   <PlusSquare className="h-4 w-4" /> Cộng (+)
@@ -250,8 +250,8 @@ export default function AdminInventoryPage() {
                   onClick={() => setAdjustType("subtract")}
                   className={`flex-1 py-2 text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition-colors ${
                     adjustType === "subtract"
-                      ? "bg-white dark:bg-slate-700 text-rose-600 dark:text-rose-400 shadow-sm"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+                      ? "bg-white text-rose-600 shadow-sm"
+                      : "text-slate-500 hover:text-slate-700"
                   }`}
                 >
                   <MinusSquare className="h-4 w-4" /> Trừ (-)
@@ -259,7 +259,7 @@ export default function AdminInventoryPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Số lượng
                 </label>
                 <input
@@ -269,7 +269,7 @@ export default function AdminInventoryPage() {
                   value={adjustQty}
                   onChange={(e) => setAdjustQty(e.target.value ? Number(e.target.value) : "")}
                   placeholder="Nhập số lượng..."
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
               </div>
 
@@ -277,14 +277,14 @@ export default function AdminInventoryPage() {
                 <button
                   type="button"
                   onClick={() => setAdjustModal(null)}
-                  className="flex-1 px-4 py-2.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg text-sm font-semibold transition-colors"
+                  className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isAdjusting}
-                  className="flex-1 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors flex items-center justify-center disabled:opacity-70"
+                  className="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-semibold shadow-sm transition-colors flex items-center justify-center disabled:opacity-70"
                 >
                   {isAdjusting ? "Đang xử lý..." : "Xác nhận"}
                 </button>

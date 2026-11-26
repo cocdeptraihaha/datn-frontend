@@ -35,6 +35,38 @@
   --color-ml-mint-deep: #00b88f;
   --color-ml-mint-soft: #e6faf4;
   --color-ml-error: #d92d20;
+
+  /* -------------------------------------------------------------------------
+     Admin design tokens (Apollo-inspired: dark sidebar, light canvas,
+     green accent, floating cards). These also back the shadcn-style utility
+     names used across the admin screens (`bg-card`, `border-border`, ...).
+     ------------------------------------------------------------------------- */
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f172a;
+  --color-border: #e6e9ef;
+  --color-input: #e2e6ee;
+  --color-muted: #f4f6f9;
+  --color-muted-foreground: #64748b;
+  --color-primary: #16a34a;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #0f172a;
+  --color-secondary-foreground: #ffffff;
+  --color-accent: #f1f5f9;
+  --color-accent-foreground: #0f172a;
+  --color-destructive: #dc2626;
+  --color-destructive-foreground: #ffffff;
+  --color-ring: #16a34a;
+
+  --color-admin-canvas: #f4f6f9;
+  --color-admin-sidebar: #0a0f14;
+  --color-admin-border: #e7eaf0;
+  --color-admin-grid: #eef1f5;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -20px rgba(16, 24, 40, 0.22);
+  --shadow-card-hover: 0 2px 4px rgba(16, 24, 40, 0.05), 0 18px 40px -22px rgba(16, 24, 40, 0.28);
+  --shadow-pop: 0 24px 60px -28px rgba(16, 24, 40, 0.35);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -82,4 +114,42 @@ body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Admin shell — light canvas, floating cards, green accent
+   --------------------------------------------------------------------------- */
+.admin-shell {
+  background-color: var(--color-admin-canvas);
+}
+
+.admin-card {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-admin-border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+.admin-card-hover:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.admin-shell ::selection {
+  background: color-mix(in oklab, #16a34a 22%, transparent);
+}
+
+.admin-shell * {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-card,
+  .admin-card-hover {
+    transition: none;
+  }
 }

@@ -60,7 +60,7 @@ export default function StaffPage() {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold text-slate-900">Quản lý nhân viên</h1>
+        <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Quản lý nhân viên</h1>
         <p className="mt-1 text-sm text-slate-500">Tạo tài khoản nhân viên và quản lý quyền truy cập cửa hàng.</p>
       </header>
 
@@ -77,7 +77,7 @@ export default function StaffPage() {
           Mật khẩu tạm (tối thiểu 8 ký tự)
           <input required minLength={8} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className="mt-1 w-full rounded-md border px-3 py-2 font-normal" />
         </label>
-        <button disabled={submitting} className="self-end rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        <button disabled={submitting} className="self-end rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
           {submitting ? "Đang tạo..." : "Tạo nhân viên"}
         </button>
       </form>

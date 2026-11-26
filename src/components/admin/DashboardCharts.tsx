@@ -1,77 +1,269 @@
 "use client";
 
-import { Package, TrendingUp } from "lucide-react";
+import { useState } from "react";
+import { ShoppingBag, TrendingUp } from "lucide-react";
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { AdminCard, EmptyState } from "@/components/admin/AdminUI";
 
 export type RevenuePoint = { name: string; total: number };
-export type TopProductPoint = { name: string; sales: number };
+export type OrdersPoint = { name: string; total: number };
 
-/**
- * Split into its own chunk: recharts is heavy and the dashboard KPIs are
- * usable before the charts arrive.
- */
-export default function DashboardCharts({
+const money = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
+
+const compactNumber = (value: number) => {
+  if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toFixed(1)}tỷ`;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(0)}tr`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
+  return `${value}`;
+};
+
+const statusOrder = ["completed", "confirmed", "open", "cancelled"] as const;
+
+const statusMeta: Record<string, { label: string; color: string }> = {
+  completed: { label: "Hoàn tất", color: "#16a34a" },
+  confirmed: { label: "Đã xác nhận", color: "#0ea5e9" },
+  open: { label: "Chờ xử lý", color: "#f59e0b" },
+  cancelled: { label: "Đã hủy", color: "#f43f5e" },
+};
+
+function ChartTooltip({
+  active,
+  payload,
+  label,
+  valueFormatter,
+}: {
+  active?: boolean;
+  payload?: Array<{ value: number; name: string }>;
+  label?: string;
+  valueFormatter: (value: number) => string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-pop">
+      <p className="text-[11px] font-medium text-slate-500">{label}</p>
+      <p className="mt-0.5 text-sm font-semibold text-slate-900">
+        {valueFormatter(Number(payload[0]?.value ?? 0))}
+      </p>
+    </div>
+  );
+}
+
+function RevenueCard({
   revenue,
-  topProducts,
+  orders,
 }: {
   revenue: RevenuePoint[];
-  topProducts: TopProductPoint[];
+  orders: OrdersPoint[];
 }) {
+  const [mode, setMode] = useState<"revenue" | "orders">("revenue");
+  const data = mode === "revenue" ? revenue : orders;
+  const hasData = data.some((point) => point.total > 0);
+
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-      <div className="space-y-6">
-        <h3 className="text-xl font-medium text-slate-900">Doanh thu 30 ngày qua</h3>
-        {revenue.length === 0 ? (
-          <div className="flex h-72 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-400">
-            <TrendingUp className="h-8 w-8" />
-            <p className="mt-2 text-sm">Không có dữ liệu</p>
-          </div>
-        ) : (
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={revenue}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: "#64748b" }} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: "#64748b" }} tickFormatter={(value) => `${value / 1000000}M`} dx={-10} />
-                <Tooltip cursor={{ fill: "transparent" }} contentStyle={{ borderRadius: "0", border: "1px solid #e2e8f0", boxShadow: "none" }} />
-                <Line type="monotone" dataKey="total" stroke="var(--tenant-primary, #0f172a)" strokeWidth={2} dot={{ r: 4, fill: "var(--tenant-primary, #0f172a)" }} activeDot={{ r: 6 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+    <AdminCard className="xl:col-span-2">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">Tăng trưởng</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {mode === "revenue" ? "Doanh thu" : "Số đơn"} theo ngày trong 30 ngày qua
+          </p>
+        </div>
+        <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+          {(
+            [
+              ["revenue", "Doanh thu"],
+              ["orders", "Đơn hàng"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setMode(value)}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                mode === value
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="space-y-6">
-        <h3 className="text-xl font-medium text-slate-900">Top sản phẩm</h3>
-        {topProducts.length === 0 ? (
-          <div className="flex h-72 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-400">
-            <Package className="h-8 w-8" />
-            <p className="mt-2 text-sm">Không có dữ liệu</p>
-          </div>
+      <div className="p-4 sm:p-5">
+        {!hasData ? (
+          <EmptyState
+            icon={TrendingUp}
+            title="Chưa có dữ liệu"
+            description="Doanh thu sẽ xuất hiện khi cửa hàng có đơn hàng trong 30 ngày gần đây."
+          />
         ) : (
-          <div className="h-72 w-full">
+          <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={topProducts} layout="vertical" margin={{ top: 0, right: 0, bottom: 0, left: 40 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: "#64748b" }} />
-                <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 13, fill: "#64748b" }} width={120} />
-                <Tooltip cursor={{ fill: "#f8fafc" }} contentStyle={{ borderRadius: "0", border: "1px solid #e2e8f0", boxShadow: "none" }} />
-                <Bar dataKey="sales" fill="var(--tenant-primary, #0f172a)" barSize={20} />
-              </BarChart>
+              <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id="revenueFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#16a34a" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="#16a34a" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="#eef1f5" />
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "#94a3b8" }}
+                  interval={Math.max(0, Math.floor(data.length / 6) - 1)}
+                  dy={8}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: "#94a3b8" }}
+                  tickFormatter={(value) =>
+                    mode === "revenue" ? compactNumber(Number(value)) : `${value}`
+                  }
+                  width={44}
+                />
+                <Tooltip
+                  cursor={{ stroke: "#16a34a", strokeDasharray: "4 4", strokeOpacity: 0.4 }}
+                  content={
+                    <ChartTooltip
+                      valueFormatter={(value) =>
+                        mode === "revenue" ? money.format(value) : `${value} đơn`
+                      }
+                    />
+                  }
+                />
+                <Area
+                  type="monotone"
+                  dataKey="total"
+                  stroke="#16a34a"
+                  strokeWidth={2.2}
+                  fill="url(#revenueFill)"
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: "#ffffff" }}
+                />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         )}
       </div>
+    </AdminCard>
+  );
+}
+
+function StatusCard({ statusCounts }: { statusCounts: Record<string, number> }) {
+  const entries = statusOrder.map((status) => ({
+    key: status,
+    label: statusMeta[status].label,
+    color: statusMeta[status].color,
+    value: Number(statusCounts[status] ?? 0),
+  }));
+
+  const total = entries.reduce((sum, entry) => sum + entry.value, 0);
+
+  return (
+    <AdminCard>
+      <div className="border-b border-slate-100 px-5 py-4">
+        <h2 className="text-sm font-semibold text-slate-900">Trạng thái đơn hàng</h2>
+        <p className="mt-0.5 text-xs text-slate-500">Phân bổ toàn bộ đơn của cửa hàng</p>
+      </div>
+
+      <div className="p-5">
+        {total === 0 ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Chưa có đơn hàng"
+            description="Đơn hàng mới sẽ được phân bổ theo trạng thái tại đây."
+          />
+        ) : (
+          <>
+            <div className="relative mx-auto h-[190px] w-full max-w-[240px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={entries.filter((entry) => entry.value > 0)}
+                    dataKey="value"
+                    nameKey="label"
+                    innerRadius={62}
+                    outerRadius={88}
+                    paddingAngle={2}
+                    strokeWidth={0}
+                  >
+                    {entries
+                      .filter((entry) => entry.value > 0)
+                      .map((entry) => (
+                        <Cell key={entry.key} fill={entry.color} />
+                      ))}
+                  </Pie>
+                  <Tooltip
+                    content={<ChartTooltip valueFormatter={(value) => `${value} đơn`} />}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-semibold tracking-tight text-slate-900">
+                  {total.toLocaleString("vi-VN")}
+                </span>
+                <span className="text-[11px] font-medium text-slate-500">đơn hàng</span>
+              </div>
+            </div>
+
+            <ul className="mt-4 space-y-2">
+              {entries.map((entry) => (
+                <li key={entry.key} className="flex items-center gap-2 text-xs">
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: entry.color }}
+                  />
+                  <span className="text-slate-600">{entry.label}</span>
+                  <span className="ml-auto font-semibold text-slate-900">
+                    {entry.value.toLocaleString("vi-VN")}
+                  </span>
+                  <span className="w-10 text-right text-slate-400">
+                    {total > 0 ? `${Math.round((entry.value / total) * 100)}%` : "0%"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </AdminCard>
+  );
+}
+
+export default function DashboardCharts({
+  revenue,
+  orders,
+  statusCounts,
+}: {
+  revenue: RevenuePoint[];
+  orders: OrdersPoint[];
+  statusCounts: Record<string, number>;
+}) {
+  return (
+    <section className="grid gap-5 xl:grid-cols-3">
+      <RevenueCard revenue={revenue} orders={orders} />
+      <StatusCard statusCounts={statusCounts} />
     </section>
   );
 }
+

@@ -151,6 +151,8 @@ export const useAdminPrefetch = () => {
         case "/admin/reviews":
         case "/admin/media":
         case "/admin/staff":
+        case "/admin/discounts":
+        case "/admin/locations":
           void queryClient.prefetchQuery(
             adminListQueryOptions(href.replace("/admin/", "")),
           );

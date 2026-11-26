@@ -42,9 +42,9 @@ export default function AdminReviewsPage() {
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="space-y-5">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Quản lý Đánh giá</h1>
+        <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Quản lý Đánh giá</h1>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -57,7 +57,7 @@ export default function AdminReviewsPage() {
         </select>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="admin-card overflow-hidden">
         <table className="w-full text-left text-sm">
           <thead className="bg-gray-50 border-b border-gray-100 text-gray-600">
             <tr>

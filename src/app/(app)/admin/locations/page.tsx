@@ -67,15 +67,15 @@ export default function LocationsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Kho hàng</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Kho hàng</h1>
           <p className="text-sm text-slate-500 mt-1">Quản lý địa điểm kho và điểm bán.</p>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
         >
           <Plus size={18} />
           <span>Thêm kho</span>
@@ -169,7 +169,7 @@ export default function LocationsPage() {
                     required
                     value={newLocationCode}
                     onChange={(e) => setNewLocationCode(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                     placeholder="VD: WH01"
                   />
                 </div>
@@ -184,7 +184,7 @@ export default function LocationsPage() {
                     required
                     value={newLocationName}
                     onChange={(e) => setNewLocationName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                     placeholder="VD: Kho chính"
                   />
                 </div>
@@ -196,7 +196,7 @@ export default function LocationsPage() {
                   required
                   showStreet
                   streetPlaceholder="Số nhà, tên đường (không bắt buộc)"
-                  inputClassName="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
+                  inputClassName="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                   labelClassName="mb-1 block text-sm font-medium text-slate-700"
                 />
               </div>
@@ -212,7 +212,7 @@ export default function LocationsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting ? "Đang lưu..." : "Lưu kho"}
                 </button>

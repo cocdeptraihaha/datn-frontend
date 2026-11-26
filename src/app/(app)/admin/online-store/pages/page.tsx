@@ -45,7 +45,7 @@ export default function OnlineStorePagesPage() {
   return (
     <div className="space-y-6">
       <header>
-        <div className="flex items-center gap-2 text-sm font-medium text-indigo-600">
+        <div className="flex items-center gap-2 text-sm font-medium text-emerald-600">
           <Palette className="h-4 w-4" />
           Thiết kế cửa hàng
         </div>
@@ -65,11 +65,11 @@ export default function OnlineStorePagesPage() {
           <Link
             key={page.slug}
             href={`/admin/online-store/pages/${page.slug}`}
-            className="group rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-indigo-300 hover:shadow-sm"
+            className="group rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-300 hover:shadow-sm"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-indigo-50 p-2.5 text-indigo-600">
+                <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-600">
                   <FileText className="h-5 w-5" />
                 </div>
                 <div>
@@ -79,7 +79,7 @@ export default function OnlineStorePagesPage() {
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-slate-300 transition-colors group-hover:text-indigo-500" />
+              <ArrowRight className="h-4 w-4 text-slate-300 transition-colors group-hover:text-emerald-500" />
             </div>
 
             <div className="mt-4 flex items-center gap-2 text-xs">

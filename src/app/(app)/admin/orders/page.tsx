@@ -150,11 +150,11 @@ export default function AdminOrdersPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <ShoppingBag className="h-7 w-7 text-indigo-600" />
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <ShoppingBag className="h-7 w-7 text-emerald-600" />
             Quản Lý Đơn Hàng (Orders)
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -166,7 +166,7 @@ export default function AdminOrdersPage() {
           onClick={() => void ordersQuery.refetch()}
           className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-indigo-600" : ""}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-emerald-600" : ""}`} />
           Làm mới
         </button>
       </div>
@@ -179,7 +179,7 @@ export default function AdminOrdersPage() {
             onClick={() => setActiveTab(tab.id)}
             className={`pb-3 px-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === tab.id
-                ? "border-indigo-600 text-indigo-600"
+                ? "border-emerald-600 text-emerald-600"
                 : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
@@ -187,7 +187,7 @@ export default function AdminOrdersPage() {
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                 activeTab === tab.id
-                  ? "bg-indigo-50 text-indigo-600"
+                  ? "bg-emerald-50 text-emerald-600"
                   : "bg-slate-100 text-slate-500"
               }`}
             >
@@ -198,7 +198,7 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Search Toolbar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+      <div className="admin-card p-4 flex items-center justify-between">
         <form onSubmit={handleSearchSubmit} className="w-full md:w-96 relative">
           <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -206,16 +206,16 @@ export default function AdminOrdersPage() {
             placeholder="Tìm theo mã đơn, người nhận, SĐT..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
           />
         </form>
       </div>
 
       {/* Orders Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="admin-card overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <RefreshCw className="h-8 w-8 animate-spin text-indigo-600" />
+            <RefreshCw className="h-8 w-8 animate-spin text-emerald-600" />
             <p className="text-sm font-medium text-slate-500">Đang nạp danh sách đơn hàng...</p>
           </div>
         ) : orders.length === 0 ? (
@@ -264,7 +264,7 @@ export default function AdminOrdersPage() {
                     <td className="py-4 px-6 text-right">
                       <button
                         onClick={() => setSelectedOrder(o)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         Xem & Xử lý
@@ -281,7 +281,7 @@ export default function AdminOrdersPage() {
       {/* Modal Order Detail */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150 space-y-6">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150 space-y-5">
             <button
               onClick={() => setSelectedOrder(null)}
               className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
@@ -305,7 +305,7 @@ export default function AdminOrdersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
               <div className="space-y-1.5">
                 <div className="font-bold uppercase text-slate-400 tracking-wider flex items-center gap-1.5 mb-1">
-                  <User className="h-3.5 w-3.5 text-indigo-600" /> Người Nhận Hàng
+                  <User className="h-3.5 w-3.5 text-emerald-600" /> Người Nhận Hàng
                 </div>
                 <div className="font-semibold text-slate-800 text-sm">{selectedOrder.customer_name}</div>
                 <div className="text-slate-600 flex items-center gap-1">
@@ -357,7 +357,7 @@ export default function AdminOrdersPage() {
 
               <div className="pt-3 flex justify-between items-center text-sm">
                 <span className="font-semibold text-slate-500">Tổng thanh toán:</span>
-                <span className="text-xl font-black text-indigo-600">
+                <span className="text-xl font-black text-emerald-600">
                   {Number(selectedOrder.grand_total).toLocaleString("vi-VN")} đ
                 </span>
               </div>
@@ -375,7 +375,7 @@ export default function AdminOrdersPage() {
                     onClick={() =>
                       handleUpdateStatus(selectedOrder.id, { status: "confirmed" })
                     }
-                    className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors"
                   >
                     Duyệt Đơn Hàng (Xác nhận)
                   </button>

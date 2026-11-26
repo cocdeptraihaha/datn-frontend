@@ -18,7 +18,7 @@ const roleMeta = (role: string): RoleMeta => {
     return {
       label: "Quản lý cửa hàng",
       icon: Store,
-      accent: "bg-indigo-500/15 text-indigo-300 ring-1 ring-inset ring-indigo-400/30",
+      accent: "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
     };
   }
 
@@ -53,7 +53,7 @@ function StoreCard({
     <button
       type="button"
       onClick={onSelect}
-      className="group flex flex-col gap-6 rounded-2xl border border-white/10 bg-[#0b0c10] p-6 text-left shadow-xl shadow-slate-900/10 transition hover:-translate-y-0.5 hover:border-indigo-400/60 hover:bg-[#111218] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50"
+      className="group flex flex-col gap-6 rounded-2xl border border-white/10 bg-[#0b0c10] p-6 text-left shadow-xl shadow-slate-900/10 transition hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-[#111218] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50"
     >
       <div className="flex items-start gap-4">
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${meta.accent}`}>
@@ -63,7 +63,7 @@ function StoreCard({
           <span className="flex items-center gap-2">
             <span className="truncate text-lg font-semibold text-white">{store.name}</span>
             {current ? (
-              <span className="shrink-0 rounded-full bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-200">
+              <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-200">
                 Đang chọn
               </span>
             ) : null}
@@ -83,7 +83,7 @@ function StoreCard({
             {meta.label}
           </span>
         </span>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-900 transition group-hover:bg-indigo-400 group-hover:text-white">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-900 transition group-hover:bg-emerald-400 group-hover:text-white">
           <ArrowRight className="h-5 w-5" />
         </span>
       </div>
@@ -110,7 +110,7 @@ export default function SelectStorePage() {
     <div className="mx-auto max-w-6xl space-y-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">
             Chọn cửa hàng
           </h1>
           <p className="mt-2 max-w-2xl text-base text-slate-600">
@@ -141,7 +141,7 @@ export default function SelectStorePage() {
           </p>
           <Link
             href="/subscription"
-            className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+            className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
           >
             Tạo cửa hàng
             <ArrowRight className="h-4 w-4" />

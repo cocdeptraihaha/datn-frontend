@@ -141,24 +141,24 @@ export default function AdminCategoriesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Danh mục sản phẩm</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Danh mục sản phẩm</h1>
           <p className="text-sm text-slate-500 mt-1">
             Quản lý cấu trúc phân cấp danh mục ngành hàng.
           </p>
         </div>
         <button
           onClick={() => handleOpenModal()}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
         >
           <Plus className="h-4 w-4" />
           Thêm danh mục
         </button>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="admin-card overflow-hidden">
         <div className="p-4 border-b border-slate-200">
           <div className="relative max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -167,14 +167,14 @@ export default function AdminCategoriesPage() {
               placeholder="Tìm kiếm danh mục..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-slate-900"
+              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
             />
           </div>
         </div>
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
+            <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
         ) : categories.length === 0 ? (
           <div className="text-center py-16 px-4">
@@ -199,7 +199,7 @@ export default function AdminCategoriesPage() {
                 {categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-6 py-4 font-semibold text-slate-900 flex items-center gap-2">
-                      <FolderTree className="h-4 w-4 text-indigo-500 shrink-0" />
+                      <FolderTree className="h-4 w-4 text-emerald-500 shrink-0" />
                       {cat.name}
                     </td>
                     <td className="px-6 py-4 text-slate-500 font-mono text-xs">
@@ -217,7 +217,7 @@ export default function AdminCategoriesPage() {
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
                         onClick={() => handleOpenModal(cat)}
-                        className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-md transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded-md transition-colors"
                         title="Chỉnh sửa"
                       >
                         <Edit2 className="h-4 w-4" />
@@ -258,7 +258,7 @@ export default function AdminCategoriesPage() {
                     setFormData({ ...formData, name: e.target.value })
                   }
                   placeholder="Ví dụ: Áo Nam, Giày Thể Thao..."
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 />
               </div>
 
@@ -273,7 +273,7 @@ export default function AdminCategoriesPage() {
                     setFormData({ ...formData, slug: e.target.value })
                   }
                   placeholder="Tự động tạo nếu để trống"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 />
               </div>
 
@@ -286,7 +286,7 @@ export default function AdminCategoriesPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, parent_id: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 >
                   <option value="">Không có (Danh mục gốc)</option>
                   {allCategories
@@ -350,7 +350,7 @@ export default function AdminCategoriesPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {editingId ? "Lưu thay đổi" : "Tạo danh mục"}

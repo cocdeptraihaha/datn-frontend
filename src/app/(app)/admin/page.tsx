@@ -1,18 +1,33 @@
 "use client";
 
+import { type ComponentProps } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, ArrowRight } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarRange,
+  ShoppingBag,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { adminDashboardQueryOptions } from "@/lib/queries";
+import {
+  AdminCard,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  StatusPill,
+} from "@/components/admin/AdminUI";
+import { TopProductsCard } from "@/components/admin/TopProductsCard";
 
-// recharts is heavy; keep it out of the dashboard's first-load bundle.
 const DashboardCharts = dynamic(() => import("@/components/admin/DashboardCharts"), {
   ssr: false,
   loading: () => (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-      <div className="h-72 w-full animate-pulse rounded-lg bg-slate-100" />
-      <div className="h-72 w-full animate-pulse rounded-lg bg-slate-100" />
+    <section className="grid gap-5 xl:grid-cols-3">
+      <div className="admin-card h-[400px] animate-pulse xl:col-span-2" />
+      <div className="admin-card h-[400px] animate-pulse" />
     </section>
   ),
 });
@@ -20,6 +35,16 @@ const DashboardCharts = dynamic(() => import("@/components/admin/DashboardCharts
 interface KpiValue {
   value: number;
   change: number;
+}
+
+interface RecentOrder {
+  id: number;
+  order_number: string;
+  customer_name: string;
+  payment_method: string;
+  grand_total: string | number;
+  status: string;
+  created_at: string;
 }
 
 interface DashboardData {
@@ -30,6 +55,9 @@ interface DashboardData {
     low_stock_items: KpiValue;
   };
   revenue_trend: Array<{ date: string; revenue: number; orders: number }>;
+  customer_trend: Array<{ date: string; total: number }>;
+  status_counts: Record<string, number>;
+  recent_orders: RecentOrder[];
   top_products: Array<{
     product_name: string;
     total_sold: number;
@@ -37,51 +65,83 @@ interface DashboardData {
   }>;
 }
 
-const formatCurrency = (value: number) =>
-  `${Number(value).toLocaleString("vi-VN")} đ`;
+const money = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
 
-const formatChange = (change: number) =>
-  `${change > 0 ? "+" : ""}${Number(change).toLocaleString("vi-VN")}% so với 30 ngày trước`;
+const formatMoney = (value: number | string) => money.format(Number(value ?? 0));
+
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+
+const trendName = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
 export default function AdminDashboardPage() {
   // AdminStoreGate đã chặn trường hợp chưa có cửa hàng, nên chỉ cần tải dữ liệu tenant.
   const dashboardQuery = useQuery<DashboardData>(adminDashboardQueryOptions);
-
-  const data: DashboardData | null = dashboardQuery.data ?? null;
+  const data = dashboardQuery.data ?? null;
   const loading = dashboardQuery.isLoading;
 
   const kpis = data?.kpis;
 
-  const statCards = [
+  const revenueSpark = (data?.revenue_trend ?? []).map((point) => Number(point.revenue));
+  const orderSpark = (data?.revenue_trend ?? []).map((point) => Number(point.orders));
+  const customerSpark = (data?.customer_trend ?? []).map((point) => Number(point.total));
+
+  const statCards: Array<ComponentProps<typeof StatCard>> = [
     {
-      title: "Tổng doanh thu",
-      value: formatCurrency(kpis?.total_revenue.value ?? 0),
-      subtext: kpis ? formatChange(kpis.total_revenue.change) : "",
+      label: "Tổng doanh thu",
+      value: formatMoney(kpis?.total_revenue.value ?? 0),
+      change: kpis?.total_revenue.change,
+      icon: Wallet,
       href: "/admin/orders",
+      spark: revenueSpark,
+      sparkColor: "#16a34a",
+      iconClassName: "bg-emerald-50 text-emerald-600",
     },
     {
-      title: "Đơn hàng",
-      value: kpis?.total_orders.value ?? 0,
-      subtext: kpis ? formatChange(kpis.total_orders.change) : "",
+      label: "Đơn hàng",
+      value: Number(kpis?.total_orders.value ?? 0).toLocaleString("vi-VN"),
+      change: kpis?.total_orders.change,
+      icon: ShoppingBag,
       href: "/admin/orders",
+      spark: orderSpark,
+      sparkColor: "#0ea5e9",
+      iconClassName: "bg-sky-50 text-sky-600",
     },
     {
-      title: "Khách hàng",
-      value: kpis?.total_customers.value ?? 0,
-      subtext: kpis ? formatChange(kpis.total_customers.change) : "",
+      label: "Khách hàng",
+      value: Number(kpis?.total_customers.value ?? 0).toLocaleString("vi-VN"),
+      change: kpis?.total_customers.change,
+      icon: UserRound,
       href: "/admin/customers",
+      spark: customerSpark,
+      sparkColor: "#8b5cf6",
+      iconClassName: "bg-violet-50 text-violet-600",
     },
     {
-      title: "Sắp hết hàng",
-      value: kpis?.low_stock_items.value ?? 0,
-      subtext: "",
-      href: "/admin/products?filter=low_stock",
+      label: "Sắp hết hàng",
+      value: Number(kpis?.low_stock_items.value ?? 0).toLocaleString("vi-VN"),
+      icon: AlertTriangle,
+      href: "/admin/inventory",
+      hint: "Tồn khả dụng ≤ 10",
+      iconClassName: "bg-amber-50 text-amber-600",
     },
   ];
 
   const revenueChartData = (data?.revenue_trend ?? []).map((point) => ({
-    name: `${point.date.slice(8, 10)}/${point.date.slice(5, 7)}`,
+    name: trendName(point.date),
     total: Number(point.revenue),
+  }));
+
+  const ordersChartData = (data?.revenue_trend ?? []).map((point) => ({
+    name: trendName(point.date),
+    total: Number(point.orders),
   }));
 
   const topProductChartData = (data?.top_products ?? []).map((product) => ({
@@ -91,44 +151,129 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 text-slate-900 animate-spin" />
+      <div className="space-y-5">
+        <div className="h-16 w-full max-w-xl animate-pulse rounded-xl bg-slate-200/60" />
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((key) => (
+            <div key={key} className="admin-card h-[148px] animate-pulse" />
+          ))}
+        </div>
+        <div className="grid gap-5 xl:grid-cols-3">
+          <div className="admin-card h-[400px] animate-pulse xl:col-span-2" />
+          <div className="admin-card h-[400px] animate-pulse" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-12">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Tổng quan cửa hàng</h1>
-        <p className="text-base text-slate-600 mt-2">
-          Theo dõi trạng thái đơn hàng và hoạt động kinh doanh.
-        </p>
-      </header>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Bảng điều khiển"
+        title="Tổng quan cửa hàng"
+        description="Theo dõi doanh thu, đơn hàng và hiệu quả bán hàng trong 30 ngày gần đây."
+        actions={
+          <>
+            <span className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 sm:inline-flex">
+              <CalendarRange className="h-4 w-4 text-slate-400" />
+              30 ngày gần đây
+            </span>
+            <Link
+              href="/admin/orders"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-200 hover:text-emerald-700"
+            >
+              Quản lý đơn
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </>
+        }
+      />
 
-      <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 border-y border-slate-200 py-8">
+      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {statCards.map((card) => (
-          <div key={card.title} className="flex flex-col">
-            <h2 className="text-base font-medium text-slate-600">{card.title}</h2>
-            <div className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
-              {card.value}
-            </div>
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-sm text-slate-500">
-                {card.subtext || ""}
-              </span>
-              <Link
-                href={card.href}
-                className="text-sm font-medium text-slate-900 hover:underline flex items-center gap-1"
-              >
-                Chi tiết <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
+          <StatCard key={card.label} {...card} />
         ))}
       </section>
 
-      <DashboardCharts revenue={revenueChartData} topProducts={topProductChartData} />
+      <DashboardCharts
+        revenue={revenueChartData}
+        orders={ordersChartData}
+        statusCounts={data?.status_counts ?? {}}
+      />
+
+      <section className="grid gap-5 xl:grid-cols-3">
+        <AdminCard className="xl:col-span-2">
+          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Đơn hàng gần đây</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Những đơn mới nhất của cửa hàng
+              </p>
+            </div>
+            <Link
+              href="/admin/orders"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+            >
+              Xem tất cả
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {(data?.recent_orders ?? []).length === 0 ? (
+            <EmptyState
+              icon={ShoppingBag}
+              title="Chưa có đơn hàng"
+              description="Đơn hàng đầu tiên sẽ xuất hiện ở đây khi khách đặt mua."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-[11px] uppercase tracking-wide text-slate-400">
+                  <tr className="border-b border-slate-100">
+                    <th className="px-5 py-3 font-medium">Mã đơn</th>
+                    <th className="px-5 py-3 font-medium">Khách hàng</th>
+                    <th className="px-5 py-3 font-medium">Thanh toán</th>
+                    <th className="px-5 py-3 font-medium">Trạng thái</th>
+                    <th className="px-5 py-3 text-right font-medium">Tổng tiền</th>
+                    <th className="px-5 py-3 text-right font-medium">Ngày</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(data?.recent_orders ?? []).map((order) => (
+                    <tr key={order.id} className="transition-colors hover:bg-slate-50/70">
+                      <td className="px-5 py-3 font-medium text-slate-900">
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="hover:text-emerald-700"
+                        >
+                          {order.order_number}
+                        </Link>
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">{order.customer_name}</td>
+                      <td className="px-5 py-3">
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                          {order.payment_method}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <StatusPill status={order.status} />
+                      </td>
+                      <td className="px-5 py-3 text-right font-semibold text-slate-900">
+                        {formatMoney(order.grand_total)}
+                      </td>
+                      <td className="px-5 py-3 text-right text-xs text-slate-500">
+                        {formatDate(order.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </AdminCard>
+
+        <TopProductsCard topProducts={topProductChartData} />
+      </section>
     </div>
   );
 }

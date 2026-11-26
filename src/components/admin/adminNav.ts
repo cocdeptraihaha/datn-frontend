@@ -1,0 +1,191 @@
+import {
+  Blocks,
+  Boxes,
+  FolderTree,
+  Globe,
+  Image as ImageIcon,
+  LayoutDashboard,
+  Palette,
+  Package,
+  ShoppingBag,
+  Sliders,
+  Star,
+  Tag,
+  Truck,
+  UserRound,
+  Users,
+  Warehouse,
+  type LucideIcon,
+} from "lucide-react";
+
+export type AdminNavItem = {
+  name: string;
+  href: string;
+  icon: LucideIcon;
+  permission: string;
+  description: string;
+  /** Match the path exactly instead of by prefix (used for parent routes). */
+  exact?: boolean;
+};
+
+export type AdminNavGroup = {
+  label: string;
+  items: AdminNavItem[];
+};
+
+export const adminNavGroups: AdminNavGroup[] = [
+  {
+    label: "Tổng quan",
+    items: [
+      {
+        name: "Tổng quan",
+        href: "/admin",
+        icon: LayoutDashboard,
+        permission: "dashboard.view",
+        description: "Doanh thu, đơn hàng và hoạt động cửa hàng",
+        exact: true,
+      },
+    ],
+  },
+  {
+    label: "Bán hàng",
+    items: [
+      {
+        name: "Đơn hàng",
+        href: "/admin/orders",
+        icon: ShoppingBag,
+        permission: "orders.view",
+        description: "Theo dõi và xử lý đơn hàng",
+      },
+      {
+        name: "Khách hàng",
+        href: "/admin/customers",
+        icon: UserRound,
+        permission: "customers.view",
+        description: "Khách đã mua, chi tiêu và lịch sử đơn",
+      },
+      {
+        name: "Đánh giá",
+        href: "/admin/reviews",
+        icon: Star,
+        permission: "reviews.view",
+        description: "Duyệt đánh giá và hình ảnh khách gửi",
+      },
+      {
+        name: "Vận chuyển",
+        href: "/admin/shipments",
+        icon: Truck,
+        permission: "fulfillments.view",
+        description: "Đóng gói, giao hàng và vận đơn",
+      },
+      {
+        name: "Khuyến mãi",
+        href: "/admin/discounts",
+        icon: Tag,
+        permission: "discounts.manage",
+        description: "Mã giảm giá và chương trình khuyến mãi",
+      },
+    ],
+  },
+  {
+    label: "Danh mục",
+    items: [
+      {
+        name: "Sản phẩm & Biến thể",
+        href: "/admin/products",
+        icon: Package,
+        permission: "products.view",
+        description: "Quản lý sản phẩm, SKU và hình ảnh",
+      },
+      {
+        name: "Danh mục",
+        href: "/admin/categories",
+        icon: FolderTree,
+        permission: "categories.view",
+        description: "Cây danh mục sản phẩm",
+      },
+      {
+        name: "Thuộc tính EAV",
+        href: "/admin/attributes",
+        icon: Sliders,
+        permission: "attributes.view",
+        description: "Thuộc tính và giá trị biến thể",
+      },
+      {
+        name: "Thư viện Media",
+        href: "/admin/media",
+        icon: ImageIcon,
+        permission: "media.view",
+        description: "Hình ảnh và tệp của cửa hàng",
+      },
+    ],
+  },
+  {
+    label: "Vận hành",
+    items: [
+      {
+        name: "Tồn kho",
+        href: "/admin/inventory",
+        icon: Boxes,
+        permission: "inventory.view",
+        description: "Tồn kho theo kho và SKU",
+      },
+      {
+        name: "Kho hàng",
+        href: "/admin/locations",
+        icon: Warehouse,
+        permission: "locations.view",
+        description: "Chi nhánh và địa điểm kho",
+      },
+    ],
+  },
+  {
+    label: "Cửa hàng",
+    items: [
+      {
+        name: "Cửa hàng trực tuyến",
+        href: "/admin/online-store",
+        icon: Globe,
+        permission: "storefront.view",
+        description: "Cấu hình storefront",
+        exact: true,
+      },
+      {
+        name: "Thiết kế trang",
+        href: "/admin/online-store/pages",
+        icon: Palette,
+        permission: "site_pages.manage",
+        description: "Trình dựng trang Puck",
+      },
+    ],
+  },
+  {
+    label: "Hệ thống",
+    items: [
+      {
+        name: "Nhân viên",
+        href: "/admin/staff",
+        icon: Users,
+        permission: "staff.manage",
+        description: "Thành viên và phân quyền",
+      },
+      {
+        name: "Ứng dụng",
+        href: "/admin/apps",
+        icon: Blocks,
+        permission: "apps.view",
+        description: "Ứng dụng mở rộng",
+      },
+    ],
+  },
+];
+
+export const adminNavItems: AdminNavItem[] = adminNavGroups.flatMap(
+  (group) => group.items,
+);
+
+export const isAdminNavActive = (item: AdminNavItem, pathname: string) => {
+  if (item.exact) return pathname === item.href;
+  if (pathname === item.href) return true;
+  return pathname.startsWith(`${item.href}/`);
+};

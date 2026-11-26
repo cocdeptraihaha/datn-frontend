@@ -176,10 +176,10 @@ export default function DiscountsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Mã Giảm Giá</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight">Mã Giảm Giá</h1>
           <p className="text-muted-foreground mt-1">
             Quản lý các chương trình khuyến mãi và mã giảm giá cho khách hàng
           </p>

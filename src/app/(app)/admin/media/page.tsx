@@ -110,10 +110,10 @@ export default function AdminMediaPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Thư viện Media</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Thư viện Media</h1>
           <p className="text-sm text-slate-500 mt-1">
             Quản lý toàn bộ hình ảnh sản phẩm, banner và tệp đính kèm của cửa hàng.
           </p>
@@ -129,7 +129,7 @@ export default function AdminMediaPage() {
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
           >
             {uploading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -141,10 +141,10 @@ export default function AdminMediaPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+      <div className="admin-card p-6">
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
+            <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
         ) : mediaList.length === 0 ? (
           <div className="text-center py-16 px-4">
@@ -179,7 +179,7 @@ export default function AdminMediaPage() {
                   <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => handleRename(media)}
-                      className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-indigo-600 shadow-sm"
+                      className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm"
                       title="Đổi tên ảnh"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -196,7 +196,7 @@ export default function AdminMediaPage() {
                   {/* Copy link overlay button */}
                   <button
                     onClick={() => copyUrl(media.url, media.id)}
-                    className="absolute top-2 right-2 p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-indigo-600 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-2 right-2 p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
                     title="Sao chép URL"
                   >
                     {copiedId === media.id ? (

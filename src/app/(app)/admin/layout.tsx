@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminStoreGate from "@/components/admin/AdminStoreGate";
+import AdminThemeReset from "@/components/admin/AdminThemeReset";
 import { AdminAccessProvider } from "@/components/admin/AdminAccessProvider";
 
 export const metadata: Metadata = {
@@ -15,13 +16,14 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden font-sans">
+    <div className="admin-shell flex h-screen overflow-hidden font-sans">
+      <AdminThemeReset />
       <AdminAccessProvider>
         <AdminSidebar />
-        <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <AdminHeader />
-          <main className="flex-1 overflow-y-auto p-6 md:p-8">
-            <div className="max-w-7xl mx-auto space-y-6">
+          <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 md:py-6">
+            <div className="mx-auto w-full max-w-[1440px] space-y-6">
               <AdminStoreGate>{children}</AdminStoreGate>
             </div>
           </main>

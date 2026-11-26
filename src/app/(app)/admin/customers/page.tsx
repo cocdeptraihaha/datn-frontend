@@ -25,6 +25,13 @@ import {
 } from "@/components/ui/dialog";
 import api from "@/lib/api";
 import { adminRows, queryKeys, useAdminListQuery } from "@/lib/queries";
+import {
+  AdminCard,
+  EmptyState,
+  PageHeader,
+  StatCard,
+  StatusPill,
+} from "@/components/admin/AdminUI";
 
 interface Customer {
   id: number;
@@ -99,45 +106,6 @@ const formatAddress = (address: Record<string, unknown> | null) => {
     .filter(Boolean);
   return parts.length > 0 ? parts.join(", ") : "Chưa có địa chỉ";
 };
-
-const orderStatusLabels: Record<string, string> = {
-  open: "Chờ xử lý",
-  confirmed: "Đã xác nhận",
-  completed: "Hoàn tất",
-  cancelled: "Đã hủy",
-};
-
-const orderStatusClasses: Record<string, string> = {
-  open: "bg-amber-50 text-amber-700 border-amber-200",
-  confirmed: "bg-blue-50 text-blue-700 border-blue-200",
-  completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
-};
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  hint,
-}: {
-  label: string;
-  value: string;
-  icon: typeof Users;
-  hint?: string;
-}) {
-  return (
-    <div className="bg-card rounded-xl border shadow-sm p-5 flex items-start justify-between">
-      <div>
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="text-2xl font-bold mt-1">{value}</p>
-        {hint ? <p className="text-xs text-muted-foreground mt-1">{hint}</p> : null}
-      </div>
-      <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-        <Icon className="h-5 w-5" />
-      </div>
-    </div>
-  );
-}
 
 function CustomerDetailDialog({
   customerId,
@@ -244,15 +212,9 @@ function CustomerDetailDialog({
                           {formatDateTime(order.created_at)} · {order.payment_method.toUpperCase()}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
+                      <div className="shrink-0 text-right">
                         <p className="font-semibold">{formatMoney(order.grand_total)}</p>
-                        <span
-                          className={`inline-block text-[11px] px-2 py-0.5 rounded-full border ${
-                            orderStatusClasses[order.status] ?? "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {orderStatusLabels[order.status] ?? order.status}
-                        </span>
+                        <StatusPill status={order.status} />
                       </div>
                     </li>
                   ))}
@@ -286,38 +248,44 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Khách Hàng</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Theo dõi khách đã mua hàng, số đơn, tổng chi tiêu và lịch sử mua.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Bán hàng"
+        title="Khách hàng"
+        description="Theo dõi khách đã mua, số đơn, tổng chi tiêu và lịch sử mua hàng."
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Tổng khách hàng"
           value={String(summary?.total_customers ?? 0)}
           icon={Users}
+          hint="Toàn bộ hồ sơ khách"
+          spark={customers.map((customer) => customer.orders_count)}
+          sparkColor="#8b5cf6"
+          iconClassName="bg-violet-50 text-violet-600"
         />
         <StatCard
           label="Khách đã mua"
           value={String(summary?.buyers ?? 0)}
           icon={UserCheck}
           hint="Có ít nhất 1 đơn không bị hủy"
+          spark={customers.map((customer) => (customer.orders_count > 0 ? 1 : 0))}
         />
         <StatCard
           label="Tổng doanh thu"
           value={formatMoney(summary?.total_spent ?? 0)}
           icon={Wallet}
+          hint="Từ đơn chưa bị hủy"
+          spark={customers.map((customer) => customer.total_spent)}
+          sparkColor="#0ea5e9"
+          iconClassName="bg-sky-50 text-sky-600"
         />
       </div>
 
       <form
         onSubmit={handleSearch}
-        className="flex flex-col sm:flex-row gap-3 justify-between bg-card p-4 rounded-xl border shadow-sm"
+        className="admin-card flex flex-col justify-between gap-3 p-4 sm:flex-row"
       >
         <div className="relative w-full max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -348,7 +316,7 @@ export default function CustomersPage() {
         </div>
       </form>
 
-      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+      <AdminCard className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
@@ -370,17 +338,23 @@ export default function CustomersPage() {
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
-                    <Users className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-                    <p className="font-medium">Không có dữ liệu</p>
+                  <td colSpan={6}>
+                    <EmptyState
+                      icon={Users}
+                      title="Không có dữ liệu"
+                      description="Khách hàng sẽ xuất hiện ở đây sau khi cửa hàng có đơn hàng."
+                    />
                   </td>
                 </tr>
               ) : (
                 customers.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-muted/50 transition-colors">
+                  <tr
+                    key={customer.id}
+                    className="transition-colors hover:bg-slate-50/70"
+                  >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 font-medium text-emerald-700">
                           {customer.name.charAt(0)}
                         </div>
                         <div>
@@ -422,7 +396,7 @@ export default function CustomersPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </AdminCard>
 
       <CustomerDetailDialog
         customerId={selectedCustomerId}

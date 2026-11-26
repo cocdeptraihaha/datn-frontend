@@ -71,24 +71,24 @@ export default function AdminProductsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Sản phẩm & Biến thể</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Sản phẩm & Biến thể</h1>
           <p className="text-sm text-slate-500 mt-1">
             Quản lý danh mục hàng hóa, giá bán, SKU và lượng hàng trong kho.
           </p>
         </div>
         <Link
           href="/admin/products/new"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
         >
           <Plus className="h-4 w-4" />
           Thêm sản phẩm
         </Link>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="admin-card overflow-hidden">
         {/* Filters */}
         <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 items-center justify-between">
           <div className="relative w-full sm:max-w-md">
@@ -98,7 +98,7 @@ export default function AdminProductsPage() {
               placeholder="Tìm theo tên sản phẩm, thương hiệu, mã SKU..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-slate-900"
+              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
             />
           </div>
 
@@ -106,7 +106,7 @@ export default function AdminProductsPage() {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white text-slate-900"
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
             >
               <option value="">Tất cả danh mục</option>
               {categories.map((c) => (
@@ -121,7 +121,7 @@ export default function AdminProductsPage() {
         {/* Table */}
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
+            <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
         ) : products.length === 0 ? (
           <div className="text-center py-16 px-4">
@@ -201,7 +201,7 @@ export default function AdminProductsPage() {
                           {prod.variants?.slice(0, 3).map((v) => (
                             <span
                               key={v.id}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded text-[11px] font-mono"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded text-[11px] font-mono"
                               title={`Tồn kho: ${v.stock_quantity}`}
                             >
                               {v.sku} ({v.stock_quantity})
@@ -232,7 +232,7 @@ export default function AdminProductsPage() {
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/admin/products/${prod.id}`}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
+                          className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors"
                           title="Chỉnh sửa sản phẩm"
                         >
                           <Pencil className="h-4 w-4" />

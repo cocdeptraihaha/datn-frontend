@@ -67,10 +67,10 @@ export default function ShipmentsPage() {
   ).length;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-5">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Vận chuyển (Fulfillments)</h1>
+          <h1 className="text-[26px] font-semibold tracking-tight">Vận chuyển (Fulfillments)</h1>
           <p className="text-muted-foreground mt-2">Theo dõi các kiện hàng và trạng thái giao hàng.</p>
         </div>
       </div>
@@ -82,7 +82,7 @@ export default function ShipmentsPage() {
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{pendingCount}</div>
+            <div className="text-[26px] font-semibold tracking-tight text-slate-900">{pendingCount}</div>
           </CardContent>
         </Card>
         <Card>
@@ -91,7 +91,7 @@ export default function ShipmentsPage() {
             <Truck className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{inTransitCount}</div>
+            <div className="text-[26px] font-semibold tracking-tight text-slate-900">{inTransitCount}</div>
           </CardContent>
         </Card>
       </div>

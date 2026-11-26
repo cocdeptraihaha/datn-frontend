@@ -23,10 +23,10 @@ export default function OnlineStorePage() {
   const storeName = tenantName ?? "Cửa hàng";
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
+    <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">
             Cửa hàng trực tuyến
           </h1>
           <p className="mt-2 text-base text-slate-600">
@@ -38,7 +38,7 @@ export default function OnlineStorePage() {
             href={storefrontUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
           >
             Xem trước cửa hàng
             <ExternalLink className="h-4 w-4" />
@@ -49,8 +49,8 @@ export default function OnlineStorePage() {
       <section className="rounded-xl border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50">
-              <Globe className="h-5 w-5 text-indigo-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50">
+              <Globe className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
               <p className="text-sm font-semibold text-slate-900">
@@ -96,7 +96,7 @@ export default function OnlineStorePage() {
               <button
                 type="button"
                 onClick={() => setPreviewKey((key) => key + 1)}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
               >
                 <RefreshCw className="h-4 w-4" />
                 Tải lại bản xem trước
@@ -105,7 +105,7 @@ export default function OnlineStorePage() {
                 href={storefrontUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm font-medium text-indigo-600 hover:text-indigo-700"
+                className="inline-flex items-center gap-2 text-sm font-medium text-emerald-600 hover:text-emerald-700"
               >
                 Mở trong tab mới
                 <ExternalLink className="h-4 w-4" />

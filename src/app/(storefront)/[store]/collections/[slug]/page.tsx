@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChevronRight, ShoppingBag } from "lucide-react";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { useCategoriesQuery, useProductsQuery } from "@/lib/queries";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import StorefrontPageChrome from "@/components/storefront/StorefrontPageChrome";
@@ -24,8 +25,7 @@ export default function CollectionPage() {
   const [sort, setSort] = useState("latest");
 
   const categoriesQuery = useCategoriesQuery({ per_page: 100 });
-  const categoryRows = categoriesQuery.data?.data ?? categoriesQuery.data;
-  const categories: CategoryItem[] = Array.isArray(categoryRows) ? categoryRows : [];
+  const categories: CategoryItem[] = unwrapList<CategoryItem>(categoriesQuery.data);
 
   const productsQuery = useProductsQuery({
     category_slug: slug === "all" ? undefined : slug,

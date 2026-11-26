@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FolderTree } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import type { CategoryGridProps } from "@/page-builder/types";
 
@@ -35,10 +36,10 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
       (await api.get(isAdminPreview ? "/admin/categories" : "/categories", { params })).data,
   });
 
-  const categories = useMemo<CategoryItem[]>(() => {
-    const rows = isAdminPreview ? query.data?.data ?? [] : query.data?.data ?? query.data ?? [];
-    return Array.isArray(rows) ? rows.slice(0, safeLimit) : [];
-  }, [query.data, isAdminPreview, safeLimit]);
+  const categories = useMemo<CategoryItem[]>(
+    () => unwrapList<CategoryItem>(query.data).slice(0, safeLimit),
+    [query.data, safeLimit],
+  );
   const loading = query.isPending;
 
   const updateScrollState = useCallback(() => {

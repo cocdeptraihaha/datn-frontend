@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Store } from "lucide-react";
-import { unwrapData } from "@/lib/apiEnvelope";
+import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import { useCartQuery, useCategoriesQuery, useTenantInfoQuery } from "@/lib/queries";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
@@ -41,10 +41,8 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
   const storeName: string = info.name || info.tenant || info.tenant_id || tenantName;
 
   const categoriesQuery = useCategoriesQuery();
-  const categoryRows = categoriesQuery.data?.categories || categoriesQuery.data || [];
-  const categories: Array<{ id: number; name: string; slug: string }> = Array.isArray(categoryRows)
-    ? categoryRows
-    : [];
+  const categories: Array<{ id: number; name: string; slug: string }> =
+    unwrapList<{ id: number; name: string; slug: string }>(categoriesQuery.data);
 
   return (
     <div className="sf-canvas flex min-h-screen flex-col">

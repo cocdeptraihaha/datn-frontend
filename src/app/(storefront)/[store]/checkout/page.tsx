@@ -84,8 +84,8 @@ function CheckoutContent() {
         buySession: buySession ?? undefined,
       });
 
-      const orderNumber = res?.order?.order_number;
-      const paymentUrl = res?.payment_url;
+      const orderNumber = (res as { data?: { order_number?: string } })?.data?.order_number;
+      const paymentUrl = (res as { meta?: { payment_url?: string | null } })?.meta?.payment_url;
 
       // Only the shopper's own cart session is cleared; a buy-now session is
       // deleted by the backend together with its cart.

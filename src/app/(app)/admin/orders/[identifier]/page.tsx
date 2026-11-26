@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { unwrapEntity } from '@/lib/apiEnvelope';
+import { unwrapData, unwrapEntity } from '@/lib/apiEnvelope';
 import { queryKeys, useAdminInvalidate } from '@/lib/queries';
 import {
   ArrowLeft,
@@ -30,7 +30,7 @@ export default function OrderDetailPage() {
     queryKey: queryKeys.adminOrderDetail(String(identifier)),
     queryFn: async () => {
       const res = await api.get(`/admin/orders/${identifier}`);
-      return res.data.order ?? res.data.data ?? res.data;
+      return unwrapData<Record<string, unknown>>(res.data);
     },
   });
   const invalidateAdmin = useAdminInvalidate();

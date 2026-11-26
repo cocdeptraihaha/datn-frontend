@@ -4,7 +4,8 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Eye, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
-import { adminPageInfo, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { adminPageInfo, adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { unwrapMeta } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 import { TablePagination } from "@/components/admin/TablePagination";
 import {
@@ -52,9 +53,9 @@ export default function AdminOrdersPage() {
 
   const ordersQuery = useAdminListQuery("orders", params);
   const invalidateAdmin = useAdminInvalidate();
-  const orders: OrderItem[] = ordersQuery.data?.orders?.data ?? ordersQuery.data?.orders ?? [];
-  const pageInfo = adminPageInfo(ordersQuery.data?.orders);
-  const statusCounts: Record<string, number> = ordersQuery.data?.status_counts ?? {
+  const orders: OrderItem[] = adminRows<OrderItem>(ordersQuery.data);
+  const pageInfo = adminPageInfo(ordersQuery.data);
+  const statusCounts: Record<string, number> = (unwrapMeta(ordersQuery.data).status_counts as Record<string, number>) ?? {
     all: 0,
     open: 0,
     confirmed: 0,

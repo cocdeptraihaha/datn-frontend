@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Package, ArrowRight, Home, Loader2, Copy } from "lucide-react";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useOrderQuery } from "@/lib/queries";
 
 function SuccessContent() {
@@ -11,7 +12,7 @@ function SuccessContent() {
   const orderNumber = searchParams.get("order_number");
   const orderQuery = useOrderQuery(orderNumber);
   const loading = orderQuery.isLoading;
-  const order = orderQuery.data?.order ?? null;
+  const order = unwrapData<{ order_number: string } | null>(orderQuery.data) ?? null;
 
   if (loading) {
     return (

@@ -39,7 +39,7 @@ const setHostname = (hostname: string) => {
 };
 
 const mockTenants = (tenants: unknown[]) => {
-  meRequest.mockResolvedValue({ data: { user: { tenants } } });
+  meRequest.mockResolvedValue({ data: { data: { tenants } } });
 };
 
 describe("belongsToCurrentHost", () => {

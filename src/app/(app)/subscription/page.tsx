@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import { useAccessToken } from "@/lib/useAccessToken";
 
@@ -90,15 +91,13 @@ export default function SubscriptionPage() {
 
   const plansQuery = useQuery({
     queryKey: queryKeys.subscriptionPlans,
-    queryFn: async () => {
-      const response = await api.get<Plan[]>("/subscription/plans");
-      return Array.isArray(response.data) ? response.data : [];
-    },
+    queryFn: async () => unwrapList<Plan>((await api.get("/subscription/plans")).data),
     enabled,
   });
   const stateQuery = useQuery({
     queryKey: queryKeys.subscriptionState,
-    queryFn: async () => (await api.get<SubscriptionState>("/subscription")).data,
+    queryFn: async () =>
+      unwrapData<SubscriptionState>((await api.get("/subscription")).data),
     enabled,
   });
 

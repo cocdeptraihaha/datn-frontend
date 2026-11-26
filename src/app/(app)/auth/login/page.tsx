@@ -17,6 +17,7 @@ import {
   PasskeyButton,
 } from "@/components/auth/auth-ui";
 import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost, TENANT_ID_KEY } from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 
 type LoginUser = {
   is_super_admin?: boolean;
@@ -136,7 +137,7 @@ export default function LoginPage() {
       })
       .then((response) => {
         if (!active) return;
-        const user: LoginUser = response.data.user ?? response.data;
+        const user: LoginUser = unwrapData<LoginUser>(response.data);
         const destination = adminDestination(user);
         if (destination.message) toast.error(destination.message);
         enterAdmin(router, destination.url);
@@ -162,7 +163,7 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" }
       });
 
-      const { token } = response.data;
+      const { token } = response.data.meta as { token: string };
 
       // Save token
       localStorage.setItem("access_token", token);
@@ -188,7 +189,7 @@ export default function LoginPage() {
         }
       });
 
-      const user: LoginUser = response.data.user ?? response.data;
+      const user: LoginUser = unwrapData<LoginUser>(response.data);
       const destination = adminDestination(user);
       if (destination.message) toast.error(destination.message);
       enterAdmin(router, destination.url);

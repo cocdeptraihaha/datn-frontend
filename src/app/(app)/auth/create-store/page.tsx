@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import { useAccessToken } from "@/lib/useAccessToken";
 import {
@@ -30,7 +31,8 @@ export default function CreateStorePage() {
   // Only logged-in accounts with a live plan may open this page.
   const subscriptionQuery = useQuery({
     queryKey: queryKeys.subscriptionState,
-    queryFn: async () => (await api.get<{ can_create_store?: boolean }>("/subscription")).data,
+    queryFn: async () =>
+      unwrapData<{ can_create_store?: boolean }>((await api.get("/subscription")).data),
     enabled: Boolean(token),
   });
   const checking = !token || subscriptionQuery.isLoading;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, CalendarClock, TriangleAlert } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 
 type SubscriptionState = {
   status: string;
@@ -44,9 +45,9 @@ export default function SubscriptionStatusBadge() {
     let active = true;
 
     api
-      .get<SubscriptionState>("/subscription")
+      .get("/subscription")
       .then((response) => {
-        if (active) setSubscription(response.data);
+        if (active) setSubscription(unwrapData<SubscriptionState>(response.data));
       })
       .catch(() => {
         // No subscription info: keep the header free of noise.

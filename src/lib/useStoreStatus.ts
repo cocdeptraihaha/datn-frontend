@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
 import { useAuthMeQuery } from "@/lib/queries";
 
 export type StoreStatus = "loading" | "has-store" | "no-store" | "no-access";
@@ -34,7 +35,7 @@ export function belongsToCurrentHost(
 }
 
 const tenantsOf = (data: unknown): TenantSummary[] | null => {
-  const raw = (data as { user?: { tenants?: unknown } } | undefined)?.user?.tenants;
+  const raw = unwrapData<{ tenants?: unknown }>(data)?.tenants;
   return Array.isArray(raw) ? (raw as TenantSummary[]) : null;
 };
 

@@ -80,10 +80,10 @@ const mockLocalStorage = () => {
 const mockState = (state: typeof noSubscription | typeof trialSubscription) => {
   getRequest.mockImplementation((url: string) => {
     if (url === "/subscription/plans") {
-      return Promise.resolve({ data: [plan] });
+      return Promise.resolve({ data: { data: [plan] } });
     }
     if (url === "/subscription") {
-      return Promise.resolve({ data: state });
+      return Promise.resolve({ data: { data: state } });
     }
     return Promise.reject(new Error(`Unexpected request: ${url}`));
   });

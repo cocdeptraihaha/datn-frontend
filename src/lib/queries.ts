@@ -46,6 +46,8 @@ export const queryKeys = {
   adminList: (resource: string, params?: ListParams) => ["admin", resource, params ?? {}] as const,
   adminDashboard: ["admin", "dashboard"] as const,
   adminOrderDetail: (identifier: string) => ["admin", "orders", identifier, "detail"] as const,
+  adminCustomerDetail: (identifier: string | number) =>
+    ["admin", "customers", String(identifier), "detail"] as const,
   subscriptionPlans: ["subscription", "plans"] as const,
   subscriptionState: ["subscription", "state"] as const,
   superadminDashboard: ["superadmin", "dashboard"] as const,
@@ -142,6 +144,7 @@ export const useAdminPrefetch = () => {
           void queryClient.prefetchQuery(sitePagesQueryOptions);
           return;
         case "/admin/orders":
+        case "/admin/customers":
         case "/admin/categories":
         case "/admin/attributes":
         case "/admin/products":

@@ -15,6 +15,7 @@ import {
   Store,
   Star,
   Users,
+  UserRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
@@ -25,6 +26,7 @@ const navigation = [
   { name: "Cửa hàng trực tuyến", href: "/admin/online-store", icon: Globe, permission: "storefront.view" },
   { name: "Thiết kế trang", href: "/admin/online-store/pages", icon: Palette, permission: "site_pages.manage" },
   { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag, permission: "orders.view" },
+  { name: "Khách hàng", href: "/admin/customers", icon: UserRound, permission: "customers.view" },
   { name: "Danh mục", href: "/admin/categories", icon: FolderTree, permission: "categories.view" },
   { name: "Thuộc tính EAV", href: "/admin/attributes", icon: Sliders, permission: "attributes.view" },
   { name: "Sản phẩm & Biến thể", href: "/admin/products", icon: Package, permission: "products.view" },

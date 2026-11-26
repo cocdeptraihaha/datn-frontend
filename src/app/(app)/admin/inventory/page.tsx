@@ -13,18 +13,19 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { unwrapMeta } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 
 interface InventoryLevel {
   id: number;
-  product_name: string;
-  sku: string;
-  location_name: string;
   location_id: number;
+  variant_id: number;
   on_hand: number;
   committed: number;
   available: number;
   incoming: number;
+  location?: { id: number; name: string } | null;
+  variant?: { id: number; sku: string; product_id: number } | null;
 }
 
 interface Location {
@@ -48,7 +49,9 @@ export default function AdminInventoryPage() {
   const inventoryQuery = useAdminListQuery("inventory/levels", params);
   const invalidateAdmin = useAdminInvalidate();
   const levels = adminRows<InventoryLevel>(inventoryQuery.data);
-  const locations: Location[] = inventoryQuery.data?.locations ?? [];
+  // Backend không trả kèm danh sách location trong /admin/inventory/levels;
+  // vẫn giữ đọc meta để không vỡ nếu sau này được bổ sung.
+  const locations: Location[] = (unwrapMeta(inventoryQuery.data).locations as Location[]) ?? [];
   const loading = inventoryQuery.isLoading;
 
   useEffect(() => {
@@ -76,8 +79,11 @@ export default function AdminInventoryPage() {
     try {
       const quantity = adjustType === "add" ? Number(adjustQty) : -Number(adjustQty);
       await api.post("/admin/inventory/adjust", {
-        inventory_level_id: adjustModal.id,
-        quantity,
+        location_id: adjustModal.location_id,
+        variant_id: adjustModal.variant_id,
+        qty: quantity,
+        type: "on_hand",
+        reason: "manual_adjustment",
       });
       toast.success("Điều chỉnh tồn kho thành công!");
       setAdjustModal(null);
@@ -172,13 +178,15 @@ export default function AdminInventoryPage() {
                 {levels.map((lvl) => (
                   <tr key={lvl.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900">{lvl.product_name}</div>
+                      <div className="font-bold text-slate-900">
+                        {lvl.variant?.sku ?? `#${lvl.variant_id}`}
+                      </div>
                       <div className="text-xs text-slate-500 mt-0.5 font-mono">
-                        {lvl.sku}
+                        variant #{lvl.variant_id}
                       </div>
                     </td>
                     <td className="py-4 px-6 text-slate-700 font-medium">
-                      {lvl.location_name}
+                      {lvl.location?.name ?? `#${lvl.location_id}`}
                     </td>
                     <td className="py-4 px-6 text-right">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
@@ -229,8 +237,8 @@ export default function AdminInventoryPage() {
               Điều chỉnh tồn kho
             </h3>
             <p className="text-sm text-slate-500 mb-6">
-              {adjustModal.product_name} (<span className="font-mono">{adjustModal.sku}</span>) tại{" "}
-              <strong>{adjustModal.location_name}</strong>
+              {adjustModal.variant?.sku ?? `variant #${adjustModal.variant_id}`} tại{" "}
+              <strong>{adjustModal.location?.name ?? `kho #${adjustModal.location_id}`}</strong>
             </p>
 
             <form onSubmit={handleAdjustSubmit} className="space-y-4">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import { adminRows, useSuperadminInvalidate, useSuperadminListQuery } from "@/lib/queries";
 import {
@@ -264,7 +265,7 @@ export default function SuperAdminPlansPage() {
 
       {/* Modal Create / Edit Plan */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <ModalOverlay onClose={() => setModalOpen(false)} className="bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150">
             <button
               onClick={() => setModalOpen(false)}
@@ -409,7 +410,7 @@ export default function SuperAdminPlansPage() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   );

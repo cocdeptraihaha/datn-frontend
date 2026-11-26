@@ -11,7 +11,6 @@ import {
   Sliders,
   Star,
   Tag,
-  Truck,
   UserRound,
   Users,
   Warehouse,
@@ -70,13 +69,6 @@ export const adminNavGroups: AdminNavGroup[] = [
         icon: Star,
         permission: "reviews.view",
         description: "Duyệt đánh giá và hình ảnh khách gửi",
-      },
-      {
-        name: "Vận chuyển",
-        href: "/admin/shipments",
-        icon: Truck,
-        permission: "fulfillments.view",
-        description: "Đóng gói, giao hàng và vận đơn",
       },
       {
         name: "Khuyến mãi",

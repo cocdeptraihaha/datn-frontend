@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import api from "@/lib/api";
 import customerApi from "@/lib/customerApi";
 import { fetchProvinces, fetchWards } from "@/lib/provinces";
@@ -126,7 +131,53 @@ export const sitePagesQueryOptions = {
 };
 
 export const useAdminListQuery = (resource: string, params?: ListParams, enabled = true) =>
-  useQuery({ ...adminListQueryOptions(resource, params), enabled });
+  useQuery({
+    ...adminListQueryOptions(resource, params),
+    enabled,
+    // Keep the current rows on screen while the next page/filter loads, so
+    // paging does not blank the table.
+    placeholderData: keepPreviousData,
+  });
+
+export type AdminPageInfo = {
+  page: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+};
+
+/**
+ * Pagination metadata of a Laravel paginator: either the paginator itself
+ * (`{ data, current_page, last_page, … }`) or a custom envelope with `meta`
+ * (the customers endpoint). Returns null for responses without pagination.
+ */
+export const adminPageInfo = (data: unknown): AdminPageInfo | null => {
+  const payload = data as
+    | {
+        current_page?: number;
+        last_page?: number;
+        per_page?: number;
+        total?: number;
+        meta?: {
+          current_page?: number;
+          last_page?: number;
+          per_page?: number;
+          total?: number;
+        };
+      }
+    | null
+    | undefined;
+  const source = payload?.meta ?? payload;
+  if (!source || typeof source.current_page !== "number" || typeof source.last_page !== "number") {
+    return null;
+  }
+  return {
+    page: source.current_page,
+    lastPage: source.last_page,
+    perPage: source.per_page ?? 0,
+    total: source.total ?? 0,
+  };
+};
 
 /**
  * Warm the destination page's cache when its sidebar link is hovered/focused,
@@ -234,9 +285,12 @@ export const useAdminInvalidate = () => {
   );
 };
 
+/** Cache key of the throwaway cart backing a buy-now checkout. */
+export const cartSessionKey = (cartSession: string) => ["cart", "session", cartSession] as const;
+
 export const useCartQuery = (enabled = true, cartSession?: string) =>
   useQuery({
-    queryKey: cartSession ? (["cart", "session", cartSession] as const) : queryKeys.cart,
+    queryKey: cartSession ? cartSessionKey(cartSession) : queryKeys.cart,
     queryFn: async () =>
       (
         await api.get(
@@ -245,6 +299,11 @@ export const useCartQuery = (enabled = true, cartSession?: string) =>
         )
       ).data,
     enabled,
+    // A buy-now cart is seeded from the product page snapshot and refreshed by
+    // the add-to-cart mutation. Refetching on mount would race that POST and
+    // blank the checkout with an empty cart, so the seeded entry stays fresh;
+    // a cold visit (page reload) still performs its first fetch.
+    ...(cartSession ? { staleTime: Number.POSITIVE_INFINITY } : {}),
   });
 
 export const useProductQuery = (identifier: string | number, enabled = true) =>
@@ -322,9 +381,9 @@ const withCartItems = (data: CartData, items: CartItemLike[]): CartData => ({
   cart: { ...(data?.cart ?? {}), items },
 });
 
-// Temporary negative id marks an optimistic row so the drawer can disable its
-// controls until the server confirms it.
-const optimisticItemId = () => -Date.now();
+// Temporary negative id marks an optimistic row so the drawer and checkout can
+// tell it apart until the server confirms it.
+export const optimisticCartItemId = () => -Date.now();
 
 export const useAddCartItemMutation = () => {
   const queryClient = useQueryClient();
@@ -358,7 +417,7 @@ export const useAddCartItemMutation = () => {
           return withCartItems(old, [
             ...items,
             {
-              id: optimisticItemId(),
+              id: optimisticCartItemId(),
               variant_id,
               quantity,
               variant: { ...variant, id: variant_id },
@@ -369,16 +428,71 @@ export const useAddCartItemMutation = () => {
       return { previous };
     },
     onError: (_error, variables, context) => {
-      if (!variables.cartSession && context?.previous) {
+      if (variables.cartSession) {
+        // Drop the row the product page seeded into the buy-now checkout.
+        queryClient.setQueryData(cartSessionKey(variables.cartSession), {
+          cart: { items: [] },
+        });
+        return;
+      }
+      if (context?.previous) {
         queryClient.setQueryData(queryKeys.cart, context.previous);
       }
     },
     onSuccess: (data, variables) => {
-      if (!variables.cartSession) {
-        queryClient.setQueryData(queryKeys.cart, data);
-      }
+      // The server response (real item ids, current prices) replaces the seeded
+      // buy-now cart so the checkout re-renders with authoritative numbers.
+      queryClient.setQueryData(
+        variables.cartSession ? cartSessionKey(variables.cartSession) : queryKeys.cart,
+        data,
+      );
     },
   });
+};
+
+export type BuyNowItemInput = Omit<AddCartItemInput, "cartSession">;
+
+export const newBuyNowSession = () =>
+  `buynow_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+/**
+ * Buy-now checkout: opens a throwaway cart session, seeds its cache entry from
+ * the product page snapshot so `/checkout?buy_session=…` paints immediately,
+ * and lets the add-to-cart mutation swap it for the server cart (real item
+ * ids, current prices) once the request settles.
+ *
+ * Returns the session synchronously so the caller can navigate right away.
+ */
+export const useBuyNowCheckout = () => {
+  const queryClient = useQueryClient();
+  const { mutate } = useAddCartItemMutation();
+
+  return useCallback(
+    (
+      { variant_id, quantity, variant }: BuyNowItemInput,
+      { onError }: { onError?: (error: Error) => void } = {},
+    ) => {
+      const cartSession = newBuyNowSession();
+
+      queryClient.setQueryData(cartSessionKey(cartSession), {
+        cart: {
+          items: [
+            {
+              id: optimisticCartItemId(),
+              variant_id,
+              quantity,
+              variant: { ...variant, id: variant_id },
+            },
+          ],
+        },
+      });
+
+      mutate({ variant_id, quantity, variant, cartSession }, { onError });
+
+      return cartSession;
+    },
+    [queryClient, mutate],
+  );
 };
 
 export const useUpdateCartItemMutation = () => {

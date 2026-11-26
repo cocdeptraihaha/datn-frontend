@@ -25,6 +25,9 @@ function CheckoutContent() {
   const items: CartItemData[] = cartQuery.data?.cart?.items ?? [];
   const loading = cartQuery.isLoading;
   const submitting = checkoutMutation.isPending;
+  // Buy-now seeds the cart with a temporary row so this page paints at once;
+  // the row turns real (positive id) when the add-to-cart request settles.
+  const syncing = items.some((item) => item.id < 0);
 
   // Form State
   const [name, setName] = useState("");
@@ -44,6 +47,10 @@ function CheckoutContent() {
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Wait for the buy-now cart to exist on the server (Enter can submit the
+    // form even while the button below is disabled).
+    if (syncing) return;
 
     if (
       !name.trim() ||
@@ -283,7 +290,15 @@ function CheckoutContent() {
           {/* Order Summary & Submit */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 space-y-6 sticky top-24">
-              <h2 className="text-lg font-bold text-gray-900">Đơn hàng ({items.length} mặt hàng)</h2>
+              <div className="space-y-1">
+                <h2 className="text-lg font-bold text-gray-900">Đơn hàng ({items.length} mặt hàng)</h2>
+                {syncing && (
+                  <p className="flex items-center gap-1.5 text-xs text-gray-500" role="status">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--tenant-primary,theme(colors.blue.600))]" />
+                    Đang cập nhật giá từ cửa hàng...
+                  </p>
+                )}
+              </div>
 
               <div className="divide-y divide-gray-100 max-h-60 overflow-y-auto pr-1 space-y-3">
                 {items.map((item) => (
@@ -338,10 +353,10 @@ function CheckoutContent() {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || syncing}
                 className="w-full py-4 bg-[var(--tenant-primary,theme(colors.blue.600))] text-white font-bold rounded-2xl hover:opacity-90 transition-opacity shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {submitting ? (
+                {submitting || syncing ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>

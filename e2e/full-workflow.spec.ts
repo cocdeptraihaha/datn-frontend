@@ -116,12 +116,12 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
   await expect(orderRow).toBeVisible({ timeout: 120_000 });
   await orderRow.getByRole("button", { name: "Xem & Xử lý" }).click();
 
-  await page.getByRole("button", { name: "Duyệt Đơn Hàng (Xác nhận)" }).click();
+  await page.getByRole("button", { name: "Xác nhận đơn" }).click();
   await expect(page.getByText("Đã xác nhận").first()).toBeVisible({
     timeout: 60_000,
   });
 
-  await page.getByRole("button", { name: "Hoàn Thành Đơn & Thu Tiền" }).click();
+  await page.getByRole("button", { name: "Hoàn thành đơn" }).click();
   await expect(page.getByText("Hoàn thành").first()).toBeVisible({
     timeout: 60_000,
   });

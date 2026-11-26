@@ -1,5 +1,6 @@
 "use client";
 
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import {
   adminRows,
@@ -289,7 +290,7 @@ export default function SuperAdminTenantsPage() {
 
       {/* Modal Assign Subscription */}
       {selectedTenant && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <ModalOverlay onClose={() => setSelectedTenant(null)} className="bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150">
             <button
               onClick={() => setSelectedTenant(null)}
@@ -339,7 +340,7 @@ export default function SuperAdminTenantsPage() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useState } from "react";
 import { Plus, X, MapPin, Loader2 } from "lucide-react";
 import api from "@/lib/api";
@@ -145,7 +146,7 @@ export default function LocationsPage() {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <ModalOverlay onClose={() => setIsModalOpen(false)} className="bg-black/50 backdrop-blur-sm">
           <div className="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 p-6">
               <h2 className="text-xl font-bold text-slate-900">Thêm kho hàng</h2>
@@ -219,7 +220,7 @@ export default function LocationsPage() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   );

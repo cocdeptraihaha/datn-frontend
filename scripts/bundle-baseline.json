@@ -1,0 +1,235 @@
+{
+  "generatedAt": "2026-11-26T07:56:25.784Z",
+  "routes": {
+    "/": {
+      "chunks": 9,
+      "raw": 609420,
+      "gzip": 188208
+    },
+    "/_global-error": {
+      "chunks": 7,
+      "raw": 565855,
+      "gzip": 173561
+    },
+    "/[store]": {
+      "chunks": 16,
+      "raw": 853126,
+      "gzip": 268058
+    },
+    "/[store]/[slug]": {
+      "chunks": 16,
+      "raw": 853126,
+      "gzip": 268058
+    },
+    "/[store]/account": {
+      "chunks": 14,
+      "raw": 807697,
+      "gzip": 252630
+    },
+    "/[store]/cart": {
+      "chunks": 15,
+      "raw": 838407,
+      "gzip": 263597
+    },
+    "/[store]/checkout": {
+      "chunks": 15,
+      "raw": 848939,
+      "gzip": 265897
+    },
+    "/[store]/checkout/success": {
+      "chunks": 14,
+      "raw": 806495,
+      "gzip": 253050
+    },
+    "/[store]/checkout/vnpay-return": {
+      "chunks": 14,
+      "raw": 805298,
+      "gzip": 252615
+    },
+    "/[store]/collections": {
+      "chunks": 13,
+      "raw": 780375,
+      "gzip": 244009
+    },
+    "/[store]/collections/[slug]": {
+      "chunks": 16,
+      "raw": 849931,
+      "gzip": 267009
+    },
+    "/[store]/policies/[slug]": {
+      "chunks": 16,
+      "raw": 853126,
+      "gzip": 268058
+    },
+    "/[store]/products/[identifier]": {
+      "chunks": 15,
+      "raw": 855994,
+      "gzip": 268231
+    },
+    "/admin": {
+      "chunks": 14,
+      "raw": 790038,
+      "gzip": 246193
+    },
+    "/admin/apps": {
+      "chunks": 13,
+      "raw": 775625,
+      "gzip": 241674
+    },
+    "/admin/attributes": {
+      "chunks": 14,
+      "raw": 788907,
+      "gzip": 245247
+    },
+    "/admin/categories": {
+      "chunks": 14,
+      "raw": 786410,
+      "gzip": 245150
+    },
+    "/admin/customers": {
+      "chunks": 15,
+      "raw": 838243,
+      "gzip": 262206
+    },
+    "/admin/discounts": {
+      "chunks": 15,
+      "raw": 832848,
+      "gzip": 260459
+    },
+    "/admin/inventory": {
+      "chunks": 14,
+      "raw": 785550,
+      "gzip": 244841
+    },
+    "/admin/locations": {
+      "chunks": 14,
+      "raw": 788387,
+      "gzip": 245949
+    },
+    "/admin/media": {
+      "chunks": 14,
+      "raw": 798721,
+      "gzip": 250253
+    },
+    "/admin/online-store": {
+      "chunks": 14,
+      "raw": 779824,
+      "gzip": 243225
+    },
+    "/admin/online-store/pages": {
+      "chunks": 14,
+      "raw": 779326,
+      "gzip": 243261
+    },
+    "/admin/online-store/pages/[slug]": {
+      "chunks": 14,
+      "raw": 776357,
+      "gzip": 242180
+    },
+    "/admin/orders": {
+      "chunks": 14,
+      "raw": 790661,
+      "gzip": 246039
+    },
+    "/admin/orders/[identifier]": {
+      "chunks": 14,
+      "raw": 793092,
+      "gzip": 245969
+    },
+    "/admin/products": {
+      "chunks": 14,
+      "raw": 799831,
+      "gzip": 250140
+    },
+    "/admin/products/[identifier]": {
+      "chunks": 14,
+      "raw": 810818,
+      "gzip": 252749
+    },
+    "/admin/products/new": {
+      "chunks": 14,
+      "raw": 792306,
+      "gzip": 246510
+    },
+    "/admin/reviews": {
+      "chunks": 14,
+      "raw": 779886,
+      "gzip": 243214
+    },
+    "/admin/select-store": {
+      "chunks": 14,
+      "raw": 780903,
+      "gzip": 243726
+    },
+    "/admin/shipments": {
+      "chunks": 14,
+      "raw": 784233,
+      "gzip": 244300
+    },
+    "/admin/staff": {
+      "chunks": 14,
+      "raw": 779587,
+      "gzip": 243197
+    },
+    "/auth/create-store": {
+      "chunks": 12,
+      "raw": 732128,
+      "gzip": 228874
+    },
+    "/auth/forgot-password": {
+      "chunks": 11,
+      "raw": 708786,
+      "gzip": 221361
+    },
+    "/auth/login": {
+      "chunks": 11,
+      "raw": 711543,
+      "gzip": 222212
+    },
+    "/auth/register": {
+      "chunks": 11,
+      "raw": 709706,
+      "gzip": 221613
+    },
+    "/auth/reset-password": {
+      "chunks": 11,
+      "raw": 709871,
+      "gzip": 221672
+    },
+    "/subscription": {
+      "chunks": 12,
+      "raw": 740431,
+      "gzip": 230089
+    },
+    "/superadmin": {
+      "chunks": 14,
+      "raw": 760554,
+      "gzip": 237112
+    },
+    "/superadmin/apps": {
+      "chunks": 13,
+      "raw": 753473,
+      "gzip": 235005
+    },
+    "/superadmin/plans": {
+      "chunks": 14,
+      "raw": 767409,
+      "gzip": 239016
+    },
+    "/superadmin/tenants": {
+      "chunks": 14,
+      "raw": 764998,
+      "gzip": 238825
+    },
+    "/superadmin/users": {
+      "chunks": 14,
+      "raw": 761256,
+      "gzip": 237748
+    }
+  },
+  "shared": {
+    "chunks": 6,
+    "raw": 551478,
+    "gzip": 169900
+  }
+}

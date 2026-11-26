@@ -1,5 +1,6 @@
 "use client";
 
+import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, Sliders, X } from "lucide-react";
 import api from "@/lib/api";
@@ -250,7 +251,7 @@ export default function AdminAttributesPage() {
 
       {/* Modal Add/Edit Attribute */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <ModalOverlay onClose={() => setModalOpen(false)} className="bg-slate-900/50">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
             <h2 className="text-lg font-bold text-slate-900">
               {editingId ? "Cập nhật thuộc tính" : "Thêm thuộc tính mới"}
@@ -326,12 +327,12 @@ export default function AdminAttributesPage() {
               </div>
             </form>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {/* Modal Manage Values */}
       {valueModalAttr && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <ModalOverlay onClose={() => setValueModalAttr(null)} className="bg-slate-900/50">
           <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
@@ -471,7 +472,7 @@ export default function AdminAttributesPage() {
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
     </div>
   );

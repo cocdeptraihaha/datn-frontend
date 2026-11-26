@@ -6,9 +6,12 @@ import api from "@/lib/api";
 import customerApi from "@/lib/customerApi";
 import { createTestQueryClient } from "@/test-utils";
 import {
+  adminPageInfo,
   adminRows,
+  cartSessionKey,
   queryKeys,
   useAddCartItemMutation,
+  useBuyNowCheckout,
   useAdminInvalidate,
   useAdminListQuery,
   useAdminPrefetch,
@@ -55,6 +58,20 @@ describe("queries", () => {
     expect(adminRows({ data: [1] })).toEqual([1]);
     expect(adminRows(undefined)).toEqual([]);
     expect(adminRows({ data: "nope" })).toEqual([]);
+  });
+
+  it("reads pagination metadata from a paginator or a meta envelope", () => {
+    expect(
+      adminPageInfo({ data: [], current_page: 2, last_page: 5, per_page: 20, total: 94 }),
+    ).toEqual({ page: 2, lastPage: 5, perPage: 20, total: 94 });
+    expect(
+      adminPageInfo({
+        data: [],
+        meta: { current_page: 1, last_page: 3, per_page: 15, total: 40 },
+      }),
+    ).toEqual({ page: 1, lastPage: 3, perPage: 15, total: 40 });
+    expect(adminPageInfo({ data: [1] })).toBeNull();
+    expect(adminPageInfo(undefined)).toBeNull();
   });
 
   it("loads an admin list through the shared api client", async () => {
@@ -201,6 +218,73 @@ describe("queries", () => {
       { headers: { "X-Cart-Session": "buynow_x" } },
     );
     expect(queryClient.getQueryData(queryKeys.cart)).toEqual(existing);
+    // The checkout's seeded row is replaced by the server cart, so the price
+    // shown there comes from the backend once the add settles.
+    expect(queryClient.getQueryData(cartSessionKey("buynow_x"))).toEqual({
+      session_id: "buynow_x",
+      cart: { items: [] },
+    });
+  });
+
+  it("returns a buy-now session already seeded for the checkout page", async () => {
+    let resolvePost: (value: unknown) => void = () => {};
+    postRequest.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve;
+      }),
+    );
+
+    // Keep the unobserved checkout entry alive for the duration of the test.
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    const Wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useBuyNowCheckout(), { wrapper: Wrapper });
+
+    let cartSession = "";
+    act(() => {
+      cartSession = result.current({
+        variant_id: 7,
+        quantity: 2,
+        variant: {
+          sku: "C",
+          price: 150000,
+          stock_quantity: 4,
+          options_summary: null,
+          product: { id: 3, name: "C", slug: "c", thumbnail: null },
+        },
+      });
+    });
+
+    // The checkout can navigate (and paint) before the request finishes.
+    expect(cartSession).toMatch(/^buynow_/);
+    const seeded = queryClient.getQueryData<{
+      cart: { items: Array<{ id: number; variant_id: number; quantity: number; variant: { price: number } }> };
+    }>(cartSessionKey(cartSession));
+    expect(seeded?.cart.items).toHaveLength(1);
+    expect(seeded?.cart.items[0]).toMatchObject({ variant_id: 7, quantity: 2 });
+    expect(seeded?.cart.items[0].id).toBeLessThan(0);
+    expect(seeded?.cart.items[0].variant.price).toBe(150000);
+
+    // The server response replaces the seeded row with authoritative numbers.
+    await act(async () => {
+      resolvePost({
+        data: {
+          session_id: cartSession,
+          cart: { items: [{ id: 42, variant_id: 7, quantity: 2, variant: { price: 140000 } }] },
+        },
+      });
+    });
+
+    await waitFor(() => {
+      const data = queryClient.getQueryData<{
+        cart: { items: Array<{ id: number; variant: { price: number } }> };
+      }>(cartSessionKey(cartSession));
+      expect(data?.cart.items[0].id).toBe(42);
+      expect(data?.cart.items[0].variant.price).toBe(140000);
+    });
   });
 
   it("invalidates an admin resource and optionally its storefront keys", () => {

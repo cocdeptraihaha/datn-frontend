@@ -13,7 +13,9 @@
     "test:e2e:workflow": "playwright test -c playwright.workflow.config.ts",
     "test:e2e:real": "playwright test -c playwright.real.config.ts",
     "test:e2e:perf": "playwright test -c playwright.perf.config.ts",
-    "measure:load": "node scripts/measure-load.mjs"
+    "measure:load": "node scripts/measure-load.mjs",
+    "bundle:report": "node scripts/bundle-report.mjs",
+    "bundle:report:compare": "node scripts/bundle-report.mjs --compare scripts/bundle-baseline.json"
   },
   "dependencies": {
     "@puckeditor/core": "^0.24.0",

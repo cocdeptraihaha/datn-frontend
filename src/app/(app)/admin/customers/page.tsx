@@ -1,37 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import {
   Search,
-  Star,
   Loader2,
   Users,
   UserCheck,
   ShoppingBag,
   Wallet,
-  Phone,
-  Mail,
-  MapPin,
-  CalendarDays,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import api from "@/lib/api";
-import { adminRows, queryKeys, useAdminListQuery } from "@/lib/queries";
-import {
-  AdminCard,
-  EmptyState,
-  PageHeader,
-  StatCard,
-  StatusPill,
-} from "@/components/admin/AdminUI";
+import { adminPageInfo, adminRows, useAdminListQuery } from "@/lib/queries";
+import { TablePagination } from "@/components/admin/TablePagination";
+import { AdminCard, EmptyState, PageHeader, StatCard } from "@/components/admin/AdminUI";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+
+// The detail dialog (Radix Dialog + extra icons) is only needed when a
+// merchant opens a customer, so it ships as its own chunk.
+const CustomerDetailDialog = dynamic(
+  () => import("@/components/admin/CustomerDetailDialog"),
+  { ssr: false },
+);
 
 interface Customer {
   id: number;
@@ -47,204 +38,35 @@ interface Customer {
   last_order_at: string | null;
 }
 
-interface CustomerOrder {
-  id: number;
-  order_number: string;
-  status: string;
-  financial_status: string;
-  fulfillment_status: string;
-  payment_method: string;
-  grand_total: string | number;
-  created_at: string;
-  items_count?: number;
-}
-
-interface CustomerDetail extends Customer {
-  first_order_at: string | null;
-}
-
-interface CustomerDetailResponse {
-  data: CustomerDetail;
-  orders: CustomerOrder[];
-}
-
 interface CustomerSummary {
   total_customers: number;
   buyers: number;
   total_spent: number;
 }
 
-const money = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-  maximumFractionDigits: 0,
-});
-
-const formatMoney = (value: number | string | null | undefined) =>
-  money.format(Number(value ?? 0));
-
-const formatDate = (value: string | null | undefined) => {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString("vi-VN");
-};
-
-const formatDateTime = (value: string | null | undefined) => {
-  if (!value) return "—";
-  return new Date(value).toLocaleString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
-
-const formatAddress = (address: Record<string, unknown> | null) => {
-  if (!address) return "Chưa có địa chỉ";
-  const parts = ["address", "ward", "district", "city", "province"]
-    .map((key) => address[key])
-    .filter(Boolean);
-  return parts.length > 0 ? parts.join(", ") : "Chưa có địa chỉ";
-};
-
-function CustomerDetailDialog({
-  customerId,
-  onClose,
-}: {
-  customerId: number | null;
-  onClose: () => void;
-}) {
-  const detailQuery = useQuery({
-    queryKey: queryKeys.adminCustomerDetail(customerId ?? "none"),
-    queryFn: async () =>
-      (await api.get<CustomerDetailResponse>(`/admin/customers/${customerId}`)).data,
-    enabled: customerId !== null,
-  });
-
-  const customer = detailQuery.data?.data;
-  const orders = detailQuery.data?.orders ?? [];
-
-  return (
-    <Dialog open={customerId !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[560px] max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Chi tiết khách hàng</DialogTitle>
-        </DialogHeader>
-
-        {detailQuery.isLoading || !customer ? (
-          <div className="py-12 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mx-auto" />
-          </div>
-        ) : (
-          <div className="space-y-5 py-2">
-            <div className="flex items-center gap-4">
-              <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xl font-bold">
-                {customer.name.charAt(0)}
-              </div>
-              <div>
-                <h3 className="font-semibold text-lg">{customer.name}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {customer.gender || "Chưa cập nhật giới tính"} · Tham gia{" "}
-                  {formatDate(customer.created_at)}
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <div className="bg-muted p-3 rounded-lg text-center">
-                <p className="text-xs text-muted-foreground mb-1">Đơn hàng</p>
-                <p className="font-bold">{customer.orders_count}</p>
-              </div>
-              <div className="bg-muted p-3 rounded-lg text-center">
-                <p className="text-xs text-muted-foreground mb-1">Tổng chi tiêu</p>
-                <p className="font-bold text-primary">{formatMoney(customer.total_spent)}</p>
-              </div>
-              <div className="bg-muted p-3 rounded-lg text-center">
-                <p className="text-xs text-muted-foreground mb-1">Điểm tích lũy</p>
-                <div className="flex items-center justify-center gap-1 text-amber-500 font-bold">
-                  <Star className="h-3.5 w-3.5 fill-current" />
-                  {customer.loyalty_points}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid gap-2 border-t pt-4 text-sm">
-              <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span>{customer.phone}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span>{customer.email || "Chưa có email"}</span>
-              </div>
-              <div className="flex items-start gap-2">
-                <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
-                <span>{formatAddress(customer.default_address)}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span>Đơn gần nhất: {formatDateTime(customer.last_order_at)}</span>
-              </div>
-            </div>
-
-            <div className="border-t pt-4">
-              <div className="flex items-center justify-between mb-3">
-                <h4 className="font-semibold text-sm">Lịch sử mua hàng</h4>
-                <span className="text-xs text-muted-foreground">
-                  {orders.length} đơn gần nhất
-                </span>
-              </div>
-
-              {orders.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
-                  Khách hàng chưa có đơn hàng nào.
-                </p>
-              ) : (
-                <ul className="divide-y divide-border rounded-lg border">
-                  {orders.map((order) => (
-                    <li
-                      key={order.id}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium truncate">{order.order_number}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDateTime(order.created_at)} · {order.payment_method.toUpperCase()}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="font-semibold">{formatMoney(order.grand_total)}</p>
-                        <StatusPill status={order.status} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 export default function CustomersPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
 
+  // The API paginates customers; only the current page is fetched and rendered.
+  // Page 1 is left out of the params so the key matches the hover prefetch.
   const customersQuery = useAdminListQuery("customers", {
-    per_page: 100,
+    ...(page > 1 ? { page } : {}),
     ...(search ? { search } : {}),
   });
 
   const customers = adminRows<Customer>(customersQuery.data);
+  const pageInfo = adminPageInfo(customersQuery.data);
   const summary = (customersQuery.data as { summary?: CustomerSummary } | undefined)?.summary;
   const loading = customersQuery.isLoading;
 
   const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
     setSearch(searchInput.trim());
+    setPage(1);
   };
 
   return (
@@ -305,6 +127,7 @@ export default function CustomersPage() {
               onClick={() => {
                 setSearchInput("");
                 setSearch("");
+                setPage(1);
               }}
             >
               Xóa lọc
@@ -396,6 +219,18 @@ export default function CustomersPage() {
             </tbody>
           </table>
         </div>
+
+        {pageInfo && (
+          <TablePagination
+            page={pageInfo.page}
+            lastPage={pageInfo.lastPage}
+            total={pageInfo.total}
+            perPage={pageInfo.perPage}
+            itemLabel="khách hàng"
+            busy={customersQuery.isFetching}
+            onPageChange={setPage}
+          />
+        )}
       </AdminCard>
 
       <CustomerDetailDialog

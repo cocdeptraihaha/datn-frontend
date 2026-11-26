@@ -7,6 +7,7 @@ import Image from "next/image";
 import { ArrowLeft, ShoppingBag, ShoppingCart, Check, ShieldCheck, Truck, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
 import {
   useAddCartItemMutation,
+  useBuyNowCheckout,
   useCartQuery,
   useProductQuery,
 } from "@/lib/queries";
@@ -56,6 +57,7 @@ export default function ProductDetailPage({
   const productQuery = useProductQuery(identifier);
   const cartQuery = useCartQuery();
   const addToCartMutation = useAddCartItemMutation();
+  const startBuyNow = useBuyNowCheckout();
 
   const product: ProductDetail | null = productQuery.data?.product ?? null;
   const loading = productQuery.isLoading;
@@ -165,7 +167,7 @@ export default function ProductDetailPage({
     }
   };
 
-  const handleAddToCart = async (buyNow = false) => {
+  const handleAddToCart = (buyNow = false) => {
     if (!selectedVariant || !product) {
       alert("Vui lòng chọn biến thể sản phẩm");
       return;
@@ -201,17 +203,15 @@ export default function ProductDetailPage({
       );
 
     if (buyNow) {
-      // Buy-now uses a throwaway cart session so the shopper's existing cart
-      // is untouched; checkout reads that session from the URL.
-      const cartSession = `buynow_${Date.now().toString(36)}_${Math.random()
-        .toString(36)
-        .slice(2, 10)}`;
-      try {
-        await addToCartMutation.mutateAsync({ ...payload, cartSession });
-        router.push(`/checkout?buy_session=${encodeURIComponent(cartSession)}`);
-      } catch (err) {
-        onError(err);
-      }
+      // The hook opens the throwaway cart session, seeds the checkout cache
+      // from this snapshot and fires the add request in the background, so we
+      // can navigate immediately; /checkout re-renders with server prices once
+      // the request settles.
+      const cartSession = startBuyNow(
+        { variant_id: selectedVariant.id, quantity, variant: payload.variant },
+        { onError },
+      );
+      router.push(`/checkout?buy_session=${encodeURIComponent(cartSession)}`);
       return;
     }
 

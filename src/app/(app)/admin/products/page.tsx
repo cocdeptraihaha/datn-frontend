@@ -14,9 +14,10 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import Image from "next/image";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { adminPageInfo, adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
+import { TablePagination } from "@/components/admin/TablePagination";
 
 interface Product {
   id: number;
@@ -39,18 +40,21 @@ interface Product {
 export default function AdminProductsPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [page, setPage] = useState(1);
 
   const categoriesQuery = useAdminListQuery("categories");
-  const productsQuery = useAdminListQuery(
-    "products",
-    search || categoryFilter
-      ? { search: search || undefined, category_id: categoryFilter || undefined }
-      : undefined,
-  );
+  // The API paginates products; only the current page is fetched and rendered.
+  // Page 1 is left out of the params so the key matches the hover prefetch.
+  const productsQuery = useAdminListQuery("products", {
+    ...(page > 1 ? { page } : {}),
+    ...(search ? { search } : {}),
+    ...(categoryFilter ? { category_id: categoryFilter } : {}),
+  });
   const invalidateAdmin = useAdminInvalidate();
 
   const categories = adminRows<{ id: number; name: string }>(categoriesQuery.data);
   const products = adminRows<Product>(productsQuery.data);
+  const pageInfo = adminPageInfo(productsQuery.data);
   const loading = productsQuery.isLoading;
 
   useEffect(() => {
@@ -64,6 +68,8 @@ export default function AdminProductsPage() {
     try {
       await api.delete(`/admin/products/${id}`);
       toast.success("Xóa sản phẩm thành công");
+      // Deleting the only row on a later page would leave an empty table.
+      if (products.length === 1 && page > 1) setPage(page - 1);
       invalidateAdmin("products", true);
     } catch {
       toast.error("Không thể xóa sản phẩm");
@@ -97,7 +103,10 @@ export default function AdminProductsPage() {
               type="text"
               placeholder="Tìm theo tên sản phẩm, thương hiệu, mã SKU..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
             />
           </div>
@@ -105,7 +114,10 @@ export default function AdminProductsPage() {
           <div className="w-full sm:w-auto flex items-center gap-2">
             <select
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
               className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
             >
               <option value="">Tất cả danh mục</option>
@@ -251,6 +263,18 @@ export default function AdminProductsPage() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {pageInfo && (
+          <TablePagination
+            page={pageInfo.page}
+            lastPage={pageInfo.lastPage}
+            total={pageInfo.total}
+            perPage={pageInfo.perPage}
+            itemLabel="sản phẩm"
+            busy={productsQuery.isFetching}
+            onPageChange={setPage}
+          />
         )}
       </div>
     </div>

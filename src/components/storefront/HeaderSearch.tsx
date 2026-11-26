@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Package, Search, X } from "lucide-react";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { useProductsQuery } from "@/lib/queries";
 
 interface ProductItem {
@@ -37,10 +38,10 @@ export default function HeaderSearch() {
 
   // Fetch on first open; reopening within the stale window reuses the cache.
   const productsQuery = useProductsQuery({ per_page: 50 }, open);
-  const products = useMemo<ProductItem[]>(() => {
-    const rows = productsQuery.data?.products?.data ?? productsQuery.data?.products ?? [];
-    return Array.isArray(rows) ? rows : [];
-  }, [productsQuery.data]);
+  const products = useMemo<ProductItem[]>(
+    () => unwrapList<ProductItem>(productsQuery.data),
+    [productsQuery.data],
+  );
   const loading = open && productsQuery.isPending;
 
   const results = useMemo(() => {

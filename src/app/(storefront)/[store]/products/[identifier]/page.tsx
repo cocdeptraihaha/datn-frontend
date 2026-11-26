@@ -60,7 +60,7 @@ export default function ProductDetailPage({
   const addToCartMutation = useAddCartItemMutation();
   const startBuyNow = useBuyNowCheckout();
 
-  const product: ProductDetail | null = productQuery.data?.product ?? null;
+  const product: ProductDetail | null = unwrapData<ProductDetail>(productQuery.data) ?? null;
   const loading = productQuery.isLoading;
   const addingToCart = addToCartMutation.isPending;
   const cartCount: number = (unwrapData<{ items?: { quantity: number }[] }>(cartQuery.data)?.items ?? []).reduce(

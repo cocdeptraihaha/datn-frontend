@@ -32,8 +32,7 @@ export default function CollectionPage() {
     sort,
     per_page: 24,
   });
-  const productRows = productsQuery.data?.products?.data ?? productsQuery.data?.products ?? [];
-  const products: ProductData[] = Array.isArray(productRows) ? productRows : [];
+  const products: ProductData[] = unwrapList<ProductData>(productsQuery.data);
   const loading = productsQuery.isPending;
 
   const currentCategory = categories.find((category) => category.slug === slug);

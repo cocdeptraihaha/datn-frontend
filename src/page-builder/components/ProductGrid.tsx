@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import type { ProductGridProps } from "@/page-builder/types";
@@ -27,10 +28,8 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
       (await api.get(isAdminPreview ? "/admin/products" : "/products", { params })).data,
   });
 
-  const rows = isAdminPreview
-    ? query.data?.data ?? []
-    : query.data?.products?.data ?? query.data?.products ?? [];
-  const products: ProductData[] = Array.isArray(rows) ? rows.slice(0, safeLimit) : [];
+  // Cả hai endpoint đều trả {data: [...]} nay; chỉ khác nguồn.
+  const products: ProductData[] = unwrapList<ProductData>(query.data).slice(0, safeLimit);
   const loading = query.isPending;
 
   return (

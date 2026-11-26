@@ -51,7 +51,7 @@ describe("ProductGrid data source", () => {
   it("uses the public endpoint on the storefront", async () => {
     pathState.path = "/lshop";
     apiGet.mockResolvedValue({
-      data: { products: { data: [{ id: 2, name: "Quần jean", slug: "quan-jean", base_price: 200000 }] } },
+      data: { data: [{ id: 2, name: "Quần jean", slug: "quan-jean", base_price: 200000 }] },
     });
 
     render(<ProductGrid title="Sản phẩm" />, { wrapper: QueryWrapper });

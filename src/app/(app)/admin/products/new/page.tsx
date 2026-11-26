@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapEntity } from "@/lib/apiEnvelope";
 import { adminRows, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
@@ -213,7 +214,7 @@ export default function AdminNewProductPage() {
             const mediaRes = await api.post("/admin/media", mediaData, {
               headers: { "Content-Type": "multipart/form-data" },
             });
-            const mediaId = mediaRes.data?.media?.id;
+            const mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id;
 
             if (!mediaId) throw new Error("Media upload failed");
             await api.post(`/admin/products/${productId}/images`, {

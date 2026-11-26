@@ -17,7 +17,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import api from "@/lib/api";
-import { unwrapList } from "@/lib/apiEnvelope";
+import { unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -252,7 +252,7 @@ export default function AdminProductDetailPage() {
         const mediaRes = await api.post("/admin/media", mediaData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        const mediaId = mediaRes.data?.media?.id;
+        const mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id;
 
         if (!mediaId) throw new Error("Media upload failed");
         await api.post(`/admin/products/${formData.id}/images`, {

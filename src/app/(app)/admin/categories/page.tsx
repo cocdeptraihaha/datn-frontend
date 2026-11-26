@@ -4,6 +4,7 @@ import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X } from "lucide-react";
 import api from "@/lib/api";
+import { unwrapEntity } from "@/lib/apiEnvelope";
 import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
@@ -102,7 +103,7 @@ export default function AdminCategoriesPage() {
         const mediaRes = await api.post("/admin/media", mediaData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        mediaId = mediaRes.data?.media?.id ?? null;
+        mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id ?? null;
       }
 
       const payload = {

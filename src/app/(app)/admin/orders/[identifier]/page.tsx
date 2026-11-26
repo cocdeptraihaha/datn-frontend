@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { unwrapEntity } from '@/lib/apiEnvelope';
 import { queryKeys, useAdminInvalidate } from '@/lib/queries';
 import {
   ArrowLeft,
@@ -103,7 +104,7 @@ export default function OrderDetailPage() {
         const mediaRes = await api.post('/admin/media', mediaData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        const mediaId = mediaRes.data?.media?.id;
+        const mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id;
         if (mediaId) imageMediaIds.push(mediaId);
       }
 
@@ -238,7 +239,7 @@ export default function OrderDetailPage() {
               Mark Completed
             </button>
           )}
-          {typedOrder.financial_status !== 'paid' && !['cancelled', 'refused'].includes(typedOrder.status as string) && (
+          {!typedOrder.uses_bank_hub && typedOrder.financial_status !== 'paid' && !['cancelled', 'refused'].includes(typedOrder.status as string) && (
             <button
               onClick={() => updateFinancialStatus('paid')}
               className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"

@@ -8,7 +8,10 @@ import {
   useCustomerAuth,
 } from "@/components/storefront/CustomerAuthProvider";
 import { useCustomerLogin } from "@/components/storefront/CustomerLoginProvider";
+import AddressFields from "@/components/address/AddressFields";
 import customerApi from "@/lib/customerApi";
+import { useCustomerOrdersQuery } from "@/lib/queries";
+import { parseStoredAddress, type AddressValue, type StoredAddress } from "@/lib/provinces";
 
 interface OrderItem {
   id: number;
@@ -22,20 +25,6 @@ interface CustomerOrder {
   created_at: string;
   items?: OrderItem[];
 }
-
-interface AddressForm {
-  street: string;
-  ward: string;
-  district: string;
-  city: string;
-}
-
-const EMPTY_ADDRESS: AddressForm = {
-  street: "",
-  ward: "",
-  district: "",
-  city: "",
-};
 
 const formatMoney = (value: number | string) =>
   Number(value).toLocaleString("vi-VN", { style: "currency", currency: "VND" });
@@ -104,8 +93,9 @@ function AccountContent({
   onRefresh: () => Promise<void>;
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("orders");
-  const [orders, setOrders] = useState<CustomerOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
+  const ordersQuery = useCustomerOrdersQuery();
+  const orders = (ordersQuery.data ?? []) as CustomerOrder[];
+  const ordersLoading = ordersQuery.isLoading;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -113,31 +103,41 @@ function AccountContent({
     name: customer.name ?? "",
     gender: customer.gender ?? "",
   });
-  const [address, setAddress] = useState<AddressForm>(() => ({
-    ...EMPTY_ADDRESS,
-    ...(customer.default_address ?? {}),
-  }));
+  const [address, setAddress] = useState<AddressValue>(() => {
+    const stored = customer.default_address as unknown as StoredAddress | null;
+    return {
+      street: stored?.street ?? stored?.address ?? "",
+      provinceCode: stored?.province_code ?? null,
+      provinceName: stored?.city ?? "",
+      wardCode: stored?.ward_code ?? null,
+      wardName: stored?.ward ?? "",
+    };
+  });
   const [saving, setSaving] = useState(false);
 
+  // Addresses saved before the 2-level model may only have a text label.
+  // Parse it right-to-left against the API once to preselect province/ward;
+  // anything unmatched ends up in the street field.
   useEffect(() => {
+    const stored = customer.default_address as unknown as StoredAddress | null;
+    if (!stored) return;
+    if (address.provinceCode && address.wardCode) return;
+
     let cancelled = false;
-
-    customerApi
-      .get("/customer/orders")
-      .then((res) => {
-        if (!cancelled) setOrders(res.data.data ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setError("Không thể tải lịch sử đơn hàng");
-      })
-      .finally(() => {
-        if (!cancelled) setOrdersLoading(false);
-      });
-
+    void parseStoredAddress(stored).then((parsed) => {
+      if (cancelled) return;
+      setAddress((prev) => ({
+        street: parsed.street || prev.street,
+        provinceCode: parsed.provinceCode,
+        provinceName: parsed.provinceName,
+        wardCode: parsed.wardCode,
+        wardName: parsed.wardName,
+      }));
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [customer.default_address, address.provinceCode, address.wardCode]);
 
   const handleProfileSave = async (event: FormEvent) => {
     event.preventDefault();
@@ -160,11 +160,23 @@ function AccountContent({
 
   const handleAddressSave = async (event: FormEvent) => {
     event.preventDefault();
-    setSaving(true);
     setError("");
     setMessage("");
+    if (!address.street.trim() || !address.provinceCode || !address.wardCode) {
+      setError("Vui lòng chọn tỉnh/thành và phường/xã");
+      return;
+    }
+    setSaving(true);
     try {
-      await customerApi.put("/customer/addresses", { address });
+      await customerApi.put("/customer/addresses", {
+        address: {
+          street: address.street,
+          city: address.provinceName,
+          ward: address.wardName,
+          province_code: address.provinceCode,
+          ward_code: address.wardCode,
+        },
+      });
       setMessage("Đã lưu địa chỉ giao hàng");
       await onRefresh();
     } catch {
@@ -230,7 +242,11 @@ function AccountContent({
           {error && <p className="text-sm text-red-600">{error}</p>}
 
           {activeTab === "orders" &&
-            (ordersLoading ? (
+            (ordersQuery.isError ? (
+              <div className="bg-white rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center text-sm text-red-600">
+                Không thể tải lịch sử đơn hàng
+              </div>
+            ) : ordersLoading ? (
               <div className="flex justify-center py-10">
                 <Loader2 className="w-5 h-5 animate-spin text-tenant-primary" />
               </div>
@@ -270,30 +286,15 @@ function AccountContent({
           {activeTab === "address" && (
             <form onSubmit={handleAddressSave} className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
               <h2 className="font-semibold text-gray-900">Địa chỉ giao hàng mặc định</h2>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Đường / số nhà</label>
-                <input
-                  required
-                  value={address.street}
-                  onChange={(event) => setAddress({ ...address, street: event.target.value })}
-                  className={inputClass}
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(["ward", "district", "city"] as const).map((field) => (
-                  <div key={field}>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {field === "ward" ? "Phường/Xã" : field === "district" ? "Quận/Huyện" : "Tỉnh/Thành"}
-                    </label>
-                    <input
-                      required
-                      value={address[field]}
-                      onChange={(event) => setAddress({ ...address, [field]: event.target.value })}
-                      className={inputClass}
-                    />
-                  </div>
-                ))}
-              </div>
+              <AddressFields
+                value={address}
+                onChange={setAddress}
+                required
+                idPrefix="account-address"
+                inputClassName={inputClass}
+                labelClassName="block text-sm font-medium text-gray-700 mb-1"
+                streetPlaceholder="Đường / số nhà"
+              />
               <button
                 type="submit"
                 disabled={saving}

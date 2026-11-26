@@ -1,7 +1,18 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+
+// Kept out of the production bundle: the ternary is folded by the compiler.
+const ReactQueryDevtools =
+  process.env.NODE_ENV === "development"
+    ? dynamic(
+        () =>
+          import("@tanstack/react-query-devtools").then((mod) => mod.ReactQueryDevtools),
+        { ssr: false },
+      )
+    : null;
 
 /**
  * One query cache per tab. Cached API data paints instantly on remount and is
@@ -28,5 +39,10 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
       }),
   );
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      {children}
+      {ReactQueryDevtools ? <ReactQueryDevtools initialIsOpen={false} /> : null}
+    </QueryClientProvider>
+  );
 }

@@ -179,7 +179,7 @@ export default function HeaderSearch() {
       </div>
 
       {showPanel && (
-        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10">
+        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-tenant-surface shadow-xl shadow-slate-900/10">
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto p-2">
             {loading ? (
               <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
@@ -219,7 +219,7 @@ export default function HeaderSearch() {
                           onClick={() => goToProduct(product)}
                           className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
                             isActive
-                              ? "bg-tenant-primary text-white"
+                              ? "bg-tenant-primary text-tenant-primary-foreground"
                               : "text-slate-700 hover:bg-slate-50"
                           }`}
                         >

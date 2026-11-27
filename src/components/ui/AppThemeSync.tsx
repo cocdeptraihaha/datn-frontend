@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect } from "react";
+import { applyAppTheme, resolveAppTheme } from "@/components/ui/app-theme";
 
 /**
- * Applies `.dark` on client navigation into the app shell; the pre-paint
- * script in the root layout covers full page loads. React 19 never executes a
- * `<script>` rendered on the client, so this uses an effect instead.
+ * Client-side navigation does not re-run the root layout, so the attribute the
+ * pre-paint script set has to be re-asserted (and removed again when leaving
+ * the app shell). Full page loads are covered by the script in the root layout.
  */
 export function AppThemeSync() {
   useEffect(() => {
-    const root = document.documentElement;
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      root.classList.add("dark");
-    }
-    return () => root.classList.remove("dark");
+    applyAppTheme(resolveAppTheme());
+
+    return () => {
+      document.documentElement.removeAttribute("data-app-theme");
+    };
   }, []);
 
   return null;

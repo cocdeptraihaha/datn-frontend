@@ -2,7 +2,6 @@ import { Metadata } from "next";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminStoreGate from "@/components/admin/AdminStoreGate";
-import AdminThemeReset from "@/components/admin/AdminThemeReset";
 import { AdminAccessProvider } from "@/components/admin/AdminAccessProvider";
 
 export const metadata: Metadata = {
@@ -17,7 +16,6 @@ export default function AdminLayout({
 }) {
   return (
     <div className="admin-shell flex h-screen overflow-hidden font-sans">
-      <AdminThemeReset />
       <AdminAccessProvider>
         <AdminSidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

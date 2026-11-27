@@ -23,7 +23,7 @@ export default function SuperAdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-slate-950 text-slate-100 flex flex-col shrink-0 border-r border-slate-800">
+    <aside className="app-chrome-dark w-64 bg-slate-950 text-slate-100 flex flex-col shrink-0 border-r border-slate-800">
       <div className="h-16 flex items-center gap-3 px-6 border-b border-slate-800 bg-slate-900/50">
         <div className="p-2 bg-rose-600/20 text-rose-500 rounded-lg border border-rose-500/30">
           <ShieldCheck className="h-5 w-5" />

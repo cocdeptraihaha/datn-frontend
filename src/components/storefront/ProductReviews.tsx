@@ -87,14 +87,14 @@ export function ProductReviews({ productId }: { productId: string | number }) {
         </div>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2 bg-gray-900 text-white text-sm font-semibold rounded-lg hover:bg-gray-800 transition"
+          className="px-4 py-2 bg-tenant-foreground text-tenant-surface text-sm font-semibold rounded-lg hover:opacity-90 transition"
         >
           Viết đánh giá
         </button>
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-gray-50 p-4 rounded-xl space-y-4 border border-gray-100">
+        <form onSubmit={handleSubmit} className="bg-tenant-background p-4 rounded-xl space-y-4 border border-gray-100">
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1">Chất lượng sản phẩm</label>
             <StarRating value={rating} onChange={setRating} />
@@ -133,7 +133,7 @@ export function ProductReviews({ productId }: { productId: string | number }) {
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              className="px-4 py-2 bg-tenant-primary text-tenant-primary-foreground text-sm font-semibold rounded-lg hover:bg-tenant-primary/90 disabled:opacity-50"
             >
               {submitting ? "Đang gửi..." : "Gửi đánh giá"}
             </button>

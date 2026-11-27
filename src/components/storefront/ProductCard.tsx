@@ -70,7 +70,7 @@ export default function ProductCard({ product }: ProductCardProps) {
     <article
       onMouseEnter={prefetchProduct}
       onFocus={prefetchProduct}
-      className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm shadow-slate-900/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10"
+      className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-tenant-surface shadow-sm shadow-slate-900/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10"
     >
       <Link
         href={productHref}
@@ -113,7 +113,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             </span>
           )}
           <Link href={productHref}>
-            <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900 transition-colors hover:text-tenant-primary sm:text-base">
+            <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-tenant-foreground transition-colors hover:text-tenant-primary sm:text-base">
               {product.name}
             </h3>
           </Link>
@@ -121,7 +121,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-4">
           <div className="min-w-0">
-            <div className="whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+            <div className="whitespace-nowrap text-base font-bold tracking-tight text-tenant-foreground sm:text-lg">
               {formatPrice(minPrice)}
             </div>
             {product.variants && product.variants.length > 1 && (
@@ -135,7 +135,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             href={productHref}
             aria-label={`Chọn mua ${product.name}`}
             title="Chọn mua"
-            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary/10 px-2.5 text-xs font-semibold text-tenant-primary transition-colors hover:bg-tenant-primary hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary/10 px-2.5 text-xs font-semibold text-tenant-primary transition-colors hover:bg-tenant-primary hover:text-tenant-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
           >
             <ShoppingCart className="h-4 w-4" />
             {/* The label only appears once the card is wide enough for it. */}

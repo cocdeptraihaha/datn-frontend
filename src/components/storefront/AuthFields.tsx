@@ -5,10 +5,10 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 export const authInputClass =
-  "h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 shadow-sm shadow-slate-900/[0.02] outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-tenant-primary focus:ring-4 focus:ring-tenant-primary/15 disabled:cursor-not-allowed disabled:bg-slate-50";
+  "h-12 w-full rounded-xl border border-slate-200 bg-tenant-surface px-4 text-sm text-tenant-foreground shadow-sm shadow-slate-900/[0.02] outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-tenant-primary focus:ring-4 focus:ring-tenant-primary/15 disabled:cursor-not-allowed disabled:bg-slate-50";
 
 export const authPrimaryButtonClass =
-  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-tenant-primary px-5 text-sm font-semibold text-white shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg";
+  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-tenant-primary px-5 text-sm font-semibold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg";
 
 interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "className"> {
   label: string;

@@ -49,11 +49,11 @@ export default function AccountPage() {
   if (!customer) {
     return (
       <div className="container mx-auto py-16 px-4 max-w-md min-h-[60vh]">
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+        <div className="rounded-2xl border border-gray-200 bg-tenant-surface p-8 text-center shadow-sm">
           <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tenant-primary/10 text-tenant-primary">
             <LogIn className="h-6 w-6" />
           </span>
-          <h1 className="text-xl font-bold text-gray-900">Đăng nhập để xem tài khoản</h1>
+          <h1 className="text-xl font-bold text-tenant-foreground">Đăng nhập để xem tài khoản</h1>
           <p className="mt-2 text-sm text-gray-500">
             Theo dõi đơn hàng, lưu địa chỉ giao hàng và quản lý hồ sơ của bạn.
           </p>
@@ -192,13 +192,13 @@ function AccountContent({
 
       <div className="flex flex-col md:flex-row gap-8">
         <aside className="w-full md:w-64 flex-shrink-0">
-          <div className="bg-gray-50 rounded-lg p-6 mb-6">
+          <div className="bg-tenant-background rounded-lg p-6 mb-6">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 bg-tenant-primary/10 rounded-full flex items-center justify-center text-tenant-primary">
                 <User size={24} />
               </div>
               <div>
-                <p className="font-semibold text-gray-900">{customer.name}</p>
+                <p className="font-semibold text-tenant-foreground">{customer.name}</p>
                 <p className="text-sm text-gray-500">{account?.email}</p>
               </div>
             </div>
@@ -243,7 +243,7 @@ function AccountContent({
 
           {activeTab === "orders" &&
             (ordersQuery.isError ? (
-              <div className="bg-white rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center text-sm text-red-600">
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center text-sm text-red-600">
                 Không thể tải lịch sử đơn hàng
               </div>
             ) : ordersLoading ? (
@@ -251,9 +251,9 @@ function AccountContent({
                 <Loader2 className="w-5 h-5 animate-spin text-tenant-primary" />
               </div>
             ) : orders.length === 0 ? (
-              <div className="bg-white rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
                 <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                <h2 className="font-semibold text-gray-800">Không có dữ liệu</h2>
+                <h2 className="font-semibold text-tenant-foreground">Không có dữ liệu</h2>
                 <p className="text-sm text-gray-500 mt-1">Bạn chưa có đơn hàng nào.</p>
               </div>
             ) : (
@@ -261,17 +261,17 @@ function AccountContent({
                 {orders.map((order) => (
                   <div
                     key={order.id}
-                    className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-3"
+                    className="bg-tenant-surface rounded-lg border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-3"
                   >
                     <div>
-                      <p className="font-semibold text-gray-900">{order.order_number}</p>
+                      <p className="font-semibold text-tenant-foreground">{order.order_number}</p>
                       <p className="text-xs text-gray-500">
                         {new Date(order.created_at).toLocaleDateString("vi-VN")} ·{" "}
                         {order.items?.length ?? 0} sản phẩm
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold text-gray-900">
+                      <p className="text-sm font-semibold text-tenant-foreground">
                         {formatMoney(order.grand_total)}
                       </p>
                       <span className="text-xs rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">
@@ -284,8 +284,8 @@ function AccountContent({
             ))}
 
           {activeTab === "address" && (
-            <form onSubmit={handleAddressSave} className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-              <h2 className="font-semibold text-gray-900">Địa chỉ giao hàng mặc định</h2>
+            <form onSubmit={handleAddressSave} className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4">
+              <h2 className="font-semibold text-tenant-foreground">Địa chỉ giao hàng mặc định</h2>
               <AddressFields
                 value={address}
                 onChange={setAddress}
@@ -307,8 +307,8 @@ function AccountContent({
 
           {activeTab === "profile" && (
             <div className="space-y-6">
-              <form onSubmit={handleProfileSave} className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-                <h2 className="font-semibold text-gray-900">Hồ sơ</h2>
+              <form onSubmit={handleProfileSave} className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4">
+                <h2 className="font-semibold text-tenant-foreground">Hồ sơ</h2>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Họ tên</label>
                   <input

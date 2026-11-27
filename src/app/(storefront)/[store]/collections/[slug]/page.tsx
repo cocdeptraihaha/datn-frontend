@@ -47,11 +47,11 @@ export default function CollectionPage() {
           Trang chủ
         </Link>
         <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
-        <span className="font-medium text-slate-700 capitalize">{title}</span>
+        <span className="font-medium text-tenant-foreground capitalize">{title}</span>
       </nav>
 
       <div className="mb-8">
-        <h1 className="text-2xl font-black capitalize tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="text-2xl font-black capitalize tracking-tight text-tenant-foreground sm:text-3xl">
           {title}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
@@ -61,7 +61,7 @@ export default function CollectionPage() {
 
       <div className="flex flex-col gap-8 lg:flex-row">
         <aside className="w-full shrink-0 lg:w-56">
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm shadow-slate-900/[0.02]">
+          <div className="rounded-2xl border border-slate-200/70 bg-tenant-surface p-4 shadow-sm shadow-slate-900/[0.02]">
             <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Danh mục
             </h2>
@@ -72,7 +72,7 @@ export default function CollectionPage() {
                   className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                     slug === "all"
                       ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-tenant-foreground"
                   }`}
                 >
                   Tất cả sản phẩm
@@ -85,7 +85,7 @@ export default function CollectionPage() {
                     className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                       slug === category.slug
                         ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-tenant-foreground"
                     }`}
                   >
                     {category.name}
@@ -103,7 +103,7 @@ export default function CollectionPage() {
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value)}
-                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                className="cursor-pointer rounded-xl border border-slate-200 bg-tenant-surface px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >
                 <option value="latest">Mới nhất</option>
                 <option value="price_asc">Giá tăng dần</option>
@@ -117,7 +117,7 @@ export default function CollectionPage() {
               {Array.from({ length: 8 }).map((_, index) => (
                 <div
                   key={index}
-                  className="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm"
+                  className="overflow-hidden rounded-3xl border border-slate-200/70 bg-tenant-surface shadow-sm"
                 >
                   <div className="aspect-square w-full animate-pulse bg-slate-100" />
                   <div className="space-y-2 p-4">
@@ -128,7 +128,7 @@ export default function CollectionPage() {
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-200 bg-white/70 py-20 text-center text-slate-400">
+            <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-200 bg-tenant-surface/70 py-20 text-center text-slate-400">
               <ShoppingBag className="h-10 w-10" />
               <p className="text-sm font-medium text-slate-600">Chưa có sản phẩm nào</p>
               <p className="text-xs">Hãy thử chọn một danh mục khác.</p>

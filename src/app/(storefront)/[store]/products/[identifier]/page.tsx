@@ -224,21 +224,21 @@ export default function ProductDetailPage({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+      <div className="sf-canvas min-h-screen flex items-center justify-center">
+        <Loader2 className="w-10 h-10 text-tenant-primary animate-spin" />
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 p-6 text-center">
+      <div className="sf-canvas min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <AlertCircle className="w-12 h-12 text-rose-500 mb-3" />
-        <h2 className="text-xl font-bold text-gray-800">Không tìm thấy sản phẩm</h2>
+        <h2 className="text-xl font-bold text-tenant-foreground">Không tìm thấy sản phẩm</h2>
         <p className="text-sm text-gray-500 mt-1 mb-6">Sản phẩm có thể đã bị xóa hoặc ngưng bán.</p>
         <Link
           href="/"
-          className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-medium hover:bg-blue-700 transition-colors"
+          className="px-6 py-2.5 bg-tenant-primary text-tenant-primary-foreground rounded-xl font-medium hover:bg-tenant-primary/90 transition-colors"
         >
           Quay lại cửa hàng
         </Link>
@@ -256,7 +256,7 @@ export default function ProductDetailPage({
   ].filter(Boolean) as string[];
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50">
+    <div className="sf-canvas min-h-screen flex flex-col">
       <title>{`${product.name} | Mua sắm ngay`}</title>
       <meta name="description" content={product.description ? product.description.substring(0, 160) : `Mua ${product.name} chính hãng với giá tốt nhất.`} />
       <StoreHeader cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
@@ -264,7 +264,7 @@ export default function ProductDetailPage({
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-gray-500 mb-6">
-          <Link href="/" className="hover:text-blue-600 flex items-center gap-1">
+          <Link href="/" className="hover:text-tenant-primary flex items-center gap-1">
             <ArrowLeft className="w-3.5 h-3.5" /> Trang chủ
           </Link>
           <span>/</span>
@@ -274,10 +274,10 @@ export default function ProductDetailPage({
               <span>/</span>
             </>
           )}
-          <span className="text-gray-900 font-medium truncate max-w-xs">{product.name}</span>
+          <span className="text-tenant-foreground font-medium truncate max-w-xs">{product.name}</span>
         </div>
 
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden p-6 sm:p-10">
+        <div className="bg-tenant-surface rounded-3xl border border-gray-100 shadow-sm overflow-hidden p-6 sm:p-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
             {/* Gallery Section */}
             <div className="space-y-4">
@@ -298,7 +298,7 @@ export default function ProductDetailPage({
                       onClick={() => setImageChoice({ productId: product.id, url: imgUrl })}
                       className={`relative w-20 h-20 rounded-xl overflow-hidden bg-gray-50 border-2 shrink-0 transition-all ${
                         selectedImage === imgUrl
-                          ? "border-blue-600 ring-2 ring-blue-100"
+                          ? "border-tenant-primary ring-2 ring-tenant-primary/20"
                           : "border-gray-200 hover:border-gray-300"
                       }`}
                     >
@@ -313,18 +313,18 @@ export default function ProductDetailPage({
             <div className="flex flex-col justify-between space-y-6">
               <div className="space-y-4">
                 {product.brand && (
-                  <span className="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">
+                  <span className="text-xs font-bold uppercase tracking-wider text-tenant-primary bg-tenant-primary/10 px-2.5 py-1 rounded-full">
                     {product.brand}
                   </span>
                 )}
 
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-tenant-foreground tracking-tight">
                   {product.name}
                 </h1>
 
                 {/* Price Display */}
                 <div className="flex items-baseline gap-3 py-2">
-                  <span className="text-3xl sm:text-4xl font-black text-gray-900">
+                  <span className="text-3xl sm:text-4xl font-black text-tenant-foreground">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(currentPrice)}
                   </span>
                   {comparePrice && comparePrice > currentPrice && (
@@ -353,7 +353,7 @@ export default function ProductDetailPage({
                     {Object.entries(attributeGroups).map(([attrKey, values]) => (
                       <div key={attrKey} className="space-y-2">
                         <label className="text-xs font-bold uppercase tracking-wider text-gray-600">
-                          {attrKey}: <span className="text-gray-900 font-semibold">{selectedOptions[attrKey]}</span>
+                          {attrKey}: <span className="text-tenant-foreground font-semibold">{selectedOptions[attrKey]}</span>
                         </label>
                         <div className="flex flex-wrap gap-2">
                           {values.map((val) => {
@@ -364,8 +364,8 @@ export default function ProductDetailPage({
                                 onClick={() => handleSelectOption(attrKey, val)}
                                 className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
                                   isSelected
-                                    ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-500/20"
-                                    : "bg-white text-gray-700 border-gray-200 hover:border-gray-300"
+                                    ? "bg-tenant-primary text-tenant-primary-foreground border-tenant-primary shadow-sm shadow-tenant-primary/20"
+                                    : "bg-tenant-surface text-gray-700 border-gray-200 hover:border-gray-300"
                                 }`}
                               >
                                 {val}
@@ -389,7 +389,7 @@ export default function ProductDetailPage({
                     >
                       -
                     </button>
-                    <span className="flex-1 text-center font-bold text-sm text-gray-900">{quantity}</span>
+                    <span className="flex-1 text-center font-bold text-sm text-tenant-foreground">{quantity}</span>
                     <button
                       onClick={() => setQuantity(quantity + 1)}
                       disabled={selectedVariant ? quantity >= selectedVariant.stock_quantity : false}
@@ -407,7 +407,7 @@ export default function ProductDetailPage({
                   <button
                     onClick={() => handleAddToCart(false)}
                     disabled={!inStock || addingToCart}
-                    className="w-full py-4 px-6 bg-blue-50 text-blue-600 font-bold rounded-2xl hover:bg-blue-100 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-4 px-6 bg-tenant-primary/10 text-tenant-primary font-bold rounded-2xl hover:bg-tenant-primary/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {addingToCart ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
@@ -420,7 +420,7 @@ export default function ProductDetailPage({
                   <button
                     onClick={() => handleAddToCart(true)}
                     disabled={!inStock || addingToCart}
-                    className="w-full py-4 px-6 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-4 px-6 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-tenant-primary/25 flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {addingToCart ? (
                       <Loader2 className="w-5 h-5 animate-spin" />
@@ -453,7 +453,7 @@ export default function ProductDetailPage({
           {/* Description & Specs Tab */}
           <div className="mt-12 pt-10 border-t border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="md:col-span-2 space-y-4">
-              <h3 className="text-lg font-bold text-gray-900">Mô tả sản phẩm</h3>
+              <h3 className="text-lg font-bold text-tenant-foreground">Mô tả sản phẩm</h3>
               <div className="prose prose-sm text-gray-600 leading-relaxed whitespace-pre-line">
                 {product.description || "Chưa có mô tả chi tiết cho sản phẩm này."}
               </div>
@@ -462,12 +462,12 @@ export default function ProductDetailPage({
             {/* Dynamic Hybrid Specs */}
             {product.specs && Object.keys(product.specs).length > 0 && (
               <div className="p-6 bg-gray-50 rounded-2xl border border-gray-100 space-y-3">
-                <h4 className="text-sm font-bold text-gray-900">Thông số kỹ thuật</h4>
+                <h4 className="text-sm font-bold text-tenant-foreground">Thông số kỹ thuật</h4>
                 <div className="divide-y divide-gray-200 text-xs">
                   {Object.entries(product.specs).map(([specKey, specVal]) => (
                     <div key={specKey} className="py-2 flex justify-between gap-4">
                       <span className="text-gray-500 font-medium">{specKey}:</span>
-                      <span className="text-gray-900 font-semibold text-right">{String(specVal)}</span>
+                      <span className="text-tenant-foreground font-semibold text-right">{String(specVal)}</span>
                     </div>
                   ))}
                 </div>

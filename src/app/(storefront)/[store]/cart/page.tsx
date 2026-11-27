@@ -53,29 +53,29 @@ export default function CartPage() {
   const totalCount = items.reduce((acc, i) => acc + i.quantity, 0);
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50/50">
+    <div className="sf-canvas min-h-screen flex flex-col">
       <StoreHeader cartCount={totalCount} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center gap-2 text-xs text-gray-500 mb-6">
-          <Link href="/" className="hover:text-blue-600 flex items-center gap-1">
+          <Link href="/" className="hover:text-tenant-primary flex items-center gap-1">
             <ArrowLeft className="w-3.5 h-3.5" /> Tiếp tục mua sắm
           </Link>
           <span>/</span>
-          <span className="text-gray-900 font-medium">Giỏ hàng</span>
+          <span className="text-tenant-foreground font-medium">Giỏ hàng</span>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-8 flex items-center gap-3">
-          <ShoppingBag className="w-7 h-7 text-blue-600" />
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-tenant-foreground mb-8 flex items-center gap-3">
+          <ShoppingBag className="w-7 h-7 text-tenant-primary" />
           Giỏ hàng của bạn ({totalCount} sản phẩm)
         </h1>
 
         {loading ? (
           <div className="py-20 flex justify-center">
-            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+            <Loader2 className="w-8 h-8 text-tenant-primary animate-spin" />
           </div>
         ) : items.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-gray-100 p-12 text-center max-w-lg mx-auto shadow-sm">
+          <div className="bg-tenant-surface rounded-3xl border border-gray-100 p-12 text-center max-w-lg mx-auto shadow-sm">
             <div className="w-20 h-20 bg-gray-50 text-gray-300 rounded-full flex items-center justify-center mx-auto mb-4">
               <ShoppingCart className="w-10 h-10" />
             </div>
@@ -85,7 +85,7 @@ export default function CartPage() {
             </p>
             <Link
               href="/"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white font-semibold text-sm rounded-xl hover:bg-blue-700 transition-colors shadow-md shadow-blue-500/20"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-tenant-primary text-tenant-primary-foreground font-semibold text-sm rounded-xl hover:bg-tenant-primary/90 transition-colors shadow-md shadow-tenant-primary/20"
             >
               Xem danh sách sản phẩm
               <ArrowRight className="w-4 h-4" />
@@ -95,7 +95,7 @@ export default function CartPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Items Table / List */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
+              <div className="bg-tenant-surface rounded-3xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
                 {items.map((item) => {
                   const img =
                     item.variant?.product?.thumbnail?.media?.url ||
@@ -116,7 +116,7 @@ export default function CartPage() {
                       <div className="flex-1 min-w-0">
                         <Link
                           href={`/products/${item.variant?.product?.slug || item.variant?.product?.id}`}
-                          className="font-bold text-gray-900 hover:text-blue-600 text-sm sm:text-base line-clamp-1"
+                          className="font-bold text-tenant-foreground hover:text-tenant-primary text-sm sm:text-base line-clamp-1"
                         >
                           {item.variant?.product?.name}
                         </Link>
@@ -130,7 +130,7 @@ export default function CartPage() {
                         )}
                         <p className="text-xs text-gray-400 mt-0.5">SKU: {item.variant?.sku}</p>
 
-                        <div className="text-sm font-extrabold text-gray-900 mt-2">
+                        <div className="text-sm font-extrabold text-tenant-foreground mt-2">
                           {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
                             Number(item.variant?.price || 0)
                           )}
@@ -175,13 +175,13 @@ export default function CartPage() {
             </div>
 
             {/* Order Summary Card */}
-            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 space-y-6 h-fit sticky top-24">
-              <h3 className="font-bold text-lg text-gray-900">Tóm tắt đơn hàng</h3>
+            <div className="bg-tenant-surface rounded-3xl border border-gray-100 shadow-sm p-6 sm:p-8 space-y-6 h-fit sticky top-24">
+              <h3 className="font-bold text-lg text-tenant-foreground">Tóm tắt đơn hàng</h3>
 
               <div className="space-y-3 text-sm divide-y divide-gray-100">
                 <div className="flex justify-between text-gray-600 pt-2">
                   <span>Tổng tiền hàng</span>
-                  <span className="font-semibold text-gray-900">
+                  <span className="font-semibold text-tenant-foreground">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(subtotal)}
                   </span>
                 </div>
@@ -189,9 +189,9 @@ export default function CartPage() {
                   <span>Phí vận chuyển</span>
                   <span className="text-emerald-600 font-semibold">Miễn phí</span>
                 </div>
-                <div className="flex justify-between text-base font-bold text-gray-900 pt-4">
+                <div className="flex justify-between text-base font-bold text-tenant-foreground pt-4">
                   <span>Tổng thanh toán</span>
-                  <span className="text-xl text-blue-600">
+                  <span className="text-xl text-tenant-primary">
                     {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(subtotal)}
                   </span>
                 </div>
@@ -199,7 +199,7 @@ export default function CartPage() {
 
               <Link
                 href="/checkout"
-                className="w-full py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2"
+                className="w-full py-4 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-tenant-primary/25 flex items-center justify-center gap-2"
               >
                 Tiến hành thanh toán
                 <ArrowRight className="w-4 h-4" />

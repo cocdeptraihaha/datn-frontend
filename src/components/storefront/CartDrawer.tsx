@@ -91,12 +91,12 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       />
 
       <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
-        <div className="flex w-screen max-w-md flex-col bg-white shadow-2xl">
+        <div className="flex w-screen max-w-md flex-col bg-tenant-surface shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-6">
             <div className="flex items-center gap-2">
               <ShoppingBag className="h-5 w-5 text-tenant-primary" />
-              <h2 className="text-lg font-bold text-slate-900">Giỏ hàng của bạn</h2>
+              <h2 className="text-lg font-bold text-tenant-foreground">Giỏ hàng của bạn</h2>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
                 {items.reduce((acc, i) => acc + i.quantity, 0)}
               </span>
@@ -149,7 +149,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
                     <div className="flex flex-1 flex-col justify-between">
                       <div>
-                        <h4 className="line-clamp-1 text-sm font-semibold text-slate-900">
+                        <h4 className="line-clamp-1 text-sm font-semibold text-tenant-foreground">
                           {item.variant?.product?.name}
                         </h4>
                         {item.variant?.options_summary && (
@@ -159,7 +159,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                               .join(" / ")}
                           </p>
                         )}
-                        <div className="mt-1 text-sm font-bold text-slate-900">
+                        <div className="mt-1 text-sm font-bold text-tenant-foreground">
                           {formatPrice(Number(item.variant?.price || 0))}
                         </div>
                       </div>
@@ -215,7 +215,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
           {/* Footer & Checkout button */}
           {items.length > 0 && (
             <div className="space-y-4 border-t border-slate-100 bg-slate-50/70 p-4 sm:p-6">
-              <div className="flex items-center justify-between text-base font-medium text-slate-900">
+              <div className="flex items-center justify-between text-base font-medium text-tenant-foreground">
                 <span>Tạm tính</span>
                 <span className="text-lg font-bold text-tenant-primary">
                   {formatPrice(subtotal)}
@@ -229,14 +229,14 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 <Link
                   href="/cart"
                   onClick={onClose}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-3 text-center text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                  className="w-full rounded-xl border border-slate-200 bg-tenant-surface py-3 text-center text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                 >
                   Xem giỏ hàng
                 </Link>
                 <Link
                   href="/checkout"
                   onClick={onClose}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-white shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-tenant-primary-foreground shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
                 >
                   Thanh toán
                   <ArrowRight className="h-4 w-4" />

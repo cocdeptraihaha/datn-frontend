@@ -2,9 +2,10 @@ import { Toaster } from "sonner";
 import { AppThemeSync } from "@/components/ui/AppThemeSync";
 
 /**
- * Dark mode for this group is applied by the pre-paint script in the root
- * layout (`src/app/layout.tsx`) and kept in sync on client navigation by
- * `AppThemeSync`, which also keeps the storefront bright.
+ * The Sáng/Tối preference is applied by the pre-paint script in the root layout
+ * (`src/app/layout.tsx`, full loads) and re-asserted on client navigation by
+ * `AppThemeSync`, whose cleanup drops the attribute again when leaving the app
+ * shell (the storefront must stay on its own light palette).
  */
 export default function AppLayout({
   children,

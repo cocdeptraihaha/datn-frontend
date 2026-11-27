@@ -15,6 +15,7 @@ import api, { TENANT_ID_KEY } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import SubscriptionStatusBadge from "@/components/admin/SubscriptionStatusBadge";
 import { adminNavItems } from "@/components/admin/adminNav";
+import { AppThemeToggle } from "@/components/ui/app-theme";
 
 export default function AdminHeader() {
   const router = useRouter();
@@ -184,10 +185,12 @@ export default function AdminHeader() {
 
         <SubscriptionStatusBadge />
 
+        <AppThemeToggle />
+
         <div className="mx-1 hidden h-8 w-px bg-slate-200 lg:block" />
 
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white app-inverse">
             {(tenantName || "M").charAt(0).toUpperCase()}
           </div>
           <div className="hidden leading-tight lg:block">

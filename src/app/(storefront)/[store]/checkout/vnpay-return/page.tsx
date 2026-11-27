@@ -18,9 +18,9 @@ function VNPayReturnContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 p-6 text-center">
-        <Loader2 className="w-12 h-12 text-blue-600 animate-spin mb-4" />
-        <h2 className="text-xl font-bold text-gray-800">Đang xác thực kết quả thanh toán VNPAY...</h2>
+      <div className="sf-canvas min-h-screen flex flex-col items-center justify-center p-6 text-center">
+        <Loader2 className="w-12 h-12 text-tenant-primary animate-spin mb-4" />
+        <h2 className="text-xl font-bold text-tenant-foreground">Đang xác thực kết quả thanh toán VNPAY...</h2>
         <p className="text-sm text-gray-500 mt-1">Vui lòng không đóng trình duyệt.</p>
       </div>
     );
@@ -30,8 +30,8 @@ function VNPayReturnContent() {
   const order = result?.order;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50/50 py-12 px-4 sm:px-6">
-      <div className="w-full max-w-xl bg-white rounded-3xl border border-gray-100 shadow-xl p-8 sm:p-12 text-center">
+    <div className="sf-canvas min-h-screen flex flex-col items-center justify-center py-12 px-4 sm:px-6">
+      <div className="w-full max-w-xl bg-tenant-surface rounded-3xl border border-gray-100 shadow-xl p-8 sm:p-12 text-center">
         {isSuccess ? (
           <div className="w-20 h-20 bg-emerald-50 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner shadow-emerald-500/20">
             <CheckCircle2 className="w-10 h-10" />
@@ -42,16 +42,16 @@ function VNPayReturnContent() {
           </div>
         )}
 
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-tenant-foreground mb-2">
           {isSuccess ? "Thanh toán VNPAY thành công!" : "Thanh toán không thành công"}
         </h1>
         <p className="text-gray-500 text-sm mb-8">{result?.message}</p>
 
         {order && (
-          <div className="bg-gray-50 rounded-2xl p-6 text-left mb-8 border border-gray-100 space-y-3">
+          <div className="bg-tenant-background rounded-2xl p-6 text-left mb-8 border border-gray-100 space-y-3">
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Mã đơn hàng</span>
-              <span className="font-bold text-gray-900">{order.order_number}</span>
+              <span className="font-bold text-tenant-foreground">{order.order_number}</span>
             </div>
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Trạng thái thanh toán</span>
@@ -67,7 +67,7 @@ function VNPayReturnContent() {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng tiền</span>
-              <span className="font-bold text-blue-600">
+              <span className="font-bold text-tenant-primary">
                 {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
                   Number(order.grand_total || 0)
                 )}
@@ -79,7 +79,7 @@ function VNPayReturnContent() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           <Link
             href="/"
-            className="w-full sm:w-auto px-8 py-3.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-8 py-3.5 bg-tenant-primary text-tenant-primary-foreground rounded-xl font-bold hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2"
           >
             <Home className="w-5 h-5" />
             Về trang chủ
@@ -87,7 +87,7 @@ function VNPayReturnContent() {
           {order?.order_number && (
             <Link
               href={`/checkout/success?order_number=${order.order_number}`}
-              className="w-full sm:w-auto px-8 py-3.5 bg-white border border-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
+              className="w-full sm:w-auto px-8 py-3.5 bg-tenant-surface border border-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
             >
               Xem chi tiết đơn hàng
               <ArrowRight className="w-5 h-5" />
@@ -104,7 +104,7 @@ export default function VNPayReturnPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+          <Loader2 className="w-10 h-10 text-tenant-primary animate-spin" />
         </div>
       }
     >

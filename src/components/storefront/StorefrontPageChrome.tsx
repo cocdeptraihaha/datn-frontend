@@ -59,11 +59,11 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
         {children}
       </main>
 
-      <footer className="mt-16 border-t border-slate-200/70 bg-white">
+      <footer className="mt-16 border-t border-slate-200/70 bg-tenant-surface">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center gap-5 text-center">
-            <span className="flex items-center gap-2 text-base font-bold tracking-tight text-slate-900">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-tenant-primary text-white">
+            <span className="flex items-center gap-2 text-base font-bold tracking-tight text-tenant-foreground">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-tenant-primary text-tenant-primary-foreground">
                 <Store className="h-4 w-4" />
               </span>
               {storeName}

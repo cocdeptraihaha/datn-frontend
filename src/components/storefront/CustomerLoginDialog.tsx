@@ -132,12 +132,12 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-[2rem] border-slate-200/70 bg-white p-6 shadow-xl shadow-slate-900/[0.08] sm:p-8">
+      <DialogContent className="max-w-md rounded-[2rem] border-slate-200/70 bg-tenant-surface p-6 shadow-xl shadow-slate-900/[0.08] sm:p-8">
         <DialogHeader>
           <span className="sf-tint mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl text-tenant-primary ring-1 ring-tenant-primary/10">
             {step === "email" ? <LogIn className="h-5 w-5" /> : <KeyRound className="h-5 w-5" />}
           </span>
-          <DialogTitle className="text-2xl font-black tracking-tight text-slate-900">
+          <DialogTitle className="text-2xl font-black tracking-tight text-tenant-foreground">
             {step === "email" ? "Đăng nhập" : "Nhập mã xác minh"}
           </DialogTitle>
           <DialogDescription className="text-sm leading-relaxed text-slate-500">

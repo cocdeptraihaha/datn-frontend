@@ -15,7 +15,7 @@ export default function StorefrontFallback({ tenantName }: { tenantName: string 
             <Sparkles className="h-3.5 w-3.5" />
             Chào mừng bạn đến với {tenantName}
           </span>
-          <h1 className="text-3xl font-black leading-tight tracking-tight text-slate-900 sm:text-4xl">
+          <h1 className="text-3xl font-black leading-tight tracking-tight text-tenant-foreground sm:text-4xl">
             Khám phá sản phẩm mới nhất
           </h1>
           <p className="max-w-xl text-sm leading-relaxed text-slate-500">
@@ -24,7 +24,7 @@ export default function StorefrontFallback({ tenantName }: { tenantName: string 
           <div className="pt-1">
             <Link
               href="/collections/all"
-              className="inline-flex items-center gap-2 rounded-full bg-tenant-primary px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+              className="inline-flex items-center gap-2 rounded-full bg-tenant-primary px-6 py-3 text-sm font-semibold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
             >
               Xem tất cả sản phẩm
               <ArrowRight className="h-4 w-4" />

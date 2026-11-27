@@ -52,14 +52,14 @@ export default function StoreHeader({
   const storeName = tenantName || resolvedName || "Cửa hàng";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-tenant-surface/85 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 rounded-xl text-lg font-bold tracking-tight text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:text-xl"
+            className="flex shrink-0 items-center gap-2.5 rounded-xl text-lg font-bold tracking-tight text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:text-xl"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tenant-primary text-white shadow-md shadow-tenant-primary/25">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-tenant-primary text-tenant-primary-foreground shadow-md shadow-tenant-primary/25">
               <Store className="h-5 w-5" />
             </span>
             <span className="max-w-[130px] truncate sm:max-w-[220px]">{storeName}</span>
@@ -103,7 +103,7 @@ export default function StoreHeader({
             >
               <ShoppingBag className="h-5 w-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-tenant-primary text-[11px] font-bold text-white ring-2 ring-white">
+                <span className="absolute -top-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-tenant-primary text-[11px] font-bold text-tenant-primary-foreground ring-2 ring-tenant-surface">
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
               )}
@@ -131,7 +131,7 @@ export default function StoreHeader({
               onClick={() => onSelectCategory?.("")}
               className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                 selectedCategory === ""
-                  ? "bg-tenant-primary text-white shadow-sm shadow-tenant-primary/25"
+                  ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
               }`}
             >
@@ -144,7 +144,7 @@ export default function StoreHeader({
                 onClick={() => onSelectCategory?.(cat.slug)}
                 className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                   selectedCategory === cat.slug
-                    ? "bg-tenant-primary text-white shadow-sm shadow-tenant-primary/25"
+                    ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                 }`}
               >
@@ -168,7 +168,7 @@ export default function StoreHeader({
                 }}
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                   selectedCategory === ""
-                    ? "bg-tenant-primary text-white"
+                    ? "bg-tenant-primary text-tenant-primary-foreground"
                     : "bg-slate-100 text-slate-600"
                 }`}
               >
@@ -184,7 +184,7 @@ export default function StoreHeader({
                   }}
                   className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedCategory === cat.slug
-                      ? "bg-tenant-primary text-white"
+                      ? "bg-tenant-primary text-tenant-primary-foreground"
                       : "bg-slate-100 text-slate-600"
                   }`}
                 >
@@ -197,7 +197,7 @@ export default function StoreHeader({
               <button
                 type="button"
                 onClick={handleAccountClick}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-sm font-semibold text-slate-600"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-tenant-surface py-2 text-sm font-semibold text-slate-600"
               >
                 <User className="h-4 w-4 text-tenant-primary" />
                 {account ? "Tài khoản" : "Đăng nhập"}
@@ -205,7 +205,7 @@ export default function StoreHeader({
               <Link
                 href="/admin"
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-sm font-semibold text-slate-600"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-tenant-surface py-2 text-sm font-semibold text-slate-600"
               >
                 <ShieldCheck className="h-4 w-4 text-tenant-primary" />
                 Quản trị Shop

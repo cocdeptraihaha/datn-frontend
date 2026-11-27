@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-/* Dark styles are opt-in via a `.dark` class instead of following the OS
-   preference. The admin shell re-applies `.dark` on dark systems, while the
-   storefront stays on its bright palette on every device. */
+/* Theme modes are opt-in through `data-app-theme` on <html> (Sáng/Tối for the
+   app shells). `light-dark()` tokens also need a matching `color-scheme`, which
+   the storefront and the Puck preview pin back to light. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -10,6 +10,44 @@
   --foreground: #171717;
   --tenant-primary: #2563eb; /* default blue-600 */
   --tenant-primary-foreground: #ffffff;
+  --tenant-accent: #d97706;
+  --tenant-accent-foreground: #ffffff;
+  --tenant-background: #f7f8fa;
+  --tenant-surface: #ffffff;
+  --tenant-foreground: #0f172a;
+}
+
+/* ---------------------------------------------------------------------------
+   Neutral scales: one definition per shade, light value identical to Tailwind's
+   default so Sáng mode is pixel-identical. `color-scheme: dark` on <html>
+   resolves the same utilities to the inverted shade, which lets the existing
+   `bg-white` / `text-slate-900` markup of the admin screens follow the mode
+   without a per-file rewrite.
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-slate-50: light-dark(#f8fafc, #101a2b);
+  --color-slate-100: light-dark(#f1f5f9, #16233a);
+  --color-slate-200: light-dark(#e2e8f0, #22314b);
+  --color-slate-300: light-dark(#cbd5e1, #33445f);
+  --color-slate-400: light-dark(#94a3b8, #7c8ca6);
+  --color-slate-500: light-dark(#64748b, #93a2b8);
+  --color-slate-600: light-dark(#475569, #a9b6c8);
+  --color-slate-700: light-dark(#334155, #c2ccda);
+  --color-slate-800: light-dark(#1e293b, #dde4ee);
+  --color-slate-900: light-dark(#0f172a, #eef2f8);
+  --color-slate-950: light-dark(#020617, #f8fafc);
+
+  --color-gray-50: light-dark(#f9fafb, #101a2b);
+  --color-gray-100: light-dark(#f3f4f6, #16233a);
+  --color-gray-200: light-dark(#e5e7eb, #22314b);
+  --color-gray-300: light-dark(#d1d5db, #33445f);
+  --color-gray-400: light-dark(#9ca3af, #7c8ca6);
+  --color-gray-500: light-dark(#6b7280, #93a2b8);
+  --color-gray-600: light-dark(#4b5563, #a9b6c8);
+  --color-gray-700: light-dark(#374151, #c2ccda);
+  --color-gray-800: light-dark(#1f2937, #dde4ee);
+  --color-gray-900: light-dark(#111827, #eef2f8);
+  --color-gray-950: light-dark(#030712, #f8fafc);
 }
 
 @theme inline {
@@ -17,6 +55,11 @@
   --color-foreground: var(--foreground);
   --color-tenant-primary: var(--tenant-primary);
   --color-tenant-primary-foreground: var(--tenant-primary-foreground);
+  --color-tenant-accent: var(--tenant-accent);
+  --color-tenant-accent-foreground: var(--tenant-accent-foreground);
+  --color-tenant-background: var(--tenant-background);
+  --color-tenant-surface: var(--tenant-surface);
+  --color-tenant-foreground: var(--tenant-foreground);
   --font-sans: var(--font-inter);
 
   /* Mintlify-inspired design tokens (see mintlify-DESIGN.md) */
@@ -36,44 +79,113 @@
   --color-ml-mint-soft: #e6faf4;
   --color-ml-error: #d92d20;
 
-  /* -------------------------------------------------------------------------
-     Admin design tokens (Apollo-inspired: dark sidebar, light canvas,
-     green accent, floating cards). These also back the shadcn-style utility
-     names used across the admin screens (`bg-card`, `border-border`, ...).
-     ------------------------------------------------------------------------- */
-  --color-card: #ffffff;
-  --color-card-foreground: #0f172a;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #0f172a;
-  --color-border: #e6e9ef;
-  --color-input: #e2e6ee;
-  --color-muted: #f4f6f9;
-  --color-muted-foreground: #64748b;
   --color-primary: #16a34a;
   --color-primary-foreground: #ffffff;
   --color-secondary: #0f172a;
   --color-secondary-foreground: #ffffff;
-  --color-accent: #f1f5f9;
-  --color-accent-foreground: #0f172a;
   --color-destructive: #dc2626;
   --color-destructive-foreground: #ffffff;
   --color-ring: #16a34a;
-
-  --color-admin-canvas: #f4f6f9;
-  --color-admin-sidebar: #0a0f14;
-  --color-admin-border: #e7eaf0;
-  --color-admin-grid: #eef1f5;
 
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -20px rgba(16, 24, 40, 0.22);
   --shadow-card-hover: 0 2px 4px rgba(16, 24, 40, 0.05), 0 18px 40px -22px rgba(16, 24, 40, 0.28);
   --shadow-pop: 0 24px 60px -28px rgba(16, 24, 40, 0.35);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #ffffff; /* Ép nền trắng ở dark mode */
-    --foreground: #171717; /* Ép chữ đen ở dark mode */
-  }
+/* ---------------------------------------------------------------------------
+   Admin surface tokens. Values live in `--app-*` so one small block per theme
+   flips cards, popovers, borders and form fields; `bg-card` etc. read them.
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-card: var(--app-card);
+  --color-card-foreground: var(--app-card-foreground);
+  --color-popover: var(--app-popover);
+  --color-popover-foreground: var(--app-popover-foreground);
+  --color-border: var(--app-border);
+  --color-input: var(--app-input);
+  --color-muted: var(--app-muted);
+  --color-muted-foreground: var(--app-muted-foreground);
+  --color-accent: var(--app-accent);
+  --color-accent-foreground: var(--app-accent-foreground);
+  --color-admin-canvas: var(--app-canvas);
+  --color-admin-sidebar: #0a0f14;
+  --color-admin-border: var(--app-border);
+  --color-admin-grid: var(--app-grid);
+}
+
+:root,
+.storefront-layout,
+.PuckPreview,
+.PuckCanvas,
+.app-light {
+  --app-card: #ffffff;
+  --app-card-foreground: #0f172a;
+  --app-popover: #ffffff;
+  --app-popover-foreground: #0f172a;
+  --app-border: #e6e9ef;
+  --app-input: #e2e6ee;
+  --app-muted: #f4f6f9;
+  --app-muted-foreground: #64748b;
+  --app-accent: #f1f5f9;
+  --app-accent-foreground: #0f172a;
+  --app-canvas: #f4f6f9;
+  --app-grid: #eef1f5;
+  color-scheme: light;
+}
+
+/* The dark canvas only applies to the app shells; the storefront and the Puck
+   preview opt back into light above, so a shop page never turns dark. */
+html[data-app-theme="dark"] {
+  --background: #0b1220;
+  --foreground: #eef2f8;
+  --app-card: #131c2b;
+  --app-card-foreground: #eef2f8;
+  --app-popover: #131c2b;
+  --app-popover-foreground: #eef2f8;
+  --app-border: #22314b;
+  --app-input: #2a3a55;
+  --app-muted: #1a2537;
+  --app-muted-foreground: #93a2b8;
+  --app-accent: #1e2b40;
+  --app-accent-foreground: #eef2f8;
+  --app-canvas: #0b1220;
+  --app-grid: #1a2537;
+  color-scheme: dark;
+}
+
+/* These scopes must never follow the app's dark canvas, even inside a dark
+   `<html>`. `color-scheme: light` alone is not enough: the neutral scale above
+   uses `light-dark()`, which the CSS pipeline compiles into inherited toggle
+   variables. Pinning the shades to their light literals keeps the storefront
+   and the editor preview identical to the Sáng baseline. */
+.storefront-layout,
+.PuckPreview,
+.PuckCanvas,
+.app-light {
+  color-scheme: light;
+  --color-white: #ffffff;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-gray-50: #f9fafb;
+  --color-gray-100: #f3f4f6;
+  --color-gray-200: #e5e7eb;
+  --color-gray-300: #d1d5db;
+  --color-gray-400: #9ca3af;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #4b5563;
+  --color-gray-700: #374151;
+  --color-gray-800: #1f2937;
+  --color-gray-900: #111827;
+  --color-gray-950: #030712;
 }
 
 body {
@@ -83,29 +195,48 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
-   Storefront: bright canvas + tenant-tinted surfaces
+   Storefront: bright canvas + tenant palette
    --------------------------------------------------------------------------- */
 .storefront-layout {
   color-scheme: light;
+  background-color: var(--tenant-background);
+  color: var(--tenant-foreground);
 }
 
 .sf-canvas {
-  background-color: #f7f8fa;
+  background-color: var(--tenant-background);
+  color: var(--tenant-foreground);
+}
+
+.sf-surface {
+  background-color: var(--tenant-surface);
+}
+
+.sf-foreground {
+  color: var(--tenant-foreground);
+}
+
+.sf-muted {
+  color: color-mix(in oklab, var(--tenant-foreground) 62%, var(--tenant-surface));
+}
+
+.sf-hairline {
+  border-color: color-mix(in oklab, var(--tenant-foreground) 12%, transparent);
 }
 
 .sf-hero {
   background:
     radial-gradient(1100px 520px at 6% -15%, color-mix(in oklab, var(--tenant-primary) 16%, transparent) 0%, transparent 62%),
     radial-gradient(900px 460px at 100% 0%, color-mix(in oklab, var(--tenant-primary) 7%, transparent) 0%, transparent 68%),
-    linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+    linear-gradient(180deg, var(--tenant-surface) 0%, color-mix(in oklab, var(--tenant-background) 94%, var(--tenant-surface)) 100%);
 }
 
 .sf-tint {
-  background-color: color-mix(in oklab, var(--tenant-primary) 8%, #ffffff);
+  background-color: color-mix(in oklab, var(--tenant-primary) 8%, var(--tenant-surface));
 }
 
 .sf-tint-strong {
-  background-color: color-mix(in oklab, var(--tenant-primary) 14%, #ffffff);
+  background-color: color-mix(in oklab, var(--tenant-primary) 14%, var(--tenant-surface));
 }
 
 .no-scrollbar {
@@ -117,10 +248,11 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
-   Admin shell — light canvas, floating cards, green accent
+   Admin shell — floating cards, accent rail
    --------------------------------------------------------------------------- */
 .admin-shell {
   background-color: var(--color-admin-canvas);
+  color: var(--app-card-foreground);
 }
 
 .admin-card {
@@ -145,6 +277,44 @@ body {
 .admin-shell * {
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
+}
+
+/* `bg-white` is the surface utility used across the admin screens; retarget it
+   to the theme surface in dark mode. The storefront and the editor preview
+   always resolve `bg-white` to white. */
+html[data-app-theme="dark"] .bg-white {
+  background-color: var(--app-card);
+}
+
+:root .storefront-layout .bg-white,
+:root .PuckPreview .bg-white,
+:root .PuckCanvas .bg-white {
+  background-color: #ffffff;
+}
+
+/* Inverse chips (avatar/logo circles) are dark-on-light in Sáng mode; keep them
+   readable on the dark canvas instead of flipping to near-white. */
+html[data-app-theme="dark"] .app-inverse {
+  background-color: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Chrome that is dark in both modes keeps its original neutral scale. */
+.app-chrome-dark {
+  color-scheme: light;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+  --color-white: #ffffff;
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {

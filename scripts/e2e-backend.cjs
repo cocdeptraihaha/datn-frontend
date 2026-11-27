@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS launcher must keep require() for runtime compatibility */
 /**
  * Backend launcher for the full-workflow E2E run.
  * Prefers nginx + php-cgi (stable on Windows); falls back to `artisan serve`.

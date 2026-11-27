@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import api from "@/lib/api";
-import { mediaField } from "./puck.config";
+import { mediaField, puckConfig } from "./puck.config";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn() },
@@ -67,5 +67,48 @@ describe("mediaField", () => {
     );
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: 2, label: "banner-hero.png" });
+  });
+});
+
+type FieldLike = {
+  type?: string;
+  disallow?: string[];
+  arrayFields?: Record<string, FieldLike>;
+};
+
+const componentFields = puckConfig.components as unknown as Record<
+  string,
+  { fields?: Record<string, FieldLike> }
+>;
+
+describe("puckConfig blocks", () => {
+  it("registers every new block", () => {
+    for (const type of [
+      "GridSection",
+      "ProductSearch",
+      "FaqSection",
+      "ImageGallery",
+      "PromoBanner",
+      "IconCard",
+    ]) {
+      expect(componentFields[type]).toBeTruthy();
+    }
+  });
+
+  it("declares named grid slots and rejects nested grids", () => {
+    const fields = componentFields.GridSection.fields ?? {};
+
+    for (const column of ["column1", "column2", "column3", "column4"]) {
+      expect(fields[column]?.type).toBe("slot");
+      expect(fields[column]?.disallow).toContain("GridSection");
+    }
+  });
+
+  it("exposes the icon image field on benefits and icon cards", () => {
+    const benefitItems = componentFields.BenefitsSection.fields?.items;
+    const iconCardFields = componentFields.IconCard.fields ?? {};
+
+    expect(benefitItems?.arrayFields?.iconImage?.type).toBe("custom");
+    expect(iconCardFields.iconImage?.type).toBe("custom");
   });
 });

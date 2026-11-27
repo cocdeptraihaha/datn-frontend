@@ -1,6 +1,6 @@
 import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
-import type { SitePageData } from "@/page-builder/types";
+import type { SitePageChange, SitePageData } from "@/page-builder/types";
 
 export type SitePageSummary = {
   slug: string;
@@ -10,10 +10,12 @@ export type SitePageSummary = {
   published_version: number | null;
   published_at: string | null;
   updated_at: string | null;
+  has_unpublished_changes: boolean;
 };
 
 export type AdminSitePage = SitePageSummary & {
   draft_data: SitePageData;
+  unpublished_changes: SitePageChange[];
 };
 
 export type AccessContext = {

@@ -35,6 +35,43 @@ type AccessContextResponse = {
   stores?: AdminStoreOption[];
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+/**
+ * An access context must carry the authoritative tenant identity and a string
+ * permission list. Missing or malformed grants resolve to `undefined` rather
+ * than an empty set, so a broken payload cannot read as a borrowed grant.
+ */
+const isAccessContextBody = (value: unknown): value is AccessContextResponse => {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.tenant === "string" &&
+    value.tenant.length > 0 &&
+    isStringArray(value.permissions)
+  );
+};
+
+/**
+ * Authenticated access-context arrives in one of two shapes:
+ *   - envelope `{ data: { tenant, ... } }` (local ApiResponse work)
+ *   - flat `{ tenant, ... }` (committed controller)
+ *
+ * The envelope is read with the shared strict `unwrapData`; the flat body is a
+ * narrow fallback for the committed controller. Anything else stays undefined.
+ */
+const readAccessContext = (payload: unknown): AccessContextResponse | undefined => {
+  const envelopeBody = unwrapData<unknown>(payload);
+  if (isAccessContextBody(envelopeBody)) return envelopeBody;
+  if (isAccessContextBody(payload)) return payload;
+
+  return undefined;
+};
+
 const rememberTenant = (tenantId?: string) => {
   try {
     if (typeof window === "undefined") return;
@@ -52,7 +89,7 @@ const AdminAccessContext = createContext<AdminAccessContextValue | null>(null);
 
 export function AdminAccessProvider({ children }: { children: React.ReactNode }) {
   const query = useAccessContextQuery();
-  const data = unwrapData<AccessContextResponse | undefined>(query.data);
+  const data = readAccessContext(query.data);
 
   const tenantId = data?.tenant ?? null;
   const role = data?.role ?? null;

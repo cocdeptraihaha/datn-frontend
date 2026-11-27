@@ -1,7 +1,7 @@
 "use client";
 
 import "@puckeditor/core/puck.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Puck, type Config, type Data } from "@puckeditor/core";
@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { puckConfig } from "@/page-builder/config/puck.config";
-import type { SitePageData, SitePageRecord } from "@/page-builder/types";
+import { EditorUnpublishedChanges } from "@/page-builder/editor/UnpublishedChanges";
+import { getStorefrontThemeStyle, parseStorefrontTheme, type StorefrontTheme } from "@/page-builder/theme";
+import type { SitePageChange, SitePageData, SitePageRecord } from "@/page-builder/types";
 import {
   fetchSitePage,
   isConflictError,
@@ -37,10 +39,11 @@ const stateLabel: Record<SaveState, string> = {
   error: "Lưu thất bại",
   conflict: "Xung đột phiên bản",
 };
-
 export default function PageEditor({ slug }: { slug: string }) {
   const router = useRouter();
   const [page, setPage] = useState<SitePageRecord | null>(null);
+  const [changes, setChanges] = useState<SitePageChange[]>([]);
+  const [previewTheme, setPreviewTheme] = useState<StorefrontTheme | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("loading");
   const [publishing, setPublishing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -68,6 +71,12 @@ export default function PageEditor({ slug }: { slug: string }) {
   const hydrate = useCallback(
     (nextPage: SitePageRecord) => {
       setPage(nextPage);
+      setChanges(nextPage.unpublished_changes ?? []);
+      setPreviewTheme(
+        parseStorefrontTheme(
+          (nextPage.draft_data.root as unknown as { props?: { theme?: unknown } })?.props?.theme,
+        ),
+      );
       dataRef.current = nextPage.draft_data;
       versionRef.current = nextPage.draft_version;
       pendingRef.current = null;
@@ -75,7 +84,6 @@ export default function PageEditor({ slug }: { slug: string }) {
     },
     [updateSaveState],
   );
-
   const flushDraft = useCallback(async () => {
     if (!dataRef.current || saveStateRef.current === "conflict") {
       return;
@@ -103,6 +111,7 @@ export default function PageEditor({ slug }: { slug: string }) {
       savedSuccessfully = true;
       versionRef.current = saved.draft_version;
       setPage(saved);
+      setChanges(saved.unpublished_changes ?? []);
 
       if (dataRef.current === snapshot) {
         pendingRef.current = null;
@@ -140,7 +149,6 @@ export default function PageEditor({ slug }: { slug: string }) {
   useEffect(() => {
     flushRef.current = flushDraft;
   }, [flushDraft]);
-
   useEffect(() => {
     let active = true;
     clearTimer();
@@ -169,6 +177,9 @@ export default function PageEditor({ slug }: { slug: string }) {
       }
 
       dataRef.current = nextData;
+      setPreviewTheme(
+        parseStorefrontTheme((nextData.root as unknown as { props?: { theme?: unknown } })?.props?.theme),
+      );
       if (saveStateRef.current === "conflict") {
         return;
       }
@@ -196,7 +207,17 @@ export default function PageEditor({ slug }: { slug: string }) {
     setPublishing(true);
     try {
       const published: SitePageSummary = await publishSitePage(slug, versionRef.current);
-      setPage((current) => (current ? { ...current, ...published } : current));
+      setPage((current) =>
+        current
+          ? {
+              ...current,
+              ...published,
+              has_unpublished_changes: false,
+              unpublished_changes: [],
+            }
+          : current,
+      );
+      setChanges([]);
       updateSaveState("saved");
       toast.success("Đã xuất bản trang.");
       router.refresh();
@@ -222,7 +243,6 @@ export default function PageEditor({ slug }: { slug: string }) {
       updateSaveState("error");
     }
   }, [clearTimer, hydrate, slug, updateSaveState]);
-
   if (loadError) {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
@@ -249,6 +269,15 @@ export default function PageEditor({ slug }: { slug: string }) {
   }
 
   const canPublish = saveState === "saved" && !publishing;
+  const themeStyle = getStorefrontThemeStyle(previewTheme);
+  const editorOverrides = {
+    headerActions: ({ children }: { children: ReactNode }) => (
+      <>
+        {children}
+        <EditorUnpublishedChanges changes={changes} />
+      </>
+    ),
+  };
 
   return (
     <div className="space-y-4">
@@ -264,14 +293,14 @@ export default function PageEditor({ slug }: { slug: string }) {
           <div>
             <h1 className="text-xl font-semibold text-slate-900">{page.title}</h1>
             <p className="text-xs text-slate-500">
-              {page.slug} · phiên bản {page.draft_version}
-              {page.published_version ? ` · đã xuất bản v${page.published_version}` : " · chưa xuất bản"}
+              {page.slug} · {page.published_version ? "Đã xuất bản" : "Chưa xuất bản"}
             </p>
           </div>
         </div>
-
         <div className="flex flex-wrap items-center gap-2">
           <span
+            role="status"
+            aria-live="polite"
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
               saveState === "error" || saveState === "conflict"
                 ? "bg-red-50 text-red-700"
@@ -311,7 +340,6 @@ export default function PageEditor({ slug }: { slug: string }) {
           </button>
         </div>
       </div>
-
       {saveState === "conflict" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span>Trang đã bị thay đổi ở tab/thiết bị khác. Tải lại để lấy bản mới nhất trước khi tiếp tục.</span>
@@ -326,7 +354,15 @@ export default function PageEditor({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      <div className="h-[calc(100vh-13rem)] min-h-[640px] overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <p className="text-xs text-slate-500">
+        {page.published_version
+          ? "Chỉ nội dung đã xuất bản mới hiển thị trên storefront. Dấu ! đánh dấu thay đổi chưa xuất bản."
+          : "Trang chưa từng xuất bản. Nội dung bên dưới sẽ được đưa lên storefront ở lần xuất bản đầu tiên."}
+      </p>
+      <div
+        className="h-[calc(100vh-15rem)] min-h-[640px] overflow-hidden rounded-xl border border-slate-200 bg-white"
+        style={themeStyle}
+      >
         <Puck
           config={puckConfig as unknown as Config}
           data={page.draft_data as unknown as Data}
@@ -334,6 +370,8 @@ export default function PageEditor({ slug }: { slug: string }) {
           iframe={{ enabled: false }}
           height="100%"
           headerTitle={page.title}
+          metadata={{ pageSlug: slug }}
+          overrides={editorOverrides}
         />
       </div>
     </div>

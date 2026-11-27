@@ -83,13 +83,25 @@ export default function OnlineStorePagesPage() {
             </div>
 
             <div className="mt-4 flex items-center gap-2 text-xs">
-              <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">Nháp v{page.draft_version}</span>
-              {page.published_version ? (
-                <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">
-                  Đã xuất bản v{page.published_version}
+              {page.has_unpublished_changes ? (
+                <span
+                  title="Có thay đổi chưa xuất bản"
+                  aria-label="Có thay đổi chưa xuất bản"
+                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-100 px-2 text-sm font-bold text-amber-700"
+                >
+                  !
                 </span>
               ) : (
-                <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Chưa xuất bản</span>
+                <>
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">Nháp</span>
+                  {page.published_version ? (
+                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">
+                      Đã xuất bản
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Chưa xuất bản</span>
+                  )}
+                </>
               )}
             </div>
           </Link>

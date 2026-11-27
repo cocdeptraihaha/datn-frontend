@@ -11,7 +11,7 @@ import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import customerApi from "@/lib/customerApi";
 import { fetchProvinces, fetchWards } from "@/lib/provinces";
-import type { SitePageSummary } from "@/page-builder/services/site-pages";
+import { fetchSitePages } from "@/page-builder/services/site-pages";
 
 export type ListParams = Record<string, unknown>;
 
@@ -125,10 +125,7 @@ export const adminDashboardQueryOptions = {
 
 export const sitePagesQueryOptions = {
   queryKey: queryKeys.adminList("site-pages"),
-  queryFn: async () => {
-    const res = await api.get<{ pages: SitePageSummary[] }>("/admin/site-pages");
-    return res.data.pages ?? [];
-  },
+  queryFn: () => fetchSitePages(),
 };
 
 export const useAdminListQuery = (resource: string, params?: ListParams, enabled = true) =>

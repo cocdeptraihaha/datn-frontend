@@ -7,8 +7,31 @@ import {
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
+const { puckDispatch, puckData } = vi.hoisted(() => ({
+  puckDispatch: vi.fn(),
+  puckData: { current: null as unknown },
+}));
+
 vi.mock("@puckeditor/core", () => ({
-  Puck: ({ data }: { data: unknown }) => <div data-testid="puck">{JSON.stringify(data)}</div>,
+  Puck: ({
+    data,
+    overrides,
+  }: {
+    data: unknown;
+    overrides?: {
+      headerActions?: (props: { children: React.ReactNode }) => React.ReactNode;
+    };
+  }) => {
+    puckData.current = data;
+
+    return (
+      <div data-testid="puck">
+        {JSON.stringify(data)}
+        {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
+      </div>
+    );
+  },
+  usePuck: () => ({ appState: { data: puckData.current }, dispatch: puckDispatch }),
 }));
 
 vi.mock("next/link", () => ({
@@ -35,7 +58,6 @@ vi.mock("@/page-builder/services/site-pages", () => ({
 
 const fetchPage = fetchSitePage as unknown as Mock;
 const saveDraft = saveSitePageDraft as unknown as Mock;
-
 const draftData = {
   content: [
     {
@@ -80,6 +102,16 @@ describe("PageEditor", () => {
     await waitFor(() => expect(screen.getByText("Đã lưu")).toBeTruthy());
   });
 
+  it("hides draft and published version numbers in the header", async () => {
+    fetchPage.mockResolvedValue({ ...page, draft_version: 7, published_version: 4 });
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText(/about · Đã xuất bản/)).toBeTruthy());
+    expect(screen.queryByText(/phiên bản/i)).toBeNull();
+    expect(screen.queryByText(/\bv\d+\b/i)).toBeNull();
+  });
+
   it("shows a conflict state when another tab saved a newer version", async () => {
     fetchPage.mockResolvedValue(page);
     saveDraft.mockRejectedValue({ response: { status: 409 } });
@@ -91,5 +123,44 @@ describe("PageEditor", () => {
 
     await waitFor(() => expect(screen.getByText("Xung đột phiên bản")).toBeTruthy());
     expect(screen.getByRole("button", { name: /Tải lại/ })).toBeTruthy();
+  });
+});
+describe("PageEditor unpublished changes", () => {
+  beforeEach(() => {
+    fetchPage.mockReset();
+    saveDraft.mockReset();
+    puckDispatch.mockReset();
+  });
+
+  afterEach(() => cleanup());
+
+  it("shows only the marker and selects the block", async () => {
+    fetchPage.mockResolvedValue({
+      ...page,
+      draft_version: 9,
+      has_unpublished_changes: true,
+      unpublished_changes: [
+        {
+          kind: "modified",
+          block_id: "block-1",
+          block_type: "RichTextSection",
+          path: ["root"],
+          fields: ["title"],
+        },
+      ],
+    });
+
+    render(<PageEditor slug="about" />);
+
+    expect(await screen.findByLabelText("Có 1 thay đổi chưa xuất bản")).toBeTruthy();
+    expect(screen.queryByText("1 thay đổi")).toBeNull();
+    expect(screen.queryByText(/\bv9\b/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Sửa/ }));
+
+    expect(puckDispatch).toHaveBeenCalledWith({
+      type: "setUi",
+      ui: { itemSelector: { zone: "root:default-zone", index: 0 } },
+    });
   });
 });

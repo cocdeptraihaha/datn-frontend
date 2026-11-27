@@ -6,6 +6,7 @@ import { QueryWrapper } from "@/test-utils";
 import { AdminAccessProvider, useAdminAccess } from "./AdminAccessProvider";
 
 vi.mock("@/lib/api", () => ({
+  TENANT_ID_KEY: "tenant_id",
   default: { get: vi.fn() },
 }));
 
@@ -84,5 +85,42 @@ describe("AdminAccessProvider", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.role).toBeNull();
     expect(result.current.can("products.view")).toBe(false);
+  });
+
+  it("reads the committed flat access-context body", async () => {
+    getRequest.mockResolvedValue({
+      data: {
+        tenant: "shop1",
+        name: "Cửa hàng Một",
+        domain: "shop1.localhost",
+        role: "owner",
+        permissions: ["*"],
+        stores: [
+          { id: "shop1", name: "Cửa hàng Một", domain: "shop1.localhost", role: "owner" },
+        ],
+      },
+    });
+
+    const { result } = renderAccess();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.tenantId).toBe("shop1");
+    expect(result.current.role).toBe("owner");
+    expect(result.current.tenantName).toBe("Cửa hàng Một");
+    expect(result.current.stores).toHaveLength(1);
+    expect(result.current.can("dashboard.view")).toBe(true);
+    await waitFor(() => expect(window.localStorage.getItem("tenant_id")).toBe("shop1"));
+  });
+
+  it("fails closed when the authenticated body is malformed", async () => {
+    getRequest.mockResolvedValue({
+      data: { tenant: "shop1", role: "owner", stores: [] },
+    });
+
+    const { result } = renderAccess();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.tenantId).toBeNull();
+    expect(result.current.can("dashboard.view")).toBe(false);
   });
 });

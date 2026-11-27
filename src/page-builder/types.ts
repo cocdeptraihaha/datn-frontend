@@ -1,9 +1,11 @@
-import type { Data } from "@puckeditor/core";
+import type { ComponentData, Data } from "@puckeditor/core";
 
 export type MediaAsset = {
   url: string;
   alt_text?: string | null;
   mime_type?: string | null;
+  width?: number | null;
+  height?: number | null;
 };
 
 export type MediaValue = {
@@ -48,8 +50,22 @@ export type CategoryGridProps = {
   limit?: number;
 };
 
+export type IconPreset =
+  | "truck"
+  | "shield"
+  | "refresh"
+  | "headphones"
+  | "sparkles"
+  | "star"
+  | "heart"
+  | "package"
+  | "credit-card"
+  | "leaf";
+
 export type BenefitItem = {
-  icon?: string;
+  icon?: IconPreset | string;
+  /** Optional uploaded/library image that overrides the built-in icon. */
+  iconImage?: MediaValue | null;
   title: string;
   description?: string;
 };
@@ -60,6 +76,89 @@ export type BenefitsProps = {
   items: BenefitItem[];
 };
 
+export type ProductSearchProps = {
+  id?: string;
+  title?: string;
+  placeholder?: string;
+  limit?: number;
+};
+
+export type FaqItem = {
+  question: string;
+  answer: string;
+};
+
+export type FaqSectionProps = {
+  id?: string;
+  title?: string;
+  openFirst?: boolean;
+  items: FaqItem[];
+};
+
+export type ImageGalleryProps = {
+  id?: string;
+  title?: string;
+  images: MediaValue[];
+  layout?: "grid" | "featured";
+  ratio?: "square" | "portrait" | "landscape";
+};
+
+export type PromoBannerProps = {
+  id?: string;
+  title: string;
+  description?: string;
+  buttonLabel?: string;
+  buttonHref?: string;
+  image?: MediaValue | null;
+  align?: "left" | "center" | "right";
+};
+
+export type IconCardProps = {
+  id?: string;
+  icon?: IconPreset | string;
+  iconImage?: MediaValue | null;
+  title: string;
+  description?: string;
+  href?: string;
+};
+
+export type GridPreset = "one" | "halves" | "third-left" | "third-right" | "thirds" | "quarters";
+
+export type GridSlotName = "column1" | "column2" | "column3" | "column4";
+
+export type GridColumnSpan = {
+  mobile?: number;
+  tablet?: number;
+  desktop?: number;
+};
+
+/**
+ * Slot props are stored as arrays of child blocks. Puck converts them into
+ * render callbacks for the editor and the server renderer.
+ */
+export type GridSlot = ComponentData[];
+
+export type GridSectionProps = {
+  id?: string;
+  preset?: GridPreset;
+  gap?: "none" | "sm" | "md" | "lg";
+  padding?: "none" | "sm" | "md" | "lg";
+  align?: "start" | "center" | "end" | "stretch";
+  maxWidth?: "full" | "wide" | "normal" | "narrow";
+  /** Computed by resolveData: preset columns plus any inactive slot that still has content. */
+  activeColumns?: number;
+  spans?: Partial<Record<GridSlotName, GridColumnSpan>>;
+  column1?: GridSlot;
+  column2?: GridSlot;
+  column3?: GridSlot;
+  column4?: GridSlot;
+};
+
+/** Partial storefront palette stored at `root.props.theme` on the home page. */
+export type StorefrontThemeValue = Partial<
+  Record<"primary" | "accent" | "background" | "surface" | "foreground", string>
+>;
+
 export type SitePageProps = {
   HeroSection: HeroProps;
   RichTextSection: RichTextProps;
@@ -67,13 +166,30 @@ export type SitePageProps = {
   ProductGrid: ProductGridProps;
   CategoryGrid: CategoryGridProps;
   BenefitsSection: BenefitsProps;
+  ProductSearch: ProductSearchProps;
+  FaqSection: FaqSectionProps;
+  ImageGallery: ImageGalleryProps;
+  PromoBanner: PromoBannerProps;
+  IconCard: IconCardProps;
+  GridSection: GridSectionProps;
 };
 
 export type SitePageRootProps = {
   title?: string;
+  theme?: StorefrontThemeValue;
 };
 
 export type SitePageData = Data<SitePageProps, SitePageRootProps>;
+
+export type SitePageChangeKind = "added" | "modified" | "removed" | "moved";
+
+export type SitePageChange = {
+  kind: SitePageChangeKind;
+  block_id: string | null;
+  block_type: string | null;
+  path: string[];
+  fields: string[];
+};
 
 export type SitePageRecord = {
   slug: string;
@@ -84,6 +200,8 @@ export type SitePageRecord = {
   published_version: number | null;
   published_at: string | null;
   updated_at: string | null;
+  has_unpublished_changes?: boolean;
+  unpublished_changes?: SitePageChange[];
 };
 
 export type PublicSitePage = {

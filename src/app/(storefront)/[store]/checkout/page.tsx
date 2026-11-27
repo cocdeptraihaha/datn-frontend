@@ -4,13 +4,17 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, Banknote, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, Banknote, Loader2, Landmark } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import AddressFields from "@/components/address/AddressFields";
 import { CartItemData } from "@/components/storefront/CartDrawer";
+import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useCartQuery, useCheckoutMutation } from "@/lib/queries";
 import { emptyAddress, type AddressValue } from "@/lib/provinces";
+
+const sepayPaymentTokenKey = (orderNumber: string) => `sepay_payment_token:${orderNumber}`;
 
 function CheckoutContent() {
   const router = useRouter();
@@ -37,6 +41,21 @@ function CheckoutContent() {
   const [shipAddress, setShipAddress] = useState<AddressValue>(emptyAddress());
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [notes, setNotes] = useState("");
+
+  const sepayQuery = useQuery({
+    queryKey: ["checkout", "sepay-bank-hub"],
+    queryFn: async () => {
+      const res = await api.get("/checkout/sepay-bank-hub");
+      return (
+        unwrapData<{ available?: boolean }>(res.data) ?? { available: false }
+      );
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const sepayAvailable = sepayQuery.data?.available === true;
+  // Banking can only be selected while the bank hub reports it as available.
+  const effectivePaymentMethod =
+    sepayAvailable && paymentMethod === "banking" ? "banking" : "cod";
 
   const subtotal = items.reduce(
     (acc, item) => acc + Number(item.variant?.price || 0) * item.quantity,
@@ -79,13 +98,12 @@ function CheckoutContent() {
           province_code: shipAddress.provinceCode,
           ward_code: shipAddress.wardCode,
         },
-        payment_method: paymentMethod,
+        payment_method: effectivePaymentMethod,
         notes: notes || null,
         buySession: buySession ?? undefined,
       });
 
       const orderNumber = (res as { data?: { order_number?: string } })?.data?.order_number;
-      const paymentUrl = (res as { meta?: { payment_url?: string | null } })?.meta?.payment_url;
 
       // Only the shopper's own cart session is cleared; a buy-now session is
       // deleted by the backend together with its cart.
@@ -93,11 +111,23 @@ function CheckoutContent() {
         localStorage.removeItem("cart_session_id");
       }
 
-      if (paymentUrl) {
-        window.location.href = paymentUrl;
-      } else {
-        router.push(`/checkout/success?order_number=${orderNumber}`);
+      if (effectivePaymentMethod === "banking") {
+        const bankHubToken = (
+          res as { meta?: { bank_hub_payment_token?: string | null } }
+        )?.meta?.bank_hub_payment_token;
+
+        if (!orderNumber || !bankHubToken) {
+          alert("Không thể khởi tạo thanh toán chuyển khoản. Vui lòng thử lại.");
+          return;
+        }
+
+        // Keep the token out of the URL; the payment page reads it by order.
+        sessionStorage.setItem(sepayPaymentTokenKey(orderNumber), bankHubToken);
+        router.push(`/checkout/payment?order_number=${encodeURIComponent(orderNumber)}`);
+        return;
       }
+
+      router.push(`/checkout/success?order_number=${orderNumber}`);
     } catch (err: unknown) {
       alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
     }
@@ -235,31 +265,33 @@ function CheckoutContent() {
                   />
                 </label>
 
-                <label
-                  onClick={() => setPaymentMethod("vnpay")}
-                  className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
-                    paymentMethod === "vnpay"
-                      ? "border-tenant-primary bg-tenant-primary/5 ring-2 ring-tenant-primary/20"
-                      : "border-gray-200 hover:border-gray-300"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-tenant-primary text-tenant-primary-foreground flex items-center justify-center font-bold text-xs tracking-tighter">
-                      VNPAY
+                {sepayAvailable && (
+                  <label
+                    onClick={() => setPaymentMethod("banking")}
+                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                      paymentMethod === "banking"
+                        ? "border-tenant-primary bg-tenant-primary/5 ring-2 ring-tenant-primary/20"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-tenant-primary text-tenant-primary-foreground flex items-center justify-center">
+                        <Landmark className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-tenant-foreground">Chuyển khoản ngân hàng (SePay)</p>
+                        <p className="text-xs text-gray-500">Quét mã VietQR hoặc chuyển khoản đúng nội dung</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-tenant-foreground">Cổng thanh toán VNPAY (Thẻ ATM / QR / Visa)</p>
-                      <p className="text-xs text-gray-500">Hỗ trợ ngân hàng NCB, Vietcombank, Techcombank, QR Pay</p>
-                    </div>
-                  </div>
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={paymentMethod === "vnpay"}
-                    onChange={() => setPaymentMethod("vnpay")}
-                    className="text-tenant-primary"
-                  />
-                </label>
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={paymentMethod === "banking"}
+                      onChange={() => setPaymentMethod("banking")}
+                      className="text-tenant-primary"
+                    />
+                  </label>
+                )}
               </div>
             </div>
           </div>

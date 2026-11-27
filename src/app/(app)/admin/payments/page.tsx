@@ -34,7 +34,7 @@ function BankHubConnection({ tenantId }: { tenantId: string }) {
   const errorMessage = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : null;
 
   return (
-    <SectionCard title="SePay Bank Hub sandbox" description="Quản lý tài khoản mẫu MBBank hoặc ACB. Checkout của shop hiện hỗ trợ COD và VNPAY.">
+    <SectionCard title="SePay Bank Hub sandbox" description="Quản lý tài khoản mẫu MBBank hoặc ACB. Checkout của shop hỗ trợ COD. Shop đã liên kết tài khoản nhận tiền hợp lệ có thể bật thanh toán QR qua SePay.">
       {status.isPending && <p className="text-sm text-slate-600">Đang kiểm tra kết nối…</p>}
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{errorMessage ?? "Không thể kết nối SePay. Vui lòng thử lại."}</p>}
       {status.data?.enabled === false && <p className="text-sm text-slate-600">SePay Bank Hub sandbox chưa được cấu hình trên máy chủ.</p>}

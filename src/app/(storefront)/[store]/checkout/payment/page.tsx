@@ -1,0 +1,548 @@
+"use client";
+
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { FlaskConical, Loader2 } from "lucide-react";
+
+import api from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
+
+const PAYMENT_TOKEN_PREFIX = "sepay_payment_token:";
+const POLL_INTERVAL_MS = 4_000;
+const COPY_FEEDBACK_MS = 2_500;
+
+const noopSubscribe = () => () => {};
+
+const vndFormatter = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
+
+type PaymentStatus = "pending" | "paid" | "cancelled";
+
+type SepayBankHubStatus = {
+  order_number: string;
+  status: PaymentStatus;
+  qr_url: string | null;
+  amount_vnd: number;
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+  transfer_code: string;
+  can_simulate: boolean;
+};
+
+type CopyState = "idle" | "copied" | "error";
+
+function formatVnd(amount: number) {
+  return vndFormatter.format(amount);
+}
+
+function readPaymentToken(orderNumber: string | null) {
+  if (!orderNumber || typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(
+      `${PAYMENT_TOKEN_PREFIX}${orderNumber}`,
+    );
+  } catch {
+    return null;
+  }
+}
+
+function usePaymentToken(orderNumber: string | null) {
+  return useSyncExternalStore<string | null | undefined>(
+    noopSubscribe,
+    () => readPaymentToken(orderNumber),
+    () => undefined,
+  );
+}
+
+export default function CheckoutPaymentPage() {
+  return (
+    <main className="sf-canvas min-h-screen px-4 py-10 sm:px-6">
+      <div className="mx-auto w-full max-w-3xl">
+        <Suspense
+          fallback={<PaymentLoading label="Đang tải thông tin thanh toán..." />}
+        >
+          <PaymentStatusContent />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+function PaymentStatusContent() {
+  const searchParams = useSearchParams();
+  const orderNumber = searchParams.get("order_number")?.trim() ?? "";
+  const token = usePaymentToken(orderNumber || null);
+
+  const [copyState, setCopyState] = useState<CopyState>("idle");
+
+  const statusQuery = useQuery({
+    queryKey: ["checkout", "sepay-bank-hub", "status", orderNumber],
+    enabled: Boolean(orderNumber && token),
+    queryFn: async () => {
+      if (!orderNumber) throw new Error("MISSING_ORDER");
+      if (!token) throw new Error("MISSING_TOKEN");
+
+      const response = await api.get("/checkout/sepay-bank-hub/status", {
+        headers: { "X-Payment-Token": token },
+      });
+
+      const data = unwrapData<SepayBankHubStatus>(response.data);
+
+      if (!data || data.order_number !== orderNumber) {
+        throw new Error("ORDER_MISMATCH");
+      }
+
+      return data;
+    },
+    retry: (failureCount, error) => {
+      const code = error instanceof Error ? error.message : "";
+      if (
+        code === "ORDER_MISMATCH" ||
+        code === "MISSING_ORDER" ||
+        code === "MISSING_TOKEN"
+      ) {
+        return false;
+      }
+      return failureCount < 2;
+    },
+    retryDelay: (attemptIndex) =>
+      Math.min(1_000 * 2 ** attemptIndex, POLL_INTERVAL_MS),
+    staleTime: 0,
+    refetchInterval: ({ state }) =>
+      state.data?.status === "pending" ? POLL_INTERVAL_MS : false,
+    refetchIntervalInBackground: false,
+  });
+
+  const simulateMutation = useMutation({
+    mutationFn: async () => {
+      if (!orderNumber) throw new Error("MISSING_ORDER");
+      if (!token) throw new Error("MISSING_TOKEN");
+
+      // The status page never trusts this response as proof of payment: 202
+      // only means the sandbox accepted the request. The webhook/IPN still has
+      // to confirm, and the status query keeps polling until it does.
+      const response = await api.post(
+        "/checkout/sepay-bank-hub/simulate",
+        { order_number: orderNumber },
+        { headers: { "X-Payment-Token": token } },
+      );
+
+      return response.status;
+    },
+    onSuccess: () => {
+      // Pull a fresh status right away; polling continues while it is pending.
+      void statusQuery.refetch();
+    },
+  });
+
+  const refetch = statusQuery.refetch;
+
+  useEffect(() => {
+    if (copyState === "idle") return;
+    const timer = window.setTimeout(
+      () => setCopyState("idle"),
+      COPY_FEEDBACK_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
+
+  const handleCopy = async (value: string) => {
+    try {
+      if (!navigator.clipboard) throw new Error("CLIPBOARD_UNAVAILABLE");
+      await navigator.clipboard.writeText(value);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
+  };
+
+  if (token === undefined) {
+    return <PaymentLoading label="Đang tải thông tin thanh toán..." />;
+  }
+
+  if (!orderNumber) {
+    return (
+      <PaymentNotice
+        title="Thiếu mã đơn hàng"
+        description="Đường dẫn thanh toán không có mã đơn hàng. Vui lòng quay lại giỏ hàng và bắt đầu thanh toán lại."
+      />
+    );
+  }
+
+  if (!token) {
+    return (
+      <PaymentNotice
+        title="Không tìm thấy phiên thanh toán"
+        description="Mở lại đơn trong tab đã dùng để đặt hàng để xem thông tin thanh toán."
+      />
+    );
+  }
+
+  if (statusQuery.isPending) {
+    return <PaymentLoading label="Đang tải thông tin thanh toán..." />;
+  }
+
+  if (statusQuery.isError) {
+    return (
+      <PaymentError error={statusQuery.error} onRetry={() => void refetch()} />
+    );
+  }
+
+  const data = statusQuery.data;
+  if (!data) {
+    return <PaymentLoading label="Đang tải thông tin thanh toán..." />;
+  }
+
+  return (
+    <section aria-labelledby="payment-title" className="flex flex-col gap-6">
+      <SandboxIndicator />
+
+      {data.status === "pending" ? (
+        <div className="rounded-2xl border border-gray-100 bg-tenant-surface p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-tenant-primary">
+                Thanh toán chuyển khoản
+              </p>
+              <h1
+                id="payment-title"
+                className="mt-1 text-2xl font-semibold text-tenant-foreground"
+              >
+                Chờ thanh toán
+              </h1>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 animate-pulse rounded-full bg-amber-500"
+              />
+              Đang chờ xác nhận
+            </span>
+          </div>
+
+          <p className="mt-3 text-sm leading-6 text-gray-600">
+            Quét mã VietQR hoặc chuyển khoản đúng số tiền và nội dung bên dưới.
+            Trạng thái sẽ tự cập nhật khi SePay xác nhận giao dịch.
+          </p>
+          <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
+            <div className="flex flex-col items-center gap-2">
+              {data.qr_url ? (
+                <Image
+                  src={data.qr_url}
+                  alt="Mã QR chuyển khoản"
+                  width={280}
+                  height={280}
+                  unoptimized
+                  referrerPolicy="no-referrer"
+                  className="h-auto w-full max-w-[280px] rounded-xl border border-gray-200 bg-white object-contain p-2"
+                />
+              ) : (
+                <div className="flex h-[280px] w-[280px] max-w-full items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-center text-sm text-gray-500">
+                  Chưa có mã QR cho đơn hàng này. Vui lòng chuyển khoản theo
+                  thông tin bên cạnh.
+                </div>
+              )}
+              <p className="text-xs text-gray-500">
+                Mã QR được cung cấp bởi SePay
+              </p>
+            </div>
+
+            <div className="flex-1">
+              <p className="text-sm text-gray-500">Số tiền cần thanh toán</p>
+              <p className="mt-1 text-3xl font-semibold text-tenant-foreground">
+                {formatVnd(data.amount_vnd)}
+              </p>
+
+              <dl className="mt-5 grid gap-3 text-sm">
+                <BankDetailRow label="Ngân hàng" value={data.bank_name} />
+                <BankDetailRow
+                  label="Số tài khoản"
+                  value={data.account_number}
+                />
+                <BankDetailRow
+                  label="Chủ tài khoản"
+                  value={data.account_holder}
+                />
+                <BankDetailRow label="Mã đơn hàng" value={data.order_number} />
+              </dl>
+              <div className="mt-5 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-200">
+                <p className="text-sm font-medium text-gray-700">
+                  Nội dung chuyển khoản
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <code className="select-all break-all rounded-lg bg-white px-3 py-2 font-mono text-sm text-gray-900 ring-1 ring-gray-200">
+                    {data.transfer_code}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(data.transfer_code)}
+                    className="inline-flex items-center rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+                  >
+                    Sao chép
+                  </button>
+                </div>
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 min-h-5 text-sm text-gray-600"
+                >
+                  {copyState === "copied"
+                    ? "Đã sao chép nội dung chuyển khoản."
+                    : null}
+                  {copyState === "error"
+                    ? "Không thể sao chép tự động. Vui lòng chọn và sao chép nội dung phía trên."
+                    : null}
+                </p>
+              </div>
+            </div>
+          </div>
+          {data.can_simulate === true ? (
+            <div className="mt-6 rounded-xl border border-sky-200 bg-sky-50 p-4">
+              <div className="flex items-start gap-3">
+                <FlaskConical
+                  aria-hidden="true"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-sky-700"
+                />
+                <div className="flex-1">
+                  <p className="text-sm font-semibold text-sky-900">
+                    Mô phỏng thanh toán
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-sky-800">
+                    Tạo giao dịch mẫu trong SePay sandbox cho đúng đơn này. Đơn
+                    chỉ chuyển sang đã thanh toán sau khi SePay gửi xác nhận,
+                    không dùng tiền thật.
+                  </p>
+                  {simulateMutation.isError ? (
+                    <p
+                      role="alert"
+                      className="mt-2 text-sm font-medium text-rose-700"
+                    >
+                      Không thể gửi yêu cầu mô phỏng. Vui lòng thử lại.
+                    </p>
+                  ) : null}
+                  {simulateMutation.isSuccess ? (
+                    <p
+                      role="status"
+                      aria-live="polite"
+                      className="mt-2 text-sm text-sky-900"
+                    >
+                      Đã gửi yêu cầu mô phỏng. Đang chờ SePay xác nhận giao
+                      dịch...
+                    </p>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => simulateMutation.mutate()}
+                    disabled={
+                      simulateMutation.isPending || simulateMutation.isSuccess
+                    }
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {simulateMutation.isPending ? (
+                      <>
+                        <Loader2
+                          aria-hidden="true"
+                          className="h-4 w-4 animate-spin"
+                        />
+                        Đang gửi...
+                      </>
+                    ) : simulateMutation.isSuccess ? (
+                      "Đã gửi mô phỏng"
+                    ) : simulateMutation.isError ? (
+                      "Thử lại mô phỏng"
+                    ) : (
+                      "Mô phỏng thanh toán"
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          <p className="mt-6 text-xs leading-5 text-gray-500">
+            Vui lòng giữ nguyên nội dung chuyển khoản để hệ thống đối soát thanh
+            toán. Trang tự động kiểm tra mỗi 4 giây khi đang mở.
+          </p>
+        </div>
+      ) : null}
+
+      {data.status === "paid" ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+            Thanh toán hoàn tất
+          </p>
+          <h1 id="payment-title" className="mt-1 text-2xl font-semibold">
+            Đã thanh toán
+          </h1>
+          <p className="mt-3 text-sm leading-6">
+            Đơn hàng{" "}
+            <span className="font-mono font-semibold">{data.order_number}</span>{" "}
+            đã được thanh toán thành công.
+          </p>
+          <p className="mt-2 text-sm">
+            Số tiền:{" "}
+            <span className="font-semibold">{formatVnd(data.amount_vnd)}</span>
+          </p>
+        </div>
+      ) : null}
+
+      {data.status === "cancelled" ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">
+            Giao dịch không thành công
+          </p>
+          <h1 id="payment-title" className="mt-1 text-2xl font-semibold">
+            Đơn đã hủy
+          </h1>
+          <p className="mt-3 text-sm leading-6">
+            Đơn hàng{" "}
+            <span className="font-mono font-semibold">{data.order_number}</span>{" "}
+            đã bị hủy hoặc giao dịch chuyển khoản không được xác nhận. Vui lòng
+            quay lại cửa hàng để đặt đơn mới.
+          </p>
+        </div>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Link
+          href="/"
+          className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+        >
+          Về trang chủ
+        </Link>
+        {data.status === "pending" ? (
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={statusQuery.isFetching}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 disabled:opacity-60"
+          >
+            {statusQuery.isFetching ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : null}
+            Kiểm tra lại
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function PaymentLoading({ label }: { label: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-40 items-center justify-center rounded-2xl border border-gray-100 bg-tenant-surface p-8 text-gray-600 shadow-sm"
+    >
+      <span className="inline-flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700"
+        />
+        {label}
+      </span>
+    </div>
+  );
+}
+
+function PaymentNotice({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-900"
+    >
+      <h1 className="text-xl font-semibold">{title}</h1>
+      <p className="mt-2 text-sm leading-6">{description}</p>
+      <Link
+        href="/"
+        className="mt-4 inline-flex items-center rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2"
+      >
+        Về trang chủ
+      </Link>
+    </div>
+  );
+}
+
+function PaymentError({
+  error,
+  onRetry,
+}: {
+  error: unknown;
+  onRetry: () => void;
+}) {
+  const code = error instanceof Error ? error.message : "";
+  const isMismatch = code === "ORDER_MISMATCH";
+
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900"
+    >
+      <h1 className="text-2xl font-semibold">
+        {isMismatch
+          ? "Thông tin thanh toán không khớp"
+          : "Không thể tải trạng thái thanh toán"}
+      </h1>
+      <p className="mt-3 text-sm leading-6">
+        {isMismatch
+          ? "Dữ liệu trả về không thuộc đơn hàng bạn đang xem. Vì lý do an toàn, thông tin thanh toán không được hiển thị."
+          : "Kết nối tạm thời bị gián đoạn. Hệ thống đã tự thử lại nhưng chưa thành công."}
+      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {isMismatch ? null : (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2"
+          >
+            Thử lại
+          </button>
+        )}
+        <Link
+          href="/"
+          className="inline-flex items-center rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-900 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2"
+        >
+          Về trang chủ
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function SandboxIndicator() {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+      <span className="inline-flex items-center rounded-full bg-sky-700 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
+        Sandbox
+      </span>
+      <span>Môi trường thử nghiệm SePay — giao dịch không dùng tiền thật.</span>
+    </div>
+  );
+}
+
+function BankDetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-2 last:border-b-0 last:pb-0">
+      <dt className="text-gray-500">{label}</dt>
+      <dd className="text-right font-medium text-tenant-foreground">{value}</dd>
+    </div>
+  );
+}

@@ -20,6 +20,7 @@ import api from "@/lib/api";
 import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products";
 import { updateAdminRow, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapData, unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
+import ProductSpecTemplateControls from "@/components/admin/ProductSpecTemplateControls";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -638,6 +639,7 @@ export default function AdminProductDetailPage() {
             </button>
           </div>
 
+          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs} />
           <div className="space-y-3">
             {specs.map((spec, idx) => (
               <div key={idx} className="flex items-center gap-3">

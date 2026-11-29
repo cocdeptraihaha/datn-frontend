@@ -106,7 +106,7 @@ api.interceptors.request.use((config) => {
     // 4. Merchant admin on the root host selects the store explicitly.
     if ((config.url ?? "").startsWith("/admin")) {
       const tenantId = localStorage.getItem(TENANT_ID_KEY);
-      if (tenantId) {
+      if (tenantId && !config.headers.has("X-Tenant-Id")) {
         config.headers["X-Tenant-Id"] = tenantId;
       }
     }

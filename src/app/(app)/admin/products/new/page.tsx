@@ -19,6 +19,7 @@ import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products"
 import { insertAdminRow, temporaryAdminId, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import ProductSpecTemplateControls from "@/components/admin/ProductSpecTemplateControls";
 import { toast } from "sonner";
 
 interface Category {
@@ -452,6 +453,7 @@ export default function AdminNewProductPage() {
             </button>
           </div>
 
+          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs} />
           <div className="space-y-3">
             {specs.map((spec, idx) => (
               <div key={idx} className="flex items-center gap-3">

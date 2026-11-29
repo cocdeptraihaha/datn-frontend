@@ -4,8 +4,9 @@ import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, Sliders, X } from "lucide-react";
 import api from "@/lib/api";
-import { unwrapEntity, type ApiEnvelope } from "@/lib/apiEnvelope";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { unwrapEntity } from "@/lib/apiEnvelope";
+import { useAdminListQuery } from "@/lib/queries";
+import { insertAdminRow, removeAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 
 interface AttributeValue {
@@ -30,8 +31,8 @@ interface Attribute {
 
 export default function AdminAttributesPage() {
   const attributesQuery = useAdminListQuery("attributes");
-  const invalidateAdmin = useAdminInvalidate();
-  const attributes = adminRows<Attribute>(attributesQuery.data);
+  const mutateAttribute = useAdminListMutation<Attribute>("attributes");
+  const { rows: attributes, isPending } = useOptimisticAdminRows<Attribute>("attributes", attributesQuery.data);
   const loading = attributesQuery.isLoading;
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -44,7 +45,8 @@ export default function AdminAttributesPage() {
   });
 
   // Value inline modal
-  const [valueModalAttr, setValueModalAttr] = useState<Attribute | null>(null);
+  const [valueModalId, setValueModalId] = useState<number | null>(null);
+  const valueModalAttr = attributes.find((attribute) => attribute.id === valueModalId);
   const [newValueData, setNewValueData] = useState({
     value: "",
     label: "",
@@ -73,20 +75,29 @@ export default function AdminAttributesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    const id = editingId ?? temporaryAdminId();
+    const preview = editingId
+      ? updateAdminRow(id, (attribute: Attribute) => ({ ...attribute, ...formData }))
+      : insertAdminRow<Attribute>({ id, ...formData, values: [] });
     setSubmitting(true);
+    setModalOpen(false);
 
     try {
-      if (editingId) {
-        await api.put(`/admin/attributes/${editingId}`, formData);
-        toast.success("Cập nhật thuộc tính thành công");
-      } else {
-        await api.post("/admin/attributes", formData);
-        toast.success("Tạo thuộc tính mới thành công");
-      }
-
-      setModalOpen(false);
-      invalidateAdmin("attributes");
+      await mutateAttribute(id, preview, () =>
+        editingId
+          ? api.put(`/admin/attributes/${editingId}`, formData)
+          : api.post("/admin/attributes", formData),
+      (response) => {
+        const saved = unwrapEntity<Attribute>(response.data);
+        if (!saved) return;
+        return editingId
+          ? updateAdminRow(id, (attribute: Attribute) => ({ ...attribute, ...saved }))
+          : insertAdminRow(saved);
+      });
+      toast.success(editingId ? "Cập nhật thuộc tính thành công" : "Tạo thuộc tính mới thành công");
     } catch (err: unknown) {
+      setModalOpen(true);
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
@@ -98,9 +109,8 @@ export default function AdminAttributesPage() {
       return;
 
     try {
-      await api.delete(`/admin/attributes/${id}`);
+      await mutateAttribute(id, removeAdminRow(id), () => api.delete(`/admin/attributes/${id}`));
       toast.success("Xóa thuộc tính thành công");
-      invalidateAdmin("attributes");
     } catch {
       toast.error("Không thể xóa thuộc tính");
     }
@@ -108,23 +118,30 @@ export default function AdminAttributesPage() {
 
   const handleAddValue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!valueModalAttr) return;
+    if (!valueModalAttr || isPending(valueModalAttr.id)) return;
+    const attributeId = valueModalAttr.id;
+    const payload = {
+      value: newValueData.value,
+      label: newValueData.label || undefined,
+      color_code: newValueData.color_code || undefined,
+    };
+    const draft = { id: temporaryAdminId(), attribute_id: attributeId, ...payload };
+    const appendValue = (value: AttributeValue) =>
+      updateAdminRow(attributeId, (attribute: Attribute) => ({
+        ...attribute,
+        values: [...attribute.values.filter((current) => current.id !== value.id), value],
+      }));
     setSubmittingValue(true);
 
     try {
-      await api.post(`/admin/attributes/${valueModalAttr.id}/values`, {
-        value: newValueData.value,
-        label: newValueData.label || undefined,
-        color_code: newValueData.color_code || undefined,
+      await mutateAttribute(attributeId, appendValue(draft), () =>
+        api.post(`/admin/attributes/${attributeId}/values`, payload),
+      (response) => {
+        const saved = unwrapEntity<AttributeValue>(response.data);
+        return saved ? appendValue(saved) : undefined;
       });
-
       toast.success("Thêm giá trị thành công");
       setNewValueData({ value: "", label: "", color_code: "" });
-      invalidateAdmin("attributes");
-
-      // Refresh open modal state
-      const res = await api.get<ApiEnvelope<Attribute>>(`/admin/attributes/${valueModalAttr.id}`);
-      setValueModalAttr(unwrapEntity<Attribute>(res.data) ?? null);
     } catch (err: unknown) {
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
@@ -133,16 +150,16 @@ export default function AdminAttributesPage() {
   };
 
   const handleDeleteValue = async (valId: number) => {
-    if (!confirm("Xóa giá trị này?")) return;
+    if (!valueModalAttr || !confirm("Xóa giá trị này?")) return;
+    const attributeId = valueModalAttr.id;
+    const removeValue = updateAdminRow(attributeId, (attribute: Attribute) => ({
+      ...attribute,
+      values: attribute.values.filter((value) => value.id !== valId),
+    }));
 
     try {
-      await api.delete(`/admin/attributes/values/${valId}`);
+      await mutateAttribute(attributeId, removeValue, () => api.delete(`/admin/attributes/values/${valId}`));
       toast.success("Đã xóa giá trị");
-      invalidateAdmin("attributes");
-      if (valueModalAttr) {
-        const res = await api.get<ApiEnvelope<Attribute>>(`/admin/attributes/${valueModalAttr.id}`);
-        setValueModalAttr(unwrapEntity<Attribute>(res.data) ?? null);
-      }
     } catch {
       toast.error("Không thể xóa giá trị");
     }
@@ -159,6 +176,7 @@ export default function AdminAttributesPage() {
         </div>
         <button
           onClick={() => handleOpenModal()}
+          disabled={submitting}
           className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
         >
           <Plus className="h-4 w-4" />
@@ -167,7 +185,7 @@ export default function AdminAttributesPage() {
       </div>
 
       <div className="admin-card overflow-hidden">
-        {loading ? (
+        {loading && attributes.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
@@ -193,7 +211,7 @@ export default function AdminAttributesPage() {
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {attributes.map((attr) => (
-                  <tr key={attr.id} className="hover:bg-slate-50/60 transition-colors">
+                  <tr key={attr.id} aria-busy={isPending(attr.id)} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-6 py-4 font-semibold text-slate-900">
                       {attr.name}
                     </td>
@@ -222,7 +240,8 @@ export default function AdminAttributesPage() {
                           </span>
                         ))}
                         <button
-                          onClick={() => setValueModalAttr(attr)}
+                          onClick={() => setValueModalId(attr.id)}
+                          disabled={submitting || isPending(attr.id)}
                           className="inline-flex items-center gap-1 px-2 py-0.5 text-xs text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded border border-dashed border-slate-300"
                         >
                           <Plus className="h-3 w-3" />
@@ -233,6 +252,7 @@ export default function AdminAttributesPage() {
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
                         onClick={() => handleOpenModal(attr)}
+                        disabled={submitting || isPending(attr.id)}
                         className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded-md transition-colors"
                         title="Chỉnh sửa"
                       >
@@ -240,6 +260,7 @@ export default function AdminAttributesPage() {
                       </button>
                       <button
                         onClick={() => handleDelete(attr.id)}
+                        disabled={submitting || isPending(attr.id)}
                         className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                         title="Xóa"
                       >
@@ -337,7 +358,7 @@ export default function AdminAttributesPage() {
 
       {/* Modal Manage Values */}
       {valueModalAttr && (
-        <ModalOverlay onClose={() => setValueModalAttr(null)} className="bg-slate-900/50">
+        <ModalOverlay onClose={() => setValueModalId(null)} className="bg-slate-900/50">
           <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div>
@@ -347,7 +368,7 @@ export default function AdminAttributesPage() {
                 <p className="text-xs text-slate-500">Mã: {valueModalAttr.code}</p>
               </div>
               <button
-                onClick={() => setValueModalAttr(null)}
+                onClick={() => setValueModalId(null)}
                 className="text-slate-400 hover:text-slate-600 p-1"
               >
                 <X className="h-5 w-5" />
@@ -375,6 +396,7 @@ export default function AdminAttributesPage() {
                     {val.label && <span className="text-slate-400">({val.label})</span>}
                     <button
                       onClick={() => handleDeleteValue(val.id)}
+                      disabled={isPending(valueModalAttr.id)}
                       className="text-slate-400 hover:text-red-600 ml-1"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -470,7 +492,7 @@ export default function AdminAttributesPage() {
             <div className="flex justify-end pt-2">
               <button
                 type="button"
-                onClick={() => setValueModalAttr(null)}
+                onClick={() => setValueModalId(null)}
                 className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
               >
                 Đóng

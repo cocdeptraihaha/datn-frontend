@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-import { belongsToCurrentHost, useStoreStatus } from "./useStoreStatus";
+import {
+  belongsToCurrentHost,
+  resolveActiveTenantId,
+  useStoreStatus,
+} from "./useStoreStatus";
 import api, { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
 
@@ -66,6 +70,26 @@ describe("belongsToCurrentHost", () => {
   });
 });
 
+describe("resolveActiveTenantId", () => {
+  it("keeps a remembered membership instead of the first of several", () => {
+    expect(resolveActiveTenantId([{ id: "shop-a" }, { id: "shop-b" }], "shop-b")).toBe(
+      "shop-b",
+    );
+  });
+
+  it("selects the only membership when there is no valid memory", () => {
+    expect(resolveActiveTenantId([{ id: "only" }], null)).toBe("only");
+    expect(resolveActiveTenantId([{ id: "only" }], "revoked")).toBe("only");
+  });
+
+  it("does not pin the first of several without a valid memory", () => {
+    expect(resolveActiveTenantId([{ id: "shop-a" }, { id: "shop-b" }], null)).toBeNull();
+    expect(
+      resolveActiveTenantId([{ id: "shop-a" }, { id: "shop-b" }], "revoked"),
+    ).toBeNull();
+  });
+});
+
 describe("useStoreStatus", () => {
   beforeEach(() => {
     storage.clear();
@@ -98,6 +122,29 @@ describe("useStoreStatus", () => {
 
     await waitFor(() => expect(result.current).toBe("has-store"));
     expect(localStorage.getItem(TENANT_ID_KEY)).toBe("shopld");
+  });
+
+  it("keeps the remembered store when it is still a membership", async () => {
+    localStorage.setItem(TENANT_ID_KEY, "shop-b");
+    mockTenants([
+      { id: "shop-a", domains: [{ domain: "a.localhost" }] },
+      { id: "shop-b", domains: [{ domain: "b.localhost" }] },
+    ]);
+
+    const { result } = renderHook(() => useStoreStatus(), { wrapper: QueryWrapper });
+
+    await waitFor(() => expect(result.current).toBe("has-store"));
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBe("shop-b");
+  });
+
+  it("drops a remembered store that is no longer a membership", async () => {
+    localStorage.setItem(TENANT_ID_KEY, "revoked");
+    mockTenants([{ id: "shop-a" }, { id: "shop-b" }]);
+
+    const { result } = renderHook(() => useStoreStatus(), { wrapper: QueryWrapper });
+
+    await waitFor(() => expect(result.current).toBe("has-store"));
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBeNull();
   });
 
   it("reports no-access on a store subdomain when the account is not a member", async () => {

@@ -47,7 +47,7 @@ export default function OrderDetailPage() {
 
   const updateStatus = async (status: string) => {
     try {
-      await api.patch(`/admin/orders/${identifier}/status`, { status });
+      await api.put(`/admin/orders/${identifier}/status`, { status });
       toast.success(`Order marked as ${status}`);
       invalidateAdmin('orders', true);
     } catch {
@@ -57,7 +57,7 @@ export default function OrderDetailPage() {
 
   const updateFinancialStatus = async (financial_status: string) => {
     try {
-      await api.patch(`/admin/orders/${identifier}/status`, { financial_status });
+      await api.put(`/admin/orders/${identifier}/status`, { financial_status });
       toast.success(`Payment marked as ${financial_status}`);
       invalidateAdmin('orders', true);
     } catch {
@@ -67,9 +67,10 @@ export default function OrderDetailPage() {
 
   const handleRefused = async () => {
     try {
-      await api.patch(`/admin/orders/${identifier}/status`, {
+      // `fulfillment_status` chỉ nhận unfulfilled|fulfilled|delivered; từ chối
+      // nhận hàng là huỷ đơn, trạng thái giao hàng giữ nguyên.
+      await api.put(`/admin/orders/${identifier}/status`, {
         status: 'cancelled',
-        fulfillment_status: 'refused'
       });
       toast.success('Order marked as refused and cancelled');
       invalidateAdmin('orders', true);
@@ -114,10 +115,8 @@ export default function OrderDetailPage() {
         image_media_ids: imageMediaIds,
       });
 
-      // Update order status after RMA
-      await api.patch(`/admin/orders/${identifier}/status`, {
-        fulfillment_status: 'returned'
-      });
+      // Backend ReturnService đã set fulfillment_status='returned' và
+      // status='cancelled' cùng transaction, không cần gọi thêm.
 
       rmaFiles.forEach((image) => URL.revokeObjectURL(image.preview));
       setRmaFiles([]);

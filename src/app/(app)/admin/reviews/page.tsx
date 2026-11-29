@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Star } from "lucide-react";
 import api from "@/lib/api";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { useAdminListQuery, type ListParams } from "@/lib/queries";
+import { unwrapEntity } from "@/lib/apiEnvelope";
+import { updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
+import { toast } from "sonner";
 
 interface Review {
   id: number;
@@ -16,24 +19,27 @@ interface Review {
   images?: Array<{ id: number; media?: { url?: string } | null }>;
 }
 
+const matchesStatus = (review: Review, { status }: ListParams) => !status || review.status === status;
+
 export default function AdminReviewsPage() {
   const [statusFilter, setStatusFilter] = useState("");
 
-  const reviewsQuery = useAdminListQuery(
-    "reviews",
-    statusFilter ? { status: statusFilter } : undefined,
-  );
-  const invalidateAdmin = useAdminInvalidate();
-  const reviews = adminRows<Review>(reviewsQuery.data);
+  const params = statusFilter ? { status: statusFilter } : {};
+  const reviewsQuery = useAdminListQuery("reviews", params);
+  const mutateReview = useAdminListMutation<Review>("reviews", true);
+  const { rows: reviews, isPending } = useOptimisticAdminRows<Review>("reviews", reviewsQuery.data, params);
   const loading = reviewsQuery.isLoading;
 
-  const updateStatus = async (id: number, newStatus: string) => {
+  const updateStatus = async (id: number, newStatus: Review["status"]) => {
+    const preview = updateAdminRow(id, (row: Review) => ({ ...row, status: newStatus }), matchesStatus);
     try {
-      await api.put(`/admin/reviews/${id}/status`, { status: newStatus });
       // Only approved reviews are public, so refresh storefront review lists too.
-      invalidateAdmin("reviews", true);
+      await mutateReview(id, preview, () => api.put(`/admin/reviews/${id}/status`, { status: newStatus }), (response) => {
+        const saved = unwrapEntity<Partial<Review>>(response.data);
+        return saved ? updateAdminRow(id, (row: Review) => ({ ...row, ...saved }), matchesStatus) : undefined;
+      });
     } catch {
-      alert("Lỗi khi cập nhật trạng thái");
+      toast.error("Lỗi khi cập nhật trạng thái");
     }
   };
 
@@ -71,7 +77,7 @@ export default function AdminReviewsPage() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {reviews.map((review) => (
-              <tr key={review.id} className="hover:bg-gray-50">
+              <tr key={review.id} aria-busy={isPending(review.id)} className="hover:bg-gray-50">
                 <td className="px-4 py-3 font-medium">{review.product.name}</td>
                 <td className="px-4 py-3">{review.customer?.name}</td>
                 <td className="px-4 py-3">
@@ -114,12 +120,14 @@ export default function AdminReviewsPage() {
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => updateStatus(review.id, "approved")}
+                      disabled={isPending(review.id)}
                         className="text-xs font-semibold px-3 py-1 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg"
                       >
                         Duyệt
                       </button>
                       <button
                         onClick={() => updateStatus(review.id, "rejected")}
+                      disabled={isPending(review.id)}
                         className="text-xs font-semibold px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg"
                       >
                         Từ chối
@@ -129,6 +137,7 @@ export default function AdminReviewsPage() {
                   {review.status !== "pending" && (
                     <button
                       onClick={() => updateStatus(review.id, "pending")}
+                      disabled={isPending(review.id)}
                       className="text-xs font-semibold px-3 py-1 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
                     >
                       Bỏ duyệt

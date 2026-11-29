@@ -7,6 +7,7 @@ import { AdminAccessProvider, useAdminAccess } from "./AdminAccessProvider";
 
 vi.mock("@/lib/api", () => ({
   TENANT_ID_KEY: "tenant_id",
+  isTenantHost: () => false,
   default: { get: vi.fn() },
 }));
 
@@ -46,6 +47,7 @@ const mockAccess = (role: string, permissions: string[]) => {
 describe("AdminAccessProvider", () => {
   beforeEach(() => {
     getRequest.mockReset();
+    localStorage.clear();
   });
 
   it("uses server permissions and lets owner access manager sections", async () => {
@@ -85,6 +87,72 @@ describe("AdminAccessProvider", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.role).toBeNull();
     expect(result.current.can("products.view")).toBe(false);
+  });
+
+  it("exposes each store's own role and permission groups", async () => {
+    getRequest.mockImplementation((url: string) => {
+      if (url !== "/admin/access-context") {
+        return Promise.reject(new Error(`Unexpected request: ${url}`));
+      }
+      return Promise.resolve({
+        data: {
+          data: {
+            tenant: "shop1",
+            name: "Cửa hàng Một",
+            domain: "shop1.localhost",
+            role: "owner",
+            permissions: ["*"],
+            stores: [
+              { id: "shop1", name: "Cửa hàng Một", domain: "shop1.localhost", role: "owner", groups: null },
+              { id: "shop2", name: "Cửa hàng Hai", domain: "shop2.localhost", role: "staff", groups: ["orders"] },
+              { id: "shop3", name: "Cửa hàng Ba", domain: "shop3.localhost", role: "staff", groups: ["design"] },
+            ],
+          },
+        },
+      });
+    });
+
+    const { result } = renderAccess();
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.stores.map((store) => [store.role, store.groups])).toEqual([
+      ["owner", null],
+      ["staff", ["orders"]],
+      ["staff", ["design"]],
+    ]);
+  });
+
+  it("recovers from a stale remembered tenant by refetching without it", async () => {
+    localStorage.setItem("tenant_id", "revoked");
+    let calls = 0;
+
+    getRequest.mockImplementation((url: string) => {
+      if (url !== "/admin/access-context") {
+        return Promise.reject(new Error(`Unexpected request: ${url}`));
+      }
+      calls += 1;
+      if (calls === 1) {
+        return Promise.reject({ response: { status: 403 } });
+      }
+      return Promise.resolve({
+        data: {
+          data: {
+            tenant: "shop-a",
+            name: "Shop A",
+            domain: "a.localhost",
+            role: "owner",
+            permissions: ["*"],
+            stores: [],
+          },
+        },
+      });
+    });
+
+    const { result } = renderAccess();
+
+    await waitFor(() => expect(result.current.role).toBe("owner"));
+    expect(calls).toBe(2);
+    expect(localStorage.getItem("tenant_id")).toBe("shop-a");
   });
 
   it("reads the committed flat access-context body", async () => {

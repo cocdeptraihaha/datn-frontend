@@ -17,6 +17,8 @@ import {
   UploadCloud,
 } from "lucide-react";
 import api from "@/lib/api";
+import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products";
+import { updateAdminRow, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapData, unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
 import Image from "next/image";
@@ -96,6 +98,7 @@ export default function AdminProductDetailPage() {
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [attributes, setAttributes] = useState<Attribute[]>([]);
 
@@ -322,6 +325,7 @@ export default function AdminProductDetailPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
 
     try {
@@ -368,7 +372,25 @@ export default function AdminProductDetailPage() {
         variants: formattedVariants,
       };
 
-      await api.put(`/admin/products/${formData.id}`, payload);
+      const id = formData.id;
+      const preview = updateAdminRow<AdminProductRow>(id, (product) => ({
+        ...product,
+        name: payload.name,
+        slug: payload.slug ?? product.slug,
+        brand: payload.brand ?? product.brand,
+        base_price: payload.base_price,
+        is_active: payload.is_active,
+        category_id: payload.category_id,
+        category: categories.find((category) => category.id === payload.category_id) ?? null,
+        variants: formattedVariants.map((variant, index) => ({
+          ...variant,
+          id: "id" in variant && typeof variant.id === "number" ? variant.id : -index - 1,
+        })),
+      }), matchesAdminProduct);
+      await mutateProduct(id, preview, () => api.put(`/admin/products/${id}`, payload), (response) => {
+        const saved = unwrapEntity<AdminProductRow>(response.data);
+        return saved ? updateAdminRow(id, (product: AdminProductRow) => ({ ...product, ...saved }), matchesAdminProduct) : undefined;
+      });
       toast.success("Cập nhật sản phẩm thành công!");
       router.push("/admin/products");
     } catch (err: unknown) {

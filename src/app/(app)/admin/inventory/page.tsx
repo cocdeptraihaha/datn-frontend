@@ -12,8 +12,9 @@ import {
   MinusSquare,
 } from "lucide-react";
 import api from "@/lib/api";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
-import { unwrapMeta } from "@/lib/apiEnvelope";
+import { useAdminListQuery } from "@/lib/queries";
+import { unwrapEntity, unwrapMeta } from "@/lib/apiEnvelope";
+import { updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 
 interface InventoryLevel {
@@ -47,8 +48,8 @@ export default function AdminInventoryPage() {
   if (search) params.search = search;
 
   const inventoryQuery = useAdminListQuery("inventory/levels", params);
-  const invalidateAdmin = useAdminInvalidate();
-  const levels = adminRows<InventoryLevel>(inventoryQuery.data);
+  const mutateLevel = useAdminListMutation<InventoryLevel>("inventory/levels", true);
+  const { rows: levels, isPending } = useOptimisticAdminRows<InventoryLevel>("inventory/levels", inventoryQuery.data, params);
   // Backend không trả kèm danh sách location trong /admin/inventory/levels;
   // vẫn giữ đọc meta để không vỡ nếu sau này được bổ sung.
   const locations: Location[] = (unwrapMeta(inventoryQuery.data).locations as Location[]) ?? [];
@@ -75,21 +76,32 @@ export default function AdminInventoryPage() {
       return;
     }
 
+    if (isAdjusting) return;
+    const level = adjustModal;
+    const quantity = adjustType === "add" ? Number(adjustQty) : -Number(adjustQty);
+    const onHand = level.on_hand + quantity;
+    const preview = updateAdminRow(level.id, (row: InventoryLevel) => ({
+      ...row,
+      on_hand: onHand,
+      available: onHand - row.committed,
+    }));
     setIsAdjusting(true);
+    setAdjustModal(null);
     try {
-      const quantity = adjustType === "add" ? Number(adjustQty) : -Number(adjustQty);
-      await api.post("/admin/inventory/adjust", {
-        location_id: adjustModal.location_id,
-        variant_id: adjustModal.variant_id,
+      await mutateLevel(level.id, preview, () => api.post("/admin/inventory/adjust", {
+        location_id: level.location_id,
+        variant_id: level.variant_id,
         qty: quantity,
         type: "on_hand",
         reason: "manual_adjustment",
+      }), (response) => {
+        const saved = unwrapEntity<Partial<InventoryLevel>>(response.data);
+        return saved ? updateAdminRow(level.id, (row: InventoryLevel) => ({ ...row, ...saved })) : undefined;
       });
       toast.success("Điều chỉnh tồn kho thành công!");
-      setAdjustModal(null);
       setAdjustQty("");
-      invalidateAdmin("inventory/levels", true);
     } catch (error: unknown) {
+      setAdjustModal(level);
       toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Điều chỉnh tồn kho thất bại");
     } finally {
       setIsAdjusting(false);
@@ -176,7 +188,7 @@ export default function AdminInventoryPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {levels.map((lvl) => (
-                  <tr key={lvl.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={lvl.id} aria-busy={isPending(lvl.id)} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-4 px-6">
                       <div className="font-bold text-slate-900">
                         {lvl.variant?.sku ?? `#${lvl.variant_id}`}
@@ -209,6 +221,7 @@ export default function AdminInventoryPage() {
                           setAdjustQty("");
                           setAdjustType("add");
                         }}
+                        disabled={isAdjusting || isPending(lvl.id)}
                         className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                       >
                         Điều chỉnh

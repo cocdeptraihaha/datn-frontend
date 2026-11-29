@@ -5,7 +5,9 @@ import { useState } from "react";
 import { Plus, X, MapPin, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import AddressFields from "@/components/address/AddressFields";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { useAdminListQuery } from "@/lib/queries";
+import { unwrapEntity } from "@/lib/apiEnvelope";
+import { insertAdminRow, temporaryAdminId, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { buildAddressLabel, emptyAddress, type AddressValue } from "@/lib/provinces";
 import { toast } from "sonner";
 
@@ -20,8 +22,8 @@ interface Location {
 
 export default function LocationsPage() {
   const locationsQuery = useAdminListQuery("locations");
-  const invalidateAdmin = useAdminInvalidate();
-  const locations = adminRows<Location>(locationsQuery.data);
+  const mutateLocation = useAdminListMutation<Location>("locations");
+  const { rows: locations, isPending } = useOptimisticAdminRows<Location>("locations", locationsQuery.data);
   const loading = locationsQuery.isLoading;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -32,34 +34,40 @@ export default function LocationsPage() {
 
   const handleAddLocation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLocationName || !newLocationCode) return;
+    if (isSubmitting || !newLocationName || !newLocationCode) return;
 
     if (!newLocationAddress.provinceCode || !newLocationAddress.wardCode) {
       toast.error("Vui lòng chọn tỉnh/thành và phường/xã");
       return;
     }
 
-    try {
-      setIsSubmitting(true);
-      await api.post("/admin/locations", {
-        name: newLocationName,
-        code: newLocationCode,
-        province_id: newLocationAddress.provinceCode,
-        district_id: null,
-        address: buildAddressLabel(
-          newLocationAddress.street,
-          newLocationAddress.wardName,
-          newLocationAddress.provinceName,
-        ),
-      });
+    const id = temporaryAdminId();
+    const payload = {
+      name: newLocationName,
+      code: newLocationCode,
+      province_id: newLocationAddress.provinceCode,
+      district_id: null,
+      address: buildAddressLabel(
+        newLocationAddress.street,
+        newLocationAddress.wardName,
+        newLocationAddress.provinceName,
+      ),
+    };
+    const draft: Location = { id, ...payload, is_active: true };
+    setIsSubmitting(true);
+    setIsModalOpen(false);
 
+    try {
+      await mutateLocation(id, insertAdminRow(draft), () => api.post("/admin/locations", payload), (response) => {
+        const saved = unwrapEntity<Location>(response.data);
+        return saved ? insertAdminRow(saved) : undefined;
+      });
       setNewLocationName("");
       setNewLocationCode("");
       setNewLocationAddress(emptyAddress());
-      setIsModalOpen(false);
-      invalidateAdmin("locations");
       toast.success("Đã thêm kho hàng");
     } catch (err: unknown) {
+      setIsModalOpen(true);
       console.error("Failed to add location", err);
       toast.error((err as Error).message || "Không thể thêm kho hàng");
     } finally {
@@ -76,6 +84,7 @@ export default function LocationsPage() {
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
+          disabled={isSubmitting}
           className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
         >
           <Plus size={18} />
@@ -95,7 +104,7 @@ export default function LocationsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {loading ? (
+              {loading && locations.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="p-8 text-center text-slate-500">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
@@ -118,7 +127,7 @@ export default function LocationsPage() {
                 </tr>
               ) : (
                 locations.map((location) => (
-                  <tr key={location.id} className="transition-colors hover:bg-slate-50">
+                  <tr key={location.id} aria-busy={isPending(location.id)} className="transition-colors hover:bg-slate-50">
                     <td className="p-4 font-medium text-slate-900">{location.code}</td>
                     <td className="p-4 text-slate-700">{location.name}</td>
                     <td className="p-4">

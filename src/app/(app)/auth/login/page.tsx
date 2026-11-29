@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -16,8 +17,13 @@ import {
   SocialButtons,
   PasskeyButton,
 } from "@/components/auth/auth-ui";
-import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost, TENANT_ID_KEY } from "@/lib/api";
+import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost } from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
+import {
+  readRememberedTenant,
+  resolveActiveTenantId,
+  writeRememberedTenant,
+} from "@/lib/useStoreStatus";
 
 type LoginUser = {
   is_super_admin?: boolean;
@@ -39,15 +45,11 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
   const originFor = (hostname: string) =>
     `${window.location.protocol}//${hostname}${port}`;
   const onPlatform = isPlatformHost();
-  const tenantId = user.tenants?.[0]?.id;
-
-  if (tenantId) {
-    localStorage.setItem(TENANT_ID_KEY, tenantId);
-  } else {
-    localStorage.removeItem(TENANT_ID_KEY);
-  }
+  const tenants = user.tenants ?? [];
 
   if (user.is_super_admin) {
+    writeRememberedTenant(null);
+
     if (onPlatform) return { url: "/superadmin" };
 
     localStorage.removeItem("access_token");
@@ -60,6 +62,7 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
 
   if (onPlatform) {
     localStorage.removeItem("access_token");
+    writeRememberedTenant(null);
 
     return {
       url: `${originFor(getRootDomain())}/auth/login?switch=1`,
@@ -67,7 +70,12 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
     };
   }
 
-  if ((user.tenants?.length ?? 0) > 1) {
+  // Keep the remembered shop only while it is still one of this account's
+  // verified memberships; a single membership is selected automatically.
+  writeRememberedTenant(resolveActiveTenantId(tenants, readRememberedTenant()));
+
+  // Two or more memberships always go through the merchant store chooser.
+  if (tenants.length > 1) {
     return { url: "/admin/select-store" };
   }
 
@@ -102,6 +110,7 @@ const noSessionOnServer = () => false;
 
 export default function LoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [sessionRejected, setSessionRejected] = useState(false);
   const canResumeSession = useSyncExternalStore(
@@ -164,37 +173,26 @@ export default function LoginPage() {
       });
 
       const { token } = response.data.meta as { token: string };
+      // The login envelope already carries the authoritative UserResource with
+      // this account's memberships, so avoid a second /auth/me round trip whose
+      // failure could otherwise drop a multi-shop account on a random dashboard.
+      const user = unwrapData<LoginUser>(response.data);
 
-      // Save token
       localStorage.setItem("access_token", token);
+
+      // A different account may log in on this tab: drop cached roles/data of
+      // the preceding account before any provider reads them.
+      queryClient.clear();
 
       toast.success("Đăng nhập thành công!");
 
-      // Điều hướng tới Merchant Admin của cửa hàng đang có (hoặc Tổng quan
-      // trung tâm nếu chưa có cửa hàng).
-      checkUserStores(token);
-
+      const destination = adminDestination(user);
+      if (destination.message) toast.error(destination.message);
+      enterAdmin(router, destination.url);
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
       toast.error(message);
       setLoading(false);
-    }
-  };
-
-  const checkUserStores = async (token: string) => {
-    try {
-      const response = await axios.get(`${getApiBaseUrl()}/auth/me`, {
-        headers: {
-          "Authorization": `Bearer ${token}`
-        }
-      });
-
-      const user: LoginUser = unwrapData<LoginUser>(response.data);
-      const destination = adminDestination(user);
-      if (destination.message) toast.error(destination.message);
-      enterAdmin(router, destination.url);
-    } catch {
-      enterAdmin(router, "/admin");
     }
   };
 

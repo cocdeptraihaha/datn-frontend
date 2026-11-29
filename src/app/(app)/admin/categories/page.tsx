@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { adminRows, useAdminListQuery, type ListParams } from "@/lib/queries";
+import { insertAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 
 interface Category {
@@ -18,6 +19,9 @@ interface Category {
   media_id?: number | null;
   media?: { id: number; url: string } | null;
 }
+
+const matchesCategory = (category: Category, { search }: ListParams) =>
+  typeof search !== "string" || category.name.toLowerCase().includes(search.toLowerCase());
 
 export default function AdminCategoriesPage() {
   const [search, setSearch] = useState("");
@@ -38,11 +42,12 @@ export default function AdminCategoriesPage() {
   const [existingMediaId, setExistingMediaId] = useState<number | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
 
-  const categoriesQuery = useAdminListQuery("categories", { search: search || undefined });
+  const params = { search: search || undefined };
+  const categoriesQuery = useAdminListQuery("categories", params);
   const allCategoriesQuery = useAdminListQuery("categories");
-  const invalidateCategories = useAdminInvalidate();
+  const mutateCategory = useAdminListMutation<Category>("categories", true);
 
-  const categories = adminRows<Category>(categoriesQuery.data);
+  const { rows: categories, isPending } = useOptimisticAdminRows<Category>("categories", categoriesQuery.data, params);
   const allCategories = adminRows<Category>(allCategoriesQuery.data);
   const loading = categoriesQuery.isLoading;
 
@@ -91,52 +96,72 @@ export default function AdminCategoriesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    const id = editingId ?? temporaryAdminId();
+    const parentId = formData.parent_id ? Number(formData.parent_id) : null;
+    const parent = allCategories.find((category) => category.id === parentId);
+    const draft: Category = {
+      id,
+      name: formData.name,
+      slug: formData.slug,
+      parent_id: parentId,
+      parent,
+    };
+    const apply = (row: Category) =>
+      editingId
+        ? updateAdminRow(id, (previous: Category) => ({ ...previous, ...row }), matchesCategory)
+        : insertAdminRow(row, matchesCategory);
     setSubmitting(true);
+    setModalOpen(false);
 
     try {
-      let mediaId = formData.parent_id ? null : (imageRemoved ? null : existingMediaId);
+      await mutateCategory(id, apply(draft), async () => {
+        let mediaId = parentId || imageRemoved ? null : existingMediaId;
 
-      if (imageFile && !formData.parent_id) {
-        const mediaData = new FormData();
-        mediaData.append("file", imageFile);
-        mediaData.append("alt_text", formData.name || imageFile.name);
-        const mediaRes = await api.post("/admin/media", mediaData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id ?? null;
-      }
+        if (imageFile && !parentId) {
+          const mediaData = new FormData();
+          mediaData.append("file", imageFile);
+          mediaData.append("alt_text", formData.name || imageFile.name);
+          const mediaRes = await api.post("/admin/media", mediaData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id ?? null;
+        }
 
-      const payload = {
-        name: formData.name,
-        slug: formData.slug || undefined,
-        parent_id: formData.parent_id ? Number(formData.parent_id) : null,
-        media_id: mediaId,
-      };
+        const payload = {
+          name: formData.name,
+          slug: formData.slug || undefined,
+          parent_id: parentId,
+          media_id: mediaId,
+        };
 
-      if (editingId) {
-        await api.put(`/admin/categories/${editingId}`, payload);
-        toast.success("Cập nhật danh mục thành công");
-      } else {
-        await api.post("/admin/categories", payload);
-        toast.success("Tạo danh mục mới thành công");
-      }
-
-      setModalOpen(false);
-      invalidateCategories("categories", true);
+        return editingId
+          ? api.put(`/admin/categories/${editingId}`, payload)
+          : api.post("/admin/categories", payload);
+      }, (response) => {
+        const saved = unwrapEntity<Category>(response.data);
+        return saved ? apply(saved) : undefined;
+      });
+      toast.success(editingId ? "Cập nhật danh mục thành công" : "Tạo danh mục mới thành công");
     } catch (err: unknown) {
+      setModalOpen(true);
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = async (category: Category) => {
     if (!confirm("Bạn có chắc chắn muốn xóa danh mục này?")) return;
+    const parent = allCategories.find((row) => row.id === category.parent_id) ?? category.parent;
+    const removeCategory = (rows: Category[]) =>
+      rows.filter((row) => row.id !== category.id).map((row) =>
+        row.parent_id === category.id ? { ...row, parent_id: category.parent_id, parent } : row,
+      );
 
     try {
-      await api.delete(`/admin/categories/${id}`);
+      await mutateCategory(category.id, removeCategory, () => api.delete(`/admin/categories/${category.id}`));
       toast.success("Xóa danh mục thành công");
-      invalidateCategories("categories", true);
     } catch {
       toast.error("Không thể xóa danh mục");
     }
@@ -153,6 +178,7 @@ export default function AdminCategoriesPage() {
         </div>
         <button
           onClick={() => handleOpenModal()}
+          disabled={submitting}
           className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
         >
           <Plus className="h-4 w-4" />
@@ -174,7 +200,7 @@ export default function AdminCategoriesPage() {
           </div>
         </div>
 
-        {loading ? (
+        {loading && categories.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
@@ -199,7 +225,7 @@ export default function AdminCategoriesPage() {
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {categories.map((cat) => (
-                  <tr key={cat.id} className="hover:bg-slate-50/60 transition-colors">
+                  <tr key={cat.id} aria-busy={isPending(cat.id)} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-6 py-4 font-semibold text-slate-900 flex items-center gap-2">
                       <FolderTree className="h-4 w-4 text-emerald-500 shrink-0" />
                       {cat.name}
@@ -219,13 +245,15 @@ export default function AdminCategoriesPage() {
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
                         onClick={() => handleOpenModal(cat)}
+                        disabled={submitting || isPending(cat.id)}
                         className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded-md transition-colors"
                         title="Chỉnh sửa"
                       >
                         <Edit2 className="h-4 w-4" />
                       </button>
                       <button
-                        onClick={() => handleDelete(cat.id)}
+                        onClick={() => handleDelete(cat)}
+                        disabled={submitting || isPending(cat.id)}
                         className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                         title="Xóa"
                       >

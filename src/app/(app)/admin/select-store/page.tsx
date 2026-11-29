@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Boxes, Loader2, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { toast } from "sonner";
 import { useAdminAccess, type AdminStoreOption } from "@/components/admin/AdminAccessProvider";
-import { TENANT_ID_KEY } from "@/lib/api";
+import { groupLabel } from "@/lib/staffPermissions";
+import { writeRememberedTenant } from "@/lib/useStoreStatus";
 
 type RoleMeta = {
   label: string;
@@ -16,7 +20,7 @@ type RoleMeta = {
 const roleMeta = (role: string): RoleMeta => {
   if (role === "owner") {
     return {
-      label: "Quản lý cửa hàng",
+      label: "Chủ cửa hàng",
       icon: Store,
       accent: "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
     };
@@ -24,36 +28,55 @@ const roleMeta = (role: string): RoleMeta => {
 
   if (role === "admin") {
     return {
-      label: "Quản trị cửa hàng",
+      label: "Quản trị viên",
       icon: ShieldCheck,
       accent: "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
     };
   }
 
   return {
-    label: "Nhân viên bán hàng",
+    label: "Nhân viên",
     icon: ShoppingBag,
     accent: "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/30",
   };
 };
 
+/**
+ * Nhãn nhóm quyền của một membership staff. `null` là membership cũ dùng
+ * allowlist theo vai trò; `[]` là phạm vi tường minh rỗng.
+ */
+const permissionChips = (store: AdminStoreOption): string[] => {
+  if (store.role !== "staff") return [];
+  if (store.groups == null) return ["Quyền mặc định"];
+  if (store.groups.length === 0) return ["Chưa được cấp quyền"];
+
+  return store.groups.map((key) => groupLabel(key));
+};
+
 function StoreCard({
   store,
   current,
+  pending,
+  disabled,
   onSelect,
 }: {
   store: AdminStoreOption;
   current: boolean;
+  pending: boolean;
+  disabled: boolean;
   onSelect: () => void;
 }) {
   const meta = roleMeta(store.role);
   const Icon = meta.icon;
+  const chips = permissionChips(store);
 
   return (
     <button
       type="button"
       onClick={onSelect}
-      className="group flex flex-col gap-6 rounded-2xl border border-white/10 bg-[#0b0c10] p-6 text-left shadow-xl shadow-slate-900/10 transition hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-[#111218] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50"
+      disabled={disabled}
+      aria-busy={pending}
+      className="group flex flex-col gap-6 rounded-2xl border border-white/10 bg-[#0b0c10] p-6 text-left shadow-xl shadow-slate-900/10 transition hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-[#111218] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
     >
       <div className="flex items-start gap-4">
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${meta.accent}`}>
@@ -74,36 +97,82 @@ function StoreCard({
         </span>
       </div>
 
-      <div className="mt-auto flex items-end justify-between gap-4 border-t border-dashed border-white/10 pt-4">
-        <span className="min-w-0">
-          <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-            Vai trò
+      <div className="mt-auto space-y-3 border-t border-dashed border-white/10 pt-4">
+        <div className="flex items-end justify-between gap-4">
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              Vai trò
+            </span>
+            <span className="mt-1 block truncate text-sm font-semibold text-slate-100">
+              {meta.label}
+            </span>
           </span>
-          <span className="mt-1 block truncate text-sm font-semibold text-slate-100">
-            {meta.label}
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-900 transition group-hover:bg-emerald-400 group-hover:text-white">
+            {pending ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <ArrowRight className="h-5 w-5" />
+            )}
           </span>
-        </span>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-900 transition group-hover:bg-emerald-400 group-hover:text-white">
-          <ArrowRight className="h-5 w-5" />
-        </span>
+        </div>
+
+        {chips.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {chips.map((chip) => (
+              <span
+                key={chip}
+                className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-300 ring-1 ring-inset ring-white/10"
+              >
+                {chip}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
     </button>
   );
 }
 
 export default function SelectStorePage() {
-  const router = useRouter();
   const { stores, tenantId, loading, refresh } = useAdminAccess();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
-  const selectStore = (store: AdminStoreOption) => {
+  const selectStore = async (store: AdminStoreOption) => {
+    if (pendingId) return;
+
+    const previousTenantId = tenantId;
+    setPendingId(store.id);
+    writeRememberedTenant(store.id);
+
+    // Drop the cached data of the previous tenant before the admin screens
+    // refetch, so lists, pending previews and detail caches cannot leak across
+    // stores behind the same URLs. Clearing alone leaves the already-mounted
+    // access observer on the old shop, so refetch it explicitly before the
+    // shared admin layout keeps the provider mounted across the route push.
+    queryClient.clear();
+
     try {
-      localStorage.setItem(TENANT_ID_KEY, store.id);
-    } catch {
-      // localStorage can be unavailable in private or restricted contexts.
-    }
+      const result = await refresh();
+      if (result.isError) throw result.error;
 
-    refresh();
-    router.push("/admin");
+      // Only enter the shop the server actually confirmed. A lost header or a
+      // context for another store must not navigate into the wrong shop.
+      if (result.tenantId !== store.id) {
+        throw new Error("Mismatched tenant context");
+      }
+
+      router.push("/admin");
+    } catch {
+      // A membership can be revoked between rendering the cards and clicking
+      // one. Restore the previous valid shop so the chooser stays retryable.
+      writeRememberedTenant(previousTenantId);
+      toast.error("Không thể mở cửa hàng này. Quyền truy cập có thể đã thay đổi.");
+      await refresh();
+    } finally {
+      setPendingId(null);
+    }
   };
 
   return (
@@ -127,8 +196,9 @@ export default function SelectStorePage() {
       </header>
 
       {loading ? (
-        <div className="flex items-center justify-center py-24">
+        <div aria-live="polite" className="flex flex-col items-center justify-center gap-3 py-24 text-center">
           <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
+          {pendingId ? <p className="text-sm text-slate-500">Đang chuyển cửa hàng…</p> : null}
         </div>
       ) : stores.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-20 text-center">
@@ -154,7 +224,11 @@ export default function SelectStorePage() {
               key={store.id}
               store={store}
               current={store.id === tenantId}
-              onSelect={() => selectStore(store)}
+              pending={pendingId === store.id}
+              disabled={pendingId !== null}
+              onSelect={() => {
+                void selectStore(store);
+              }}
             />
           ))}
         </div>

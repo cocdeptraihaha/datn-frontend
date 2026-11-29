@@ -118,7 +118,7 @@ Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án n
 
 ### Store selector
 
-- `GET /api/admin/access-context` trả `stores`.
+- `GET /api/admin/access-context` trả `{ data: { tenant, name, domain, role, permissions, stores } }`; đọc qua `unwrapData()`.
 - `/admin/select-store` hiển thị card: icon/màu role, tên store, domain, label “VAI TRÒ”, nút mũi tên, badge “Đang chọn”.
 - Header link selector khi >1 store; chọn card cập nhật `tenant_id`, refresh context, về `/admin`.
 

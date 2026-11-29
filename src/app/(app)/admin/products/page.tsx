@@ -14,28 +14,12 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import Image from "next/image";
-import { adminPageInfo, adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { adminPageInfo, adminRows, useAdminListQuery } from "@/lib/queries";
+import type { AdminProductRow } from "@/lib/admin-products";
+import { removeAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { formatPrice } from "@/lib/utils";
 import { toast } from "sonner";
 import { TablePagination } from "@/components/admin/TablePagination";
-
-interface Product {
-  id: number;
-  name: string;
-  slug: string;
-  brand: string | null;
-  base_price: string | number;
-  is_active: boolean;
-  category?: { id: number; name: string };
-  thumbnail?: { media: { url: string } };
-  variants?: Array<{
-    id: number;
-    sku: string;
-    price: string | number;
-    stock_quantity: number;
-    options_summary?: Record<string, string>;
-  }>;
-}
 
 export default function AdminProductsPage() {
   const [search, setSearch] = useState("");
@@ -45,15 +29,16 @@ export default function AdminProductsPage() {
   const categoriesQuery = useAdminListQuery("categories");
   // The API paginates products; only the current page is fetched and rendered.
   // Page 1 is left out of the params so the key matches the hover prefetch.
-  const productsQuery = useAdminListQuery("products", {
+  const params = {
     ...(page > 1 ? { page } : {}),
     ...(search ? { search } : {}),
     ...(categoryFilter ? { category_id: categoryFilter } : {}),
-  });
-  const invalidateAdmin = useAdminInvalidate();
+  };
+  const productsQuery = useAdminListQuery("products", params);
+  const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
 
   const categories = adminRows<{ id: number; name: string }>(categoriesQuery.data);
-  const products = adminRows<Product>(productsQuery.data);
+  const { rows: products, isPending } = useOptimisticAdminRows<AdminProductRow>("products", productsQuery.data, params);
   const pageInfo = adminPageInfo(productsQuery.data);
   const loading = productsQuery.isLoading;
 
@@ -66,11 +51,12 @@ export default function AdminProductsPage() {
       return;
 
     try {
-      await api.delete(`/admin/products/${id}`);
+      await mutateProduct(id, removeAdminRow(id), () => api.delete(`/admin/products/${id}`));
       toast.success("Xóa sản phẩm thành công");
       // Deleting the only row on a later page would leave an empty table.
-      if (products.length === 1 && page > 1) setPage(page - 1);
-      invalidateAdmin("products", true);
+      if (products.length === 1 && page > 1) {
+        setPage((currentPage) => currentPage === page ? page - 1 : currentPage);
+      }
     } catch {
       toast.error("Không thể xóa sản phẩm");
     }
@@ -131,7 +117,7 @@ export default function AdminProductsPage() {
         </div>
 
         {/* Table */}
-        {loading ? (
+        {loading && products.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
@@ -158,7 +144,7 @@ export default function AdminProductsPage() {
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {products.map((prod) => (
-                  <tr key={prod.id} className="hover:bg-slate-50/60 transition-colors">
+                  <tr key={prod.id} aria-busy={isPending(prod.id)} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden relative">
@@ -242,15 +228,18 @@ export default function AdminProductsPage() {
 
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-1">
-                        <Link
-                          href={`/admin/products/${prod.id}`}
-                          className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors"
-                          title="Chỉnh sửa sản phẩm"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Link>
+                        {!isPending(prod.id) && (
+                          <Link
+                            href={`/admin/products/${prod.id}`}
+                            className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors"
+                            title="Chỉnh sửa sản phẩm"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Link>
+                        )}
                         <button
                           onClick={() => handleDelete(prod.id)}
+                          disabled={isPending(prod.id)}
                           className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                           title="Xóa sản phẩm"
                         >

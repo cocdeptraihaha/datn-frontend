@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
 import customerApi from "@/lib/customerApi";
 import { createTestQueryClient } from "@/test-utils";
@@ -16,6 +16,7 @@ import {
   useAdminListQuery,
   useAdminPrefetch,
   useCustomerOrdersQuery,
+  sitePagesQueryOptions,
 } from "./queries";
 
 vi.mock("@/lib/api", () => ({
@@ -320,6 +321,24 @@ describe("queries", () => {
         data: [{ id: 1 }],
       }),
     );
+  });
+
+  it("reads the site pages list from the data envelope, not a pages key", async () => {
+    getRequest.mockResolvedValue({
+      data: { data: [{ slug: "about", title: "Giới thiệu", draft_version: 1 }] },
+    });
+    const { Wrapper } = makeWrapper();
+
+    const { result } = renderHook(
+      () => useQuery({ ...sitePagesQueryOptions, enabled: true }),
+      { wrapper: Wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(getRequest).toHaveBeenCalledWith("/admin/site-pages");
+    expect(result.current.data).toEqual([
+      { slug: "about", title: "Giới thiệu", draft_version: 1 },
+    ]);
   });
 
   it("ignores sidebar routes without a prefetch mapping", () => {

@@ -1,6 +1,7 @@
 import {
   Blocks,
   Boxes,
+  CreditCard,
   FolderTree,
   Globe,
   Image as ImageIcon,
@@ -23,6 +24,7 @@ export type AdminNavItem = {
   icon: LucideIcon;
   permission: string;
   description: string;
+  ownerOnly?: boolean;
   /** Match the path exactly instead of by prefix (used for parent routes). */
   exact?: boolean;
 };
@@ -154,6 +156,14 @@ export const adminNavGroups: AdminNavGroup[] = [
   {
     label: "Hệ thống",
     items: [
+      {
+        name: "Thanh toán",
+        href: "/admin/payments",
+        icon: CreditCard,
+        permission: "payments.manage",
+        ownerOnly: true,
+        description: "Quản lý liên kết ngân hàng sandbox",
+      },
       {
         name: "Nhân viên",
         href: "/admin/staff",

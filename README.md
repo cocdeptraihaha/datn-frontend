@@ -64,7 +64,7 @@ src/app/
 
 - Trang chủ và các trang nội dung render từ dữ liệu Puck đã publish.
 - Danh mục, sản phẩm, biến thể, tìm kiếm, lọc/sắp xếp.
-- Giỏ hàng guest theo session, checkout COD/VNPay, tra cứu đơn.
+- Giỏ hàng guest theo session, checkout COD hoặc SePay QR, tra cứu đơn. Tùy chọn SePay xuất hiện sau khi chủ shop liên kết tài khoản qua Quản trị → Thanh toán và backend xác nhận tài khoản với Bank Hub sandbox.
 - Tài khoản khách: đăng nhập **không mật khẩu** bằng OTP 6 số gửi tới email, dùng chung tài khoản central cho mọi shop nhưng phiên riêng theo từng shop; tài khoản tự tạo ở lần xác minh OTP đầu tiên; lịch sử đơn, địa chỉ giao hàng mặc định, hồ sơ; gửi đánh giá sản phẩm khi đã đăng nhập.
 - Fallback khi trang chưa publish.
 
@@ -75,7 +75,7 @@ src/app/
 - Duyệt đánh giá kèm ảnh khách gửi; xử lý RMA kèm ảnh minh chứng và hiển thị ảnh đổi trả trên chi tiết đơn.
 - Đơn hàng, fulfillment, hóa đơn, khuyến mãi, đánh giá, khách hàng.
 - Tồn kho, location, điều chuyển, hoàn trả.
-- Nhân viên và phân quyền theo role/permission từ backend.
+- Nhân viên: mời qua email với 5 nhóm quyền cụ thể (đơn hàng, sản phẩm/catalog/media, tồn kho/kho, khách hàng/đánh giá chỉ xem, thiết kế trang); xem trạng thái lời mời, gửi lại/thu hồi, sửa quyền nhân viên đang hoạt động. Quyền hiệu lực do backend quyết định.
 - Thiết kế trang Puck: autosave, xử lý xung đột version `409`, publish.
 - Chọn cửa hàng: `/admin/select-store` hiển thị card theo store/role; header có link khi user thuộc nhiều cửa hàng.
 
@@ -148,6 +148,7 @@ Mở:
 - `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant. Đăng nhập là popup OTP email dùng chung (`CustomerLoginProvider` + `CustomerLoginDialog`): bấm "Đăng nhập" trên header hoặc nút đăng nhập khi gửi đánh giá; nhập email → nhận mã 6 số → xác minh. Không còn trang `/account/login`, `/account/register`, `/account/forgot-password`, `/account/reset-password`; `/account` khi chưa đăng nhập hiện nút mở popup. Lỗi định dạng email hiện dưới ô nhập; lỗi API hiện dưới ô hoặc toast.
 - Không còn SSO root host hay handoff code: tenant tự xác thực OTP và nhận token riêng, không gọi API/trang nào trên domain gốc.
 - Merchant quên/đặt lại mật khẩu tại `/auth/forgot-password`, `/auth/reset-password`; liên kết trong email trỏ về các trang này (`FRONTEND_URL` backend).
+- Nhận lời mời staff tại `/auth/accept-invitation`: tài khoản mới tự đặt mật khẩu và được xác minh email; tài khoản merchant đã có đăng nhập bằng mật khẩu hiện tại. Nhận xong app lưu token + tenant và mở `/admin` của shop được mời.
 - `AdminAccessProvider` gọi `GET /api/admin/access-context` để lấy role, permissions, store hiện tại và danh sách store.
 - Superadmin dùng token lưu trên platform origin; merchant dùng token trên root origin. Token không chia sẻ giữa các origin.
 

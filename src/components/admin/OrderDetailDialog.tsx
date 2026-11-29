@@ -20,6 +20,7 @@ export interface OrderItem {
   financial_status: string;
   fulfillment_status: string;
   payment_method: string;
+  uses_bank_hub?: boolean;
   grand_total: number;
   subtotal: number;
   discount_total?: number;
@@ -253,7 +254,7 @@ export default function OrderDetailDialog({
               badge={<PaymentStatusBadge status={order.financial_status} />}
               hint={<PaymentMethodChip method={order.payment_method} />}
             >
-              {!cancelled && order.financial_status === "pending" && (
+              {!order.uses_bank_hub && !cancelled && order.financial_status === "pending" && (
                 <button
                   disabled={isUpdating}
                   onClick={() => update({ financial_status: "paid" })}
@@ -262,7 +263,7 @@ export default function OrderDetailDialog({
                   Xác nhận đã thanh toán
                 </button>
               )}
-              {order.financial_status === "paid" && (
+              {!order.uses_bank_hub && order.financial_status === "paid" && (
                 <button
                   disabled={isUpdating}
                   onClick={() => {

@@ -4,8 +4,9 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Eye, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
-import { adminPageInfo, adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
-import { unwrapMeta } from "@/lib/apiEnvelope";
+import { adminPageInfo, useAdminListQuery, type ListParams } from "@/lib/queries";
+import { unwrapEntity, unwrapMessage, unwrapMeta } from "@/lib/apiEnvelope";
+import { updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 import { TablePagination } from "@/components/admin/TablePagination";
 import {
@@ -31,6 +32,11 @@ const ORDER_TABS = [
   { id: "cancelled", name: "Đã hủy" },
 ];
 
+const matchesOrder = (order: OrderItem, params: ListParams) =>
+  (!params.status || params.status === order.status) &&
+  (!params.financial_status || params.financial_status === order.financial_status) &&
+  (!params.fulfillment_status || params.fulfillment_status === order.fulfillment_status);
+
 export default function AdminOrdersPage() {
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
@@ -52,8 +58,9 @@ export default function AdminOrdersPage() {
   if (fulfillmentFilter) params.fulfillment_status = fulfillmentFilter;
 
   const ordersQuery = useAdminListQuery("orders", params);
-  const invalidateAdmin = useAdminInvalidate();
-  const orders: OrderItem[] = adminRows<OrderItem>(ordersQuery.data);
+  const mutateOrder = useAdminListMutation<OrderItem>("orders", true);
+  const { rows: orders, isPending } = useOptimisticAdminRows<OrderItem>("orders", ordersQuery.data, params);
+  const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>("orders", selectedOrder ? [selectedOrder] : []);
   const pageInfo = adminPageInfo(ordersQuery.data);
   const statusCounts: Record<string, number> = (unwrapMeta(ordersQuery.data).status_counts as Record<string, number>) ?? {
     all: 0,
@@ -73,17 +80,19 @@ export default function AdminOrdersPage() {
   };
 
   const handleUpdateStatus = async (orderId: number, updates: OrderStatusUpdate) => {
+    if (isUpdating) return;
     setIsUpdating(true);
+    const preview = updateAdminRow(orderId, (order: OrderItem) => ({ ...order, ...updates }), matchesOrder);
     try {
-      const res = await api.put(`/admin/orders/${orderId}/status`, updates);
-      toast.success(res.data.message || "Cập nhật đơn hàng thành công!");
-
-      // Refresh the list/counts; the detail modal keeps its local copy in sync.
-      invalidateAdmin("orders", true);
-
-      if (selectedOrder && selectedOrder.id === orderId) {
-        setSelectedOrder((prev) => (prev ? { ...prev, ...updates } : null));
+      const response = await mutateOrder(orderId, preview, () => api.put(`/admin/orders/${orderId}/status`, updates), (result) => {
+        const saved = unwrapEntity<Partial<OrderItem>>(result.data);
+        return saved ? updateAdminRow(orderId, (order: OrderItem) => ({ ...order, ...saved }), matchesOrder) : undefined;
+      });
+      const saved = unwrapEntity<Partial<OrderItem>>(response.data);
+      if (saved) {
+        setSelectedOrder((order) => order?.id === orderId ? { ...order, ...saved } : order);
       }
+      toast.success(unwrapMessage(response.data) || "Cập nhật đơn hàng thành công!");
     } catch (error: unknown) {
       toast.error(
         (error as { response?: { data?: { message?: string } } }).response?.data?.message ||
@@ -250,7 +259,7 @@ export default function AdminOrdersPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {orders.map((order) => (
-                  <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={order.id} aria-busy={isPending(order.id)} className="hover:bg-slate-50/80 transition-colors">
                     <td className="py-4 px-6">
                       <div className="font-bold text-slate-900">{order.order_number}</div>
                       <div className="text-[11px] text-slate-400">
@@ -307,9 +316,9 @@ export default function AdminOrdersPage() {
         )}
       </div>
 
-      {selectedOrder && (
+      {orderInDialog[0] && (
         <OrderDetailDialog
-          order={selectedOrder}
+          order={orderInDialog[0]}
           isUpdating={isUpdating}
           onClose={() => setSelectedOrder(null)}
           onUpdateStatus={handleUpdateStatus}

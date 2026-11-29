@@ -24,7 +24,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import api from "@/lib/api";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { useAdminListQuery } from "@/lib/queries";
+import { unwrapEntity } from "@/lib/apiEnvelope";
+import { insertAdminRow, removeAdminRow, temporaryAdminId, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 
 type DiscountStatus = "active" | "expired" | "scheduled";
 
@@ -72,10 +74,9 @@ export default function DiscountsPage() {
   const [formData, setFormData] = useState(emptyForm);
 
   const discountsQuery = useAdminListQuery("discounts");
-  const invalidateAdmin = useAdminInvalidate();
-  const discounts: Discount[] = adminRows<Omit<Discount, "status">>(discountsQuery.data).map(
-    withStatus,
-  );
+  const mutateDiscount = useAdminListMutation<Omit<Discount, "status">>("discounts");
+  const { rows, isPending } = useOptimisticAdminRows<Omit<Discount, "status">>("discounts", discountsQuery.data);
+  const discounts = rows.map(withStatus);
   const loading = discountsQuery.isLoading;
 
   const filteredDiscounts = discounts.filter((d) =>
@@ -134,26 +135,29 @@ export default function DiscountsPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    const id = temporaryAdminId();
+    const payload = {
+      code: formData.code.toUpperCase(),
+      type: formData.type as Discount["type"],
+      value: Number(formData.value),
+      min_requirement: formData.minOrderValue ? Number(formData.minOrderValue) : null,
+      usage_limit: formData.usageLimit ? Number(formData.usageLimit) : null,
+      start_date: formData.startDate || null,
+      end_date: formData.endDate || null,
+    };
     setSaving(true);
+    setIsCreateModalOpen(false);
 
     try {
-      await api.post("/admin/discounts", {
-        code: formData.code.toUpperCase(),
-        type: formData.type,
-        value: Number(formData.value),
-        min_requirement: formData.minOrderValue
-          ? Number(formData.minOrderValue)
-          : null,
-        usage_limit: formData.usageLimit ? Number(formData.usageLimit) : null,
-        start_date: formData.startDate || null,
-        end_date: formData.endDate || null,
+      await mutateDiscount(id, insertAdminRow<Omit<Discount, "status">>({ id, ...payload }), () => api.post("/admin/discounts", payload), (response) => {
+        const saved = unwrapEntity<Omit<Discount, "status">>(response.data);
+        return saved ? insertAdminRow(saved) : undefined;
       });
-
       toast.success("Tạo mã giảm giá thành công");
-      setIsCreateModalOpen(false);
       resetForm();
-      invalidateAdmin("discounts");
     } catch (error: unknown) {
+      setIsCreateModalOpen(true);
       const message =
         (error as { response?: { data?: { message?: string } } }).response?.data
           ?.message || "Không thể tạo mã giảm giá";
@@ -167,9 +171,8 @@ export default function DiscountsPage() {
     if (!confirm("Bạn có chắc chắn muốn xóa mã giảm giá này?")) return;
 
     try {
-      await api.delete(`/admin/discounts/${id}`);
+      await mutateDiscount(id, removeAdminRow(id), () => api.delete(`/admin/discounts/${id}`));
       toast.success("Xóa mã giảm giá thành công");
-      invalidateAdmin("discounts");
     } catch {
       toast.error("Không thể xóa mã giảm giá");
     }
@@ -185,7 +188,7 @@ export default function DiscountsPage() {
           </p>
         </div>
 
-        <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+        <Dialog open={isCreateModalOpen} onOpenChange={(open) => { if (!saving) setIsCreateModalOpen(open); }}>
           <DialogTrigger asChild>
             <Button>
               <Plus className="mr-2 h-4 w-4" /> Tạo mã giảm giá
@@ -332,7 +335,7 @@ export default function DiscountsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading ? (
+            {loading && discounts.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="text-center py-12">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mx-auto" />
@@ -381,6 +384,7 @@ export default function DiscountsPage() {
                       title="Xóa"
                       className="text-destructive hover:text-destructive hover:bg-destructive/10"
                       onClick={() => handleDelete(discount.id)}
+                      disabled={isPending(discount.id)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>

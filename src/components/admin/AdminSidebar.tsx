@@ -13,7 +13,7 @@ import {
 
 export default function AdminSidebar() {
   const pathname = usePathname();
-  const { can, loading, domain, tenantName } = useAdminAccess();
+  const { can, loading, domain, tenantName, role } = useAdminAccess();
   const prefetch = useAdminPrefetch();
 
   const storefrontUrl =
@@ -24,7 +24,7 @@ export default function AdminSidebar() {
   const groups = adminNavGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => loading || can(item.permission)),
+      items: group.items.filter((item) => (!item.ownerOnly || role === "owner") && (loading || can(item.permission))),
     }))
     .filter((group) => group.items.length > 0);
 

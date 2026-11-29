@@ -15,8 +15,10 @@ import {
   X,
 } from "lucide-react";
 import api from "@/lib/api";
-import { unwrapData, unwrapEntity } from "@/lib/apiEnvelope";
-import { adminRows, useAdminListQuery } from "@/lib/queries";
+import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products";
+import { insertAdminRow, temporaryAdminId, useAdminListMutation } from "@/lib/admin-list-mutations";
+import { unwrapEntity } from "@/lib/apiEnvelope";
+import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
 import { toast } from "sonner";
 
 interface Category {
@@ -45,6 +47,8 @@ interface VariantInput {
 export default function AdminNewProductPage() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
+  const invalidateAdmin = useAdminInvalidate();
   const categoriesQuery = useAdminListQuery("categories");
   const attributesQuery = useAdminListQuery("attributes");
   const categories = adminRows<Category>(categoriesQuery.data);
@@ -157,6 +161,7 @@ export default function AdminNewProductPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
 
     try {
@@ -202,8 +207,21 @@ export default function AdminNewProductPage() {
         variants: formattedVariants,
       };
 
-      const res = await api.post("/admin/products", payload);
-      const productId = unwrapData<{ id: number }>(res.data)?.id;
+      const id = temporaryAdminId();
+      const draft: AdminProductRow = {
+        ...payload,
+        id,
+        slug: payload.slug ?? "",
+        brand: payload.brand ?? null,
+        category: categories.find((category) => category.id === payload.category_id),
+        variants: formattedVariants.map((variant, index) => ({ ...variant, id: -index - 1 })),
+      };
+
+      const saved = await mutateProduct(id, insertAdminRow(draft, matchesAdminProduct), async () => {
+        const response = await api.post("/admin/products", payload);
+        return unwrapEntity<AdminProductRow>(response.data);
+      }, (product) => product ? insertAdminRow(product, matchesAdminProduct) : undefined);
+      const productId = saved?.id;
 
       if (images.length > 0 && productId) {
         try {
@@ -225,6 +243,8 @@ export default function AdminNewProductPage() {
           }
         } catch {
           toast.warning("Đã tạo sản phẩm nhưng không tải đủ ảnh. Thêm ảnh lại trong trang sửa sản phẩm.");
+        } finally {
+          invalidateAdmin("products", true);
         }
       }
 

@@ -13,7 +13,9 @@ import {
   Trash2,
 } from "lucide-react";
 import api from "@/lib/api";
-import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { useAdminListQuery } from "@/lib/queries";
+import { unwrapEntity } from "@/lib/apiEnvelope";
+import { insertAdminRow, removeAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 import Image from "next/image";
 
@@ -32,8 +34,8 @@ export default function AdminMediaPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const mediaQuery = useAdminListQuery("media");
-  const invalidateAdmin = useAdminInvalidate();
-  const mediaList = adminRows<MediaItem>(mediaQuery.data);
+  const mutateMedia = useAdminListMutation<MediaItem>("media", true);
+  const { rows: mediaList, isPending } = useOptimisticAdminRows<MediaItem>("media", mediaQuery.data);
   const loading = mediaQuery.isLoading;
 
   useEffect(() => {
@@ -42,22 +44,32 @@ export default function AdminMediaPage() {
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files || files.length === 0) return;
+    if (uploading || !files || files.length === 0) return;
 
     setUploading(true);
     const file = files[0];
     const formData = new FormData();
     formData.append("file", file);
     formData.append("alt_text", file.name);
+    const draft: MediaItem = {
+      id: temporaryAdminId(),
+      url: "",
+      mime_type: file.type,
+      size_bytes: file.size,
+      alt_text: file.name,
+      created_at: new Date().toISOString(),
+    };
 
     try {
-      await api.post("/admin/media", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
+      await mutateMedia(draft.id, insertAdminRow(draft), () =>
+        api.post("/admin/media", formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        }),
+      (response) => {
+        const saved = unwrapEntity<MediaItem>(response.data);
+        return saved ? insertAdminRow(saved) : undefined;
       });
       toast.success("Tải lên tệp tin thành công!");
-      invalidateAdmin("media", true);
     } catch (err: unknown) {
       toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi tải lên tệp");
     } finally {
@@ -73,9 +85,12 @@ export default function AdminMediaPage() {
     if (altText === null) return;
 
     try {
-      await api.put(`/admin/media/${media.id}`, { alt_text: altText });
+      const preview = updateAdminRow<MediaItem>(media.id, (row) => ({ ...row, alt_text: altText }));
+      await mutateMedia(media.id, preview, () => api.put(`/admin/media/${media.id}`, { alt_text: altText }), (response) => {
+        const saved = unwrapEntity<MediaItem>(response.data);
+        return saved ? updateAdminRow(media.id, (row: MediaItem) => ({ ...row, ...saved })) : undefined;
+      });
       toast.success("Đã cập nhật tên ảnh");
-      invalidateAdmin("media", true);
     } catch {
       toast.error("Không cập nhật được media");
     }
@@ -85,9 +100,8 @@ export default function AdminMediaPage() {
     if (!window.confirm("Xóa ảnh này? Không thể hoàn tác.")) return;
 
     try {
-      await api.delete(`/admin/media/${media.id}`);
+      await mutateMedia(media.id, removeAdminRow(media.id), () => api.delete(`/admin/media/${media.id}`));
       toast.success("Đã xóa media");
-      invalidateAdmin("media", true);
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message;
       toast.error(message || "Không xóa được media");
@@ -142,7 +156,7 @@ export default function AdminMediaPage() {
       </div>
 
       <div className="admin-card p-6">
-        {loading ? (
+        {loading && mediaList.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
@@ -159,10 +173,13 @@ export default function AdminMediaPage() {
             {mediaList.map((media) => (
               <div
                 key={media.id}
+                aria-busy={isPending(media.id)}
                 className="group relative rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow"
               >
                 <div className="aspect-square w-full overflow-hidden bg-slate-100 flex items-center justify-center relative">
-                  {media.mime_type?.startsWith("image") ? (
+                  {!media.url ? (
+                    <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Đang tải lên" />
+                  ) : media.mime_type?.startsWith("image") ? (
                     <Image
                       src={media.url}
                       alt={media.alt_text || "Media"}
@@ -179,6 +196,7 @@ export default function AdminMediaPage() {
                   <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => handleRename(media)}
+                      disabled={isPending(media.id)}
                       className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm"
                       title="Đổi tên ảnh"
                     >
@@ -186,6 +204,7 @@ export default function AdminMediaPage() {
                     </button>
                     <button
                       onClick={() => handleDelete(media)}
+                      disabled={isPending(media.id)}
                       className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-rose-600 shadow-sm"
                       title="Xóa ảnh"
                     >
@@ -196,6 +215,7 @@ export default function AdminMediaPage() {
                   {/* Copy link overlay button */}
                   <button
                     onClick={() => copyUrl(media.url, media.id)}
+                    disabled={isPending(media.id)}
                     className="absolute top-2 right-2 p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
                     title="Sao chép URL"
                   >

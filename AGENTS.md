@@ -12,3 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Never add a `Co-Authored-By: Claude` trailer or any Claude/AI attribution to commit messages or PR descriptions.
 - Do not change git `user.name` / `user.email`, and only commit or push when the user asks.
+
+## DATN shared project memory
+
+When this checkout is inside DATN, read the [vault handbook](../Obsidian/00-Bat-dau/Bo-nho-agent.md) and follow the workspace [AGENTS.md](../AGENTS.md); when cloning only this repo, read [docs/AGENT_CONTEXT.md](docs/AGENT_CONTEXT.md).

@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo } from "react";
-import { TENANT_ID_KEY } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useAccessContextQuery } from "@/lib/queries";
+import { readRememberedTenant, writeRememberedTenant } from "@/lib/useStoreStatus";
 
 type TenantRole = "owner" | "admin" | "staff" | string;
 
@@ -12,6 +12,15 @@ export type AdminStoreOption = {
   name: string;
   domain: string | null;
   role: TenantRole;
+  /** Group keys of this membership; null = legacy role default, [] = explicit none. */
+  groups?: string[] | null;
+};
+
+export type RefreshAccessResult = {
+  isError: boolean;
+  error: unknown;
+  /** Tenant reported by the refetched context, so callers can confirm a switch. */
+  tenantId: string | null;
 };
 
 type AdminAccessContextValue = {
@@ -22,7 +31,7 @@ type AdminAccessContextValue = {
   domain: string | null;
   stores: AdminStoreOption[];
   loading: boolean;
-  refresh: () => void;
+  refresh: () => Promise<RefreshAccessResult>;
   can: (permission: string) => boolean;
 };
 
@@ -72,23 +81,11 @@ const readAccessContext = (payload: unknown): AccessContextResponse | undefined 
   return undefined;
 };
 
-const rememberTenant = (tenantId?: string) => {
-  try {
-    if (typeof window === "undefined") return;
-    if (tenantId) {
-      window.localStorage.setItem(TENANT_ID_KEY, tenantId);
-    } else {
-      window.localStorage.removeItem(TENANT_ID_KEY);
-    }
-  } catch {
-    // localStorage can be unavailable in private or restricted contexts.
-  }
-};
-
 const AdminAccessContext = createContext<AdminAccessContextValue | null>(null);
 
 export function AdminAccessProvider({ children }: { children: React.ReactNode }) {
   const query = useAccessContextQuery();
+  const { refetch, isSuccess, isError, error } = query;
   const data = readAccessContext(query.data);
 
   const tenantId = data?.tenant ?? null;
@@ -101,18 +98,46 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const domain = data?.domain ?? null;
   const stores = useMemo(() => (Array.isArray(data?.stores) ? data.stores : []), [data]);
 
+  const recoveredStaleTenant = useRef(false);
+
   // Mirror the tenant id for admin requests made from the root host.
   useEffect(() => {
-    if (query.isSuccess) {
-      rememberTenant(data?.tenant);
-    } else if (query.isError) {
-      rememberTenant();
+    if (isSuccess) {
+      recoveredStaleTenant.current = false;
+      writeRememberedTenant(data?.tenant ?? null);
+      return;
     }
-  }, [query.isSuccess, query.isError, data]);
 
-  const { refetch } = query;
-  const refresh = useCallback(() => {
-    void refetch();
+    if (!isError) return;
+
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+
+    // A stale or revoked remembered tenant makes the backend reject X-Tenant-Id.
+    // Clear it and retry once without the header so the first valid membership
+    // is used instead of leaving the admin shell stuck on a 403.
+    if (status === 403 && !recoveredStaleTenant.current && readRememberedTenant()) {
+      recoveredStaleTenant.current = true;
+      writeRememberedTenant(null);
+      void refetch();
+      return;
+    }
+
+    // Do not keep pinning a tenant the server refused. Transient network/5xx
+    // errors keep the remembered shop so a retry does not reset the selection.
+    if (status === 401 || status === 403) {
+      writeRememberedTenant(null);
+    }
+  }, [isSuccess, isError, error, data, refetch]);
+
+  const refresh = useCallback(async (): Promise<RefreshAccessResult> => {
+    const result = await refetch();
+    const payload = readAccessContext(result.data);
+
+    return {
+      isError: result.isError,
+      error: result.error,
+      tenantId: payload?.tenant ?? null,
+    };
   }, [refetch]);
 
   const can = useCallback(

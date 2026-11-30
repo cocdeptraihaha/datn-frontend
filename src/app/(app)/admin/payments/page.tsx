@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { PageHeader, SectionCard } from "@/components/admin/AdminUI";
@@ -18,6 +18,8 @@ const buttonClass = "rounded-lg border border-slate-200 px-4 py-2 text-sm font-s
 
 function BankHubConnection({ tenantId }: { tenantId: string }) {
   const [hostedLink, setHostedLink] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const status = useQuery({
     queryKey: ["admin", "payments", "sepay-bank-hub", tenantId],
     queryFn: async () => unwrapData<ConnectionStatus>((await api.get(endpoint)).data),
@@ -27,11 +29,50 @@ function BankHubConnection({ tenantId }: { tenantId: string }) {
   const link = useMutation({
     mutationFn: async () =>
       unwrapData<{ hosted_link_url: string }>((await api.post(`${endpoint}/link`)).data),
-    onSuccess: ({ hosted_link_url }) => setHostedLink(hosted_link_url),
+    onSuccess: ({ hosted_link_url }) => {
+      setNotice(null);
+      setHostedLink(hosted_link_url);
+    },
   });
+  const { refetch } = status;
   const account = status.data?.account;
   const error = link.error ?? status.error;
   const errorMessage = isAxiosError<{ message?: string }>(error) ? error.response?.data?.message : null;
+
+  useEffect(() => {
+    if (!hostedLink) return;
+
+    let hostedLinkOrigin: string;
+    try {
+      hostedLinkOrigin = new URL(hostedLink).origin;
+    } catch {
+      return;
+    }
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== hostedLinkOrigin) return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
+
+      const type = event.data?.event;
+      if (type === "FINISHED_BANK_ACCOUNT_LINK") {
+        setNotice("Đã hoàn tất liên kết. Đang xác minh tài khoản…");
+        void refetch();
+        return;
+      }
+      if (type === "BANKHUB_CLOSE_LINK") {
+        setHostedLink(null);
+        setNotice("Bạn đã đóng cửa sổ liên kết.");
+        return;
+      }
+      if (type === "BANKHUB_SESSION_EXPIRED" || type === "BANKHUB_TOKEN_EXPIRED") {
+        setHostedLink(null);
+        setNotice("Phiên liên kết đã hết hạn. Vui lòng tạo phiên mới.");
+      }
+    };
+
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [hostedLink, refetch]);
 
   return (
     <SectionCard title="SePay Bank Hub sandbox" description="Quản lý tài khoản mẫu MBBank hoặc ACB. Checkout của shop hỗ trợ COD. Shop đã liên kết tài khoản nhận tiền hợp lệ có thể bật thanh toán QR qua SePay.">
@@ -44,10 +85,18 @@ function BankHubConnection({ tenantId }: { tenantId: string }) {
           <p>{account.account_holder}</p>
         </div>
       )}
+      {notice && !account && <p role="status" className="mb-4 text-sm text-slate-600">{notice}</p>}
       {hostedLink && !account && (
         <div className="mb-4 space-y-3">
-          <iframe src={hostedLink} title="Liên kết tài khoản SePay Bank Hub sandbox" referrerPolicy="no-referrer" className="h-[580px] w-full rounded-xl border border-slate-200" />
-          <button type="button" className={buttonClass} onClick={() => setHostedLink(null)}>Đóng cửa sổ liên kết</button>
+          <iframe ref={iframeRef} src={hostedLink} title="Liên kết tài khoản SePay Bank Hub sandbox" referrerPolicy="no-referrer" className="h-[580px] w-full rounded-xl border border-slate-200" />
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => {
+              setHostedLink(null);
+              setNotice("Bạn đã đóng cửa sổ liên kết.");
+            }}
+          >Đóng cửa sổ liên kết</button>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">

@@ -46,8 +46,7 @@ export default function AdminHeader() {
     ? adminNavItems
         .filter(
           (item) =>
-            (!item.ownerOnly || role === "owner") &&
-            (can(item.permission) || loading) &&
+            (loading || ((!item.ownerOnly || role === "owner") && can(item.permission))) &&
             (item.name.toLowerCase().includes(query.trim().toLowerCase()) ||
               item.description.toLowerCase().includes(query.trim().toLowerCase())),
         )

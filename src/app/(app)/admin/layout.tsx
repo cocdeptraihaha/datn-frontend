@@ -15,18 +15,20 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="admin-shell flex h-screen overflow-hidden font-sans">
-      <AdminAccessProvider>
-        <AdminSidebar />
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <AdminHeader />
-          <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 md:py-6">
-            <div className="mx-auto w-full max-w-[1440px] space-y-6">
-              <AdminStoreGate>{children}</AdminStoreGate>
-            </div>
-          </main>
-        </div>
-      </AdminAccessProvider>
-    </div>
+    <AdminStoreGate>
+      <div className="admin-shell flex h-screen overflow-hidden font-sans">
+        <AdminAccessProvider>
+          <AdminSidebar />
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <AdminHeader />
+            <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 md:py-6">
+              <div className="mx-auto w-full max-w-[1440px] space-y-6">
+                {children}
+              </div>
+            </main>
+          </div>
+        </AdminAccessProvider>
+      </div>
+    </AdminStoreGate>
   );
 }

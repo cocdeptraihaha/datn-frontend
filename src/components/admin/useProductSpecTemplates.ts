@@ -26,10 +26,7 @@ const QUERY_KEY = "admin-product-spec-templates";
 const normalizeKey = (value: string) =>
   value.trim().normalize("NFC").toLowerCase();
 
-export default function useProductSpecTemplates(
-  specs: ProductSpecRow[],
-  setSpecs: Dispatch<SetStateAction<ProductSpecRow[]>>,
-) {
+export function useProductSpecTemplateCatalog() {
   const { can, loading: accessLoading, tenantId } = useAdminAccess();
   const queryClient = useQueryClient();
 
@@ -54,30 +51,140 @@ export default function useProductSpecTemplates(
 
   const templates = query.data?.templates ?? [];
 
-  const mutation = useMutation({
-    mutationFn: async (name: string) => {
-      const fields: string[] = [];
-      const seen = new Set<string>();
-      for (const row of specs) {
-        const key = normalizeKey(row.key);
-        const label = row.key.trim();
-        if (!key || !label || seen.has(key)) continue;
-        seen.add(key);
-        fields.push(label);
-      }
+  const tableAvailable = !query.isError && (query.data?.available ?? false);
+  const available = query.data?.available ?? true;
+
+  const canCreate =
+    canView &&
+    tableAvailable &&
+    (can("products.create") || can("products.update"));
+  const canEdit = canView && tableAvailable && can("products.update");
+  const canDelete = canView && tableAvailable && can("products.delete");
+
+  const creation = useMutation({
+    mutationFn: async ({
+      name,
+      fields,
+      tenant,
+    }: {
+      name: string;
+      fields: string[];
+      tenant: string;
+    }) => {
       await api.post(
         "/admin/product-spec-templates",
         { name: name.trim(), fields },
-        { headers: { "X-Tenant-Id": tenantId as string } },
+        { headers: { "X-Tenant-Id": tenant } },
       );
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: [QUERY_KEY, tenantId] });
+    onSuccess: async (_result, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: [QUERY_KEY, variables.tenant],
+      });
     },
   });
 
+  const editingMutation = useMutation({
+    mutationFn: async ({
+      id,
+      name,
+      fields,
+      tenant,
+    }: {
+      id: number;
+      name: string;
+      fields: string[];
+      tenant: string;
+    }) => {
+      const response = await api.patch(
+        "/admin/product-spec-templates/" + id,
+        { name: name.trim(), fields },
+        { headers: { "X-Tenant-Id": tenant } },
+      );
+      return response.data;
+    },
+    onSuccess: async (_result, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: [QUERY_KEY, variables.tenant],
+      });
+    },
+  });
+
+  const deletion = useMutation({
+    mutationFn: async ({ id, tenant }: { id: number; tenant: string }) => {
+      await api.delete("/admin/product-spec-templates/" + id, {
+        headers: { "X-Tenant-Id": tenant },
+      });
+    },
+    onSuccess: async (_result, variables) => {
+      const key = [QUERY_KEY, variables.tenant];
+      queryClient.setQueryData<TemplatesData>(key, (current) =>
+        current
+          ? {
+              ...current,
+              templates: current.templates.filter(
+                (template) => template.id !== variables.id,
+              ),
+            }
+          : current,
+      );
+      await queryClient.invalidateQueries({ queryKey: key });
+    },
+  });
+
+  const create = async (name: string, fields: string[]): Promise<void> => {
+    if (!canCreate || !tenantId) {
+      throw new Error("Không có quyền tạo mẫu thông số.");
+    }
+    await creation.mutateAsync({ name, fields, tenant: tenantId });
+  };
+
+  const edit = async (
+    id: number,
+    name: string,
+    fields: string[],
+  ): Promise<void> => {
+    if (!canEdit || !tenantId) {
+      throw new Error("Không có quyền sửa mẫu thông số.");
+    }
+    await editingMutation.mutateAsync({ id, name, fields, tenant: tenantId });
+  };
+
+  const remove = async (id: number): Promise<void> => {
+    if (!canDelete || !tenantId) {
+      throw new Error("Không có quyền xóa mẫu thông số.");
+    }
+    await deletion.mutateAsync({ id, tenant: tenantId });
+  };
+
+  return {
+    tenantId: tenantId ?? null,
+    visible: canView,
+    accessLoading,
+    available,
+    loading: accessLoading || (canView && query.isPending),
+    error: query.isError,
+    templates,
+    canCreate,
+    create,
+    creating: creation.isPending,
+    canEdit,
+    edit,
+    editing: editingMutation.isPending,
+    canDelete,
+    remove,
+    deleting: deletion.isPending,
+  };
+}
+
+export default function useProductSpecTemplates(
+  specs: ProductSpecRow[],
+  setSpecs: Dispatch<SetStateAction<ProductSpecRow[]>>,
+) {
+  const catalog = useProductSpecTemplateCatalog();
+
   const apply = (id: string) => {
-    const template = templates.find((item) => String(item.id) === id);
+    const template = catalog.templates.find((item) => String(item.id) === id);
     if (!template) return;
 
     const keys: string[] = [];
@@ -120,64 +227,38 @@ export default function useProductSpecTemplates(
     });
   };
 
-  const hasKey = specs.some((row) => row.key.trim() !== "");
-  const tableAvailable = !query.isError && (query.data?.available ?? false);
-  const canSave =
-    !accessLoading &&
-    Boolean(tenantId) &&
-    hasKey &&
-    tableAvailable &&
-    (can("products.create") || can("products.update"));
-
-  const canDelete = canView && tableAvailable && can("products.delete");
-
-  const deletion = useMutation({
-    mutationFn: async ({ id, tenant }: { id: number; tenant: string }) => {
-      await api.delete("/admin/product-spec-templates/" + id, {
-        headers: { "X-Tenant-Id": tenant },
-      });
-    },
-    onSuccess: async (_result, variables) => {
-      const key = [QUERY_KEY, variables.tenant];
-      queryClient.setQueryData<TemplatesData>(key, (current) =>
-        current
-          ? {
-              ...current,
-              templates: current.templates.filter(
-                (template) => template.id !== variables.id,
-              ),
-            }
-          : current,
-      );
-      await queryClient.invalidateQueries({ queryKey: key });
-    },
-  });
-
-  const remove = async (id: number): Promise<void> => {
-    if (!canDelete || !tenantId) {
-      throw new Error("Không có quyền xóa mẫu thông số.");
-    }
-    await deletion.mutateAsync({ id, tenant: tenantId });
-  };
-
   const save = async (name: string) => {
-    await mutation.mutateAsync(name);
+    const fields: string[] = [];
+    const seen = new Set<string>();
+    for (const row of specs) {
+      const key = normalizeKey(row.key);
+      const label = row.key.trim();
+      if (!key || !label || seen.has(key)) continue;
+      seen.add(key);
+      fields.push(label);
+    }
+    await catalog.create(name, fields);
   };
 
-  const available = query.data?.available ?? true;
+  const hasKey = specs.some((row) => row.key.trim() !== "");
+  const canSave = catalog.canCreate && hasKey;
 
   return {
-    visible: canView,
-    available,
-    error: query.isError,
-    loading: accessLoading || (canView && query.isPending),
-    templates,
+    tenantId: catalog.tenantId,
+    visible: catalog.visible,
+    available: catalog.available,
+    error: catalog.error,
+    loading: catalog.loading,
+    templates: catalog.templates,
     apply,
     canSave,
     save,
-    saving: mutation.isPending,
-    canDelete,
-    remove,
-    deleting: deletion.isPending,
+    saving: catalog.creating,
+    canDelete: catalog.canDelete,
+    remove: catalog.remove,
+    deleting: catalog.deleting,
+    canEdit: catalog.canEdit,
+    edit: catalog.edit,
+    editing: catalog.editing,
   };
 }

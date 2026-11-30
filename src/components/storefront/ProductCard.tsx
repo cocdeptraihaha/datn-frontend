@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
-import { ShoppingCart, Eye } from "lucide-react";
+import { ShoppingCart, Eye, ImageOff } from "lucide-react";
 import api from "@/lib/api";
 import { queryKeys } from "@/lib/queries";
 
@@ -49,10 +49,10 @@ export default function ProductCard({ product }: ProductCardProps) {
     });
   };
 
+  // Prefer the saved thumbnail, then the first gallery image. Products without
+  // any saved media get a neutral empty state instead of a remote placeholder.
   const imageUrl =
-    product.thumbnail?.media?.url ||
-    product.images?.[0]?.media?.url ||
-    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop&q=60";
+    product.thumbnail?.media?.url || product.images?.[0]?.media?.url || null;
 
   const minPrice =
     product.variants && product.variants.length > 0
@@ -89,14 +89,21 @@ export default function ProductCard({ product }: ProductCardProps) {
           )}
         </div>
 
-        <Image
-          src={imageUrl}
-          alt={product.name}
-          width={400}
-          height={400}
-          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
-          unoptimized
-        />
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            alt={product.name}
+            width={400}
+            height={400}
+            className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
+            unoptimized
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-tenant-surface text-tenant-foreground">
+            <ImageOff className="h-8 w-8" aria-hidden="true" />
+            <span className="text-xs font-medium">Chưa có ảnh</span>
+          </div>
+        )}
 
         <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 opacity-0 transition-all duration-300 group-hover:bg-slate-900/10 group-hover:opacity-100">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-700 shadow-lg">

@@ -1,12 +1,14 @@
 "use client";
 
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
-import { useEffect, useState } from "react";
-import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X, ChevronRight, ChevronDown } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
-import { adminRows, useAdminListQuery, type ListParams } from "@/lib/queries";
+import { adminPageInfo, adminRows, queryKeys, type ListParams } from "@/lib/queries";
 import { insertAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
+import { buildCategoryRows } from "./category-tree";
 import { toast } from "sonner";
 
 interface Category {
@@ -28,6 +30,7 @@ export default function AdminCategoriesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
   const [formData, setFormData] = useState<{
     name: string;
     slug: string;
@@ -42,13 +45,30 @@ export default function AdminCategoriesPage() {
   const [existingMediaId, setExistingMediaId] = useState<number | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
 
-  const params = { search: search || undefined };
-  const categoriesQuery = useAdminListQuery("categories", params);
-  const allCategoriesQuery = useAdminListQuery("categories");
   const mutateCategory = useAdminListMutation<Category>("categories", true);
 
-  const { rows: categories, isPending } = useOptimisticAdminRows<Category>("categories", categoriesQuery.data, params);
-  const allCategories = adminRows<Category>(allCategoriesQuery.data);
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.adminCategories({ categoryTree: true }),
+    queryFn: async ({ signal }) => {
+      const rows: Category[] = [];
+      let page = 1;
+      let lastPage = 1;
+      do {
+        signal.throwIfAborted();
+        const { data } = await api.get("/admin/categories", { params: { page, per_page: 100 } });
+        signal.throwIfAborted();
+        rows.push(...adminRows<Category>(data));
+        lastPage = adminPageInfo(data)?.lastPage ?? 1;
+        page += 1;
+      } while (page <= lastPage);
+      return rows;
+    },
+  });
+
+  const { rows: categories, isPending } = useOptimisticAdminRows<Category>("categories", categoriesQuery.data);
+  const allCategories = categories;
+  const categoryById = useMemo(() => new Map(allCategories.map((c) => [c.id, c] as const)), [allCategories]);
+  const visibleRows = useMemo(() => buildCategoryRows(categories, expandedIds, search), [categories, expandedIds, search]);
   const loading = categoriesQuery.isLoading;
 
   useEffect(() => {
@@ -200,11 +220,17 @@ export default function AdminCategoriesPage() {
           </div>
         </div>
 
-        {loading && categories.length === 0 ? (
+        {loading && visibleRows.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
           </div>
-        ) : categories.length === 0 ? (
+        ) : visibleRows.length === 0 && categories.length > 0 ? (
+          <div className="text-center py-16 px-4">
+            <FolderTree className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+            <p className="text-slate-600 font-medium">Không tìm thấy danh mục phù hợp</p>
+            <p className="text-xs text-slate-400 mt-1">Thử từ khóa khác hoặc xóa ô tìm kiếm.</p>
+          </div>
+        ) : visibleRows.length === 0 ? (
           <div className="text-center py-16 px-4">
             <FolderTree className="h-12 w-12 text-slate-300 mx-auto mb-3" />
             <p className="text-slate-600 font-medium">Chưa có danh mục nào</p>
@@ -224,19 +250,37 @@ export default function AdminCategoriesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {categories.map((cat) => (
+                {visibleRows.map(({ category: cat, depth, hasChildren, expanded }) => {
+                  const parent = cat.parent ?? (cat.parent_id != null ? categoryById.get(cat.parent_id) : undefined);
+                  return (
                   <tr key={cat.id} aria-busy={isPending(cat.id)} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-6 py-4 font-semibold text-slate-900 flex items-center gap-2">
-                      <FolderTree className="h-4 w-4 text-emerald-500 shrink-0" />
-                      {cat.name}
+                    <td className="px-6 py-4 font-semibold text-slate-900">
+                      <div className="flex items-center gap-2" style={{ paddingInlineStart: `${Math.min(depth, 6) * 1.25}rem` }}>
+                        {hasChildren ? (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedIds((prev) => { const next = new Set(prev); if (next.has(cat.id)) next.delete(cat.id); else next.add(cat.id); return next; })}
+                            disabled={search.trim().length > 0}
+                            aria-expanded={expanded}
+                            aria-label={`${expanded ? "Thu gọn" : "Mở"} danh mục ${cat.name}`}
+                            className="relative inline-flex size-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50 before:absolute before:-inset-1.5"
+                          >
+                            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          </button>
+                        ) : (
+                          <span className="w-8 shrink-0" aria-hidden="true" />
+                        )}
+                        <FolderTree className="h-4 w-4 text-emerald-500 shrink-0" />
+                        {cat.name}
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-slate-500 font-mono text-xs">
                       {cat.slug}
                     </td>
                     <td className="px-6 py-4">
-                      {cat.parent ? (
+                      {parent ? (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
-                          {cat.parent.name}
+                          {parent.name}
                         </span>
                       ) : (
                         <span className="text-xs text-slate-400">Danh mục gốc</span>
@@ -261,7 +305,8 @@ export default function AdminCategoriesPage() {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

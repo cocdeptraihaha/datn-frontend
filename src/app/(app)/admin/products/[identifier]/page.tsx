@@ -20,9 +20,15 @@ import api from "@/lib/api";
 import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products";
 import { updateAdminRow, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapData, unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
+import { adminRows, useAdminListQuery } from "@/lib/queries";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import ProductSpecTemplateControls from "@/components/admin/ProductSpecTemplateControls";
 import { toast } from "sonner";
 import Image from "next/image";
+import VariantImageField, {
+  persistVariantImages,
+  type VariantImageDraft,
+} from "@/components/admin/VariantImageField";
 
 interface Category {
   id: number;
@@ -38,6 +44,7 @@ interface Attribute {
 
 interface ApiProductImage {
   id: number;
+  variant_id?: number | null;
   is_thumbnail?: boolean;
   media?: { url?: string };
 }
@@ -73,6 +80,7 @@ const mapGallery = (product: {
       id: img.id,
       url: img.media?.url ?? "",
       is_thumbnail: Boolean(img.is_thumbnail),
+      variant_id: img.variant_id ?? null,
     }))
     .filter((img) => img.url !== "");
 
@@ -90,6 +98,7 @@ interface VariantInput {
   attribute_value_ids: number[];
   options_label?: string;
   isDeleted?: boolean;
+  imageFile?: File | null;
 }
 
 export default function AdminProductDetailPage() {
@@ -100,8 +109,11 @@ export default function AdminProductDetailPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
+  const { can, tenantId, loading: accessLoading } = useAdminAccess();
+  const hasGrant = Boolean(tenantId) && !accessLoading && can("attributes.view");
+  const attributesQuery = useAdminListQuery("attributes", undefined, hasGrant);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [attributes, setAttributes] = useState<Attribute[]>([]);
+  const attributes = hasGrant ? adminRows<Attribute>(attributesQuery.data) : [];
 
   // Base product fields
   const [formData, setFormData] = useState({
@@ -116,7 +128,7 @@ export default function AdminProductDetailPage() {
   });
 
   const [productImages, setProductImages] = useState<
-    Array<{ id: number; url: string; is_thumbnail: boolean }>
+    Array<{ id: number; url: string; is_thumbnail: boolean; variant_id: number | null }>
   >([]);
   const [imageBusy, setImageBusy] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -131,16 +143,14 @@ export default function AdminProductDetailPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [productRes, catsRes, attrsRes] = await Promise.all([
+      const [productRes, catsRes] = await Promise.all([
         api.get(`/admin/products/${identifier}`),
         api.get("/admin/categories"),
-        api.get("/admin/attributes"),
       ]);
 
       const product = unwrapData<AdminProduct>(productRes.data);
 
       setCategories(unwrapList<Category>(catsRes.data));
-      setAttributes(unwrapList<Attribute>(attrsRes.data));
 
       // Populate Form Data
       setFormData({
@@ -268,8 +278,10 @@ export default function AdminProductDetailPage() {
 
     setImageBusy(true);
     try {
-      const startOrder = productImages.length;
-      const hasThumbnail = productImages.some((image) => image.is_thumbnail);
+      const startOrder = productImages.filter((image) => image.variant_id == null).length;
+      const hasThumbnail = productImages.some(
+        (image) => image.variant_id == null && image.is_thumbnail,
+      );
 
       for (const [index, file] of Array.from(files).entries()) {
         const mediaData = new FormData();
@@ -388,10 +400,38 @@ export default function AdminProductDetailPage() {
           id: "id" in variant && typeof variant.id === "number" ? variant.id : -index - 1,
         })),
       }), matchesAdminProduct);
-      await mutateProduct(id, preview, () => api.put(`/admin/products/${id}`, payload), (response) => {
-        const saved = unwrapEntity<AdminProductRow>(response.data);
-        return saved ? updateAdminRow(id, (product: AdminProductRow) => ({ ...product, ...saved }), matchesAdminProduct) : undefined;
-      });
+      const saved = await mutateProduct(id, preview, async () => {
+        const response = await api.put(`/admin/products/${id}`, payload, tenantId ? { headers: { "X-Tenant-Id": tenantId } } : undefined);
+        return unwrapEntity<AdminProductRow>(response.data);
+      }, (result) => (result ? updateAdminRow(id, (product: AdminProductRow) => ({ ...product, ...result }), matchesAdminProduct) : undefined));
+
+      if (tenantId && can("products.update")) {
+        const drafts: VariantImageDraft[] = [];
+        const savedVariants = saved?.variants;
+        const survivingIds = new Set((savedVariants ?? []).map((variant) => variant.id));
+        for (const variant of variants) {
+          if (!hasVariants || variant.isDeleted || variant.imageFile === undefined) continue;
+          if (variant.id && savedVariants && !survivingIds.has(variant.id)) continue;
+          const previousImageIds = variant.id ? productImages.filter((image) => image.variant_id === variant.id).map((image) => image.id) : [];
+          drafts.push({ sku: variant.sku, variantId: variant.id, file: variant.imageFile ?? undefined, previousImageIds });
+        }
+        if (savedVariants) {
+          for (const variant of variants) {
+            if (!variant.id || survivingIds.has(variant.id) || drafts.some((draft) => draft.sku === variant.sku)) continue;
+            const previousImageIds = productImages.filter((image) => image.variant_id === variant.id).map((image) => image.id);
+            if (previousImageIds.length > 0) drafts.push({ sku: variant.sku, variantId: variant.id, previousImageIds });
+          }
+        }
+        if (drafts.length > 0) {
+          const altText = formData.name;
+          const failed = await persistVariantImages({ productId: Number(id), savedVariants, drafts, altText, tenantId });
+          if (failed.length > 0) {
+            toast.warning(`Không thể cập nhật ảnh cho: ${failed.join(", ")}`);
+            await fetchData();
+            return;
+          }
+        }
+      }
       toast.success("Cập nhật sản phẩm thành công!");
       router.push("/admin/products");
     } catch (err: unknown) {
@@ -439,7 +479,9 @@ export default function AdminProductDetailPage() {
           {/* Ảnh sản phẩm */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              {productImages.map((image) => (
+              {productImages
+                .filter((image) => image.variant_id == null)
+                .map((image) => (
                 <div
                   key={image.id}
                   className="relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 group"
@@ -627,7 +669,7 @@ export default function AdminProductDetailPage() {
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-emerald-600" />
               <h2 className="text-base font-semibold text-slate-900">
-                Thông số động (EAV Hybrid Specs)
+                Thông số sản phẩm
               </h2>
             </div>
             <button
@@ -639,7 +681,7 @@ export default function AdminProductDetailPage() {
             </button>
           </div>
 
-          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs} />
+          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs}>
           <div className="space-y-3">
             {specs.map((spec, idx) => (
               <div key={idx} className="flex items-center gap-3">
@@ -667,6 +709,7 @@ export default function AdminProductDetailPage() {
               </div>
             ))}
           </div>
+          </ProductSpecTemplateControls>
         </div>
 
         {/* 3. Quản lý biến thể SKU */}
@@ -725,6 +768,25 @@ export default function AdminProductDetailPage() {
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
+
+                  <VariantImageField
+                    file={variant.imageFile}
+                    sku={variant.sku}
+                    currentUrl={
+                      typeof variant.id === "number"
+                        ? productImages.find((image) => image.variant_id === variant.id)?.url
+                        : undefined
+                    }
+                    onChange={(file) =>
+                      setVariants((prev) =>
+                        prev.map((item, index) =>
+                          index === vIdx ? { ...item, imageFile: file } : item,
+                        ),
+                      )
+                    }
+                    disabled={submitting || accessLoading || !can("products.update")}
+                    canUpload={can("media.upload")}
+                  />
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>

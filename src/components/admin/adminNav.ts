@@ -99,11 +99,18 @@ export const adminNavGroups: AdminNavGroup[] = [
         description: "Cây danh mục sản phẩm",
       },
       {
-        name: "Thuộc tính EAV",
+        name: "Mẫu thông số sản phẩm",
         href: "/admin/attributes",
+        icon: Blocks,
+        permission: "products.view",
+        description: "Khóa thông số sản phẩm có thể tái sử dụng",
+      },
+      {
+        name: "Thuộc tính biến thể",
+        href: "/admin/variant-attributes",
         icon: Sliders,
         permission: "attributes.view",
-        description: "Thuộc tính và giá trị biến thể",
+        description: "Thuộc tính dùng cho SKU biến thể",
       },
       {
         name: "Thư viện Media",

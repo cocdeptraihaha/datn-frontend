@@ -1,0 +1,147 @@
+import { Suspense } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import ProductDetailPage from './page';
+import {
+  useAddCartItemMutation,
+  useBuyNowCheckout,
+  useCartQuery,
+  useProductQuery,
+} from '@/lib/queries';
+
+const { pushMock, mutateAsyncMock, buyNowMock } = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  mutateAsyncMock: vi.fn(async () => undefined),
+  buyNowMock: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: pushMock }),
+}));
+
+vi.mock('@/components/storefront/StoreHeader', () => ({ default: () => null }));
+vi.mock('@/components/storefront/CartDrawer', () => ({ default: () => null }));
+vi.mock('@/components/storefront/ProductReviews', () => ({ ProductReviews: () => null }));
+
+vi.mock('@/lib/queries', () => ({
+  useProductQuery: vi.fn(),
+  useCartQuery: vi.fn(),
+  useAddCartItemMutation: vi.fn(),
+  useBuyNowCheckout: vi.fn(),
+}));
+
+type Variant = {
+  id: number;
+  sku: string;
+  price: number;
+  stock_quantity: number;
+  options_summary: Record<string, string>;
+};
+
+const variants: Variant[] = [
+  {
+    id: 11,
+    sku: 'TEST-256-WHITE',
+    price: 1000000,
+    stock_quantity: 10,
+    options_summary: { 'Dung lượng': '256 GB', 'Màu sắc': 'Trắng' },
+  },
+  {
+    id: 12,
+    sku: 'TEST-256-BLACK',
+    price: 1100000,
+    stock_quantity: 10,
+    options_summary: { 'Dung lượng': '256 GB', 'Màu sắc': 'Đen' },
+  },
+  {
+    id: 13,
+    sku: 'TEST-512-WHITE',
+    price: 1200000,
+    stock_quantity: 10,
+    options_summary: { 'Dung lượng': '512 GB', 'Màu sắc': 'Trắng' },
+  },
+];
+
+const buildProduct = (items: Variant[]) => ({
+  id: 1,
+  name: 'Test phone',
+  slug: 'test-phone',
+  base_price: 1000000,
+  thumbnail: { media: { url: '/test.jpg' } },
+  variants: items,
+});
+
+const renderPage = async (items: Variant[]) => {
+  (useProductQuery as Mock).mockReturnValue({
+    data: { data: buildProduct(items) },
+    isLoading: false,
+  });
+  (useCartQuery as Mock).mockReturnValue({ data: { data: { items: [] } } });
+  (useAddCartItemMutation as Mock).mockReturnValue({
+    isPending: false,
+    mutateAsync: mutateAsyncMock,
+  });
+  (useBuyNowCheckout as Mock).mockReturnValue(buyNowMock);
+
+  const params = Promise.resolve({ store: 'test-store', identifier: 'test-phone' });
+  await act(async () => {
+    render(
+      <Suspense fallback={<div>Đang tải</div>}>
+        <ProductDetailPage params={params} />
+      </Suspense>,
+    );
+  });
+};
+
+const byRole = (name: string) => screen.getByRole('button', { name });
+
+describe('ProductDetailPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('chọn tổ hợp hợp lệ và chỉ thêm vào giỏ một lần', async () => {
+    await renderPage(variants);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    fireEvent.click(byRole('Đen'));
+    expect(byRole('512 GB')).toHaveProperty('disabled', true);
+
+    fireEvent.click(byRole('Thêm vào giỏ'));
+    expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
+    expect(mutateAsyncMock).toHaveBeenCalledWith(expect.objectContaining({ variant_id: 12 }));
+
+    fireEvent.click(byRole('Trắng'));
+    fireEvent.click(byRole('512 GB'));
+    expect(byRole('Đen')).toHaveProperty('disabled', true);
+    expect(byRole('Mua ngay')).toHaveProperty('disabled', false);
+
+    fireEvent.click(byRole('Thêm vào giỏ'));
+    expect(mutateAsyncMock).toHaveBeenCalledTimes(2);
+    expect(mutateAsyncMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ variant_id: 13 }),
+    );
+  });
+
+  it('yêu cầu chọn đúng tổ hợp trước khi thêm vào giỏ', async () => {
+    await renderPage(variants.slice(1));
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    const clearButtons = screen.getAllByRole('button', { name: 'Bỏ lựa chọn' });
+    fireEvent.click(clearButtons[0] as HTMLElement);
+    expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', true);
+    expect(byRole('Mua ngay')).toHaveProperty('disabled', true);
+
+    fireEvent.click(byRole('512 GB'));
+    fireEvent.click(byRole('Trắng'));
+    expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', false);
+
+    fireEvent.click(byRole('Thêm vào giỏ'));
+    expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
+    expect(mutateAsyncMock).toHaveBeenCalledWith(expect.objectContaining({ variant_id: 13 }));
+  });
+});

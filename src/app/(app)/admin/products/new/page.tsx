@@ -19,7 +19,9 @@ import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products"
 import { insertAdminRow, temporaryAdminId, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { adminRows, useAdminInvalidate, useAdminListQuery } from "@/lib/queries";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import ProductSpecTemplateControls from "@/components/admin/ProductSpecTemplateControls";
+import VariantImageField, { persistVariantImages } from "@/components/admin/VariantImageField";
 import { toast } from "sonner";
 
 interface Category {
@@ -43,6 +45,7 @@ interface VariantInput {
   stock_quantity: string;
   attribute_value_ids: number[];
   options_label?: string;
+  imageFile?: File | null;
 }
 
 export default function AdminNewProductPage() {
@@ -50,10 +53,12 @@ export default function AdminNewProductPage() {
   const [submitting, setSubmitting] = useState(false);
   const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
   const invalidateAdmin = useAdminInvalidate();
+  const { can, tenantId, loading: accessLoading } = useAdminAccess();
+  const hasGrant = Boolean(tenantId) && !accessLoading && can("attributes.view");
   const categoriesQuery = useAdminListQuery("categories");
-  const attributesQuery = useAdminListQuery("attributes");
+  const attributesQuery = useAdminListQuery("attributes", undefined, hasGrant);
   const categories = adminRows<Category>(categoriesQuery.data);
-  const attributes = adminRows<Attribute>(attributesQuery.data);
+  const attributes = hasGrant ? adminRows<Attribute>(attributesQuery.data) : [];
 
   // Base product fields
   const [formData, setFormData] = useState({
@@ -219,7 +224,9 @@ export default function AdminNewProductPage() {
       };
 
       const saved = await mutateProduct(id, insertAdminRow(draft, matchesAdminProduct), async () => {
-        const response = await api.post("/admin/products", payload);
+        const response = await api.post("/admin/products", payload, {
+          headers: { "X-Tenant-Id": tenantId },
+        });
         return unwrapEntity<AdminProductRow>(response.data);
       }, (product) => product ? insertAdminRow(product, matchesAdminProduct) : undefined);
       const productId = saved?.id;
@@ -231,7 +238,7 @@ export default function AdminNewProductPage() {
             mediaData.append("file", image.file);
             mediaData.append("alt_text", formData.name || image.file.name);
             const mediaRes = await api.post("/admin/media", mediaData, {
-              headers: { "Content-Type": "multipart/form-data" },
+              headers: { "Content-Type": "multipart/form-data", "X-Tenant-Id": tenantId },
             });
             const mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id;
 
@@ -240,12 +247,45 @@ export default function AdminNewProductPage() {
               media_id: mediaId,
               is_thumbnail: index === 0,
               sort_order: index,
-            });
+            }, { headers: { "X-Tenant-Id": tenantId } });
           }
         } catch {
           toast.warning("Đã tạo sản phẩm nhưng không tải đủ ảnh. Thêm ảnh lại trong trang sửa sản phẩm.");
         } finally {
           invalidateAdmin("products", true);
+        }
+      }
+
+      const variantDrafts = hasVariants
+        ? variants
+            .filter((variant) => variant.imageFile)
+            .map((variant) => ({ sku: variant.sku.trim(), file: variant.imageFile as File }))
+        : [];
+
+      if (variantDrafts.length > 0) {
+        if (!productId || !tenantId || !can("products.update") || !can("media.upload")) {
+          toast.warning("Đã tạo sản phẩm nhưng chưa thể lưu ảnh biến thể.");
+        } else {
+          let failedSkus: string[] = [];
+          try {
+            failedSkus = await persistVariantImages({
+              productId,
+              savedVariants: saved?.variants,
+              drafts: variantDrafts,
+              altText: formData.name,
+              tenantId,
+            });
+          } catch {
+            failedSkus = variantDrafts.map((draft) => draft.sku);
+          } finally {
+            invalidateAdmin("products", true);
+          }
+
+          if (failedSkus.length > 0) {
+            toast.warning(`Đã tạo sản phẩm nhưng ảnh biến thể chưa lưu: ${failedSkus.join(", ")}. Thêm ảnh trong trang sửa sản phẩm.`);
+            router.replace(`/admin/products/${productId}`);
+            return;
+          }
         }
       }
 
@@ -441,7 +481,7 @@ export default function AdminNewProductPage() {
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-emerald-600" />
               <h2 className="text-base font-semibold text-slate-900">
-                Thông số động (EAV Hybrid Specs)
+                Thông số sản phẩm
               </h2>
             </div>
             <button
@@ -453,7 +493,7 @@ export default function AdminNewProductPage() {
             </button>
           </div>
 
-          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs} />
+          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs}>
           <div className="space-y-3">
             {specs.map((spec, idx) => (
               <div key={idx} className="flex items-center gap-3">
@@ -481,6 +521,7 @@ export default function AdminNewProductPage() {
               </div>
             ))}
           </div>
+          </ProductSpecTemplateControls>
         </div>
 
         {/* 3. Quản lý biến thể SKU */}
@@ -536,6 +577,20 @@ export default function AdminNewProductPage() {
                     </button>
                   </div>
 
+                  {tenantId && can("products.update") && can("media.upload") && (
+                    <VariantImageField
+                      sku={variant.sku}
+                      file={variant.imageFile}
+                      onChange={(file) =>
+                        setVariants((current) =>
+                          current.map((row, rowIndex) =>
+                            rowIndex === vIdx ? { ...row, imageFile: file } : row,
+                          ),
+                        )
+                      }
+                      disabled={submitting}
+                    />
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-[11px] font-medium text-slate-600 mb-1">

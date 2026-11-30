@@ -192,10 +192,12 @@ export const useAdminPrefetch = () => {
         case "/admin/online-store/pages":
           void queryClient.prefetchQuery(sitePagesQueryOptions);
           return;
+        case "/admin/variant-attributes":
+          void queryClient.prefetchQuery(adminListQueryOptions("attributes"));
+          return;
         case "/admin/orders":
         case "/admin/customers":
         case "/admin/categories":
-        case "/admin/attributes":
         case "/admin/products":
         case "/admin/reviews":
         case "/admin/media":

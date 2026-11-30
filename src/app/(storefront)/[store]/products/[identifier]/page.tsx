@@ -41,8 +41,8 @@ interface ProductDetail {
   description?: string | null;
   specs?: Record<string, unknown> | null;
   category?: { id: number; name: string; slug: string } | null;
-  thumbnail?: { media?: { url: string; original_name?: string } } | null;
-  images?: Array<{ media?: { url: string; original_name?: string } }>;
+  thumbnail?: { variant_id?: number | null; media?: { url: string; original_name?: string } } | null;
+  images?: Array<{ variant_id?: number | null; media?: { url: string; original_name?: string } }>;
   variants?: Variant[];
 }
 
@@ -73,26 +73,82 @@ export default function ProductDetailPage({
 
   // Selection lives in lightweight overrides scoped to the current product id;
   // defaults come from the query data, so no initialisation effect is needed.
-  const [imageChoice, setImageChoice] = useState<{ productId: number; url: string } | null>(null);
-  const [variantChoice, setVariantChoice] = useState<{ productId: number; variant: Variant | null } | null>(null);
+  const [imageChoice, setImageChoice] = useState<{
+    productId: number;
+    variantId: number | null;
+    url: string;
+  } | null>(null);
   const [optionsChoice, setOptionsChoice] = useState<{ productId: number; options: Record<string, string> } | null>(null);
 
   const defaultVariant = product?.variants?.[0] ?? null;
   const defaultImage =
-    product?.thumbnail?.media?.url ||
-    product?.images?.[0]?.media?.url ||
     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=60";
 
-  const selectedImage =
-    imageChoice && product && imageChoice.productId === product.id ? imageChoice.url : defaultImage;
+  const explicitOptions =
+    optionsChoice && product && optionsChoice.productId === product.id ? optionsChoice.options : null;
   const selectedVariant =
-    variantChoice && product && variantChoice.productId === product.id
-      ? variantChoice.variant
-      : defaultVariant;
-  const selectedOptions =
-    optionsChoice && product && optionsChoice.productId === product.id
-      ? optionsChoice.options
-      : defaultVariant?.options_summary ?? {};
+    explicitOptions === null
+      ? defaultVariant
+      : Object.keys(explicitOptions).length === 0
+        ? null
+        : product?.variants?.find((variant) => {
+            const variantOptions = variant.options_summary ?? {};
+            const variantEntries = Object.entries(variantOptions);
+            const explicitEntries = Object.entries(explicitOptions);
+            return (
+              variantEntries.length === explicitEntries.length &&
+              explicitEntries.every(([key, value]) => variantOptions[key] === value)
+            );
+          }) ?? null;
+  const selectedOptions = explicitOptions ?? defaultVariant?.options_summary ?? {};
+  const selectedVariantId = selectedVariant?.id ?? null;
+
+  // Gallery records keep variant_id as a sibling of media. Variant images are
+  // resolved separately so the product thumbnail strip only lists records that
+  // were explicitly configured as shared (variant_id missing or null).
+  const galleryEntries: Array<{
+    variant_id?: number | null;
+    media?: { url: string; original_name?: string };
+  }> = product
+    ? [product.thumbnail, ...(product.images ?? [])].flatMap((entry) => (entry ? [entry] : []))
+    : [];
+  const firstGalleryUrl = (entries: typeof galleryEntries): string | undefined =>
+    entries
+      .map((entry) => entry.media?.url)
+      .find((url): url is string => typeof url === "string" && url.length > 0);
+  const selectedVariantImage =
+    selectedVariantId === null
+      ? undefined
+      : firstGalleryUrl(galleryEntries.filter((entry) => entry.variant_id === selectedVariantId));
+  const galleryUrls = Array.from(
+    new Set(
+      galleryEntries
+        .filter((entry) => entry.variant_id === null || entry.variant_id === undefined)
+        .map((entry) => entry.media?.url)
+        .filter((url): url is string => typeof url === "string" && url.length > 0),
+    ),
+  );
+  const variantDefaultImage = selectedVariantImage ?? galleryUrls[0] ?? defaultImage;
+  const showGalleryThumbs =
+    galleryUrls.length > 1 ||
+    (galleryUrls.length === 1 && galleryUrls[0] !== variantDefaultImage);
+  const selectedImage =
+    imageChoice &&
+    product &&
+    imageChoice.productId === product.id &&
+    imageChoice.variantId === selectedVariantId &&
+    galleryUrls.includes(imageChoice.url)
+      ? imageChoice.url
+      : variantDefaultImage;
+  const isOptionAvailable = (key: string, value: string): boolean => {
+    const variants = product?.variants;
+    if (!variants?.length) return false;
+    const requiredEntries = Object.entries({ ...selectedOptions, [key]: value });
+    return variants.some((variant) => {
+      const variantOptions = variant.options_summary ?? {};
+      return requiredEntries.every(([k, v]) => variantOptions[k] === v);
+    });
+  };
 
   // JSON-LD is injected imperatively: React 19 never executes a <script>
   // rendered on the client from a component.
@@ -150,22 +206,13 @@ export default function ProductDetailPage({
   // Handle choosing option value
   const handleSelectOption = (attrKey: string, val: string) => {
     if (!product) return;
+    if (!isOptionAvailable(attrKey, val)) return;
 
-    const newOptions = { ...selectedOptions, [attrKey]: val };
-    setOptionsChoice({ productId: product.id, options: newOptions });
-
-    // Find matching variant
-    if (product.variants) {
-      const matched = product.variants.find((v) => {
-        if (!v.options_summary) return false;
-        return Object.entries(newOptions).every(
-          ([k, value]) => v.options_summary?.[k] === value
-        );
-      });
-      if (matched) {
-        setVariantChoice({ productId: product.id, variant: matched });
-      }
-    }
+    setImageChoice(null);
+    setOptionsChoice({
+      productId: product.id,
+      options: { ...selectedOptions, [attrKey]: val },
+    });
   };
 
   const handleAddToCart = (buyNow = false) => {
@@ -248,12 +295,7 @@ export default function ProductDetailPage({
 
   const currentPrice = selectedVariant ? Number(selectedVariant.price) : Number(product.base_price);
   const comparePrice = selectedVariant?.compare_at_price ? Number(selectedVariant.compare_at_price) : null;
-  const inStock = selectedVariant ? selectedVariant.stock_quantity > 0 : true;
-
-  const galleryImages = [
-    product.thumbnail?.media?.url,
-    ...(product.images?.map((img) => img.media?.url) || []),
-  ].filter(Boolean) as string[];
+  const inStock = selectedVariant ? selectedVariant.stock_quantity > 0 : false;
 
   return (
     <div className="sf-canvas min-h-screen flex flex-col">
@@ -290,12 +332,12 @@ export default function ProductDetailPage({
                 />
               </div>
 
-              {galleryImages.length > 1 && (
+              {showGalleryThumbs && (
                 <div className="flex gap-3 overflow-x-auto pb-2">
-                  {galleryImages.map((imgUrl, idx) => (
+                  {galleryUrls.map((imgUrl) => (
                     <button
-                      key={idx}
-                      onClick={() => setImageChoice({ productId: product.id, url: imgUrl })}
+                      key={imgUrl}
+                      onClick={() => setImageChoice({ productId: product.id, variantId: selectedVariantId, url: imgUrl })}
                       className={`relative w-20 h-20 rounded-xl overflow-hidden bg-gray-50 border-2 shrink-0 transition-all ${
                         selectedImage === imgUrl
                           ? "border-tenant-primary ring-2 ring-tenant-primary/20"
@@ -325,7 +367,9 @@ export default function ProductDetailPage({
                 {/* Price Display */}
                 <div className="flex items-baseline gap-3 py-2">
                   <span className="text-3xl sm:text-4xl font-black text-tenant-foreground">
-                    {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(currentPrice)}
+                    {selectedVariant
+                      ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(currentPrice)
+                      : "Chọn phiên bản để xem giá"}
                   </span>
                   {comparePrice && comparePrice > currentPrice && (
                     <span className="text-lg text-gray-400 line-through">
@@ -336,7 +380,9 @@ export default function ProductDetailPage({
 
                 {/* Stock info */}
                 <div className="text-xs font-semibold flex items-center gap-2">
-                  {inStock ? (
+                  {!selectedVariant ? (
+                    <span className="text-gray-500">Chọn phiên bản</span>
+                  ) : inStock ? (
                     <span className="text-emerald-600 flex items-center gap-1">
                       <Check className="w-4 h-4" /> Còn hàng ({selectedVariant?.stock_quantity ?? 10} sản phẩm)
                     </span>
@@ -350,6 +396,17 @@ export default function ProductDetailPage({
                 {/* EAV Variant Attributes Selector */}
                 {Object.keys(attributeGroups).length > 0 && (
                   <div className="space-y-4 pt-4 border-t border-gray-100">
+                    <div className="flex justify-end">
+                      <button
+                        onClick={() => {
+                          setImageChoice(null);
+                          setOptionsChoice({ productId: product.id, options: {} });
+                        }}
+                        className="text-xs font-medium text-gray-500 hover:text-tenant-foreground"
+                      >
+                        Bỏ lựa chọn
+                      </button>
+                    </div>
                     {Object.entries(attributeGroups).map(([attrKey, values]) => (
                       <div key={attrKey} className="space-y-2">
                         <label className="text-xs font-bold uppercase tracking-wider text-gray-600">
@@ -362,7 +419,9 @@ export default function ProductDetailPage({
                               <button
                                 key={val}
                                 onClick={() => handleSelectOption(attrKey, val)}
-                                className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                                disabled={!isOptionAvailable(attrKey, val)}
+                                aria-pressed={isSelected}
+                                className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                                   isSelected
                                     ? "bg-tenant-primary text-tenant-primary-foreground border-tenant-primary shadow-sm shadow-tenant-primary/20"
                                     : "bg-tenant-surface text-gray-700 border-gray-200 hover:border-gray-300"

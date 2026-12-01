@@ -54,7 +54,31 @@ export const isPlatformHost = () => {
 // Local dev fallback keeps the monorepo working without extra env setup.
 const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api";
 
-export const getApiBaseUrl = () => configuredApiBaseUrl;
+// On the platform host, a loopback API hostname would make the browser send the
+// request to the local machine instead of the platform host the backend checks.
+// Only rewrite the hostname; everything else stays exactly as configured.
+export const getApiBaseUrl = () => {
+  if (typeof window === "undefined") return configuredApiBaseUrl;
+  if (!isPlatformHost()) return configuredApiBaseUrl;
+  if (!window.location.hostname.endsWith(".localhost")) return configuredApiBaseUrl;
+  if (
+    !configuredApiBaseUrl.startsWith("http://") &&
+    !configuredApiBaseUrl.startsWith("https://")
+  ) {
+    return configuredApiBaseUrl;
+  }
+
+  try {
+    const url = new URL(configuredApiBaseUrl);
+    if (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
+      return configuredApiBaseUrl;
+    }
+    url.hostname = getPlatformHost();
+    return url.toString();
+  } catch {
+    return configuredApiBaseUrl;
+  }
+};
 
 /** Hostname of the storefront the browser is on, used by the backend to pick a tenant. */
 export const getRequestedTenantHost = (): string | null =>

@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import SuperAdminSidebar from "@/components/superadmin/SuperAdminSidebar";
 import SuperAdminHeader from "@/components/superadmin/SuperAdminHeader";
+import styles from "@/components/superadmin/superadmin-shell.module.css";
 
 export const metadata: Metadata = {
   title: "Super Admin HQ - SaaS Platform Portal",
@@ -13,12 +14,12 @@ export default function SuperAdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-screen bg-muted overflow-hidden font-sans">
+    <div className={styles.shell}>
       <SuperAdminSidebar />
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+      <div className={styles.body}>
         <SuperAdminHeader />
-        <main className="flex-1 overflow-y-auto p-6 md:p-8">
-          <div className="max-w-7xl mx-auto space-y-6">{children}</div>
+        <main className={styles.main}>
+          <div className={styles.content}>{children}</div>
         </main>
       </div>
     </div>

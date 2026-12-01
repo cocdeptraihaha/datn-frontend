@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
 import {
@@ -23,6 +24,8 @@ import { toast } from "sonner";
 
 interface TenantItem {
   id: string;
+  store_name?: string | null;
+  data?: { store_name?: string | null } | null;
   status: "active" | "suspended";
   created_at: string;
   domains: Array<{ id: number; domain: string }>;
@@ -191,7 +194,7 @@ export default function SuperAdminTenantsPage() {
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider">
                 <tr>
-                  <th className="py-3.5 px-6">Tenant ID</th>
+                  <th className="py-3.5 px-6">Cửa hàng</th>
                   <th className="py-3.5 px-6">Subdomain / URL</th>
                   <th className="py-3.5 px-6">Chủ sở hữu</th>
                   <th className="py-3.5 px-6">Gói SaaS</th>
@@ -204,10 +207,20 @@ export default function SuperAdminTenantsPage() {
                   const domain = t.domains?.[0]?.domain || `${t.id}.localhost`;
                   const owner = t.users?.[0];
                   const subPlan = t.active_subscription?.plan;
+                  const storeName = t.store_name?.trim() || t.data?.store_name?.trim();
+                  const label = storeName || t.domains?.[0]?.domain?.trim() || t.id;
 
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-4 px-6 font-bold text-slate-900">{t.id}</td>
+                      <td className="py-4 px-6">
+                        <Link
+                          href={`/superadmin/tenants/${encodeURIComponent(t.id)}`}
+                          title={label}
+                          className="inline-block min-h-11 max-w-[220px] truncate rounded py-3 font-medium leading-5 text-[var(--sa-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)]"
+                        >
+                          {label}
+                        </Link>
+                      </td>
                       <td className="py-4 px-6">
                         <a
                           href={`http://${domain}:3000`}

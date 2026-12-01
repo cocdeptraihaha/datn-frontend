@@ -1,66 +1,112 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, ShieldCheck, User as UserIcon } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { useAuthMeQuery } from "@/lib/queries";
-import { AppThemeToggle } from "@/components/ui/app-theme";
+import { unwrapData } from "@/lib/apiEnvelope";
+import {
+  AppThemeToggle,
+  APP_THEME_STORAGE_KEY,
+  useAppTheme,
+} from "@/components/ui/app-theme";
+
+type AdminProfile = { name: string; email: string };
+
+function getInitials(value: string) {
+  const parts = value.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "SA";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+
+  const first = parts[0] ?? "";
+  const last = parts[parts.length - 1] ?? "";
+  if (!first || !last) return "SA";
+  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
+}
 
 export default function SuperAdminHeader() {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
+  const { setMode } = useAppTheme();
   const { data } = useAuthMeQuery();
-  const user: { name: string; email: string } | null = data?.user ?? null;
+  const themeInitialised = useRef(false);
+
+  const user = data ? unwrapData<AdminProfile>(data) : null;
 
   useEffect(() => {
-    // Let hydration handle mounted
-    queueMicrotask(() => setMounted(true));
-  }, []);
+    if (themeInitialised.current) return;
+    themeInitialised.current = true;
+
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(APP_THEME_STORAGE_KEY);
+    } catch {
+      stored = null;
+    }
+
+    if (stored === null) setMode("dark");
+  }, [setMode]);
 
   const handleLogout = () => {
-    localStorage.removeItem("access_token");
+    try {
+      window.localStorage.removeItem("access_token");
+    } catch {
+      // Storage may be blocked; navigation must still happen.
+    }
     router.push("/auth/login");
   };
 
-  if (!mounted) return <header className="h-16 bg-card border-b border-border px-6" />;
+  const displayName = user?.name?.trim() || user?.email?.split("@")[0] || "Quản trị viên";
+  const initials = getInitials(displayName);
 
   return (
-    <header className="h-16 bg-card border-b border-border flex items-center justify-between px-6 shrink-0 z-10 sticky top-0 shadow-sm shadow-slate-100/50">
-      <div className="flex items-center gap-2">
-        <h1 className="text-lg font-bold text-card-foreground tracking-tight">Super Admin Dashboard</h1>
-        <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-semibold">
-          Platform
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel)] text-[var(--sa-accent)] min-[1025px]:hidden">
+          <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
+        <p className="min-w-0 truncate text-sm font-semibold text-[var(--sa-text)] min-[1025px]:hidden">
+          Super Admin
+        </p>
+        <p className="hidden min-w-0 truncate text-sm font-medium text-[var(--sa-muted)] min-[1025px]:block">
+          Bảng điều khiển nền tảng
+        </p>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         {user ? (
-          <div className="flex items-center gap-3">
-            <div className="text-right hidden sm:block">
-              <div className="text-sm font-semibold text-card-foreground flex items-center justify-end gap-1.5">
-                {user.name}
-                <ShieldCheck className="h-3.5 w-3.5 text-rose-500" />
-              </div>
-              <div className="text-xs text-muted-foreground font-medium">{user.email}</div>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="hidden min-w-0 text-right sm:block">
+              <p className="max-w-[220px] truncate text-sm font-semibold leading-tight text-[var(--sa-text)]">
+                {displayName}
+              </p>
+              <p className="max-w-[220px] truncate text-xs leading-tight text-[var(--sa-muted)]">{user.email}</p>
             </div>
-            <div className="h-9 w-9 rounded-full bg-rose-600 flex items-center justify-center text-white ring-2 ring-rose-100">
-              <UserIcon className="h-5 w-5" />
+            <div
+              role="img"
+              aria-label={`Tài khoản: ${displayName}`}
+              title={displayName}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] text-xs font-semibold text-[var(--sa-accent)]"
+            >
+              {initials}
             </div>
           </div>
         ) : (
-          <div className="h-9 w-32 bg-muted animate-pulse rounded-md" />
+          <div
+            aria-hidden="true"
+            className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-[var(--sa-panel-raised)] motion-reduce:animate-none"
+          />
         )}
 
-        <AppThemeToggle />
-
-        <div className="w-px h-6 bg-border mx-1"></div>
+        <AppThemeToggle className="min-h-11 min-w-11" />
 
         <button
+          type="button"
           onClick={handleLogout}
-          className="flex items-center justify-center p-2 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+          aria-label="Đăng xuất"
           title="Đăng xuất"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--sa-muted)] transition-colors hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sa-bg)]"
         >
-          <LogOut className="h-5 w-5" />
+          <LogOut className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
     </header>

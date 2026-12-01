@@ -1,0 +1,146 @@
+.shell {
+  /* Fixed Super Admin token interface (dark defaults). */
+  --sa-bg: #07100d;
+  --sa-panel: #0d1915;
+  --sa-panel-raised: #12211b;
+  --sa-border: #233b30;
+  --sa-text: #eff8f3;
+  --sa-muted: #a0b8ab;
+  --sa-accent: #63e6a7;
+  --sa-accent-strong: #22ad79;
+  --sa-on-accent: #092018;
+  --sa-warning: #f6b970;
+  --sa-danger: #ff9a9a;
+
+  /* Semantic bridge: surfaces map to panels, foregrounds map to text. */
+  --app-canvas: var(--sa-bg);
+  --app-card: var(--sa-panel);
+  --app-card-foreground: var(--sa-text);
+  --app-popover: var(--sa-panel-raised);
+  --app-popover-foreground: var(--sa-text);
+  --app-border: var(--sa-border);
+  --app-input: var(--sa-panel-raised);
+  --app-muted: var(--sa-panel);
+  --app-muted-foreground: var(--sa-muted);
+  --app-accent: var(--sa-accent);
+  --app-accent-foreground: var(--sa-on-accent);
+  --app-grid: rgba(99, 230, 167, 0.08);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  color-scheme: dark;
+  accent-color: var(--sa-accent);
+  color: var(--sa-text);
+  background-color: var(--sa-bg);
+}
+
+/* Near-black canvas: restrained green glow fading over a top grid. */
+.shell::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(620px, 72vh);
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(58% 60% at 50% -12%, rgba(34, 173, 121, 0.3), transparent 70%),
+    radial-gradient(42% 46% at 84% 0%, rgba(99, 230, 167, 0.12), transparent 72%),
+    repeating-linear-gradient(
+      to right,
+      var(--app-grid) 0,
+      var(--app-grid) 1px,
+      transparent 1px,
+      transparent 56px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      var(--app-grid) 0,
+      var(--app-grid) 1px,
+      transparent 1px,
+      transparent 56px
+    );
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 100%);
+}
+
+:global(html[data-app-theme="light"]) .shell {
+  --sa-bg: #f3faf6;
+  --sa-panel: #ffffff;
+  --sa-panel-raised: #e9f3ed;
+  --sa-border: #cfe3d7;
+  --sa-text: #0a2018;
+  --sa-muted: #47604f;
+  --sa-accent: #0f7d51;
+  --sa-accent-strong: #0a6640;
+  --sa-on-accent: #f6fdf9;
+  --sa-warning: #8a5200;
+  --sa-danger: #a32b2b;
+  --app-grid: rgba(15, 125, 81, 0.14);
+
+  color-scheme: light;
+}
+
+:global(html[data-app-theme="light"]) .shell::before {
+  opacity: 0.5;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1rem, 2.4vw, 2rem);
+  scrollbar-color: var(--sa-border) transparent;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 1.8vw, 1.5rem);
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+@media (max-width: 1024px) {
+  .shell {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+    overflow-x: clip;
+  }
+
+  .shell::before {
+    height: min(420px, 55vh);
+  }
+
+  .body {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .main {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: clamp(1rem, 4vw, 1.5rem);
+  }
+}

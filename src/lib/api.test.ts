@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getApiBaseUrl,
   getPlatformHost,
@@ -56,5 +56,45 @@ describe("host helpers", () => {
   it("keeps the env-driven API base on every host", () => {
     setHostname("shop.localhost");
     expect(getApiBaseUrl()).toBe("http://localhost:8000/api");
+  });
+});
+
+describe("getApiBaseUrl host routing", () => {
+  afterEach(() => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("targets the platform host from the platform browser host", () => {
+    setHostname("platform.localhost");
+    expect(getApiBaseUrl()).toBe("http://platform.localhost:8000/api");
+  });
+
+  it("keeps the configured base on root and storefront hosts", () => {
+    setHostname("localhost");
+    expect(getApiBaseUrl()).toBe("http://localhost:8000/api");
+
+    setHostname("shop.localhost");
+    expect(getApiBaseUrl()).toBe("http://localhost:8000/api");
+  });
+
+  it("keeps an explicitly configured external API base", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.example.com/v1");
+    const { getApiBaseUrl: getFreshApiBaseUrl } = await import("./api");
+    setHostname("platform.localhost");
+    expect(getFreshApiBaseUrl()).toBe("https://api.example.com/v1");
+  });
+
+  it("rewrites a 127.0.0.1 base with a nondefault port and path", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "http://127.0.0.1:9000/api/v2");
+    const { getApiBaseUrl: getFreshApiBaseUrl } = await import("./api");
+    setHostname("platform.localhost");
+    expect(getFreshApiBaseUrl()).toBe("http://platform.localhost:9000/api/v2");
   });
 });

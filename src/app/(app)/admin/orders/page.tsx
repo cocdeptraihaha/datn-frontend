@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, RefreshCw, Search, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
 import { adminPageInfo, useAdminListQuery, type ListParams } from "@/lib/queries";
@@ -9,6 +11,7 @@ import { unwrapEntity, unwrapMessage, unwrapMeta } from "@/lib/apiEnvelope";
 import { updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 import { TablePagination } from "@/components/admin/TablePagination";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import {
   FulfillmentStatusBadge,
   OrderStatusBadge,
@@ -38,6 +41,43 @@ const matchesOrder = (order: OrderItem, params: ListParams) =>
   (!params.fulfillment_status || params.fulfillment_status === order.fulfillment_status);
 
 export default function AdminOrdersPage() {
+  return (
+    <Suspense fallback={<p role="status" className="text-sm text-slate-500">Đang tải đơn hàng…</p>}>
+      <OrderTenantScope />
+    </Suspense>
+  );
+}
+
+function OrderTenantScope() {
+  const { tenantId, can, loading } = useAdminAccess();
+  return <AdminOrdersContent key={tenantId} tenantId={tenantId} canView={can("orders.view")} accessLoading={loading} />;
+}
+
+function AdminOrdersContent({ tenantId, canView, accessLoading }: {
+  tenantId: string | null;
+  canView: boolean;
+  accessLoading: boolean;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const rawOrderId = searchParams.get("orderId");
+  const linkedId = rawOrderId && /^[1-9]\d*$/.test(rawOrderId) && Number.isSafeInteger(Number(rawOrderId))
+    ? Number(rawOrderId)
+    : null;
+  const queryClient = useQueryClient();
+  const detailKey = ["admin-order-detail", tenantId, linkedId] as const;
+  const linkedOrderQuery = useQuery({
+    queryKey: detailKey,
+    queryFn: async ({ signal }) => {
+      const response = await api.get(`/admin/orders/${linkedId}`, { signal, headers: { "X-Tenant-Id": tenantId } });
+      const order = unwrapEntity<OrderItem>(response.data);
+      if (!order) throw new Error("Missing order in response");
+      return order;
+    },
+    enabled: canView && Boolean(tenantId) && linkedId !== null,
+    retry: false,
+  });
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   const [financialFilter, setFinancialFilter] = useState("");
@@ -60,7 +100,10 @@ export default function AdminOrdersPage() {
   const ordersQuery = useAdminListQuery("orders", params);
   const mutateOrder = useAdminListMutation<OrderItem>("orders", true);
   const { rows: orders, isPending } = useOptimisticAdminRows<OrderItem>("orders", ordersQuery.data, params);
-  const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>("orders", selectedOrder ? [selectedOrder] : []);
+  const effectiveOrder = tenantId && canView
+    ? (linkedId === null ? selectedOrder : linkedOrderQuery.data)
+    : null;
+  const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>("orders", effectiveOrder ? [effectiveOrder] : []);
   const pageInfo = adminPageInfo(ordersQuery.data);
   const statusCounts: Record<string, number> = (unwrapMeta(ordersQuery.data).status_counts as Record<string, number>) ?? {
     all: 0,
@@ -71,6 +114,27 @@ export default function AdminOrdersPage() {
   };
   const loading = ordersQuery.isLoading;
   const hasFilters = Boolean(search || financialFilter || fulfillmentFilter);
+
+  const removeOrderId = () => {
+    if (rawOrderId === null) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("orderId");
+    router.replace(params.size ? `${pathname}?${params}` : pathname, { scroll: false });
+  };
+
+  const closeOrder = () => {
+    setSelectedOrder(null);
+    removeOrderId();
+  };
+
+  const linkedOrderError = rawOrderId === null || accessLoading ? null
+    : linkedId === null ? "Mã đơn hàng không hợp lệ."
+      : !canView || !tenantId ? "Bạn không có quyền xem đơn hàng này."
+        : linkedOrderQuery.isError
+          ? (linkedOrderQuery.error as { response?: { status?: number } }).response?.status === 404
+            ? "Không tìm thấy đơn hàng."
+            : "Không tải được chi tiết đơn hàng."
+          : null;
 
   const resetPage = () => setPage(1);
 
@@ -91,6 +155,9 @@ export default function AdminOrdersPage() {
       const saved = unwrapEntity<Partial<OrderItem>>(response.data);
       if (saved) {
         setSelectedOrder((order) => order?.id === orderId ? { ...order, ...saved } : order);
+        queryClient.setQueryData<OrderItem>(["admin-order-detail", tenantId, orderId], (order) => (
+          order ? { ...order, ...saved } : order
+        ));
       }
       toast.success(unwrapMessage(response.data) || "Cập nhật đơn hàng thành công!");
     } catch (error: unknown) {
@@ -124,6 +191,22 @@ export default function AdminOrdersPage() {
           Làm mới
         </button>
       </div>
+
+      {linkedOrderError ? (
+        <div role="alert" className="admin-card flex flex-wrap items-center gap-3 p-4 text-sm text-slate-700">
+          <span>{linkedOrderError}</span>
+          {linkedOrderQuery.isError ? (
+            <button type="button" onClick={() => void linkedOrderQuery.refetch()} className="min-h-11 rounded-lg px-2 font-semibold text-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500">
+              Thử lại
+            </button>
+          ) : null}
+          <button type="button" onClick={closeOrder} className="min-h-11 rounded-lg px-2 font-semibold focus-visible:ring-2 focus-visible:ring-emerald-500">
+            Đóng thông báo
+          </button>
+        </div>
+      ) : rawOrderId !== null && (accessLoading || linkedOrderQuery.isPending) ? (
+        <p role="status" className="text-sm text-slate-500">Đang tải chi tiết đơn hàng…</p>
+      ) : null}
 
       {/* Tabs: order lifecycle */}
       <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
@@ -289,7 +372,7 @@ export default function AdminOrdersPage() {
                     </td>
                     <td className="py-4 px-6 text-right">
                       <button
-                        onClick={() => setSelectedOrder(order)}
+                        onClick={() => { setSelectedOrder(order); removeOrderId(); }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                       >
                         <Eye className="h-3.5 w-3.5" />
@@ -320,7 +403,7 @@ export default function AdminOrdersPage() {
         <OrderDetailDialog
           order={orderInDialog[0]}
           isUpdating={isUpdating}
-          onClose={() => setSelectedOrder(null)}
+          onClose={closeOrder}
           onUpdateStatus={handleUpdateStatus}
         />
       )}

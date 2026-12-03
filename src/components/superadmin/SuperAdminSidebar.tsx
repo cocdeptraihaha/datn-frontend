@@ -8,6 +8,7 @@ import {
   CreditCard,
   ExternalLink,
   LayoutDashboard,
+  Receipt,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const navigation = [
   { name: "Quản lý Cửa hàng", short: "Cửa hàng", href: "/superadmin/tenants", icon: Building2 },
   { name: "Gói cước SaaS", short: "Gói cước", href: "/superadmin/plans", icon: CreditCard },
   { name: "Đăng ký gói", short: "Đăng ký", href: "/superadmin/subscriptions", icon: ClipboardList },
+  { name: "Hóa đơn nền tảng", short: "Hóa đơn", href: "/superadmin/invoices", icon: Receipt },
   { name: "Người dùng hệ thống", short: "Người dùng", href: "/superadmin/users", icon: Users },
 ];
 
@@ -38,7 +40,7 @@ export default function SuperAdminSidebar() {
 
       <nav
         aria-label="Điều hướng quản trị"
-        className="grid grid-cols-6 gap-1 px-1 py-1.5 min-[1025px]:flex min-[1025px]:flex-1 min-[1025px]:flex-col min-[1025px]:items-stretch min-[1025px]:gap-1.5 min-[1025px]:overflow-visible min-[1025px]:px-3 min-[1025px]:py-4"
+        className="grid grid-cols-4 gap-1 px-1 py-1.5 sm:grid-cols-7 min-[1025px]:flex min-[1025px]:flex-1 min-[1025px]:flex-col min-[1025px]:items-stretch min-[1025px]:gap-1.5 min-[1025px]:overflow-visible min-[1025px]:px-3 min-[1025px]:py-4"
       >
         {navigation.map((item) => {
           const isActive =

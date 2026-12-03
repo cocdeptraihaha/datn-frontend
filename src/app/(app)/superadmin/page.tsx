@@ -9,6 +9,8 @@ import { unwrapData } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import { toast } from "sonner";
 
+type PlanFeeMonth = { month: string; amount: number };
+
 interface DashboardData {
   metrics: {
     total_tenants: number;
@@ -36,6 +38,7 @@ interface DashboardData {
     price: number;
     subscriptions_count: number;
   }>;
+  plan_fees?: { months: PlanFeeMonth[] };
 }
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sa-bg)]";
@@ -46,6 +49,61 @@ const TH = "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(-
 const MUTED = "text-[var(--sa-muted)]";
 const fmt = (value?: number | null) => Number(value ?? 0).toLocaleString("vi-VN");
 const fmtPrice = (value: number) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
+const compactFee = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 });
+const formatFee = (amount: number) => `${fmt(amount)} ₫`;
+const monthLabel = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
+
+function PlanFees({ months }: { months: PlanFeeMonth[] }) {
+  const current = months.at(-1);
+  if (!current) return null;
+
+  const amounts = months.map(({ amount }) => amount);
+  const min = Math.min(0, ...amounts);
+  const max = Math.max(min === 0 ? 1 : 0, ...amounts);
+  const range = max - min;
+  const zero = (max / range) * 100;
+
+  return (
+    <section className="space-y-3" aria-labelledby="plan-fees-title" aria-describedby="plan-fees-note">
+      <div className={`${PANEL} flex flex-wrap items-start justify-between gap-2 p-4 sm:p-5`}>
+        <div>
+          <h2 id="plan-fees-title" className="text-sm font-semibold">Doanh thu gói ghi nhận trong tháng</h2>
+          <p className={`mt-1 text-xs ${MUTED}`}>{monthLabel(current.month)}</p>
+          <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{formatFee(current.amount)}</p>
+        </div>
+        <Link href="/superadmin/invoices" className={LNK}>Xem hóa đơn nền tảng</Link>
+      </div>
+
+      <figure className={`${PANEL} p-4 sm:p-5`} aria-labelledby="plan-fees-chart-title">
+        <figcaption>
+          <h2 id="plan-fees-chart-title" className="text-base font-semibold">Doanh thu gói ghi nhận theo tháng</h2>
+          <p className={`mt-1 text-xs ${MUTED}`}>6 tháng gần nhất · VND</p>
+        </figcaption>
+        <ul role="list" className="relative mt-4 grid grid-cols-6 gap-x-1 sm:gap-x-3">
+          {months.map(({ month, amount }) => {
+            const top = ((max - Math.max(amount, 0)) / range) * 100;
+            const height = (Math.abs(amount) / range) * 100;
+
+            return (
+              <li key={month} className="min-w-0 text-center">
+                <div aria-hidden="true" className="relative h-24 sm:h-36">
+                  <span className="absolute inset-x-0 border-t border-dashed border-[color:var(--sa-border)]" style={{ top: `${zero}%` }} />
+                  {amount !== 0 ? (
+                    <span className="absolute inset-x-[18%] rounded-sm bg-[var(--sa-accent)]" style={{ top: `${top}%`, height: `${height}%` }} />
+                  ) : null}
+                </div>
+                <span aria-hidden="true" className="mt-2 block break-words text-xs font-semibold tabular-nums">{compactFee.format(amount)}</span>
+                <span aria-hidden="true" className={`mt-0.5 block text-[10px] tabular-nums sm:text-xs ${MUTED}`}>{monthLabel(month)}</span>
+                <span className="sr-only">{monthLabel(month)}: {formatFee(amount)}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <p id="plan-fees-note" className={`mt-3 text-xs leading-5 ${MUTED}`}>Số liệu bao gồm các khoản thanh toán mô phỏng.</p>
+      </figure>
+    </section>
+  );
+}
 
 function Kpi({ label, value, hint, icon: Icon }: { label: string; value: string; hint: string; icon: LucideIcon }) {
   return (
@@ -145,6 +203,8 @@ export default function SuperAdminDashboardPage() {
               <Kpi label="Cửa hàng có gói" value={fmt(metrics?.active_subscriptions)} hint="Có gói đang hoạt động" icon={CreditCard} />
               <Kpi label="Gói cước" value={fmt(metrics?.total_plans)} hint="Gói dịch vụ đã tạo" icon={Layers} />
             </section>
+
+            <PlanFees months={data.plan_fees?.months ?? []} />
 
             <section className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
               <div className={`${PANEL} p-4 sm:p-5 lg:col-span-2`}>

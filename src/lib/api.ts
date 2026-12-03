@@ -1,8 +1,10 @@
-import axios from "axios";
+import axios, { isCancel } from "axios";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
 
 // Lỗi HTTP chỉ hiện toast, vẫn cần log đầy đủ để debug.
 const logRequestError = (source: string, error: unknown) => {
+  if (isCancel(error)) return;
+
   const err = error as {
     config?: { method?: string; baseURL?: string; url?: string };
     response?: { status?: number; data?: unknown };

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import api, { TENANT_ID_KEY } from "@/lib/api";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
+import { OrderNotificationBell } from "@/components/admin/OrderNotificationBell";
 import SubscriptionStatusBadge from "@/components/admin/SubscriptionStatusBadge";
 import { adminNavItems } from "@/components/admin/adminNav";
 import { AppThemeToggle } from "@/components/ui/app-theme";
@@ -185,6 +186,7 @@ export default function AdminHeader() {
 
         <SubscriptionStatusBadge />
 
+        <OrderNotificationBell />
         <AppThemeToggle />
 
         <div className="mx-1 hidden h-8 w-px bg-slate-200 lg:block" />

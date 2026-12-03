@@ -1,4 +1,4 @@
-import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
+import { isCancel, type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 
 type RetryableConfig = InternalAxiosRequestConfig & { __retryCount?: number };
 
@@ -10,6 +10,8 @@ type RetryableConfig = InternalAxiosRequestConfig & { __retryCount?: number };
  */
 export const attachNetworkRetry = (instance: AxiosInstance, maxRetries = 2) => {
   instance.interceptors.response.use(undefined, async (error: AxiosError) => {
+    if (isCancel(error)) return Promise.reject(error);
+
     const config = error.config as RetryableConfig | undefined;
     if (
       config &&

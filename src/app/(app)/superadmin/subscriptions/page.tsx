@@ -260,6 +260,16 @@ export default function SuperadminSubscriptionsPage() {
                             Chưa gắn cửa hàng
                           </span>
                         )}
+                        {row.tenant ? (
+                          <div>
+                            <Link
+                              href={`/superadmin/invoices?tenant_id=${encodeURIComponent(row.tenant.id)}`}
+                              className={`mt-1 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-[var(--sa-accent)] underline-offset-4 hover:underline ${FOCUS_RING}`}
+                            >
+                              Hóa đơn cửa hàng
+                            </Link>
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-[var(--sa-text)]">
                         {row.plan?.name?.trim() || 'Chưa gán gói'}

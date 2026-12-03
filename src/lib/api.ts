@@ -143,20 +143,23 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    logRequestError("api", error);
+    const pathname = typeof window === "undefined" ? "" : window.location.pathname;
+    const isMerchantAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
+    const isSuperAdminPage = isPlatformHost() && (pathname === "/superadmin" || pathname.startsWith("/superadmin/"));
 
-    // Only redirect to login on 401 if it was an authenticated admin route.
-    // Bỏ qua logout: token có thể đã hết hạn và ta tự điều hướng sau đó.
+    // Logout already handles redirecting even when the session has expired.
     if (
       error.response?.status === 401 &&
-      !error.config?.url?.includes("/auth/logout")
+      !error.config?.url?.includes("/auth/logout") &&
+      (isMerchantAdminPage || isSuperAdminPage)
     ) {
-      if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
-        localStorage.removeItem("access_token");
-        localStorage.removeItem(TENANT_ID_KEY);
-        window.location.replace("/auth/login");
-      }
+      localStorage.removeItem("access_token");
+      localStorage.removeItem(TENANT_ID_KEY);
+      window.location.replace("/auth/login");
+      return Promise.reject(error);
     }
+
+    logRequestError("api", error);
     return Promise.reject(error);
   }
 );

@@ -2,9 +2,16 @@
 
 Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án nằm ở `../context.md`; hướng dẫn vận hành nằm ở `../README.md`.
 
+## P0–P2 ngày 2026-12-04 — Checkout và Merchant Admin
+
+- Checkout giỏ thường và Mua ngay lấy báo giá từ Laravel, hiển thị khoản giảm giá và tổng tiền đã tính. Khi server trả báo giá mới, khách thấy phần thay đổi và xác nhận lại trước khi tạo đơn. QR vẫn xác nhận thanh toán qua trạng thái từ backend.
+- Merchant Admin dùng các thao tác được phép theo tenant và trạng thái đơn. Ghi riêng COD khách đã trả và shop đã nhận, có số tiền và mã chứng từ. Dashboard dùng số liệu bàn giao, thực thu, COD chờ chuyển và sandbox. Danh sách đối soát lọc theo shop.
+- **Kiểm chứng cục bộ.** ESLint, TypeScript, **168 test Vitest** và build đạt. Chromium đã qua ca giá giỏ thường đổi từ 199.000 lên 398.000 ₫, ca Mua ngay đổi từ 219.000 lên 438.000 ₫, và ca hủy nhập chứng từ COD không phát sinh ghi tiền. Thử nghiệm dùng API Laravel và PostgreSQL cô lập qua bộ chuyển tiếp HTTP cục bộ, với dữ liệu địa chỉ mẫu.
+- **Bàn giao.** Bản sửa đang ở workspace cục bộ, phụ thuộc migration và API P0–P2 phía Laravel. Phí giao hàng giữ mức miễn phí hiện hành, hồ sơ thuế chưa cấu hình. Khi mở cùng workspace DATN, xem `DATN/docs/requirements/ke-hoach-nghiep-vu-p0-p2.md` để đối chiếu quy tắc và kết quả.
+
 ## NHẬT KÝ PHIÊN 2026-11-18
 
-> Đọc mục này trước. Đây là trạng thái mới nhất; các mục 1–8 bên dưới là bản giao cũ và có chỗ đã lỗi thời.
+> Mục này lưu bàn giao ngày 18/11/2026. Đọc mục P0–P2 phía trên để biết kết quả nghiệp vụ ngày 04/12/2026.
 
 ### Đang ở bước nào
 

@@ -12,6 +12,7 @@ import {
   Sliders,
   Star,
   Tag,
+  TriangleAlert,
   UserRound,
   Users,
   Warehouse,
@@ -57,6 +58,13 @@ export const adminNavGroups: AdminNavGroup[] = [
         icon: ShoppingBag,
         permission: "orders.view",
         description: "Theo dõi và xử lý đơn hàng",
+      },
+      {
+        name: "Đối soát thanh toán",
+        href: "/admin/payments/reconciliations",
+        icon: TriangleAlert,
+        permission: "orders.view",
+        description: "Giao dịch trùng, muộn, lệch tiền hoặc sai tài khoản",
       },
       {
         name: "Khách hàng",

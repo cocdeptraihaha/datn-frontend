@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -19,6 +21,13 @@ import {
 } from "@/components/auth/auth-ui";
 import { getApiBaseUrl, getPlatformHost, getRootDomain, isPlatformHost } from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
+import {
+  LOGIN_FIELD_MAP,
+  loginSchema,
+  mapLaravelErrors,
+  readApiError,
+  type LoginFormValues,
+} from "@/lib/auth-storefront-schema";
 import {
   readRememberedTenant,
   resolveActiveTenantId,
@@ -115,24 +124,31 @@ const noSessionOnServer = () => false;
 export default function LoginPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [loading, setLoading] = useState(false);
   const [sessionRejected, setSessionRejected] = useState(false);
-  const canResumeSession = useSyncExternalStore(
+  // Once this tab has authenticated, the freshly stored token must not trigger
+  // the resume/redirect effect again before navigation unmounts the page.
+  const [loginCompleted, setLoginCompleted] = useState(false);
+  const rawResumableSession = useSyncExternalStore(
     subscribeToStorage,
     hasResumableSession,
     noSessionOnServer,
   );
+  const canResumeSession = !loginCompleted && rawResumableSession;
   // Đang xác minh token cũ: hiển thị trạng thái chuyển trang thay vì form
   // đăng nhập — người đã đăng nhập không phải thấy lại màn hình login.
   const checkingSession = canResumeSession && !sessionRejected;
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-  });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: "", password: "" },
+    mode: "onTouched",
+  });
 
   useEffect(() => {
     // Còn token nghĩa là phiên đăng nhập vẫn sống: xác minh rồi vào thẳng
@@ -167,14 +183,13 @@ export default function LoginPage() {
     };
   }, [router, canResumeSession]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
+  const onSubmit = async (values: LoginFormValues) => {
     try {
-      const response = await axios.post(`${getApiBaseUrl()}/auth/login`, formData, {
-        headers: { "Content-Type": "application/json" }
-      });
+      const response = await axios.post(
+        `${getApiBaseUrl()}/auth/login`,
+        { email: values.email.trim(), password: values.password },
+        { headers: { "Content-Type": "application/json" } },
+      );
 
       const { token } = response.data.meta as { token: string };
       // The login envelope already carries the authoritative UserResource with
@@ -188,15 +203,31 @@ export default function LoginPage() {
       // the preceding account before any provider reads them.
       queryClient.clear();
 
+      // Stop the resume effect from re-validating the token we just stored.
+      setLoginCompleted(true);
+
       toast.success("Đăng nhập thành công!");
 
       const destination = adminDestination(user);
       if (destination.message) toast.error(destination.message);
       enterAdmin(router, destination.url);
     } catch (error: unknown) {
-      const message = (error as { response?: { data?: { message?: string } } }).response?.data?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
-      toast.error(message);
-      setLoading(false);
+      const info = readApiError(error);
+      const mapped = mapLaravelErrors(info.errors, LOGIN_FIELD_MAP);
+
+      mapped.fields.forEach((field) => {
+        setError(field.path as keyof LoginFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof LoginFormValues);
+      }
+
+      toast.error(
+        info.message || mapped.unmapped[0] || "Đăng nhập thất bại. Vui lòng kiểm tra lại.",
+      );
     }
   };
 
@@ -223,41 +254,55 @@ export default function LoginPage() {
           subtitle="Chào mừng trở lại. Đăng nhập để tiếp tục quản lý cửa hàng của bạn."
         />
 
-        <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
-          <AuthField
-            id="email"
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={formData.email}
-            onChange={handleChange}
-            placeholder="you@example.com"
-          />
+        <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div>
+            <AuthField
+              id="email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="you@example.com"
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              {...register("email")}
+            />
+            {errors.email ? (
+              <p id="email-error" role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                {errors.email.message}
+              </p>
+            ) : null}
+          </div>
 
-          <AuthField
-            id="password"
-            label="Mật khẩu"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={formData.password}
-            onChange={handleChange}
-            placeholder="••••••••"
-            action={
-              <Link
-                href="/auth/forgot-password"
-                className="text-[13px] font-medium text-ml-steel underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:text-ml-ink hover:decoration-ml-ink"
-              >
-                Quên mật khẩu?
-              </Link>
-            }
-          />
+          <div>
+            <AuthField
+              id="password"
+              label="Mật khẩu"
+              type="password"
+              autoComplete="current-password"
+              required
+              placeholder="••••••••"
+              aria-invalid={errors.password ? true : undefined}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              action={
+                <Link
+                  href="/auth/forgot-password"
+                  className="text-[13px] font-medium text-ml-steel underline decoration-transparent underline-offset-4 transition-colors duration-150 hover:text-ml-ink hover:decoration-ml-ink"
+                >
+                  Quên mật khẩu?
+                </Link>
+              }
+              {...register("password")}
+            />
+            {errors.password ? (
+              <p id="password-error" role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                {errors.password.message}
+              </p>
+            ) : null}
+          </div>
 
           <div className="pt-1">
-            <PrimaryButton type="submit" disabled={loading} loading={loading}>
+            <PrimaryButton type="submit" disabled={isSubmitting} loading={isSubmitting}>
               Đăng nhập
             </PrimaryButton>
           </div>

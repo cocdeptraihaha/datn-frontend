@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -17,16 +19,43 @@ import {
   PrimaryButton,
   inputClass,
 } from "@/components/auth/auth-ui";
+import {
+  CREATE_STORE_FIELD_MAP,
+  createStoreSchema,
+  mapLaravelErrors,
+  readApiError,
+  type CreateStoreFormValues,
+} from "@/lib/auth-storefront-schema";
+
+/** Lowercase, strip diacritics and collapse anything non-alphanumeric. */
+const slugifyStoreName = (value: string) =>
+  value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 
 export default function CreateStorePage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
   const token = useAccessToken();
 
-  const [formData, setFormData] = useState({
-    store_name: "",
-    domain: "",
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    control,
+    setError,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateStoreFormValues>({
+    resolver: zodResolver(createStoreSchema),
+    defaultValues: { store_name: "", domain: "" },
+    mode: "onTouched",
   });
+
+  const domain = useWatch({ control, name: "domain" }) ?? "";
 
   // Only logged-in accounts with a live plan may open this page.
   const subscriptionQuery = useQuery({
@@ -60,74 +89,52 @@ export default function CreateStorePage() {
     // Không kiểm tra được vì lỗi khác thì để lần submit xử lý tiếp.
   }, [subscriptionQuery.isError, subscriptionQuery.error, router]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
+  // Typing a store name keeps the subdomain in sync, as before.
+  const { onChange: onStoreNameChange, ...storeNameField } = register("store_name");
+  const { onChange: onDomainChange, ...domainField } = register("domain");
 
-    if (name === "store_name") {
-      // Tự động generate domain từ tên store nếu domain đang trống hoặc giống form generate cũ
-      setFormData(prev => ({
-        ...prev,
-        store_name: value,
-        domain: value.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "")
-      }));
-    } else {
-      setFormData({ ...formData, [name]: value });
-    }
-  };
-
-  const handleDomainChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Chỉ cho phép nhập chữ thường, số và dấu gạch ngang
-    const value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "");
-    setFormData({ ...formData, domain: value });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: CreateStoreFormValues) => {
     if (!token) return;
-
-    if (formData.domain.length < 3) {
-      toast.error("Tên miền phải có ít nhất 3 ký tự");
-      return;
-    }
-
-    setLoading(true);
 
     try {
       await api.post("/auth/stores", {
-        store_id: formData.domain,
-        domain: formData.domain,
-        store_name: formData.store_name,
+        store_id: values.domain,
+        domain: values.domain,
+        store_name: values.store_name.trim(),
       });
 
       toast.success("Cửa hàng đã được tạo thành công!");
 
       // Admin merchant chạy trên domain gốc, cùng origin với trang này.
       router.push("/admin");
-
     } catch (error: unknown) {
-      const response = (error as {
-        response?: {
-          status?: number;
-          data?: { message?: string; errors?: { domain?: string } };
-        };
-      }).response;
+      const info = readApiError(error);
 
       // Server chặn khi tài khoản chưa có gói cước còn hiệu lực.
-      if (response?.status === 402) {
+      if (info.status === 402) {
         toast.error("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
         router.replace("/subscription");
         return;
       }
 
-      const message = response?.data?.message || "Đã có lỗi xảy ra khi tạo cửa hàng.";
+      const mapped = mapLaravelErrors(info.errors, CREATE_STORE_FIELD_MAP);
 
-      // Xử lý lỗi validation (VD: trùng domain)
-      if (response?.data?.errors?.domain) {
+      // A duplicate subdomain is the common 422 here; show it on the field.
+      mapped.fields.forEach((field) => {
+        setError(field.path as keyof CreateStoreFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof CreateStoreFormValues);
         toast.error("Tên miền này đã có người sử dụng. Vui lòng chọn tên khác.");
-      } else {
-        toast.error(message);
+        return;
       }
-      setLoading(false);
+
+      toast.error(
+        info.message || mapped.unmapped[0] || "Đã có lỗi xảy ra khi tạo cửa hàng.",
+      );
     }
   };
 
@@ -154,18 +161,35 @@ export default function CreateStorePage() {
           subtitle="Chỉ cần vài giây để đưa sản phẩm của bạn lên internet."
         />
 
-        <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
-          <AuthField
-            id="store_name"
-            label="Tên cửa hàng"
-            type="text"
-            name="store_name"
-            autoComplete="organization"
-            required
-            value={formData.store_name}
-            onChange={handleChange}
-            placeholder="Ví dụ: Giày Nam Cao Cấp"
-          />
+        <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div>
+            <AuthField
+              id="store_name"
+              label="Tên cửa hàng"
+              type="text"
+              autoComplete="organization"
+              required
+              placeholder="Ví dụ: Giày Nam Cao Cấp"
+              aria-invalid={errors.store_name ? true : undefined}
+              aria-describedby={errors.store_name ? "store-name-error" : undefined}
+              {...storeNameField}
+              onChange={(event) => {
+                void onStoreNameChange(event);
+                setValue("domain", slugifyStoreName(event.target.value), {
+                  shouldValidate: false,
+                });
+              }}
+            />
+            {errors.store_name ? (
+              <p
+                id="store-name-error"
+                role="alert"
+                className="mt-1.5 text-xs font-medium text-rose-600"
+              >
+                {errors.store_name.message}
+              </p>
+            ) : null}
+          </div>
 
           <div>
             <label htmlFor="domain" className="mb-1.5 block text-sm font-medium text-ml-ink">
@@ -175,28 +199,38 @@ export default function CreateStorePage() {
               <input
                 id="domain"
                 type="text"
-                name="domain"
                 required
-                value={formData.domain}
-                onChange={handleDomainChange}
                 placeholder="giay-nam-cao-cap"
+                aria-invalid={errors.domain ? true : undefined}
+                aria-describedby={errors.domain ? "domain-error" : undefined}
                 className={`${inputClass} rounded-r-none focus:relative focus:z-10`}
+                {...domainField}
+                onChange={(event) => {
+                  // Only lowercase letters, digits and dashes reach the field.
+                  event.target.value = event.target.value
+                    .toLowerCase()
+                    .replace(/[^a-z0-9-]/g, "");
+                  void onDomainChange(event);
+                }}
               />
               <span className="inline-flex items-center rounded-r-lg border border-l-0 border-ml-hairline bg-ml-surface px-3.5 text-sm text-ml-steel">
                 .localhost
               </span>
             </div>
-            <p className="mt-1.5 text-[13px] leading-[1.4] text-ml-stone">
-              Tên miền phụ chỉ bao gồm chữ thường, số và dấu gạch ngang.
-            </p>
+            {errors.domain ? (
+              <p id="domain-error" role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                {errors.domain.message}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[13px] leading-[1.4] text-ml-stone">
+                Tên miền phụ chỉ bao gồm chữ thường, số và dấu gạch ngang.
+              </p>
+            )}
           </div>
 
           <div className="pt-1">
-            <PrimaryButton
-              type="submit"
-              disabled={loading || formData.domain.length === 0}
-            >
-              {loading ? (
+            <PrimaryButton type="submit" disabled={isSubmitting || domain.length === 0}>
+              {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Đang khởi tạo cửa hàng...

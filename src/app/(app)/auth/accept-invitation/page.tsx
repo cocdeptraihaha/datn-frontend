@@ -1,9 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import axios from "axios";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import {
   AuthShell,
@@ -14,6 +16,13 @@ import {
 } from "@/components/auth/auth-ui";
 import { getApiBaseUrl, getRootDomain, TENANT_ID_KEY } from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
+import {
+  ACCEPT_INVITATION_FIELD_MAP,
+  acceptInvitationSchema,
+  mapLaravelErrors,
+  readApiError,
+  type AcceptInvitationFormValues,
+} from "@/lib/auth-storefront-schema";
 
 function goToInvitedShop() {
   const port = window.location.port ? `:${window.location.port}` : "";
@@ -24,32 +33,34 @@ function goToInvitedShop() {
 
 function AcceptInvitationForm() {
   const params = useSearchParams();
-  const [form, setForm] = useState({
-    token: params.get("token") ?? "",
-    email: params.get("email") ?? "",
-    password: "",
-    password_confirmation: "",
+
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm<AcceptInvitationFormValues>({
+    resolver: zodResolver(acceptInvitationSchema),
+    defaultValues: {
+      token: params.get("token") ?? "",
+      email: params.get("email") ?? "",
+      password: "",
+      password_confirmation: "",
+    },
+    mode: "onTouched",
   });
-  const [loading, setLoading] = useState(false);
 
-  const updateField = (field: keyof typeof form, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  };
-
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-
-    if (!form.token) {
-      toast.error("Liên kết mời không hợp lệ.");
-      return;
-    }
-
-    setLoading(true);
-
+  const onSubmit = async (values: AcceptInvitationFormValues) => {
     try {
       const response = await axios.post(
         `${getApiBaseUrl()}/auth/staff-invitations/accept`,
-        form,
+        {
+          token: values.token.trim(),
+          email: values.email.trim(),
+          password: values.password,
+          password_confirmation: values.password_confirmation,
+        },
       );
 
       const data = unwrapData<{ tenant?: string }>(response.data);
@@ -63,19 +74,24 @@ function AcceptInvitationForm() {
       toast.success("Bạn đã tham gia cửa hàng. Đang mở trang quản trị...");
       setTimeout(goToInvitedShop, 800);
     } catch (error: unknown) {
-      console.error("staff invitation acceptance failed", error);
-      const payload = (
-        error as {
-          response?: { data?: { message?: string; errors?: Record<string, string[]> } };
-        }
-      ).response?.data;
-      const message = payload?.errors
-        ? Object.values(payload.errors).flat()[0]
-        : payload?.message || "Liên kết không hợp lệ hoặc đã hết hạn.";
+      const info = readApiError(error);
+      // Never log the request body: it carries the password.
+      console.error("staff invitation acceptance failed", info.status ?? "network");
+      const mapped = mapLaravelErrors(info.errors, ACCEPT_INVITATION_FIELD_MAP);
 
-      toast.error(message);
-    } finally {
-      setLoading(false);
+      mapped.fields.forEach((field) => {
+        setError(field.path as keyof AcceptInvitationFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof AcceptInvitationFormValues);
+      }
+
+      toast.error(
+        info.message || mapped.unmapped[0] || "Liên kết không hợp lệ hoặc đã hết hạn.",
+      );
     }
   };
 
@@ -86,42 +102,72 @@ function AcceptInvitationForm() {
         subtitle="Tham gia cửa hàng với vai trò nhân viên và bắt đầu quản lý công việc được giao."
       />
 
-      <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
-        <AuthField
-          id="email"
-          label="Email được mời"
-          type="email"
-          name="email"
-          autoComplete="email"
-          required
-          value={form.email}
-          onChange={(event) => updateField("email", event.target.value)}
-        />
-        <AuthField
-          id="password"
-          label="Mật khẩu"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          value={form.password}
-          onChange={(event) => updateField("password", event.target.value)}
-          hint="Tài khoản mới: đặt mật khẩu tối thiểu 8 ký tự. Tài khoản đã có: nhập mật khẩu hiện tại."
-        />
-        <AuthField
-          id="password_confirmation"
-          label="Xác nhận mật khẩu"
-          type="password"
-          name="password_confirmation"
-          autoComplete="new-password"
-          value={form.password_confirmation}
-          onChange={(event) => updateField("password_confirmation", event.target.value)}
-          hint="Chỉ cần khi tạo tài khoản mới."
-        />
-        <input type="hidden" value={form.token} readOnly />
+      <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <input type="hidden" {...register("token")} />
+
+        <div>
+          <AuthField
+            id="email"
+            label="Email được mời"
+            type="email"
+            autoComplete="email"
+            required
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            {...register("email")}
+          />
+          {errors.email ? (
+            <p id="email-error" role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+              {errors.email.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <AuthField
+            id="password"
+            label="Mật khẩu"
+            type="password"
+            autoComplete="current-password"
+            required
+            hint="Tài khoản mới: đặt mật khẩu tối thiểu 8 ký tự. Tài khoản đã có: nhập mật khẩu hiện tại."
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? "password-error" : undefined}
+            {...register("password")}
+          />
+          {errors.password ? (
+            <p id="password-error" role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+              {errors.password.message}
+            </p>
+          ) : null}
+        </div>
+
+        <div>
+          <AuthField
+            id="password_confirmation"
+            label="Xác nhận mật khẩu"
+            type="password"
+            autoComplete="new-password"
+            hint="Chỉ cần khi tạo tài khoản mới."
+            aria-invalid={errors.password_confirmation ? true : undefined}
+            aria-describedby={
+              errors.password_confirmation ? "password-confirmation-error" : undefined
+            }
+            {...register("password_confirmation")}
+          />
+          {errors.password_confirmation ? (
+            <p
+              id="password-confirmation-error"
+              role="alert"
+              className="mt-1.5 text-xs font-medium text-rose-600"
+            >
+              {errors.password_confirmation.message}
+            </p>
+          ) : null}
+        </div>
 
         <div className="pt-1">
-          <PrimaryButton type="submit" disabled={loading} loading={loading}>
+          <PrimaryButton type="submit" disabled={isSubmitting} loading={isSubmitting}>
             Chấp nhận lời mời
           </PrimaryButton>
         </div>

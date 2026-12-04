@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import axios from "axios";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import {
   AuthShell,
@@ -12,25 +13,50 @@ import {
   PrimaryButton,
 } from "@/components/auth/auth-ui";
 import { getApiBaseUrl } from "@/lib/api";
+import {
+  FORGOT_PASSWORD_FIELD_MAP,
+  forgotPasswordSchema,
+  mapLaravelErrors,
+  readApiError,
+  type ForgotPasswordFormValues,
+} from "@/lib/auth-storefront-schema";
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors, isSubmitting },
+  } = useForm<ForgotPasswordFormValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+    mode: "onTouched",
+  });
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setLoading(true);
-
+  const onSubmit = async (values: ForgotPasswordFormValues) => {
     try {
-      await axios.post(`${getApiBaseUrl()}/auth/password/forgot`, { email });
+      await axios.post(`${getApiBaseUrl()}/auth/password/forgot`, {
+        email: values.email.trim(),
+      });
       toast.success("Nếu email tồn tại, liên kết đặt lại mật khẩu đã được gửi.");
     } catch (error: unknown) {
-      const message =
-        (error as { response?: { data?: { message?: string } } }).response?.data
-          ?.message || "Không thể gửi yêu cầu. Vui lòng thử lại.";
-      toast.error(message);
-    } finally {
-      setLoading(false);
+      const info = readApiError(error);
+      const mapped = mapLaravelErrors(info.errors, FORGOT_PASSWORD_FIELD_MAP);
+
+      mapped.fields.forEach((field) => {
+        setError(field.path as keyof ForgotPasswordFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof ForgotPasswordFormValues);
+      }
+
+      toast.error(
+        info.message || mapped.unmapped[0] || "Không thể gửi yêu cầu. Vui lòng thử lại.",
+      );
     }
   };
 
@@ -42,21 +68,28 @@ export default function ForgotPasswordPage() {
           subtitle="Nhập email tài khoản quản trị để nhận liên kết đặt lại mật khẩu."
         />
 
-        <form className="mt-7 space-y-4" onSubmit={handleSubmit}>
-          <AuthField
-            id="email"
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-          />
+        <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div>
+            <AuthField
+              id="email"
+              label="Email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="you@example.com"
+              aria-invalid={errors.email ? true : undefined}
+              aria-describedby={errors.email ? "email-error" : undefined}
+              {...register("email")}
+            />
+            {errors.email ? (
+              <p id="email-error" role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                {errors.email.message}
+              </p>
+            ) : null}
+          </div>
 
           <div className="pt-1">
-            <PrimaryButton type="submit" disabled={loading} loading={loading}>
+            <PrimaryButton type="submit" disabled={isSubmitting} loading={isSubmitting}>
               Gửi liên kết
             </PrimaryButton>
           </div>

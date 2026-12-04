@@ -10,7 +10,7 @@ import { TablePagination } from "@/components/admin/TablePagination";
 import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { formatMoney } from "@/lib/format";
-import { orderNotificationsKey, orderNotificationTime, useOrderNotifications, type OrderNotification } from "@/lib/orderNotifications";
+import { orderNotificationsKey, orderNotificationTime, useOrderNotifications, isNotificationUnread, type OrderNotification } from "@/lib/orderNotifications";
 import { adminPageInfo } from "@/lib/queries";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500";
@@ -36,17 +36,17 @@ function NotificationDetail({ tenantId, orderId }: { tenantId: string; orderId: 
     mutationFn: () => api.put(`/admin/order-notifications/${orderId}/read`, undefined, { headers: { "X-Tenant-Id": tenantId } }),
     onSuccess: () => {
       queryClient.setQueryData<OrderNotification>(detailKey, (notice) => (
-        notice ? { ...notice, read_at: notice.read_at ?? new Date().toISOString() } : notice
+        notice ? { ...notice, read_at: notice.read_at ?? new Date().toISOString(), is_unread: false } : notice
       ));
       void queryClient.invalidateQueries({ queryKey: orderNotificationsKey(tenantId) });
     },
   });
 
   useEffect(() => {
-    if (selected && !selected.read_at && !detail.isError && !marked.current) {
-      marked.current = true;
-      markRead();
-    }
+    if (!selected || detail.isError || marked.current) return;
+    if (!isNotificationUnread(selected)) return;
+    marked.current = true;
+    markRead();
   }, [detail.isError, selected, markRead]);
 
   return (
@@ -65,7 +65,7 @@ function NotificationDetail({ tenantId, orderId }: { tenantId: string; orderId: 
             <div><dt className="text-slate-500">Đặt lúc</dt><dd><time dateTime={selected.created_at ?? undefined}>{orderNotificationTime(selected.created_at)}</time></dd></div>
             <div><dt className="text-slate-500">Tổng tiền</dt><dd className="font-medium tabular-nums">{formatMoney(Number(selected.grand_total))}</dd></div>
           </dl>
-          {readFailed && !selected.read_at ? (
+          {readFailed && isNotificationUnread(selected) ? (
             <div role="alert" className="text-sm text-slate-700">
               <p>Chưa lưu được trạng thái đã đọc.</p>
               <button type="button" disabled={markingRead} onClick={() => markRead()} className={ACTION}>Thử lại</button>
@@ -104,7 +104,7 @@ function NotificationsInbox({ tenantId }: { tenantId: string }) {
         ) : (
           <ul className="divide-y divide-slate-200">
             {rows.map((notice) => {
-              const unread = notice.read_at === null;
+              const unread = isNotificationUnread(notice);
               const current = notice.id === orderId;
               return (
                 <li key={notice.id}>

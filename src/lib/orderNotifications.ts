@@ -9,6 +9,15 @@ export interface OrderNotification {
   grand_total: string;
   created_at: string | null;
   read_at: string | null;
+  is_unread?: boolean;
+}
+
+export type NotificationReadState = Pick<OrderNotification, "is_unread" | "read_at">;
+
+export function isNotificationUnread(notice?: NotificationReadState | null): boolean {
+  if (!notice) return false;
+  if (typeof notice.is_unread === "boolean") return notice.is_unread;
+  return notice.read_at === null;
 }
 
 export const orderNotificationsKey = (tenantId: string | null) => ["admin", "order-notifications", tenantId] as const;
@@ -17,7 +26,7 @@ export function useOrderNotifications(tenantId: string | null, page: number, per
   return useQuery({
     queryKey: [...orderNotificationsKey(tenantId), page, perPage],
     queryFn: async ({ signal }) => {
-      const { data } = await api.get<ApiEnvelope<OrderNotification[]>>("/admin/order-notifications", {
+      const { data } = await api.get<ApiEnvelope<OrderNotification[]>>('/admin/order-notifications', {
         params: { page, per_page: perPage },
         headers: { "X-Tenant-Id": tenantId },
         signal,

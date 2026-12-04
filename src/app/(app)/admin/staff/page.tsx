@@ -1,7 +1,18 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  groupFieldPaths,
+  mapMerchantApiErrors,
+  staffInviteSchema,
+  staffPermissionSchema,
+  type StaffInviteFormValues,
+  type StaffPermissionFormValues,
+} from "@/lib/merchant-form-schema";
 import api from "@/lib/api";
 import { unwrapEntity, unwrapMessage } from "@/lib/apiEnvelope";
 import { insertAdminRow, removeAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
@@ -109,16 +120,40 @@ export default function StaffPage() {
   const canManage = !accessLoading && can("staff.manage");
 
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState<{ name: string; email: string; groups: StaffGroupKey[] }>({
-    name: "",
-    email: "",
-    groups: [],
+  const {
+    register: registerInvite,
+    handleSubmit: submitInvite,
+    reset: resetInvite,
+    setValue: setInviteValue,
+    setError: setInviteError,
+    setFocus: focusInvite,
+    control: inviteControl,
+    formState: { errors: inviteErrors },
+  } = useForm<StaffInviteFormValues>({
+    resolver: zodResolver(staffInviteSchema),
+    defaultValues: { name: "", email: "", groups: [] },
+    mode: "onTouched",
   });
+  const inviteGroups = useWatch({ control: inviteControl, name: "groups" }) ?? [];
 
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editGroups, setEditGroups] = useState<StaffGroupKey[]>([]);
   const [savingEdit, setSavingEdit] = useState(false);
   const [busyInvitation, setBusyInvitation] = useState<number | null>(null);
+  const {
+    handleSubmit: submitPermission,
+    reset: resetPermission,
+    setValue: setPermissionValue,
+    setError: setPermissionError,
+    setFocus: focusPermission,
+    control: permissionControl,
+    formState: { errors: permissionErrors },
+  } = useForm<StaffPermissionFormValues>({
+    resolver: zodResolver(staffPermissionSchema),
+    defaultValues: { groups: [] },
+    mode: "onTouched",
+  });
+  const permissionGroups =
+    useWatch({ control: permissionControl, name: "groups" }) ?? [];
 
   const staffQuery = useAdminListQuery("staff", undefined, canManage);
   const invitationQuery = useAdminListQuery("staff/invitations", undefined, canManage);
@@ -139,21 +174,15 @@ export default function StaffPage() {
   const toggleGroup = (current: StaffGroupKey[], key: StaffGroupKey): StaffGroupKey[] =>
     current.includes(key) ? current.filter((item) => item !== key) : [...current, key];
 
-  const sendInvitation = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (form.groups.length === 0) {
-      toast.error("Chọn ít nhất một nhóm quyền cho nhân viên.");
-      return;
-    }
-
+  const sendInvitation = async (values: StaffInviteFormValues) => {
     if (submitting) return;
-    const email = form.email.trim().toLowerCase();
+    const email = values.email.toLowerCase();
     const id = invitations.find((invite) => invite.email.toLowerCase() === email)?.id ?? temporaryAdminId();
     const draft: StaffInvitation = {
       id,
-      ...form,
+      name: values.name,
       email,
+      groups: values.groups,
       status: "pending",
       permissions: null,
       expires_at: null,
@@ -164,17 +193,41 @@ export default function StaffPage() {
     setSubmitting(true);
 
     try {
-      const response = await mutateInvitation(id, placeInvitation(draft), () => api.post("/admin/staff/invitations", form), (result) => {
+      const response = await mutateInvitation(id, placeInvitation(draft), () => api.post("/admin/staff/invitations", {
+        name: values.name,
+        email: values.email,
+        groups: values.groups,
+      }), (result) => {
         const saved = unwrapEntity<StaffInvitation>(result.data);
         return saved ? placeInvitation(saved) : undefined;
       });
-      setForm({ name: "", email: "", groups: [] });
+      resetInvite({ name: "", email: "", groups: [] });
       toast.success(unwrapMessage(response.data) ?? "Đã gửi lời mời.");
       invalidateAdmin("staff");
     } catch (error: unknown) {
       console.error("staff invitation failed", error);
-      toast.error(errorMessage(error, "Không thể gửi lời mời."));
-
+      const data = (error as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(
+        data?.errors,
+        groupFieldPaths(["name", "email"]),
+      );
+      for (const field of mapped.fields) {
+        setInviteError(field.path as keyof StaffInviteFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        focusInvite(mapped.fields[0].path as keyof StaffInviteFormValues);
+      }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Không thể gửi lời mời."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -213,21 +266,18 @@ export default function StaffPage() {
 
   const startEditing = (member: StaffMember) => {
     setEditingId(member.id);
-    setEditGroups(member.groups ?? groupsForPermissions(member.permissions));
+    resetPermission({
+      groups: member.groups ?? groupsForPermissions(member.permissions),
+    });
   };
 
-  const savePermissions = async (member: StaffMember) => {
-    if (editGroups.length === 0) {
-      toast.error("Chọn ít nhất một nhóm quyền.");
-      return;
-    }
-
+  const savePermissions = async (member: StaffMember, groups: StaffGroupKey[]) => {
     if (savingEdit) return;
     setSavingEdit(true);
-    const preview = updateAdminRow<StaffMember>(member.id, (row) => ({ ...row, groups: editGroups }));
+    const preview = updateAdminRow<StaffMember>(member.id, (row) => ({ ...row, groups }));
 
     try {
-      await mutateStaff(member.id, preview, () => api.put(`/admin/staff/${member.id}`, { groups: editGroups }), (response) => {
+      await mutateStaff(member.id, preview, () => api.put(`/admin/staff/${member.id}`, { groups }), (response) => {
         const saved = unwrapEntity<StaffMember>(response.data);
         return saved ? updateAdminRow(member.id, () => saved) : undefined;
       });
@@ -235,7 +285,25 @@ export default function StaffPage() {
       setEditingId(null);
     } catch (error: unknown) {
       console.error("staff permission update failed", error);
-      toast.error(errorMessage(error, "Không thể cập nhật quyền nhân viên."));
+      const data = (error as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(data?.errors, groupFieldPaths([]));
+      for (const field of mapped.fields) {
+        setPermissionError(field.path as keyof StaffPermissionFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        focusPermission(mapped.fields[0].path as keyof StaffPermissionFormValues);
+      }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Không thể cập nhật quyền nhân viên."),
+      );
     } finally {
       setSavingEdit(false);
     }
@@ -270,28 +338,34 @@ export default function StaffPage() {
         </p>
       </header>
 
-      <form onSubmit={sendInvitation} className="space-y-4 rounded-xl border bg-white p-5">
+      <form onSubmit={submitInvite(sendInvitation)} noValidate className="space-y-4 rounded-xl border bg-white p-5">
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm font-medium text-slate-700">
-            Họ tên
+          <div className="text-sm font-medium text-slate-700">
+            <label htmlFor="staff-name">Họ tên</label>
             <input
+              id="staff-name"
               required
               maxLength={255}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              aria-invalid={inviteErrors.name ? true : undefined}
+              aria-describedby={inviteErrors.name ? "staff-name-error" : undefined}
+              {...registerInvite("name")}
               className="mt-1 w-full rounded-md border px-3 py-2 font-normal"
             />
-          </label>
-          <label className="text-sm font-medium text-slate-700">
-            Email nhận lời mời
+            <FormFieldError id="staff-name-error" message={inviteErrors.name?.message} />
+          </div>
+          <div className="text-sm font-medium text-slate-700">
+            <label htmlFor="staff-email">Email nhận lời mời</label>
             <input
+              id="staff-email"
               required
               type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              aria-invalid={inviteErrors.email ? true : undefined}
+              aria-describedby={inviteErrors.email ? "staff-email-error" : undefined}
+              {...registerInvite("email")}
               className="mt-1 w-full rounded-md border px-3 py-2 font-normal"
             />
-          </label>
+            <FormFieldError id="staff-email-error" message={inviteErrors.email?.message} />
+          </div>
         </div>
 
         <div>
@@ -300,13 +374,20 @@ export default function StaffPage() {
             Chọn một hoặc nhiều nhóm. Nhân viên chỉ nhận đúng các hành động liệt kê bên dưới.
           </p>
           <GroupPicker
-            selected={form.groups}
-            onToggle={(key) => setForm({ ...form, groups: toggleGroup(form.groups, key) })}
+            selected={inviteGroups}
+            onToggle={(key) =>
+              setInviteValue("groups", toggleGroup(inviteGroups, key), {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
           />
+          <FormFieldError id="staff-groups-error" message={inviteErrors.groups?.message} />
         </div>
 
         <button
-          disabled={submitting || form.groups.length === 0}
+          type="submit"
+          disabled={submitting}
           className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
         >
           {submitting ? "Đang gửi..." : "Gửi lời mời"}
@@ -367,19 +448,34 @@ export default function StaffPage() {
                   {member.role === "staff" && editing && (
                     <div className="space-y-3 rounded-lg border border-slate-200 p-3">
                       <GroupPicker
-                        selected={editGroups}
-                        onToggle={(key) => setEditGroups(toggleGroup(editGroups, key))}
+                        selected={permissionGroups}
+                        onToggle={(key) =>
+                          setPermissionValue("groups", toggleGroup(permissionGroups, key), {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          })
+                        }
                         disabled={savingEdit}
+                      />
+                      <FormFieldError
+                        id={`staff-groups-${member.id}-error`}
+                        message={permissionErrors.groups?.message}
                       />
                       <div className="flex gap-2">
                         <button
-                          onClick={() => savePermissions(member)}
+                          type="button"
+                          onClick={() =>
+                            void submitPermission((values) =>
+                              savePermissions(member, values.groups),
+                            )()
+                          }
                           disabled={savingEdit}
                           className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
                         >
                           {savingEdit ? "Đang lưu..." : "Lưu quyền"}
                         </button>
                         <button
+                          type="button"
                           onClick={() => setEditingId(null)}
                           disabled={savingEdit}
                           className="rounded-md border px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"

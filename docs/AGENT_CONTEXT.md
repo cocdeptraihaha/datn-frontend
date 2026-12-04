@@ -2,12 +2,19 @@
 
 Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án nằm ở `../context.md`; hướng dẫn vận hành nằm ở `../README.md`.
 
+## Chuẩn hóa form ngày 2026-12-04
+
+- React Hook Form và Zod quản lý form ghi dữ liệu. Schema sản phẩm ở `src/lib/product-form-schema.ts`, schema Merchant ở `src/lib/merchant-form-schema.ts`, schema tài khoản và checkout ở `src/lib/auth-storefront-schema.ts`.
+- Tạo và sửa sản phẩm dùng `useFieldArray` cho biến thể và thông số. Lỗi Laravel `422` được ánh xạ về đúng dòng còn hiển thị. Trang sửa tải theo shop và mã sản phẩm, bỏ phản hồi đến muộn từ shop trước. Luồng upload và API payload giữ nguyên.
+- Checkout giữ báo giá và yêu cầu xác nhận lại khi giá đổi. Hai màn hình đơn dùng chung `CodEvidenceDialog` cho thu COD và ghi nhận shop đã nhận tiền. Puck kiểm dữ liệu tại điểm lưu và xuất bản qua `src/page-builder/site-page-schema.ts`, giữ lịch sử và dữ liệu đang sửa.
+- Bản mã đã push lên `main` tại `4e4ac53` qua 17 commit theo chức năng. Kiểm chứng cục bộ: 320 Vitest, TypeScript và ESLint trên 65 file TypeScript thay đổi. Chưa chạy E2E với API thật cho đợt này. [Danh sách commit](https://github.com/cocdeptraihaha/datn-frontend/compare/ad8173c...4e4ac53).
+
 ## P0–P2 ngày 2026-12-04 — Checkout và Merchant Admin
 
 - Checkout giỏ thường và Mua ngay lấy báo giá từ Laravel, hiển thị khoản giảm giá và tổng tiền đã tính. Khi server trả báo giá mới, khách thấy phần thay đổi và xác nhận lại trước khi tạo đơn. QR vẫn xác nhận thanh toán qua trạng thái từ backend.
 - Merchant Admin dùng các thao tác được phép theo tenant và trạng thái đơn. Ghi riêng COD khách đã trả và shop đã nhận, có số tiền và mã chứng từ. Dashboard dùng số liệu bàn giao, thực thu, COD chờ chuyển và sandbox. Danh sách đối soát lọc theo shop.
 - **Kiểm chứng cục bộ.** ESLint, TypeScript, **168 test Vitest** và build đạt. Chromium đã qua ca giá giỏ thường đổi từ 199.000 lên 398.000 ₫, ca Mua ngay đổi từ 219.000 lên 438.000 ₫, và ca hủy nhập chứng từ COD không phát sinh ghi tiền. Thử nghiệm dùng API Laravel và PostgreSQL cô lập qua bộ chuyển tiếp HTTP cục bộ, với dữ liệu địa chỉ mẫu.
-- **Bàn giao.** Bản sửa đang ở workspace cục bộ, phụ thuộc migration và API P0–P2 phía Laravel. Phí giao hàng giữ mức miễn phí hiện hành, hồ sơ thuế chưa cấu hình. Khi mở cùng workspace DATN, xem `DATN/docs/requirements/ke-hoach-nghiep-vu-p0-p2.md` để đối chiếu quy tắc và kết quả.
+- **Bàn giao.** P0–P2 đã được push lên frontend `main`. Luồng này dùng migration và API P0–P2 phía Laravel. Phí giao hàng giữ mức miễn phí hiện hành, hồ sơ thuế chưa cấu hình. Khi mở cùng workspace DATN, xem `DATN/docs/requirements/ke-hoach-nghiep-vu-p0-p2.md` để đối chiếu quy tắc và kết quả.
 
 ## NHẬT KÝ PHIÊN 2026-11-18
 

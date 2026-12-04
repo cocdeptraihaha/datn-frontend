@@ -16,6 +16,12 @@ interface AddressFieldsProps {
   streetPlaceholder?: string;
   inputClassName?: string;
   labelClassName?: string;
+  /** Optional inline validation messages; omitted, the fields render as before. */
+  errors?: {
+    street?: string;
+    province?: string;
+    ward?: string;
+  };
 }
 
 const defaultInput =
@@ -41,6 +47,7 @@ export default function AddressFields({
   streetPlaceholder = "Số nhà, tên đường",
   inputClassName = defaultInput,
   labelClassName = defaultLabel,
+  errors,
 }: AddressFieldsProps) {
   const provincesQuery = useProvincesQuery();
   const wardsQuery = useWardsQuery(value.provinceCode);
@@ -232,8 +239,17 @@ export default function AddressFields({
             value={value.street}
             onChange={(event) => onChange({ ...value, street: event.target.value })}
             placeholder={streetPlaceholder}
-            className={inputClassName}
+            aria-invalid={errors?.street ? true : undefined}
+            aria-describedby={errors?.street ? `${idPrefix}-street-error` : undefined}
+            className={`${inputClassName} ${
+              errors?.street ? "!border-rose-400 focus:!border-rose-500" : ""
+            }`.trim()}
           />
+          {errors?.street ? (
+            <p id={`${idPrefix}-street-error`} role="alert" className="text-xs text-rose-600">
+              {errors.street}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -248,7 +264,11 @@ export default function AddressFields({
             disabled={disabled || provincesQuery.isLoading || provincesQuery.isError}
             value={value.provinceCode ?? ""}
             onChange={(event) => handleProvinceChange(event.target.value)}
-            className={inputClassName}
+            aria-invalid={errors?.province ? true : undefined}
+            aria-describedby={errors?.province ? `${idPrefix}-province-error` : undefined}
+            className={`${inputClassName} ${
+              errors?.province ? "!border-rose-400 focus:!border-rose-500" : ""
+            }`.trim()}
           >
             <option value="">
               {provincesQuery.isLoading
@@ -263,6 +283,11 @@ export default function AddressFields({
               </option>
             ))}
           </select>
+          {errors?.province ? (
+            <p id={`${idPrefix}-province-error`} role="alert" className="text-xs text-rose-600">
+              {errors.province}
+            </p>
+          ) : null}
           {provincesQuery.isError ? (
             <button
               type="button"
@@ -292,6 +317,8 @@ export default function AddressFields({
                   ? `${idPrefix}-ward-option-${visibleWards[activeWard].code}`
                   : undefined
               }
+              aria-invalid={errors?.ward ? true : undefined}
+              aria-describedby={errors?.ward ? `${idPrefix}-ward-error` : undefined}
               autoComplete="off"
               required={required && !wardOpen}
               disabled={wardDisabled}
@@ -329,7 +356,9 @@ export default function AddressFields({
                   closeMenu();
                 }
               }}
-              className={`${inputClassName} pr-9`}
+              className={`${inputClassName} pr-9 ${
+                errors?.ward ? "!border-rose-400 focus:!border-rose-500" : ""
+              }`.trim()}
             />
             {wardsQuery.isLoading ? (
               <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400" />
@@ -337,6 +366,12 @@ export default function AddressFields({
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             )}
           </div>
+
+          {errors?.ward ? (
+            <p id={`${idPrefix}-ward-error`} role="alert" className="text-xs text-rose-600">
+              {errors.ward}
+            </p>
+          ) : null}
 
           {wardsQuery.isError ? (
             <button

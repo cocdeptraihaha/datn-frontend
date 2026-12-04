@@ -32,7 +32,7 @@ describe("CustomerLoginDialog", () => {
     cleanup();
   });
 
-  it("shows a field error for an invalid email", () => {
+  it("shows a field error for an invalid email", async () => {
     render(<CustomerLoginDialog open onOpenChange={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText("Email"), {
@@ -40,7 +40,7 @@ describe("CustomerLoginDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Gửi mã đăng nhập" }));
 
-    expect(screen.getByText("Email không đúng định dạng.")).toBeTruthy();
+    expect(await screen.findByText("Email không đúng định dạng.")).toBeTruthy();
     expect(authMock.requestOtp).not.toHaveBeenCalled();
   });
 

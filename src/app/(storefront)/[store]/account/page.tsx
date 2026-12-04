@@ -1,6 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, LogIn, LogOut, MapPin, Package, User } from "lucide-react";
 import {
   CustomerAccount,
@@ -12,6 +14,16 @@ import AddressFields from "@/components/address/AddressFields";
 import customerApi from "@/lib/customerApi";
 import { useCustomerOrdersQuery } from "@/lib/queries";
 import { parseStoredAddress, type AddressValue, type StoredAddress } from "@/lib/provinces";
+import {
+  CUSTOMER_ADDRESS_FIELD_MAP,
+  CUSTOMER_PROFILE_FIELD_MAP,
+  customerAddressFormSchema,
+  customerProfileSchema,
+  mapLaravelErrors,
+  readApiError,
+  type CustomerAddressFormValues,
+  type CustomerProfileFormValues,
+} from "@/lib/auth-storefront-schema";
 
 interface OrderItem {
   id: number;
@@ -33,6 +45,14 @@ const inputClass =
   "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary";
 
 type Tab = "orders" | "profile" | "address";
+
+const addressFromStored = (stored: StoredAddress | null): AddressValue => ({
+  street: stored?.street ?? stored?.address ?? "",
+  provinceCode: stored?.province_code ?? null,
+  provinceName: stored?.city ?? "",
+  wardCode: stored?.ward_code ?? null,
+  wardName: stored?.ward ?? "",
+});
 
 export default function AccountPage() {
   const { account, customer, loading, logout, refresh } = useCustomerAuth();
@@ -98,22 +118,26 @@ function AccountContent({
   const ordersLoading = ordersQuery.isLoading;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-
-  const [profile, setProfile] = useState({
-    name: customer.name ?? "",
-    gender: customer.gender ?? "",
-  });
-  const [address, setAddress] = useState<AddressValue>(() => {
-    const stored = customer.default_address as unknown as StoredAddress | null;
-    return {
-      street: stored?.street ?? stored?.address ?? "",
-      provinceCode: stored?.province_code ?? null,
-      provinceName: stored?.city ?? "",
-      wardCode: stored?.ward_code ?? null,
-      wardName: stored?.ward ?? "",
-    };
-  });
   const [saving, setSaving] = useState(false);
+
+  const profileForm = useForm<CustomerProfileFormValues>({
+    resolver: zodResolver(customerProfileSchema),
+    defaultValues: {
+      name: customer.name ?? "",
+      gender: (customer.gender as CustomerProfileFormValues["gender"]) ?? "",
+    },
+    mode: "onTouched",
+  });
+
+  const addressForm = useForm<CustomerAddressFormValues>({
+    resolver: zodResolver(customerAddressFormSchema),
+    defaultValues: {
+      address: addressFromStored(customer.default_address as unknown as StoredAddress | null),
+    },
+    mode: "onTouched",
+  });
+
+  const address = useWatch({ control: addressForm.control, name: "address" });
 
   // Addresses saved before the 2-level model may only have a text label.
   // Parse it right-to-left against the API once to preselect province/ward;
@@ -126,65 +150,76 @@ function AccountContent({
     let cancelled = false;
     void parseStoredAddress(stored).then((parsed) => {
       if (cancelled) return;
-      setAddress((prev) => ({
-        street: parsed.street || prev.street,
+      addressForm.setValue("address", {
+        street: parsed.street || address.street,
         provinceCode: parsed.provinceCode,
         provinceName: parsed.provinceName,
         wardCode: parsed.wardCode,
         wardName: parsed.wardName,
-      }));
+      });
     });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customer.default_address, address.provinceCode, address.wardCode]);
 
-  const handleProfileSave = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleProfileSave = profileForm.handleSubmit(async (values) => {
     setSaving(true);
     setError("");
     setMessage("");
     try {
       await customerApi.put("/customer/profile", {
-        name: profile.name,
-        gender: profile.gender || null,
+        name: values.name.trim(),
+        gender: values.gender || null,
       });
       setMessage("Đã cập nhật hồ sơ");
       await onRefresh();
-    } catch {
-      setError("Không thể cập nhật hồ sơ");
+    } catch (err: unknown) {
+      console.error("customer profile update failed", readApiError(err).status ?? "network");
+      const mapped = mapLaravelErrors(readApiError(err).errors, CUSTOMER_PROFILE_FIELD_MAP);
+      mapped.fields.forEach((field) => {
+        profileForm.setError(field.path as keyof CustomerProfileFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
+      setError(mapped.unmapped[0] || "Không thể cập nhật hồ sơ");
     } finally {
       setSaving(false);
     }
-  };
+  });
 
-  const handleAddressSave = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleAddressSave = addressForm.handleSubmit(async (values) => {
     setError("");
     setMessage("");
-    if (!address.street.trim() || !address.provinceCode || !address.wardCode) {
-      setError("Vui lòng chọn tỉnh/thành và phường/xã");
-      return;
-    }
     setSaving(true);
     try {
       await customerApi.put("/customer/addresses", {
         address: {
-          street: address.street,
-          city: address.provinceName,
-          ward: address.wardName,
-          province_code: address.provinceCode,
-          ward_code: address.wardCode,
+          street: values.address.street.trim(),
+          city: values.address.provinceName,
+          ward: values.address.wardName,
+          province_code: values.address.provinceCode,
+          ward_code: values.address.wardCode,
         },
       });
       setMessage("Đã lưu địa chỉ giao hàng");
       await onRefresh();
-    } catch {
-      setError("Không thể lưu địa chỉ");
+    } catch (err: unknown) {
+      console.error("customer address update failed", readApiError(err).status ?? "network");
+      const mapped = mapLaravelErrors(readApiError(err).errors, CUSTOMER_ADDRESS_FIELD_MAP);
+      mapped.fields.forEach((field) => {
+        addressForm.setError(field.path as keyof CustomerAddressFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
+      setError(mapped.unmapped[0] || "Không thể lưu địa chỉ");
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   return (
     <div className="container mx-auto py-10 px-4 md:px-6 max-w-6xl min-h-[70vh]">
@@ -284,16 +319,31 @@ function AccountContent({
             ))}
 
           {activeTab === "address" && (
-            <form onSubmit={handleAddressSave} className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4">
+            <form
+              onSubmit={handleAddressSave}
+              noValidate
+              className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4"
+            >
               <h2 className="font-semibold text-tenant-foreground">Địa chỉ giao hàng mặc định</h2>
-              <AddressFields
-                value={address}
-                onChange={setAddress}
-                required
-                idPrefix="account-address"
-                inputClassName={inputClass}
-                labelClassName="block text-sm font-medium text-gray-700 mb-1"
-                streetPlaceholder="Đường / số nhà"
+              <Controller
+                control={addressForm.control}
+                name="address"
+                render={({ field }) => (
+                  <AddressFields
+                    value={field.value}
+                    onChange={field.onChange}
+                    required
+                    idPrefix="account-address"
+                    inputClassName={inputClass}
+                    labelClassName="block text-sm font-medium text-gray-700 mb-1"
+                    streetPlaceholder="Đường / số nhà"
+                    errors={{
+                      street: addressForm.formState.errors.address?.street?.message,
+                      province: addressForm.formState.errors.address?.provinceCode?.message,
+                      ward: addressForm.formState.errors.address?.wardCode?.message,
+                    }}
+                  />
+                )}
               />
               <button
                 type="submit"
@@ -307,28 +357,40 @@ function AccountContent({
 
           {activeTab === "profile" && (
             <div className="space-y-6">
-              <form onSubmit={handleProfileSave} className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4">
+              <form
+                onSubmit={handleProfileSave}
+                noValidate
+                className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4"
+              >
                 <h2 className="font-semibold text-tenant-foreground">Hồ sơ</h2>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Họ tên</label>
+                  <label htmlFor="account-profile-name" className="block text-sm font-medium text-gray-700 mb-1">
+                    Họ tên
+                  </label>
                   <input
-                    required
-                    value={profile.name}
-                    onChange={(event) => setProfile({ ...profile, name: event.target.value })}
+                    id="account-profile-name"
+                    aria-invalid={profileForm.formState.errors.name ? true : undefined}
+                    aria-describedby={
+                      profileForm.formState.errors.name ? "account-profile-name-error" : undefined
+                    }
                     className={inputClass}
+                    {...profileForm.register("name")}
                   />
+                  {profileForm.formState.errors.name ? (
+                    <p id="account-profile-name-error" role="alert" className="mt-1 text-xs text-rose-600">
+                      {profileForm.formState.errors.name.message}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
                   <input readOnly value={account?.email ?? ""} className={`${inputClass} bg-gray-50`} />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Giới tính</label>
-                  <select
-                    value={profile.gender}
-                    onChange={(event) => setProfile({ ...profile, gender: event.target.value })}
-                    className={inputClass}
-                  >
+                  <label htmlFor="account-profile-gender" className="block text-sm font-medium text-gray-700 mb-1">
+                    Giới tính
+                  </label>
+                  <select id="account-profile-gender" className={inputClass} {...profileForm.register("gender")}>
                     <option value="">Không chọn</option>
                     <option value="male">Nam</option>
                     <option value="female">Nữ</option>

@@ -1,12 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
 import { queryKeys, useProductReviewsQuery } from "@/lib/queries";
 import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
+import {
+  PRODUCT_REVIEW_FIELD_MAP,
+  mapLaravelErrors,
+  productReviewSchema,
+  readApiError,
+  type ProductReviewFormValues,
+} from "@/lib/auth-storefront-schema";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 
 interface Review {
@@ -29,50 +38,66 @@ export function ProductReviews({ productId }: { productId: string | number }) {
   const totalReviews: number = (unwrapMeta(reviewsQuery.data).total_reviews as number) ?? 0;
   const loading = reviewsQuery.isPending;
 
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [error, setError] = useState("");
+  const [loginRequired, setLoginRequired] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (rating < 1 || rating > 5) {
-      setError("Vui lòng chọn số sao");
-      return;
-    }
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    getValues,
+    formState: { errors },
+  } = useForm<ProductReviewFormValues>({
+    resolver: zodResolver(productReviewSchema),
+    defaultValues: { rating: 5, comment: "" },
+    mode: "onTouched",
+  });
 
-    setSubmitting(true);
-    setError("");
+  const onSubmit = handleSubmit(async (values) => {
+    setLoginRequired(false);
 
     if (!getCustomerToken()) {
-      setError("Vui lòng đăng nhập để gửi đánh giá.");
-      setSubmitting(false);
+      setLoginRequired(true);
       openLogin();
       return;
     }
 
+    setSubmitting(true);
+
     try {
       await customerApi.post(`/customer/products/${productId}/reviews`, {
-        rating,
-        comment,
+        rating: values.rating,
+        comment: values.comment.trim(),
       });
       alert("Đánh giá của bạn đã được gửi và đang chờ duyệt.");
-      setComment("");
-      setRating(5);
+      reset({ rating: 5, comment: "" });
       setShowForm(false);
       void queryClient.invalidateQueries({ queryKey: queryKeys.reviews(productId) });
     } catch (err: unknown) {
+      const info = readApiError(err);
+      const mapped = mapLaravelErrors(info.errors, PRODUCT_REVIEW_FIELD_MAP);
+      mapped.fields.forEach((field) => {
+        setError(field.path as keyof ProductReviewFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      });
       const message =
-        (err as { response?: { data?: { message?: string } } }).response?.data
-          ?.message || "Lỗi khi gửi đánh giá. Vui lòng đăng nhập.";
-      setError(message);
+        info.message || mapped.unmapped[0] || "Lỗi khi gửi đánh giá. Vui lòng đăng nhập.";
+      setError("root", { type: "server", message });
     } finally {
       setSubmitting(false);
     }
-  };
+  });
 
   if (loading) return <div className="animate-pulse h-20 bg-gray-100 rounded-xl w-full"></div>;
+
+  const rootError = errors.root?.message;
+  const canRetryLogin = loginRequired || rootError;
+  const ratingError = errors.rating?.message;
 
   return (
     <div className="space-y-6">
@@ -94,25 +119,49 @@ export function ProductReviews({ productId }: { productId: string | number }) {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-tenant-background p-4 rounded-xl space-y-4 border border-gray-100">
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          className="bg-tenant-background p-4 rounded-xl space-y-4 border border-gray-100"
+        >
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-1">Chất lượng sản phẩm</label>
-            <StarRating value={rating} onChange={setRating} />
+            <Controller
+              control={control}
+              name="rating"
+              render={({ field }) => (
+                <StarRating value={field.value} onChange={field.onChange} />
+              )}
+            />
+            {ratingError ? (
+              <p role="alert" className="mt-1 text-xs text-rose-600">
+                {ratingError}
+              </p>
+            ) : null}
           </div>
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Cảm nhận của bạn</label>
+            <label htmlFor="review-comment" className="block text-sm font-semibold text-gray-700 mb-1">
+              Cảm nhận của bạn
+            </label>
             <Textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              id="review-comment"
               placeholder="Chia sẻ nhận xét về sản phẩm..."
               className="resize-none"
               rows={3}
               required
+              aria-invalid={errors.comment ? true : undefined}
+              aria-describedby={errors.comment ? "review-comment-error" : undefined}
+              {...register("comment")}
             />
+            {errors.comment ? (
+              <p id="review-comment-error" role="alert" className="mt-1 text-xs text-rose-600">
+                {errors.comment.message}
+              </p>
+            ) : null}
           </div>
-          {error && (
-            <div className="text-xs text-red-500 font-medium">
-              {error}{" "}
+          {canRetryLogin && (
+            <div className="text-xs text-red-500 font-medium" role="alert">
+              {rootError ?? "Vui lòng đăng nhập để gửi đánh giá."}{" "}
               <button
                 type="button"
                 onClick={openLogin}
@@ -125,7 +174,11 @@ export function ProductReviews({ productId }: { productId: string | number }) {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                setLoginRequired(false);
+                reset({ rating: getValues("rating"), comment: getValues("comment") });
+                setShowForm(false);
+              }}
               className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
             >
               Hủy

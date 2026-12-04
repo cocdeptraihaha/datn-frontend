@@ -1,6 +1,8 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, KeyRound, Loader2, LogIn, Mail } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -12,32 +14,17 @@ import {
 } from "@/components/ui/dialog";
 import { AuthField, AuthNotice, authPrimaryButtonClass } from "./AuthFields";
 import { useCustomerAuth } from "./CustomerAuthProvider";
+import {
+  customerOtpCodeSchema,
+  customerOtpEmailSchema,
+  readApiError,
+  type CustomerOtpCodeValues,
+  type CustomerOtpEmailValues,
+} from "@/lib/auth-storefront-schema";
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-interface ApiErrorInfo {
-  message: string;
-  status?: number;
-}
-
-const parseApiError = (error: unknown, fallback: string): ApiErrorInfo => {
-  const response = (
-    error as {
-      response?: {
-        status?: number;
-        data?: { message?: string; errors?: Record<string, string[]> };
-      };
-    }
-  ).response;
-  const data = response?.data;
-  const firstError = data?.errors
-    ? Object.values(data.errors).flat()[0]
-    : undefined;
-
-  return {
-    message: firstError || data?.message || fallback,
-    status: response?.status,
-  };
+const firstError = (errors: Record<string, string[] | string> | undefined) => {
+  if (!errors) return undefined;
+  return Object.values(errors).flat()[0];
 };
 
 interface CustomerLoginDialogProps {
@@ -48,44 +35,50 @@ interface CustomerLoginDialogProps {
 export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogProps) {
   const { requestOtp, verifyOtp } = useCustomerAuth();
   const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [emailError, setEmailError] = useState("");
-  const [codeError, setCodeError] = useState("");
+  const [confirmedEmail, setConfirmedEmail] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const requestCode = async (resend = false) => {
-    const value = email.trim();
+  const emailForm = useForm<CustomerOtpEmailValues>({
+    resolver: zodResolver(customerOtpEmailSchema),
+    defaultValues: { email: "" },
+    mode: "onTouched",
+  });
 
-    if (!EMAIL_PATTERN.test(value)) {
-      setEmailError("Email không đúng định dạng.");
-      return;
-    }
+  const codeForm = useForm<CustomerOtpCodeValues>({
+    resolver: zodResolver(customerOtpCodeSchema),
+    defaultValues: { code: "" },
+    mode: "onTouched",
+  });
 
+  const code = useWatch({ control: codeForm.control, name: "code" }) ?? "";
+
+  // Send (or resend) the login code. Resend reuses the address already verified
+  // on the email step so the user can't silently switch mailboxes mid-flow.
+  const sendCode = async (email: string, resend: boolean) => {
     setSubmitting(true);
-    setEmailError("");
-    setCodeError("");
+    setNotice("");
 
     try {
-      await requestOtp(value);
-      setEmail(value);
-      setCode("");
+      await requestOtp(email);
+      setConfirmedEmail(email);
+      codeForm.reset({ code: "" });
       setStep("code");
       setNotice(
         resend
           ? "Đã gửi lại mã đăng nhập. Vui lòng kiểm tra email."
-          : `Mã 6 số đã được gửi tới ${value}.`,
+          : `Mã 6 số đã được gửi tới ${email}.`,
       );
       toast.success(resend ? "Đã gửi lại mã đăng nhập." : "Đã gửi mã đăng nhập.");
     } catch (error: unknown) {
-      const { message, status } = parseApiError(
-        error,
-        "Không thể gửi mã đăng nhập. Vui lòng thử lại.",
-      );
+      const info = readApiError(error);
+      const message =
+        firstError(info.errors) ||
+        info.message ||
+        "Không thể gửi mã đăng nhập. Vui lòng thử lại.";
 
-      if (status === 422) {
-        setEmailError(message);
+      if (info.status === 422) {
+        emailForm.setError("email", { type: "server", message });
       } else {
         toast.error(message);
       }
@@ -94,41 +87,33 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
     }
   };
 
-  const handleRequest = (event: FormEvent) => {
-    event.preventDefault();
-    void requestCode(false);
-  };
+  const handleRequest = emailForm.handleSubmit(async (values) => {
+    await sendCode(values.email.trim(), false);
+  });
 
-  const handleVerify = async (event: FormEvent) => {
-    event.preventDefault();
-
-    if (!/^\d{6}$/.test(code)) {
-      setCodeError("Vui lòng nhập đủ 6 chữ số.");
-      return;
-    }
-
+  const handleVerify = codeForm.handleSubmit(async (values) => {
     setSubmitting(true);
-    setCodeError("");
 
     try {
-      await verifyOtp(email.trim(), code);
+      await verifyOtp(confirmedEmail, values.code);
       toast.success("Đăng nhập thành công.");
       onOpenChange(false);
     } catch (error: unknown) {
-      const { message, status } = parseApiError(
-        error,
-        "Mã đăng nhập không đúng hoặc đã hết hạn.",
-      );
+      const info = readApiError(error);
+      const message =
+        firstError(info.errors) ||
+        info.message ||
+        "Mã đăng nhập không đúng hoặc đã hết hạn.";
 
-      if (status === 422) {
-        setCodeError(message);
+      if (info.status === 422) {
+        codeForm.setError("code", { type: "server", message });
       } else {
         toast.error(message);
       }
     } finally {
       setSubmitting(false);
     }
-  };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -143,28 +128,32 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
           <DialogDescription className="text-sm leading-relaxed text-slate-500">
             {step === "email"
               ? "Nhập email để nhận mã đăng nhập. Không cần mật khẩu."
-              : `Nhập mã 6 số đã gửi tới ${email}.`}
+              : `Nhập mã 6 số đã gửi tới ${confirmedEmail}.`}
           </DialogDescription>
         </DialogHeader>
 
         {step === "email" ? (
           <form onSubmit={handleRequest} className="mt-2 space-y-4" noValidate>
-            <AuthField
-              label="Email"
-              type="email"
+            <Controller
+              control={emailForm.control}
               name="email"
-              autoComplete="email"
-              inputMode="email"
-              placeholder="ban@vidu.com"
-              autoFocus
-              required
-              icon={<Mail />}
-              error={emailError}
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                if (emailError) setEmailError("");
-              }}
+              render={({ field }) => (
+                <AuthField
+                  label="Email"
+                  type="email"
+                  name={field.name}
+                  autoComplete="email"
+                  inputMode="email"
+                  placeholder="ban@vidu.com"
+                  autoFocus
+                  required
+                  icon={<Mail />}
+                  error={emailForm.formState.errors.email?.message}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(event) => field.onChange(event.target.value)}
+                />
+              )}
             />
 
             <div className="pt-1">
@@ -189,24 +178,30 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
           </form>
         ) : (
           <form onSubmit={handleVerify} className="mt-2 space-y-4" noValidate>
-            <AuthField
-              label="Mã đăng nhập"
+            <Controller
+              control={codeForm.control}
               name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              placeholder="123456"
-              maxLength={6}
-              autoFocus
-              required
-              icon={<KeyRound />}
-              error={codeError}
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value.replace(/\D/g, "").slice(0, 6));
-                if (codeError) setCodeError("");
-              }}
-              className="text-center text-lg tracking-[0.4em]"
+              render={({ field }) => (
+                <AuthField
+                  label="Mã đăng nhập"
+                  name={field.name}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  placeholder="123456"
+                  maxLength={6}
+                  autoFocus
+                  required
+                  icon={<KeyRound />}
+                  error={codeForm.formState.errors.code?.message}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(event) =>
+                    field.onChange(event.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  className="text-center text-lg tracking-[0.4em]"
+                />
+              )}
             />
 
             {notice ? <AuthNotice tone="success">{notice}</AuthNotice> : null}
@@ -236,8 +231,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
                 type="button"
                 onClick={() => {
                   setStep("email");
-                  setCode("");
-                  setCodeError("");
+                  codeForm.reset({ code: "" });
                   setNotice("");
                 }}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded text-slate-500 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
@@ -247,7 +241,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
               </button>
               <button
                 type="button"
-                onClick={() => void requestCode(true)}
+                onClick={() => void sendCode(confirmedEmail, true)}
                 disabled={submitting}
                 className="cursor-pointer rounded text-tenant-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >

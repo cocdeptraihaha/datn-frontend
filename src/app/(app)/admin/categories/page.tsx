@@ -2,8 +2,17 @@
 
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { Plus, Trash2, Edit2, Loader2, FolderTree, Search, UploadCloud, X, ChevronRight, ChevronDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  categoryFormSchema,
+  mapMerchantApiErrors,
+  pickFieldPaths,
+  type CategoryFormValues,
+} from "@/lib/merchant-form-schema";
 import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { adminPageInfo, adminRows, queryKeys, type ListParams } from "@/lib/queries";
@@ -31,15 +40,22 @@ export default function AdminCategoriesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
-  const [formData, setFormData] = useState<{
-    name: string;
-    slug: string;
-    parent_id: string;
-  }>({
-    name: "",
-    slug: "",
-    parent_id: "",
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    setFocus,
+    control,
+    formState: { errors },
+  } = useForm<CategoryFormValues>({
+    resolver: zodResolver(categoryFormSchema),
+    defaultValues: { name: "", slug: "", parent_id: "" },
+    mode: "onTouched",
   });
+  const parentId = useWatch({ control, name: "parent_id" });
+
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [existingMediaId, setExistingMediaId] = useState<number | null>(null);
@@ -78,7 +94,7 @@ export default function AdminCategoriesPage() {
   const handleOpenModal = (category?: Category) => {
     if (category) {
       setEditingId(category.id);
-      setFormData({
+      reset({
         name: category.name,
         slug: category.slug,
         parent_id: category.parent_id ? String(category.parent_id) : "",
@@ -87,7 +103,7 @@ export default function AdminCategoriesPage() {
       setImagePreview(category.media?.url ?? null);
     } else {
       setEditingId(null);
-      setFormData({ name: "", slug: "", parent_id: "" });
+      reset({ name: "", slug: "", parent_id: "" });
       setExistingMediaId(null);
       setImagePreview(null);
     }
@@ -114,16 +130,15 @@ export default function AdminCategoriesPage() {
     setImageRemoved(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: CategoryFormValues) => {
     if (submitting) return;
     const id = editingId ?? temporaryAdminId();
-    const parentId = formData.parent_id ? Number(formData.parent_id) : null;
+    const parentId = values.parent_id ? Number(values.parent_id) : null;
     const parent = allCategories.find((category) => category.id === parentId);
     const draft: Category = {
       id,
-      name: formData.name,
-      slug: formData.slug,
+      name: values.name,
+      slug: values.slug,
       parent_id: parentId,
       parent,
     };
@@ -141,7 +156,7 @@ export default function AdminCategoriesPage() {
         if (imageFile && !parentId) {
           const mediaData = new FormData();
           mediaData.append("file", imageFile);
-          mediaData.append("alt_text", formData.name || imageFile.name);
+          mediaData.append("alt_text", values.name || imageFile.name);
           const mediaRes = await api.post("/admin/media", mediaData, {
             headers: { "Content-Type": "multipart/form-data" },
           });
@@ -149,8 +164,8 @@ export default function AdminCategoriesPage() {
         }
 
         const payload = {
-          name: formData.name,
-          slug: formData.slug || undefined,
+          name: values.name,
+          slug: values.slug || undefined,
           parent_id: parentId,
           media_id: mediaId,
         };
@@ -165,7 +180,28 @@ export default function AdminCategoriesPage() {
       toast.success(editingId ? "Cập nhật danh mục thành công" : "Tạo danh mục mới thành công");
     } catch (err: unknown) {
       setModalOpen(true);
-      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
+      const data = (err as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(
+        data?.errors,
+        pickFieldPaths(["name", "slug", "parent_id"]),
+      );
+      for (const field of mapped.fields) {
+        setError(field.path as keyof CategoryFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof CategoryFormValues);
+      }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Có lỗi xảy ra"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -320,47 +356,49 @@ export default function AdminCategoriesPage() {
               {editingId ? "Cập nhật danh mục" : "Thêm danh mục mới"}
             </h2>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="category-name" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                   Tên danh mục *
                 </label>
                 <input
+                  id="category-name"
                   type="text"
                   required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
+                  aria-invalid={errors.name ? true : undefined}
+                  aria-describedby={errors.name ? "category-name-error" : undefined}
+                  {...register("name")}
                   placeholder="Ví dụ: Áo Nam, Giày Thể Thao..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 />
+                <FormFieldError id="category-name-error" message={errors.name?.message} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="category-slug" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                   Đường dẫn (Slug)
                 </label>
                 <input
+                  id="category-slug"
                   type="text"
-                  value={formData.slug}
-                  onChange={(e) =>
-                    setFormData({ ...formData, slug: e.target.value })
-                  }
+                  aria-invalid={errors.slug ? true : undefined}
+                  aria-describedby={errors.slug ? "category-slug-error" : undefined}
+                  {...register("slug")}
                   placeholder="Tự động tạo nếu để trống"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 />
+                <FormFieldError id="category-slug-error" message={errors.slug?.message} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="category-parent" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                   Danh mục cha (Tùy chọn)
                 </label>
                 <select
-                  value={formData.parent_id}
-                  onChange={(e) =>
-                    setFormData({ ...formData, parent_id: e.target.value })
-                  }
+                  id="category-parent"
+                  aria-invalid={errors.parent_id ? true : undefined}
+                  aria-describedby={errors.parent_id ? "category-parent-error" : undefined}
+                  {...register("parent_id")}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 >
                   <option value="">Không có (Danh mục gốc)</option>
@@ -372,9 +410,10 @@ export default function AdminCategoriesPage() {
                       </option>
                     ))}
                 </select>
+                <FormFieldError id="category-parent-error" message={errors.parent_id?.message} />
               </div>
 
-              {!formData.parent_id ? (
+              {!parentId ? (
                 <div>
                   <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                     Ảnh danh mục

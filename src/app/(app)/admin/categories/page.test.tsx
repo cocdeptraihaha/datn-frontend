@@ -90,3 +90,80 @@ describe("optimistic category CRUD", () => {
     }
   });
 });
+
+describe("category form validation", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        data: [{ id: 1, name: "Áo", slug: "ao", parent_id: null }],
+        meta: { current_page: 1, last_page: 1 },
+      },
+    });
+  });
+
+  const openCreate = async () => {
+    render(<AdminCategoriesPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Áo");
+    fireEvent.click(screen.getByRole("button", { name: "Thêm danh mục" }));
+    return screen.findByLabelText("Tên danh mục *");
+  };
+
+  it("blocks a blank name and never posts", async () => {
+    await openCreate();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tạo danh mục" }));
+
+    expect(await screen.findByText("Vui lòng nhập tên danh mục.")).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("submits the trimmed category payload", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: { data: { id: 2, name: "Áo mới", slug: "ao-moi", parent_id: null } },
+    });
+
+    await openCreate();
+    fireEvent.change(screen.getByLabelText("Tên danh mục *"), {
+      target: { value: "  Áo mới  " },
+    });
+    fireEvent.change(screen.getByLabelText("Đường dẫn (Slug)"), {
+      target: { value: "ao-moi" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo danh mục" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith("/admin/categories", {
+      name: "Áo mới",
+      slug: "ao-moi",
+      parent_id: null,
+      media_id: null,
+    });
+  });
+
+  it("maps a duplicate-slug 422 back to the field and keeps values", async () => {
+    vi.mocked(api.post).mockRejectedValue({
+      response: {
+        status: 422,
+        data: {
+          message: "The given data was invalid.",
+          errors: { slug: ["Đường dẫn đã tồn tại."] },
+        },
+      },
+    });
+
+    await openCreate();
+    fireEvent.change(screen.getByLabelText("Tên danh mục *"), {
+      target: { value: "Áo mới" },
+    });
+    fireEvent.change(screen.getByLabelText("Đường dẫn (Slug)"), {
+      target: { value: "ao-moi" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo danh mục" }));
+
+    expect(await screen.findByText("Đường dẫn đã tồn tại.")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Đường dẫn (Slug)") as HTMLInputElement).value,
+    ).toBe("ao-moi");
+  });
+});

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import {
   ArrowLeft,
   Plus,
@@ -29,6 +31,17 @@ import VariantImageField, {
   persistVariantImages,
   type VariantImageDraft,
 } from "@/components/admin/VariantImageField";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  buildVariantPayloads,
+  createEmptyProductForm,
+  mapProductApiErrors,
+  mapVariantPayloadIndexes,
+  nullableNumberInput,
+  productFormSchema,
+  specsToRecord,
+  type ProductFormValues,
+} from "@/lib/product-form-schema";
 
 interface Category {
   id: number;
@@ -64,6 +77,7 @@ interface AdminProduct {
     id: number;
     sku: string;
     price: string | number;
+    compare_at_price?: string | number | null;
     stock_quantity?: number;
     attribute_values?: Array<{ id: number }>;
   }>;
@@ -89,17 +103,51 @@ const mapGallery = (product: {
   };
 };
 
-interface VariantInput {
-  id?: number;
-  sku: string;
-  price: string | number;
-  compare_at_price?: string | number | null;
-  stock_quantity: string | number;
-  attribute_value_ids: number[];
-  options_label?: string;
-  isDeleted?: boolean;
-  imageFile?: File | null;
-}
+const buildProductFormValues = (product: AdminProduct): ProductFormValues => {
+  const specRows =
+    product.specs && typeof product.specs === "object"
+      ? Object.entries(product.specs).map(([key, value]) => ({
+          key,
+          value: String(value),
+        }))
+      : [];
+
+  const variants = (product.variants ?? []).map((variant) => ({
+    id: variant.id,
+    sku: variant.sku,
+    price: Number(variant.price ?? 0),
+    compare_at_price:
+      variant.compare_at_price == null ? null : Number(variant.compare_at_price),
+    stock_quantity: Number(variant.stock_quantity ?? 0),
+    attribute_value_ids: variant.attribute_values
+      ? variant.attribute_values.map((attribute) => attribute.id)
+      : [],
+  }));
+
+  return {
+    name: product.name || "",
+    slug: product.slug || "",
+    category_id: product.category?.id?.toString() || "",
+    brand: product.brand || "",
+    base_price: product.base_price == null ? null : Number(product.base_price),
+    description: product.description || "",
+    is_active: product.is_active ?? true,
+    hasVariants:
+      variants.length > 0
+        ? variants.length > 1 ||
+          product.variants?.[0].sku !==
+            `${(product.slug || product.name || "PRD").substring(0, 6).toUpperCase()}-DEF`
+        : false,
+    specs:
+      specRows.length > 0
+        ? specRows
+        : [
+            { key: "material", value: "" },
+            { key: "origin", value: "" },
+          ],
+    variants,
+  };
+};
 
 export default function AdminProductDetailPage() {
   const router = useRouter();
@@ -107,7 +155,7 @@ export default function AdminProductDetailPage() {
   const identifier = params.identifier as string;
 
   const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
+  const [productId, setProductId] = useState(0);
   const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
   const { can, tenantId, loading: accessLoading } = useAdminAccess();
   const hasGrant = Boolean(tenantId) && !accessLoading && can("attributes.view");
@@ -115,102 +163,85 @@ export default function AdminProductDetailPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const attributes = hasGrant ? adminRows<Attribute>(attributesQuery.data) : [];
 
-  // Base product fields
-  const [formData, setFormData] = useState({
-    id: 0,
-    name: "",
-    slug: "",
-    category_id: "",
-    brand: "",
-    base_price: "",
-    description: "",
-    is_active: true,
+  const {
+    register,
+    control,
+    handleSubmit,
+    getValues,
+    setValue,
+    setError,
+    setFocus,
+    reset,
+    formState: { errors },
+  } = useForm<ProductFormValues>({
+    resolver: zodResolver(productFormSchema),
+    defaultValues: createEmptyProductForm(),
+    mode: "onTouched",
   });
+
+  const {
+    fields: specFields,
+    append: appendSpec,
+    remove: removeSpec,
+  } = useFieldArray({ control, name: "specs" });
+  const {
+    fields: variantFields,
+    append: appendVariant,
+    remove: removeVariant,
+  } = useFieldArray({ control, name: "variants" });
+
+  const hasVariants = useWatch({ control, name: "hasVariants" });
+  const watchedVariants = useWatch({ control, name: "variants" }) ?? [];
+  const watchedSpecs = useWatch({ control, name: "specs" }) ?? [];
 
   const [productImages, setProductImages] = useState<
     Array<{ id: number; url: string; is_thumbnail: boolean; variant_id: number | null }>
   >([]);
   const [imageBusy, setImageBusy] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
-
-  // Dynamic Specs (EAV Hybrid Key-Value)
-  const [specs, setSpecs] = useState<Array<{ key: string; value: string }>>([]);
-
-  // Variants management
-  const [hasVariants, setHasVariants] = useState(false);
-  const [variants, setVariants] = useState<VariantInput[]>([]);
+  const hydratedRef = useRef<string | null>(null);
+  const requestIdRef = useRef(0);
+  const [submitting, setSubmitting] = useState(false);
 
   const fetchData = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const requestTenant = tenantId;
+    const headers = requestTenant
+      ? { headers: { "X-Tenant-Id": requestTenant } }
+      : undefined;
+
     setLoading(true);
     try {
       const [productRes, catsRes] = await Promise.all([
-        api.get(`/admin/products/${identifier}`),
-        api.get("/admin/categories"),
+        api.get(`/admin/products/${identifier}`, headers),
+        api.get("/admin/categories", headers),
       ]);
+
+      // A newer request (route or tenant changed) owns the UI now.
+      if (requestId !== requestIdRef.current) return;
 
       const product = unwrapData<AdminProduct>(productRes.data);
 
       setCategories(unwrapList<Category>(catsRes.data));
+      setProductId(product.id);
+      setProductImages(mapGallery(product).images);
 
-      // Populate Form Data
-      setFormData({
-        id: product.id,
-        name: product.name || "",
-        slug: product.slug || "",
-        category_id: product.category?.id?.toString() || "",
-        brand: product.brand || "",
-        base_price: product.base_price?.toString() || "",
-        description: product.description || "",
-        is_active: product.is_active ?? true,
-      });
-
-      const gallery = mapGallery(product);
-      setProductImages(gallery.images);
-
-      // Populate Specs
-      if (product.specs && typeof product.specs === "object") {
-        const specArr = Object.entries(product.specs).map(([key, value]) => ({
-          key,
-          value: String(value),
-        }));
-        setSpecs(specArr.length > 0 ? specArr : [
-          { key: "material", value: "" },
-          { key: "origin", value: "" }
-        ]);
-      } else {
-        setSpecs([
-          { key: "material", value: "" },
-          { key: "origin", value: "" }
-        ]);
+      // Hydrate once per tenant + product identity so a later refresh (for
+      // example after a variant-image failure) never discards in-progress edits,
+      // while switching tenant re-hydrates even when the route stays the same.
+      const hydrationKey = `${requestTenant ?? ""}:${identifier}`;
+      if (hydratedRef.current !== hydrationKey) {
+        reset(buildProductFormValues(product));
+        hydratedRef.current = hydrationKey;
       }
-
-      // Populate Variants
-      if (product.variants && product.variants.length > 0) {
-        setHasVariants(product.variants.length > 1 || product.variants[0].sku !== `${(product.slug || product.name || "PRD").substring(0, 6).toUpperCase()}-DEF`);
-
-        const variantsData = product.variants.map((v: Record<string, unknown>) => {
-          // Extract attribute_value_ids from the variant data structure returned by API
-          // This depends on how the API returns variant attributes
-          const attrValueIds = v.attribute_values ? (v.attribute_values as Array<{id: number}>).map(av => av.id) : [];
-
-          return {
-            id: v.id as number,
-            sku: v.sku as string,
-            price: (v.price as number)?.toString() || "0",
-            compare_at_price: (v.compare_at_price as number)?.toString() || "",
-            stock_quantity: (v.stock_quantity as number)?.toString() || "0",
-            attribute_value_ids: attrValueIds,
-          };
-        });
-        setVariants(variantsData);
-      }
-
     } catch {
-      toast.error("Không thể tải thông tin sản phẩm");
+      if (requestId === requestIdRef.current) {
+        toast.error("Không thể tải thông tin sản phẩm");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [identifier]);
+  }, [identifier, tenantId, reset]);
 
   useEffect(() => {
     const load = async () => {
@@ -219,62 +250,46 @@ export default function AdminProductDetailPage() {
       }
     };
     load();
+    return () => {
+      // Unmount/tenant switch: ignore any response still in flight.
+      requestIdRef.current += 1;
+    };
   }, [identifier, fetchData]);
 
   const handleAddSpec = () => {
-    setSpecs([...specs, { key: "", value: "" }]);
-  };
-
-  const handleRemoveSpec = (idx: number) => {
-    setSpecs(specs.filter((_, i) => i !== idx));
-  };
-
-  const handleSpecChange = (idx: number, field: "key" | "value", val: string) => {
-    const updated = [...specs];
-    updated[idx][field] = val;
-    setSpecs(updated);
+    appendSpec({ key: "", value: "" });
   };
 
   const handleAddVariant = () => {
-    setVariants([
-      ...variants,
-      {
-        sku: `${formData.name ? formData.name.substring(0, 3).toUpperCase() : "SKU"}-${Date.now().toString().slice(-4)}`,
-        price: formData.base_price || "0",
-        stock_quantity: "10",
-        attribute_value_ids: [],
-      },
-    ]);
+    appendVariant({
+      sku: `${getValues("name") ? getValues("name").substring(0, 3).toUpperCase() : "SKU"}-${Date.now().toString().slice(-4)}`,
+      price: getValues("base_price") ?? 0,
+      compare_at_price: null,
+      stock_quantity: 10,
+      attribute_value_ids: [],
+    });
   };
 
-  const handleRemoveVariant = (idx: number) => {
-    const updated = [...variants];
-    if (updated[idx].id) {
-      updated[idx].isDeleted = true;
+  const handleRemoveVariant = (index: number) => {
+    const variant = getValues(`variants.${index}`);
+    if (variant?.id) {
+      setValue(`variants.${index}.isDeleted`, true, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
     } else {
-      updated.splice(idx, 1);
+      removeVariant(index);
     }
-    setVariants(updated);
   };
 
-  const handleVariantChange = (
-    idx: number,
-    field: keyof VariantInput,
-    val: string | number | number[]
-  ) => {
-    const updated = [...variants];
-    (updated[idx] as unknown as Record<string, unknown>)[field] = val;
-    setVariants(updated);
-  };
-
-  const refreshImages = async (productId: number) => {
-    const res = await api.get(`/admin/products/${productId}`);
+  const refreshImages = async (id: number) => {
+    const res = await api.get(`/admin/products/${id}`);
     const gallery = mapGallery(unwrapData<AdminProduct>(res.data));
     setProductImages(gallery.images);
   };
 
   const handleUploadImages = async (files: FileList | null) => {
-    if (!files?.length || !formData.id) return;
+    if (!files?.length || !productId) return;
 
     setImageBusy(true);
     try {
@@ -286,21 +301,21 @@ export default function AdminProductDetailPage() {
       for (const [index, file] of Array.from(files).entries()) {
         const mediaData = new FormData();
         mediaData.append("file", file);
-        mediaData.append("alt_text", formData.name || file.name);
+        mediaData.append("alt_text", getValues("name") || file.name);
         const mediaRes = await api.post("/admin/media", mediaData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
         const mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id;
 
         if (!mediaId) throw new Error("Media upload failed");
-        await api.post(`/admin/products/${formData.id}/images`, {
+        await api.post(`/admin/products/${productId}/images`, {
           media_id: mediaId,
           is_thumbnail: !hasThumbnail && index === 0,
           sort_order: startOrder + index,
         });
       }
 
-      await refreshImages(formData.id);
+      await refreshImages(productId);
       toast.success("Đã thêm ảnh sản phẩm");
     } catch {
       toast.error("Không tải được ảnh lên. Thử lại.");
@@ -313,8 +328,8 @@ export default function AdminProductDetailPage() {
   const setMainImage = async (imageId: number) => {
     setImageBusy(true);
     try {
-      await api.patch(`/admin/products/${formData.id}/images/${imageId}`, { is_thumbnail: true });
-      await refreshImages(formData.id);
+      await api.patch(`/admin/products/${productId}/images/${imageId}`, { is_thumbnail: true });
+      await refreshImages(productId);
     } catch {
       toast.error("Không đặt được ảnh chính");
     } finally {
@@ -327,8 +342,8 @@ export default function AdminProductDetailPage() {
 
     setImageBusy(true);
     try {
-      await api.delete(`/admin/products/${formData.id}/images/${imageId}`);
-      await refreshImages(formData.id);
+      await api.delete(`/admin/products/${productId}/images/${imageId}`);
+      await refreshImages(productId);
     } catch {
       toast.error("Không xóa được ảnh");
     } finally {
@@ -336,56 +351,27 @@ export default function AdminProductDetailPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: ProductFormValues) => {
     if (submitting) return;
     setSubmitting(true);
 
     try {
-      // Build specs JSON object
-      const specsObject: Record<string, string> = {};
-      specs.forEach((s) => {
-        if (s.key.trim() && s.value.trim()) {
-          specsObject[s.key.trim()] = s.value.trim();
-        }
-      });
-
-      // Format variants payload (filtering out logically deleted unless we need to send them for deletion)
-      let formattedVariants = undefined;
-      if (hasVariants && variants.length > 0) {
-        // Here we might just send the active variants, or include logic for deletion if API supports it
-        formattedVariants = variants.filter(v => !v.isDeleted).map((v) => ({
-          id: v.id,
-          sku: v.sku,
-          price: Number(v.price),
-          compare_at_price: v.compare_at_price ? Number(v.compare_at_price) : null,
-          stock_quantity: Number(v.stock_quantity) || 0,
-          attribute_value_ids: v.attribute_value_ids,
-        }));
-      } else {
-        formattedVariants = [
-          {
-            sku: `${(formData.slug || formData.name || "PRD").substring(0, 6).toUpperCase()}-DEF`,
-            price: Number(formData.base_price) || 0,
-            stock_quantity: 100,
-            attribute_value_ids: [],
-          },
-        ];
-      }
+      const specsObject = specsToRecord(values.specs);
+      const formattedVariants = buildVariantPayloads(values);
 
       const payload = {
-        name: formData.name,
-        slug: formData.slug || undefined,
-        category_id: formData.category_id ? Number(formData.category_id) : null,
-        brand: formData.brand || undefined,
-        base_price: Number(formData.base_price) || 0,
-        description: formData.description || undefined,
+        name: values.name,
+        slug: values.slug || undefined,
+        category_id: values.category_id ? Number(values.category_id) : null,
+        brand: values.brand || undefined,
+        base_price: values.base_price ?? 0,
+        description: values.description || undefined,
         specs: Object.keys(specsObject).length > 0 ? specsObject : undefined,
-        is_active: formData.is_active,
+        is_active: values.is_active,
         variants: formattedVariants,
       };
 
-      const id = formData.id;
+      const id = productId;
       const preview = updateAdminRow<AdminProductRow>(id, (product) => ({
         ...product,
         name: payload.name,
@@ -409,25 +395,25 @@ export default function AdminProductDetailPage() {
         const drafts: VariantImageDraft[] = [];
         const savedVariants = saved?.variants;
         const survivingIds = new Set((savedVariants ?? []).map((variant) => variant.id));
-        for (const variant of variants) {
-          if (!hasVariants || variant.isDeleted || variant.imageFile === undefined) continue;
+        for (const variant of values.variants) {
+          if (!values.hasVariants || variant.isDeleted || variant.imageFile === undefined) continue;
           if (variant.id && savedVariants && !survivingIds.has(variant.id)) continue;
           const previousImageIds = variant.id ? productImages.filter((image) => image.variant_id === variant.id).map((image) => image.id) : [];
           drafts.push({ sku: variant.sku, variantId: variant.id, file: variant.imageFile ?? undefined, previousImageIds });
         }
         if (savedVariants) {
-          for (const variant of variants) {
+          for (const variant of values.variants) {
             if (!variant.id || survivingIds.has(variant.id) || drafts.some((draft) => draft.sku === variant.sku)) continue;
             const previousImageIds = productImages.filter((image) => image.variant_id === variant.id).map((image) => image.id);
             if (previousImageIds.length > 0) drafts.push({ sku: variant.sku, variantId: variant.id, previousImageIds });
           }
         }
         if (drafts.length > 0) {
-          const altText = formData.name;
-          const failed = await persistVariantImages({ productId: Number(id), savedVariants, drafts, altText, tenantId });
+          const failed = await persistVariantImages({ productId: Number(id), savedVariants, drafts, altText: values.name, tenantId });
           if (failed.length > 0) {
             toast.warning(`Không thể cập nhật ảnh cho: ${failed.join(", ")}`);
-            await fetchData();
+            // Only the gallery changed; keep the merchant's in-progress form edits.
+            await refreshImages(Number(id));
             return;
           }
         }
@@ -435,7 +421,34 @@ export default function AdminProductDetailPage() {
       toast.success("Cập nhật sản phẩm thành công!");
       router.push("/admin/products");
     } catch (err: unknown) {
-      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể cập nhật sản phẩm");
+      const data = (err as {
+        response?: {
+          data?: {
+            message?: string;
+            errors?: Record<string, string[] | string>;
+          };
+        };
+      }).response?.data;
+
+      const mapped = mapProductApiErrors(data?.errors, {
+        variantIndexMap: mapVariantPayloadIndexes(values),
+      });
+      for (const field of mapped.fields) {
+        setError(field.path as Parameters<typeof setError>[0], {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as Parameters<typeof setFocus>[0]);
+      }
+
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Không thể cập nhật sản phẩm"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -448,6 +461,10 @@ export default function AdminProductDetailPage() {
       </div>
     );
   }
+
+  const activeVariants = watchedVariants
+    .map((variant, index) => ({ variant, index }))
+    .filter(({ variant }) => !variant.isDeleted);
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -466,7 +483,7 @@ export default function AdminProductDetailPage() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {/* 1. Thông tin chung */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -552,30 +569,29 @@ export default function AdminProductDetailPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-name" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                 Tên sản phẩm *
               </label>
               <input
+                id="product-name"
                 type="text"
                 required
-                value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "product-name-error" : undefined}
+                {...register("name")}
                 placeholder="Ví dụ: Áo Phông Nam Cotton Cao Cấp"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
               />
+              <FormFieldError id="product-name-error" message={errors.name?.message} />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-category" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                 Danh mục
               </label>
               <select
-                value={formData.category_id}
-                onChange={(e) =>
-                  setFormData({ ...formData, category_id: e.target.value })
-                }
+                id="product-category"
+                {...register("category_id")}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
               >
                 <option value="">Chọn danh mục...</option>
@@ -588,73 +604,74 @@ export default function AdminProductDetailPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-brand" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                 Thương hiệu (Brand)
               </label>
               <input
+                id="product-brand"
                 type="text"
-                value={formData.brand}
-                onChange={(e) =>
-                  setFormData({ ...formData, brand: e.target.value })
-                }
+                aria-invalid={errors.brand ? true : undefined}
+                aria-describedby={errors.brand ? "product-brand-error" : undefined}
+                {...register("brand")}
                 placeholder="Ví dụ: Coolmate, Apple, Asus..."
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
               />
+              <FormFieldError id="product-brand-error" message={errors.brand?.message} />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-base-price" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                 Giá niêm yết cơ bản (VND) *
               </label>
               <input
+                id="product-base-price"
                 type="number"
                 min="0"
                 required
-                value={formData.base_price}
-                onChange={(e) =>
-                  setFormData({ ...formData, base_price: e.target.value })
-                }
+                aria-invalid={errors.base_price ? true : undefined}
+                aria-describedby={errors.base_price ? "product-base-price-error" : undefined}
+                {...register("base_price", { setValueAs: nullableNumberInput })}
                 placeholder="250000"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 font-semibold"
               />
+              <FormFieldError id="product-base-price-error" message={errors.base_price?.message} />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-slug" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                 Đường dẫn (Slug)
               </label>
               <input
+                id="product-slug"
                 type="text"
-                value={formData.slug}
-                onChange={(e) =>
-                  setFormData({ ...formData, slug: e.target.value })
-                }
+                aria-invalid={errors.slug ? true : undefined}
+                aria-describedby={errors.slug ? "product-slug-error" : undefined}
+                {...register("slug")}
                 placeholder="Tự sinh nếu để trống"
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
               />
+              <FormFieldError id="product-slug-error" message={errors.slug?.message} />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-description" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                 Mô tả chi tiết
               </label>
               <textarea
+                id="product-description"
                 rows={3}
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
+                {...register("description")}
                 placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+              <label htmlFor="product-active" className="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                 <input
+                  id="product-active"
                   type="checkbox"
-                  checked={formData.is_active}
-                  onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
+                  {...register("is_active")}
                   className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                 />
                 Sản phẩm đang kích hoạt (Hiển thị trên store)
@@ -681,27 +698,31 @@ export default function AdminProductDetailPage() {
             </button>
           </div>
 
-          <ProductSpecTemplateControls specs={specs} setSpecs={setSpecs}>
+          <ProductSpecTemplateControls specs={watchedSpecs} setSpecs={(update) => {
+            const current = getValues("specs");
+            const next = typeof update === "function" ? update(current) : update;
+            setValue("specs", next, { shouldDirty: true, shouldValidate: true });
+          }}>
           <div className="space-y-3">
-            {specs.map((spec, idx) => (
-              <div key={idx} className="flex items-center gap-3">
+            {specFields.map((field, idx) => (
+              <div key={field.id} className="flex items-center gap-3">
                 <input
                   type="text"
+                  aria-label={`Mã thông số ${idx + 1}`}
                   placeholder="Mã thuộc tính (VD: material, cpu, origin)"
-                  value={spec.key}
-                  onChange={(e) => handleSpecChange(idx, "key", e.target.value)}
+                  {...register(`specs.${idx}.key`)}
                   className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
                 />
                 <input
                   type="text"
+                  aria-label={`Giá trị thông số ${idx + 1}`}
                   placeholder="Giá trị (VD: 100% Cotton, Intel i7, Việt Nam)"
-                  value={spec.value}
-                  onChange={(e) => handleSpecChange(idx, "value", e.target.value)}
+                  {...register(`specs.${idx}.value`)}
                   className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
                 />
                 <button
                   type="button"
-                  onClick={() => handleRemoveSpec(idx)}
+                  onClick={() => removeSpec(idx)}
                   className="p-1.5 text-slate-400 hover:text-red-600"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -721,11 +742,11 @@ export default function AdminProductDetailPage() {
                 Biến thể sản phẩm (SKU Variants)
               </h2>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+            <label htmlFor="product-has-variants" className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
               <input
+                id="product-has-variants"
                 type="checkbox"
-                checked={hasVariants}
-                onChange={(e) => setHasVariants(e.target.checked)}
+                {...register("hasVariants")}
                 className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
               Sản phẩm có nhiều phiên bản (Size, Màu, Dung lượng)
@@ -747,13 +768,9 @@ export default function AdminProductDetailPage() {
                 </button>
               </div>
 
-              {variants.filter(v => !v.isDeleted).map((variant, displayIdx) => {
-                // Find actual index in state array to correctly update
-                const vIdx = variants.indexOf(variant);
-
-                return (
+              {activeVariants.map(({ variant, index: vIdx }, displayIdx) => (
                 <div
-                  key={variant.id || `temp-${vIdx}`}
+                  key={variant.id ?? variantFields[vIdx]?.id ?? `temp-${vIdx}`}
                   className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3"
                 >
                   <div className="flex items-center justify-between">
@@ -762,6 +779,7 @@ export default function AdminProductDetailPage() {
                     </span>
                     <button
                       type="button"
+                      aria-label={`Xóa biến thể ${displayIdx + 1}`}
                       onClick={() => handleRemoveVariant(vIdx)}
                       className="text-slate-400 hover:text-red-600"
                     >
@@ -778,11 +796,7 @@ export default function AdminProductDetailPage() {
                         : undefined
                     }
                     onChange={(file) =>
-                      setVariants((prev) =>
-                        prev.map((item, index) =>
-                          index === vIdx ? { ...item, imageFile: file } : item,
-                        ),
-                      )
+                      setValue(`variants.${vIdx}.imageFile`, file, { shouldDirty: true })
                     }
                     disabled={submitting || accessLoading || !can("products.update")}
                     canUpload={can("media.upload")}
@@ -790,51 +804,50 @@ export default function AdminProductDetailPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label htmlFor={`variant-${vIdx}-sku`} className="block text-[11px] font-medium text-slate-600 mb-1">
                         Mã SKU *
                       </label>
                       <input
+                        id={`variant-${vIdx}-sku`}
                         type="text"
                         required
-                        value={variant.sku}
-                        onChange={(e) =>
-                          handleVariantChange(vIdx, "sku", e.target.value)
-                        }
+                        aria-invalid={errors.variants?.[vIdx]?.sku ? true : undefined}
+                        aria-describedby={errors.variants?.[vIdx]?.sku ? `variant-${vIdx}-sku-error` : undefined}
+                        {...register(`variants.${vIdx}.sku`)}
                         className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 font-mono"
                       />
+                      <FormFieldError id={`variant-${vIdx}-sku-error`} message={errors.variants?.[vIdx]?.sku?.message} />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label htmlFor={`variant-${vIdx}-price`} className="block text-[11px] font-medium text-slate-600 mb-1">
                         Giá bán (VND) *
                       </label>
                       <input
+                        id={`variant-${vIdx}-price`}
                         type="number"
                         min="0"
                         required
-                        value={variant.price}
-                        onChange={(e) =>
-                          handleVariantChange(vIdx, "price", e.target.value)
-                        }
+                        aria-invalid={errors.variants?.[vIdx]?.price ? true : undefined}
+                        aria-describedby={errors.variants?.[vIdx]?.price ? `variant-${vIdx}-price-error` : undefined}
+                        {...register(`variants.${vIdx}.price`, { setValueAs: nullableNumberInput })}
                         className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                       />
+                      <FormFieldError id={`variant-${vIdx}-price-error`} message={errors.variants?.[vIdx]?.price?.message} />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label htmlFor={`variant-${vIdx}-stock`} className="block text-[11px] font-medium text-slate-600 mb-1">
                         Tồn kho
                       </label>
                       <input
+                        id={`variant-${vIdx}-stock`}
                         type="number"
                         min="0"
-                        value={variant.stock_quantity}
-                        onChange={(e) =>
-                          handleVariantChange(
-                            vIdx,
-                            "stock_quantity",
-                            e.target.value
-                          )
-                        }
+                        aria-invalid={errors.variants?.[vIdx]?.stock_quantity ? true : undefined}
+                        aria-describedby={errors.variants?.[vIdx]?.stock_quantity ? `variant-${vIdx}-stock-error` : undefined}
+                        {...register(`variants.${vIdx}.stock_quantity`, { setValueAs: nullableNumberInput })}
                         className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                       />
+                      <FormFieldError id={`variant-${vIdx}-stock-error`} message={errors.variants?.[vIdx]?.stock_quantity?.message} />
                     </div>
                   </div>
 
@@ -855,6 +868,7 @@ export default function AdminProductDetailPage() {
                               {attr.name}:
                             </span>
                             <select
+                              aria-label={`${attr.name} cho biến thể ${displayIdx + 1}`}
                               value={selectedVal || ""}
                               className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-900"
                               onChange={(e) => {
@@ -863,8 +877,10 @@ export default function AdminProductDetailPage() {
                                   (id) => !attr.values.some((v) => v.id === id)
                                 );
 
-                                handleVariantChange(vIdx, "attribute_value_ids",
-                                  valId ? [...current, valId] : current
+                                setValue(
+                                  `variants.${vIdx}.attribute_value_ids`,
+                                  valId ? [...current, valId] : current,
+                                  { shouldDirty: true, shouldValidate: true },
                                 );
                               }}
                             >
@@ -881,7 +897,7 @@ export default function AdminProductDetailPage() {
                     </div>
                   )}
                 </div>
-              )})}
+              ))}
             </div>
           ) : (
             <p className="text-xs text-slate-400">

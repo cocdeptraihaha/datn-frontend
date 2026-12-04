@@ -67,7 +67,7 @@ function PlanFees({ months }: { months: PlanFeeMonth[] }) {
     <section className="space-y-3" aria-labelledby="plan-fees-title" aria-describedby="plan-fees-note">
       <div className={`${PANEL} flex flex-wrap items-start justify-between gap-2 p-4 sm:p-5`}>
         <div>
-          <h2 id="plan-fees-title" className="text-sm font-semibold">Doanh thu gói ghi nhận trong tháng</h2>
+          <h2 id="plan-fees-title" className="text-sm font-semibold">Phí gói ghi nhận trong tháng (mô phỏng)</h2>
           <p className={`mt-1 text-xs ${MUTED}`}>{monthLabel(current.month)}</p>
           <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{formatFee(current.amount)}</p>
         </div>
@@ -76,7 +76,7 @@ function PlanFees({ months }: { months: PlanFeeMonth[] }) {
 
       <figure className={`${PANEL} p-4 sm:p-5`} aria-labelledby="plan-fees-chart-title">
         <figcaption>
-          <h2 id="plan-fees-chart-title" className="text-base font-semibold">Doanh thu gói ghi nhận theo tháng</h2>
+          <h2 id="plan-fees-chart-title" className="text-base font-semibold">Phí gói ghi nhận theo tháng (mô phỏng)</h2>
           <p className={`mt-1 text-xs ${MUTED}`}>6 tháng gần nhất · VND</p>
         </figcaption>
         <ul role="list" className="relative mt-4 grid grid-cols-6 gap-x-1 sm:gap-x-3">
@@ -99,7 +99,7 @@ function PlanFees({ months }: { months: PlanFeeMonth[] }) {
             );
           })}
         </ul>
-        <p id="plan-fees-note" className={`mt-3 text-xs leading-5 ${MUTED}`}>Số liệu bao gồm các khoản thanh toán mô phỏng.</p>
+        <p id="plan-fees-note" className={`mt-3 text-xs leading-5 ${MUTED}`}>Mọi khoản trong biểu đồ đều là giao dịch mô phỏng (sandbox), không phải doanh thu thật.</p>
       </figure>
     </section>
   );

@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import customerApi from "@/lib/customerApi";
 import { fetchProvinces, fetchWards } from "@/lib/provinces";
 import { fetchSitePages } from "@/page-builder/services/site-pages";
@@ -163,10 +164,21 @@ export const adminListQueryOptions = (resource: string, params?: ListParams) => 
   queryFn: async () => (await api.get(`/admin/${resource}`, { params })).data,
 });
 
-export const adminDashboardQueryOptions = {
-  queryKey: queryKeys.adminDashboard,
-  queryFn: async () => (await api.get("/admin/dashboard")).data,
-};
+/**
+ * Dashboard options are tenant-keyed. The tenants/measures differ per shop, so
+ * a shared `["admin","dashboard"]` key would serve shop A's numbers after a
+ * switch to shop B. Every caller must pass the current tenantId.
+ */
+export const adminDashboardQueryOptions = (tenantId: string | null) => ({
+  queryKey: [...queryKeys.adminDashboard, tenantId] as const,
+  queryFn: async () =>
+    (
+      await api.get("/admin/dashboard", {
+        headers: tenantId ? { "X-Tenant-Id": tenantId } : undefined,
+      })
+    ).data,
+  enabled: Boolean(tenantId),
+});
 
 export const sitePagesQueryOptions = {
   queryKey: queryKeys.adminList("site-pages"),
@@ -228,11 +240,14 @@ export const adminPageInfo = (data: unknown): AdminPageInfo | null => {
  */
 export const useAdminPrefetch = () => {
   const queryClient = useQueryClient();
+  // Read the selected shop so prefetched tenant data lands under the same
+  // tenant-keyed cache entry the page will use.
+  const { tenantId } = useAdminAccess();
   return useCallback(
     (href: string) => {
       switch (href) {
         case "/admin":
-          void queryClient.prefetchQuery(adminDashboardQueryOptions);
+          void queryClient.prefetchQuery(adminDashboardQueryOptions(tenantId));
           return;
         case "/admin/online-store/pages":
           void queryClient.prefetchQuery(sitePagesQueryOptions);
@@ -257,7 +272,7 @@ export const useAdminPrefetch = () => {
           return;
       }
     },
-    [queryClient],
+    [queryClient, tenantId],
   );
 };
 

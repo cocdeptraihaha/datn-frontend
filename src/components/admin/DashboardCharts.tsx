@@ -65,29 +65,31 @@ function ChartTooltip({
 }
 
 function RevenueCard({
-  revenue,
+  orderValue,
   orders,
 }: {
-  revenue: RevenuePoint[];
+  orderValue: RevenuePoint[];
   orders: OrdersPoint[];
 }) {
   const [mode, setMode] = useState<"revenue" | "orders">("revenue");
-  const data = mode === "revenue" ? revenue : orders;
+  const data = mode === "revenue" ? orderValue : orders;
   const hasData = data.some((point) => point.total > 0);
 
   return (
     <AdminCard className="xl:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">Tăng trưởng</h2>
+          <h2 className="text-sm font-semibold text-slate-900">Giá trị đơn đặt &amp; số đơn</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {mode === "revenue" ? "Doanh thu" : "Số đơn"} theo ngày trong 30 ngày qua
+            {mode === "revenue"
+              ? "Tổng giá trị đơn đặt theo ngày (không phải tiền đã thu)"
+              : "Số đơn"} trong 30 ngày qua
           </p>
         </div>
         <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
           {(
             [
-              ["revenue", "Doanh thu"],
+              ["revenue", "Giá trị đơn"],
               ["orders", "Đơn hàng"],
             ] as const
           ).map(([value, label]) => (
@@ -251,17 +253,17 @@ function StatusCard({ statusCounts }: { statusCounts: Record<string, number> }) 
 }
 
 export default function DashboardCharts({
-  revenue,
+  orderValue,
   orders,
   statusCounts,
 }: {
-  revenue: RevenuePoint[];
+  orderValue: RevenuePoint[];
   orders: OrdersPoint[];
   statusCounts: Record<string, number>;
 }) {
   return (
     <section className="grid gap-5 xl:grid-cols-3">
-      <RevenueCard revenue={revenue} orders={orders} />
+      <RevenueCard orderValue={orderValue} orders={orders} />
       <StatusCard statusCounts={statusCounts} />
     </section>
   );

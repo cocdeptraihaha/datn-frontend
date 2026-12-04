@@ -23,6 +23,10 @@ vi.mock("@/lib/api", () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 vi.mock("@/lib/customerApi", () => ({ default: { get: vi.fn() } }));
+// useAdminPrefetch reads the selected shop; stub the provider for unit tests.
+vi.mock("@/components/admin/AdminAccessProvider", () => ({
+  useAdminAccess: () => ({ tenantId: "tenant-test" }),
+}));
 
 const getRequest = api.get as unknown as Mock;
 const postRequest = api.post as unknown as Mock;

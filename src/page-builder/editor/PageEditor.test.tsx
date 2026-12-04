@@ -4,25 +4,30 @@ import type { Mock } from "vitest";
 import PageEditor from "./PageEditor";
 import {
   fetchSitePage,
+  publishSitePage,
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
-const { puckDispatch, puckData } = vi.hoisted(() => ({
+const { puckDispatch, puckData, puckOnChange } = vi.hoisted(() => ({
   puckDispatch: vi.fn(),
   puckData: { current: null as unknown },
+  puckOnChange: { current: null as unknown as ((data: unknown) => void) | null },
 }));
 
 vi.mock("@puckeditor/core", () => ({
   Puck: ({
     data,
     overrides,
+    onChange,
   }: {
     data: unknown;
+    onChange?: (data: unknown) => void;
     overrides?: {
       headerActions?: (props: { children: React.ReactNode }) => React.ReactNode;
     };
   }) => {
     puckData.current = data;
+    puckOnChange.current = onChange ?? null;
 
     return (
       <div data-testid="puck">
@@ -58,6 +63,7 @@ vi.mock("@/page-builder/services/site-pages", () => ({
 
 const fetchPage = fetchSitePage as unknown as Mock;
 const saveDraft = saveSitePageDraft as unknown as Mock;
+const publishPage = publishSitePage as unknown as Mock;
 const draftData = {
   content: [
     {
@@ -123,6 +129,119 @@ describe("PageEditor", () => {
 
     await waitFor(() => expect(screen.getByText("Xung đột phiên bản")).toBeTruthy());
     expect(screen.getByRole("button", { name: /Tải lại/ })).toBeTruthy();
+  });
+});
+
+const invalidDraft = {
+  content: [{ type: "ScriptBlock", props: {} }],
+  root: { props: { title: "Trang" } },
+};
+
+describe("PageEditor validation", () => {
+  beforeEach(() => {
+    fetchPage.mockReset();
+    saveDraft.mockReset();
+    publishPage.mockReset();
+    puckOnChange.current = null;
+  });
+
+  afterEach(() => cleanup());
+
+  it("keeps an invalid edited draft local and issues no save request", async () => {
+    fetchPage.mockResolvedValue(page);
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
+
+    // Puck reports a structurally invalid block.
+    puckOnChange.current?.({ content: [{ type: "ScriptBlock", props: {} }], root: { props: {} } });
+
+    expect(await screen.findByText("Cần sửa dữ liệu")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Block không được phép: ScriptBlock");
+
+    // The manual save is a no-op because the editor never sends the bad payload.
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+
+    await waitFor(() => expect(screen.getByText("Cần sửa dữ liệu")).toBeTruthy());
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("recovers and saves once the invalid block is fixed", async () => {
+    fetchPage.mockResolvedValue(page);
+    saveDraft.mockResolvedValue({ ...page, draft_version: 2 });
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
+
+    puckOnChange.current?.({ content: [{ type: "ScriptBlock", props: {} }], root: { props: {} } });
+    expect(await screen.findByText("Cần sửa dữ liệu")).toBeTruthy();
+
+    const fixed = {
+      content: [{ type: "RichTextSection", props: { id: "block-1", title: "Mới", content: "Nội dung" } }],
+      root: { props: { title: "Trang" } },
+    };
+    puckOnChange.current?.(fixed);
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledWith("about", fixed, 1, "Trang"));
+    await waitFor(() => expect(screen.getByText("Đã lưu")).toBeTruthy());
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("gates publish even when an already-loaded old draft is invalid", async () => {
+    fetchPage.mockResolvedValue({ ...page, draft_data: invalidDraft });
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
+    expect(screen.getByText("Cần sửa dữ liệu")).toBeTruthy();
+
+    const publishButton = screen.getByRole("button", { name: /Xuất bản/ });
+    expect((publishButton as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.click(publishButton);
+    expect(publishPage).not.toHaveBeenCalled();
+  });
+
+  it("accepts legacy data, an empty draft and nested grid slots", async () => {
+    const gridDraft = {
+      content: [
+        {
+          type: "GridSection",
+          props: {
+            preset: "halves",
+            column1: [{ type: "IconCard", props: { title: "Thẻ", href: "/pricing" } }],
+          },
+        },
+      ],
+      root: { props: { title: "Trang", theme: { primary: "#2563EB" } } },
+    };
+
+    fetchPage.mockResolvedValue({ ...page, draft_data: gridDraft });
+    saveDraft.mockResolvedValue({ ...page, draft_data: gridDraft, draft_version: 2 });
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledWith("about", gridDraft, 1, "Trang"));
+  });
+
+  it("accepts an empty draft with no blocks", async () => {
+    const emptyDraft = { content: [], root: { props: { title: "Trang" } } };
+
+    fetchPage.mockResolvedValue({ ...page, draft_data: emptyDraft });
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
+    expect(screen.getByText("Đã lưu")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 describe("PageEditor unpublished changes", () => {

@@ -18,6 +18,11 @@ import { toast } from "sonner";
 import { puckConfig } from "@/page-builder/config/puck.config";
 import { EditorUnpublishedChanges } from "@/page-builder/editor/UnpublishedChanges";
 import { getStorefrontThemeStyle, parseStorefrontTheme, type StorefrontTheme } from "@/page-builder/theme";
+import {
+  formatSitePageIssueLocation,
+  validateSitePageDraftData,
+  type SitePageIssue,
+} from "@/page-builder/site-page-schema";
 import type { SitePageChange, SitePageData, SitePageRecord } from "@/page-builder/types";
 import {
   fetchSitePage,
@@ -27,7 +32,7 @@ import {
   type SitePageSummary,
 } from "@/page-builder/services/site-pages";
 
-type SaveState = "loading" | "saved" | "dirty" | "saving" | "error" | "conflict";
+type SaveState = "loading" | "saved" | "dirty" | "saving" | "error" | "conflict" | "invalid";
 
 const SAVE_DEBOUNCE_MS = 1000;
 
@@ -38,7 +43,12 @@ const stateLabel: Record<SaveState, string> = {
   saving: "Đang lưu...",
   error: "Lưu thất bại",
   conflict: "Xung đột phiên bản",
+  invalid: "Cần sửa dữ liệu",
 };
+
+const MAX_VISIBLE_ISSUES = 5;
+const formatIssue = (issue: SitePageIssue) =>
+  `${formatSitePageIssueLocation(issue.path)}: ${issue.message}`;
 export default function PageEditor({ slug }: { slug: string }) {
   const router = useRouter();
   const [page, setPage] = useState<SitePageRecord | null>(null);
@@ -47,6 +57,7 @@ export default function PageEditor({ slug }: { slug: string }) {
   const [saveState, setSaveState] = useState<SaveState>("loading");
   const [publishing, setPublishing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [validationIssues, setValidationIssues] = useState<SitePageIssue[]>([]);
 
   const dataRef = useRef<SitePageData | null>(null);
   const versionRef = useRef(0);
@@ -60,6 +71,47 @@ export default function PageEditor({ slug }: { slug: string }) {
     saveStateRef.current = next;
     setSaveState(next);
   }, []);
+
+  const applyValidation = useCallback((issues: SitePageIssue[]) => {
+    setValidationIssues(issues);
+  }, []);
+
+  /** Validate a snapshot without notifying the merchant (used while loading). */
+  const collectIssues = useCallback(
+    (data: SitePageData): SitePageIssue[] => validateSitePageDraftData(data).issues,
+    [],
+  );
+
+  /**
+   * Validate before a write. Shows a concise Vietnamese message near the save
+   * controls and keeps the invalid draft in the editor so the merchant can fix
+   * the block instead of losing it to a failed request.
+   */
+  const gateBeforeWrite = useCallback(
+    (action: "save" | "publish"): boolean => {
+      const data = dataRef.current;
+      if (!data) {
+        return false;
+      }
+
+      const issues = collectIssues(data);
+      applyValidation(issues);
+
+      if (issues.length === 0) {
+        return true;
+      }
+
+      updateSaveState("invalid");
+      const summary = issues
+        .slice(0, MAX_VISIBLE_ISSUES)
+        .map(formatIssue)
+        .join("; ");
+      const more = issues.length > MAX_VISIBLE_ISSUES ? ` (+${issues.length - MAX_VISIBLE_ISSUES} lỗi khác)` : "";
+      toast.error(`Chưa thể ${action === "save" ? "lưu nháp" : "xuất bản"}: ${summary}${more}`);
+      return false;
+    },
+    [applyValidation, collectIssues, updateSaveState],
+  );
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -80,9 +132,14 @@ export default function PageEditor({ slug }: { slug: string }) {
       dataRef.current = nextPage.draft_data;
       versionRef.current = nextPage.draft_version;
       pendingRef.current = null;
-      updateSaveState("saved");
+
+      // An old draft can already be invalid (legacy data). Surface it instead
+      // of silently saving later, but do not block opening the editor.
+      const issues = collectIssues(nextPage.draft_data);
+      applyValidation(issues);
+      updateSaveState(issues.length > 0 ? "invalid" : "saved");
     },
-    [updateSaveState],
+    [applyValidation, collectIssues, updateSaveState],
   );
   const flushDraft = useCallback(async () => {
     if (!dataRef.current || saveStateRef.current === "conflict") {
@@ -91,6 +148,11 @@ export default function PageEditor({ slug }: { slug: string }) {
 
     if (savingRef.current) {
       pendingRef.current = dataRef.current;
+      return;
+    }
+
+    // Never send malformed local data; the draft stays in the editor to fix.
+    if (!gateBeforeWrite("save")) {
       return;
     }
 
@@ -112,6 +174,7 @@ export default function PageEditor({ slug }: { slug: string }) {
       versionRef.current = saved.draft_version;
       setPage(saved);
       setChanges(saved.unpublished_changes ?? []);
+      applyValidation([]);
 
       if (dataRef.current === snapshot) {
         pendingRef.current = null;
@@ -144,7 +207,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         void flushRef.current();
       }
     }
-  }, [clearTimer, slug, updateSaveState]);
+  }, [applyValidation, clearTimer, gateBeforeWrite, slug, updateSaveState]);
 
   useEffect(() => {
     flushRef.current = flushDraft;
@@ -184,6 +247,17 @@ export default function PageEditor({ slug }: { slug: string }) {
         return;
       }
 
+      // Validate live so the merchant sees which block needs fixing, but never
+      // rewrite the data Puck is editing. An invalid draft stays local.
+      const issues = collectIssues(nextData);
+      applyValidation(issues);
+
+      if (issues.length > 0) {
+        clearTimer();
+        updateSaveState("invalid");
+        return;
+      }
+
       updateSaveState("dirty");
       clearTimer();
       timerRef.current = setTimeout(() => {
@@ -191,7 +265,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         void flushRef.current();
       }, SAVE_DEBOUNCE_MS);
     },
-    [clearTimer, updateSaveState],
+    [applyValidation, clearTimer, collectIssues, updateSaveState],
   );
 
   const handleManualSave = useCallback(() => {
@@ -201,6 +275,12 @@ export default function PageEditor({ slug }: { slug: string }) {
 
   const handlePublish = useCallback(async () => {
     if (publishing || savingRef.current || saveStateRef.current !== "saved") {
+      return;
+    }
+
+    // Re-check the local draft even when it was loaded as "saved": legacy data
+    // may be structurally invalid and must not reach the publish endpoint.
+    if (!gateBeforeWrite("publish")) {
       return;
     }
 
@@ -218,6 +298,7 @@ export default function PageEditor({ slug }: { slug: string }) {
           : current,
       );
       setChanges([]);
+      applyValidation([]);
       updateSaveState("saved");
       toast.success("Đã xuất bản trang.");
       router.refresh();
@@ -231,7 +312,7 @@ export default function PageEditor({ slug }: { slug: string }) {
     } finally {
       setPublishing(false);
     }
-  }, [publishing, router, slug, updateSaveState]);
+  }, [applyValidation, gateBeforeWrite, publishing, router, slug, updateSaveState]);
 
   const handleReload = useCallback(async () => {
     clearTimer();
@@ -302,7 +383,7 @@ export default function PageEditor({ slug }: { slug: string }) {
             role="status"
             aria-live="polite"
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-              saveState === "error" || saveState === "conflict"
+              saveState === "error" || saveState === "conflict" || saveState === "invalid"
                 ? "bg-red-50 text-red-700"
                 : saveState === "saved"
                   ? "bg-emerald-50 text-emerald-700"
@@ -351,6 +432,28 @@ export default function PageEditor({ slug }: { slug: string }) {
             <RefreshCw className="h-4 w-4" />
             Tải lại
           </button>
+        </div>
+      ) : null}
+
+      {saveState === "invalid" && validationIssues.length > 0 ? (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          <p className="font-semibold">
+            Bản nháp chưa hợp lệ, cần sửa trước khi lưu hoặc xuất bản.
+          </p>
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-xs">
+            {validationIssues.slice(0, MAX_VISIBLE_ISSUES).map((issue, index) => (
+              <li key={`${issue.path.join(".")}-${index}`}>{formatIssue(issue)}</li>
+            ))}
+          </ul>
+          {validationIssues.length > MAX_VISIBLE_ISSUES ? (
+            <p className="mt-1.5 text-xs">
+              Còn {validationIssues.length - MAX_VISIBLE_ISSUES} lỗi khác.
+            </p>
+          ) : null}
         </div>
       ) : null}
 

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
-import { isHexColor, storefrontThemeDefaults } from "@/lib/storefront-theme";
+import { storefrontThemeDefaults } from "@/lib/storefront-theme";
+import { isHexColorValue as isHexColor } from "@/page-builder/site-page-schema";
 import {
   themeContrastWarnings,
   themeKeyLabels,

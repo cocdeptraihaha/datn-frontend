@@ -39,8 +39,53 @@ export type CheckoutPayload = {
   };
   payment_method: string;
   notes: string | null;
+  /** Optional coupon; the server re-validates it and never trusts a client discount. */
+  couponCode?: string | null;
+  /** Authoritative quote this submission is confirming (server rejects stale ones). */
+  quoteToken?: string | null;
+  /** Stable identity for one submission; a repriced reconfirmation uses a fresh key. */
+  idempotencyKey?: string | null;
   /** Client-only: set for a buy-now checkout so the shopper's cart is untouched. */
   buySession?: string | null;
+};
+
+export type CheckoutQuoteLine = {
+  variant_id: number;
+  product_name: string;
+  sku: string;
+  unit_price: string;
+  unit_price_dong: number;
+  quantity: number;
+  line_total_dong: number;
+  discount_dong: number;
+  line_net_dong: number;
+  rounding_adjustment_dong: number;
+  legacy_fraction_present: boolean;
+  options_snapshot?: Record<string, string> | null;
+};
+
+export type CheckoutQuote = {
+  token: string;
+  status: string;
+  currency: string;
+  expires_at: string | null;
+  lines: CheckoutQuoteLine[];
+  subtotal: string;
+  discount_total: string;
+  shipping_total: string;
+  tax_total: string;
+  grand_total: string;
+  subtotal_dong: number;
+  discount_dong: number;
+  shipping_total_dong?: number;
+  shipping_dong: number;
+  tax_dong: number;
+  grand_total_dong: number;
+  discount: { code: string; type: string; value: string; amount_dong: number } | null;
+  shipping_policy: { code: string; label: string; amount_dong: number };
+  tax_profile: { status: string; determined: boolean; note?: string };
+  seller: { name: string; tenant_id: string; domain: string | null };
+  payment_methods: Array<{ code: string; label: string; available: boolean; requires_positive_total: boolean }>;
 };
 
 export const queryKeys = {
@@ -544,10 +589,35 @@ export const useRemoveCartItemMutation = () => {
   });
 };
 
+export const useCheckoutQuoteMutation = () =>
+  useMutation({
+    // Server-authoritative repricing. Unwrap the `{data}` envelope here so every
+    // caller gets the quote itself, never the transport wrapper.
+    mutationFn: async (payload: { session_id: string; coupon_code?: string | null }) =>
+      unwrapData<CheckoutQuote>((await api.post("/checkout/quote", payload)).data),
+  });
+
 export const useCheckoutMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: CheckoutPayload) => (await api.post("/checkout", payload)).data,
+    mutationFn: async (payload: CheckoutPayload) => {
+      const body = {
+        session_id: payload.session_id,
+        customer_name: payload.customer_name,
+        customer_phone: payload.customer_phone,
+        customer_email: payload.customer_email,
+        shipping_address: payload.shipping_address,
+        payment_method: payload.payment_method,
+        notes: payload.notes,
+        coupon_code: payload.couponCode ?? null,
+        quote_token: payload.quoteToken ?? null,
+      };
+      const headers = payload.idempotencyKey
+        ? { "Idempotency-Key": payload.idempotencyKey }
+        : undefined;
+
+      return (await api.post("/checkout", body, headers ? { headers } : undefined)).data;
+    },
     // The backend clears the ordered cart. A buy-now cart is a throwaway
     // session, so only its own cache entry is dropped.
     onSuccess: (_data, variables) => {

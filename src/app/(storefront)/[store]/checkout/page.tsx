@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -11,10 +11,16 @@ import AddressFields from "@/components/address/AddressFields";
 import { CartItemData } from "@/components/storefront/CartDrawer";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
-import { useCartQuery, useCheckoutMutation } from "@/lib/queries";
+import { useCartQuery, useCheckoutMutation, useCheckoutQuoteMutation, type CheckoutQuote } from "@/lib/queries";
 import { emptyAddress, type AddressValue } from "@/lib/provinces";
 
 const sepayPaymentTokenKey = (orderNumber: string) => `sepay_payment_token:${orderNumber}`;
+
+const newIdempotencyKey = () =>
+  `co_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+
+const formatVnd = (dong: number) =>
+  new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(dong);
 
 function CheckoutContent() {
   const router = useRouter();
@@ -26,6 +32,7 @@ function CheckoutContent() {
 
   const cartQuery = useCartQuery(true, buySession ?? undefined);
   const checkoutMutation = useCheckoutMutation();
+  const quoteMutation = useCheckoutQuoteMutation();
 
   const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = cartQuery.isLoading;
@@ -41,6 +48,14 @@ function CheckoutContent() {
   const [shipAddress, setShipAddress] = useState<AddressValue>(emptyAddress());
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [notes, setNotes] = useState("");
+
+  // Server-authoritative quote/snapshot. Never trust client-computed totals for
+  // display once a quote exists; until then, show a clearly-marked estimate.
+  const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  const [couponCode, setCouponCode] = useState("");
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [repriceNotice, setRepriceNotice] = useState<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
 
   const sepayQuery = useQuery({
     queryKey: ["checkout", "sepay-bank-hub"],
@@ -65,6 +80,116 @@ function CheckoutContent() {
   const shippingFee = 0; // Currently free shipping
   const total = subtotal + shippingFee;
 
+  // Fetch the live quote whenever the real cart is ready or the coupon changes,
+  // so the shopper sees server-authoritative totals before ever submitting.
+  const cartReady = !loading && !syncing && items.length > 0;
+
+  useEffect(() => {
+    if (!cartReady) return;
+
+    let cancelled = false;
+    const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
+    if (!sessionId) return;
+
+    (async () => {
+      try {
+        const fresh = (await quoteMutation.mutateAsync({
+          session_id: sessionId,
+          coupon_code: couponCode.trim() || null,
+        })) as CheckoutQuote;
+
+        if (!cancelled) {
+          setQuote(fresh);
+          setQuoteError(null);
+        }
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const data = (err as { response?: { data?: { message?: string } } }).response?.data;
+        setQuoteError(data?.message || "Không thể tính giá đơn hàng.");
+        setQuote(null);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // Re-quote when the cart, coupon, or session changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartReady, couponCode, buySession]);
+
+  const placeOrder = async (activeQuote: CheckoutQuote) => {
+    const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
+
+    try {
+      const res = await checkoutMutation.mutateAsync({
+        session_id: sessionId,
+        customer_name: name,
+        customer_phone: phone,
+        customer_email: email || null,
+        shipping_address: {
+          address: shipAddress.street,
+          city: shipAddress.provinceName,
+          ward: shipAddress.wardName,
+          province_code: shipAddress.provinceCode,
+          ward_code: shipAddress.wardCode,
+        },
+        payment_method: effectivePaymentMethod,
+        notes: notes || null,
+        // Submit exactly the coupon the shown quote was priced with.
+        couponCode: couponCode.trim() || null,
+        quoteToken: activeQuote.token,
+        idempotencyKey,
+        buySession: buySession ?? undefined,
+      });
+
+      const orderNumber = (res as { data?: { order_number?: string } })?.data?.order_number;
+
+      if (!buySession) {
+        localStorage.removeItem("cart_session_id");
+      }
+
+      if (effectivePaymentMethod === "banking") {
+        const bankHubToken = (
+          res as { meta?: { bank_hub_payment_token?: string | null } }
+        )?.meta?.bank_hub_payment_token;
+
+        if (!orderNumber || !bankHubToken) {
+          alert("Không thể khởi tạo thanh toán chuyển khoản. Vui lòng thử lại.");
+          return;
+        }
+
+        sessionStorage.setItem(sepayPaymentTokenKey(orderNumber), bankHubToken);
+        router.push(`/checkout/payment?order_number=${encodeURIComponent(orderNumber)}`);
+        return;
+      }
+
+      router.push(`/checkout/success?order_number=${encodeURIComponent(orderNumber ?? "")}`);
+    } catch (err: unknown) {
+      const data = (err as { response?: { data?: { code?: string; message?: string; data?: CheckoutQuote } } })
+        .response?.data;
+
+      // Repriced: adopt the fresh server quote and require explicit confirmation.
+      if (data?.code === "quote_stale" && data.data) {
+        setQuote(data.data);
+        setRepriceNotice(
+          "Giá hoặc khuyến mãi vừa thay đổi. Vui lòng kiểm tra lại tổng tiền và bấm xác nhận lần nữa.",
+        );
+        setIdempotencyKey(newIdempotencyKey());
+        return;
+      }
+
+      // Expired: the shopper must see and accept the new price, never auto-place.
+      if (data?.code === "quote_expired") {
+        setQuote(null);
+        setRepriceNotice("Phiên giá đã hết hạn. Đang tải lại giá mới — vui lòng xác nhận lại.");
+        setIdempotencyKey(newIdempotencyKey());
+        return;
+      }
+
+      alert(data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
+    }
+  };
+
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -83,53 +208,30 @@ function CheckoutContent() {
       return;
     }
 
+    // A quote must already be on screen: submitting never triggers a fresh
+    // fetch and then silently places an order at a price the shopper never saw.
+    if (!quote) {
+      alert("Đang tải giá đơn hàng. Vui lòng đợi giá hiển thị rồi xác nhận.");
+      return;
+    }
+
+    await placeOrder(quote);
+  };
+
+  const refreshQuote = async () => {
     const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
 
     try {
-      const res = await checkoutMutation.mutateAsync({
+      const fresh = (await quoteMutation.mutateAsync({
         session_id: sessionId,
-        customer_name: name,
-        customer_phone: phone,
-        customer_email: email || null,
-        shipping_address: {
-          address: shipAddress.street,
-          city: shipAddress.provinceName,
-          ward: shipAddress.wardName,
-          province_code: shipAddress.provinceCode,
-          ward_code: shipAddress.wardCode,
-        },
-        payment_method: effectivePaymentMethod,
-        notes: notes || null,
-        buySession: buySession ?? undefined,
-      });
-
-      const orderNumber = (res as { data?: { order_number?: string } })?.data?.order_number;
-
-      // Only the shopper's own cart session is cleared; a buy-now session is
-      // deleted by the backend together with its cart.
-      if (!buySession) {
-        localStorage.removeItem("cart_session_id");
-      }
-
-      if (effectivePaymentMethod === "banking") {
-        const bankHubToken = (
-          res as { meta?: { bank_hub_payment_token?: string | null } }
-        )?.meta?.bank_hub_payment_token;
-
-        if (!orderNumber || !bankHubToken) {
-          alert("Không thể khởi tạo thanh toán chuyển khoản. Vui lòng thử lại.");
-          return;
-        }
-
-        // Keep the token out of the URL; the payment page reads it by order.
-        sessionStorage.setItem(sepayPaymentTokenKey(orderNumber), bankHubToken);
-        router.push(`/checkout/payment?order_number=${encodeURIComponent(orderNumber)}`);
-        return;
-      }
-
-      router.push(`/checkout/success?order_number=${orderNumber}`);
+        coupon_code: couponCode.trim() || null,
+      })) as CheckoutQuote;
+      setQuote(fresh);
+      setQuoteError(null);
     } catch (err: unknown) {
-      alert((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
+      const data = (err as { response?: { data?: { message?: string } } }).response?.data;
+      setQuoteError(data?.message || "Không thể tính giá. Vui lòng kiểm tra mã giảm giá.");
+      setQuote(null);
     }
   };
 
@@ -345,27 +447,86 @@ function CheckoutContent() {
                 <div className="flex justify-between text-gray-600 pt-4">
                   <span>Tạm tính</span>
                   <span className="font-semibold text-tenant-foreground">
-                    {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(subtotal)}
+                    {formatVnd(quote?.subtotal_dong ?? Math.round(subtotal))}
                   </span>
                 </div>
+
+                {quote && quote.discount_dong > 0 && (
+                  <div className="flex justify-between text-gray-600 pt-3">
+                    <span>Giảm giá {quote.discount ? `(${quote.discount.code})` : ""}</span>
+                    <span className="font-semibold text-emerald-600">
+                      −{formatVnd(quote.discount_dong)}
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex justify-between text-gray-600 pt-3">
                   <span>Vận chuyển</span>
-                  <span className="text-emerald-600 font-semibold">Miễn phí</span>
+                  <span className="text-emerald-600 font-semibold">
+                    {quote ? (quote.shipping_dong === 0 ? "Miễn phí" : formatVnd(quote.shipping_dong)) : "Miễn phí"}
+                  </span>
                 </div>
+
                 <div className="flex justify-between text-base font-bold text-tenant-foreground pt-4">
                   <span>Tổng thanh toán</span>
                   <span className="text-2xl text-tenant-primary">
-                    {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(total)}
+                    {formatVnd(quote?.grand_total_dong ?? Math.round(total))}
                   </span>
                 </div>
+
+                {quote && (
+                  <p className="text-[11px] text-gray-400 pt-1" data-testid="checkout-seller">
+                    Người bán: <strong className="text-gray-600">{quote.seller.name}</strong>
+                    {" · "}Chính sách vận chuyển: {quote.shipping_policy.label}
+                    {" · "}Thuế:{" "}
+                    {quote.tax_profile.status === "unconfigured"
+                      ? "chưa cấu hình"
+                      : quote.tax_profile.status}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-gray-700">Mã giảm giá</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => {
+                      setCouponCode(e.target.value.toUpperCase());
+                      // Applying a code changes the price, so the previous quote is stale.
+                      setQuote(null);
+                    }}
+                    placeholder="VD: SAVE10"
+                    className="flex-1 px-3 py-2 text-sm bg-gray-50 rounded-xl border border-gray-200 focus:bg-tenant-surface focus:border-tenant-primary outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void refreshQuote()}
+                    disabled={quoteMutation.isPending || syncing}
+                    className="px-4 py-2 text-xs font-semibold rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    Áp dụng
+                  </button>
+                </div>
+                {quoteError && (
+                  <p role="alert" className="text-xs text-rose-600">
+                    {quoteError}
+                  </p>
+                )}
+                {repriceNotice && (
+                  <p role="status" className="text-xs text-amber-700" data-testid="checkout-reprice">
+                    {repriceNotice}
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={submitting || syncing}
+                disabled={submitting || syncing || !quote}
                 className="w-full py-4 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:opacity-90 transition-opacity shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {submitting || syncing ? (
+                {submitting || syncing || !quote ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>
@@ -374,6 +535,17 @@ function CheckoutContent() {
                   </>
                 )}
               </button>
+
+              {!quote && !quoteError && (
+                <p role="status" className="text-[11px] text-center text-gray-400">
+                  Đang tải giá chính thức từ cửa hàng…
+                </p>
+              )}
+              {quoteError && (
+                <p role="alert" className="text-[11px] text-center text-rose-600">
+                  {quoteError}
+                </p>
+              )}
 
               <p className="text-[11px] text-center text-gray-400 flex items-center justify-center gap-1">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />

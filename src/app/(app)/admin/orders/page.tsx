@@ -103,7 +103,28 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
   const effectiveOrder = tenantId && canView
     ? (linkedId === null ? selectedOrder : linkedOrderQuery.data)
     : null;
-  const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>("orders", effectiveOrder ? [effectiveOrder] : []);
+
+  // The list rows do not carry COD evidence or allowed actions (they are
+  // admin-detail-only). When a merchant opens a row, fetch the full detail so
+  // the dialog can show evidence and only the actions the backend allows.
+  const openOrderId = linkedId ?? selectedOrder?.id ?? null;
+  const detailQuery = useQuery({
+    queryKey: ["admin-order-detail", tenantId, openOrderId],
+    queryFn: async ({ signal }) => {
+      const response = await api.get(`/admin/orders/${openOrderId}`, {
+        signal,
+        headers: { "X-Tenant-Id": tenantId },
+      });
+      const order = unwrapEntity<OrderItem>(response.data);
+      if (!order) throw new Error("Missing order in response");
+      return order;
+    },
+    enabled: canView && Boolean(tenantId) && openOrderId !== null && linkedOrderQuery.data === undefined,
+    retry: false,
+  });
+
+  const detailOrder = linkedOrderQuery.data ?? detailQuery.data ?? effectiveOrder;
+  const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>("orders", detailOrder ? [detailOrder] : []);
   const pageInfo = adminPageInfo(ordersQuery.data);
   const statusCounts: Record<string, number> = (unwrapMeta(ordersQuery.data).status_counts as Record<string, number>) ?? {
     all: 0,
@@ -141,6 +162,35 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     resetPage();
+  };
+
+  const handleCodEvent = async (
+    orderId: number,
+    kind: "collection" | "remittance",
+    reference: string,
+    amountDong: number,
+  ) => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    try {
+      const response = await api.post(`/admin/orders/${orderId}/cod/${kind}`, {
+        reference: reference || null,
+        amount_dong: amountDong,
+      });
+      const saved = unwrapEntity<OrderItem>(response.data);
+      if (saved) {
+        setSelectedOrder((order) => (order?.id === orderId ? saved : order));
+        queryClient.setQueryData<OrderItem>(["admin-order-detail", tenantId, orderId], saved);
+      }
+      toast.success(unwrapMessage(response.data) || "Đã ghi nhận sự kiện COD.");
+    } catch (error: unknown) {
+      toast.error(
+        (error as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Không thể ghi nhận sự kiện COD",
+      );
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   const handleUpdateStatus = async (orderId: number, updates: OrderStatusUpdate) => {
@@ -405,6 +455,8 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
           isUpdating={isUpdating}
           onClose={closeOrder}
           onUpdateStatus={handleUpdateStatus}
+          onCodCollect={(orderId, reference, amountDong) => handleCodEvent(orderId, "collection", reference, amountDong)}
+          onCodRemit={(orderId, reference, amountDong) => handleCodEvent(orderId, "remittance", reference, amountDong)}
         />
       )}
     </div>

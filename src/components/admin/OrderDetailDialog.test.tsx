@@ -29,7 +29,10 @@ const baseOrder: OrderItem = {
   ],
 };
 
-const renderDialog = (order: Partial<OrderItem> = {}) => {
+const renderDialog = (order: Partial<OrderItem> = {}, handlers: {
+  onCodCollect?: (id: number, reference: string) => void;
+  onCodRemit?: (id: number, reference: string) => void;
+} = {}) => {
   const onUpdateStatus = vi.fn();
   const onClose = vi.fn();
   const { container } = render(
@@ -38,27 +41,88 @@ const renderDialog = (order: Partial<OrderItem> = {}) => {
       isUpdating={false}
       onClose={onClose}
       onUpdateStatus={onUpdateStatus}
+      onCodCollect={handlers.onCodCollect}
+      onCodRemit={handlers.onCodRemit}
     />,
   );
   return { onUpdateStatus, onClose, container };
 };
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("OrderDetailDialog status actions", () => {
-  it("sends exactly one status axis per action", () => {
-    const { onUpdateStatus } = renderDialog();
+  it("sends exactly one status axis per action and COD money is evidence-backed", () => {
+    const onCodCollect = vi.fn();
+    vi.spyOn(window, "prompt").mockReturnValueOnce("COURIER-1").mockReturnValueOnce("360000");
+    const { onUpdateStatus } = renderDialog({}, { onCodCollect });
 
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
     expect(onUpdateStatus).toHaveBeenLastCalledWith(11, { status: "confirmed" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đã thanh toán" }));
-    expect(onUpdateStatus).toHaveBeenLastCalledWith(11, { financial_status: "paid" });
+    // COD has no bare "mark paid" click: collection records evidence instead.
+    expect(screen.queryByRole("button", { name: "Xác nhận đã thanh toán" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
+    expect(onCodCollect).toHaveBeenCalledWith(11, "COURIER-1", 360000);
 
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu giao hàng" }));
     expect(onUpdateStatus).toHaveBeenLastCalledWith(11, {
       fulfillment_status: "fulfilled",
     });
+  });
+
+  it("only offers the remittance action once COD money was collected", () => {
+    const onCodRemit = vi.fn();
+    vi.spyOn(window, "prompt").mockReturnValueOnce("BANK-1").mockReturnValueOnce("360000");
+
+    renderDialog(
+      {
+        allowed_actions: ["record_cod_remittance"],
+        cod: {
+          collected_at: "2026-11-26T09:00:00Z",
+          collected_dong: 360000,
+          collection_reference: "COURIER-1",
+          remitted_at: null,
+          remitted_dong: null,
+          remittance_reference: null,
+          pending_remittance: true,
+        },
+      },
+      { onCodRemit },
+    );
+
+    expect(screen.queryByRole("button", { name: "Đã thu tiền từ khách" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Shop đã nhận tiền" }));
+    expect(onCodRemit).toHaveBeenCalledWith(11, "BANK-1", 360000);
+    expect(screen.getByTestId("cod-evidence")).toBeTruthy();
+  });
+
+  it("cancelling the COD prompt never posts a monetary event", () => {
+    const onCodCollect = vi.fn();
+    // Esc/Cancel on the reference prompt returns null — the handler must stop.
+    vi.spyOn(window, "prompt").mockReturnValue(null);
+
+    renderDialog({}, { onCodCollect });
+
+    fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
+    expect(onCodCollect).not.toHaveBeenCalled();
+  });
+
+  it("cancelling the amount prompt never posts a monetary event", () => {
+    const onCodCollect = vi.fn();
+    // Reference given, then the amount prompt is cancelled.
+    const promptMock = vi
+      .spyOn(window, "prompt")
+      .mockReturnValueOnce("COURIER-1")
+      .mockReturnValueOnce(null);
+
+    renderDialog({}, { onCodCollect });
+
+    fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
+    expect(promptMock).toHaveBeenCalledTimes(2);
+    expect(onCodCollect).not.toHaveBeenCalled();
   });
 
   it("advances shipping from fulfilled to delivered without touching payment", () => {
@@ -76,13 +140,14 @@ describe("OrderDetailDialog status actions", () => {
   });
 
   it("hides shipping and payment actions on a cancelled order", () => {
-    renderDialog({ status: "cancelled", financial_status: "paid" });
+    renderDialog({ status: "cancelled", financial_status: "paid", payment_method: "vnpay" });
 
     expect(screen.queryByRole("button", { name: "Bắt đầu giao hàng" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Xác nhận đã thanh toán" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Xác nhận đơn" })).toBeNull();
-    // A cancelled order may still need its money refunded.
-    expect(screen.getByRole("button", { name: "Hoàn tiền" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Đã thu tiền từ khách" })).toBeNull();
+    // Refund is intentionally not a button in P2: the server forbids the command.
+    expect(screen.queryByRole("button", { name: "Hoàn tiền" })).toBeNull();
   });
 
   it("closes when the area behind the modal is pressed, not from inside it", () => {

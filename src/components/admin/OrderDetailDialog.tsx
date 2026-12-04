@@ -8,7 +8,7 @@ import {
   PaymentMethodChip,
   PaymentStatusBadge,
 } from "@/components/admin/OrderStatusBadges";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, parseVndAmount } from "@/lib/format";
 
 export interface OrderItem {
   id: number;
@@ -33,6 +33,17 @@ export interface OrderItem {
     ward?: string;
   };
   notes?: string;
+  /** Merchant-admin-only money evidence (absent on public responses). */
+  cod?: {
+    collected_at: string | null;
+    collected_dong: number | null;
+    collection_reference: string | null;
+    remitted_at: string | null;
+    remitted_dong: number | null;
+    remittance_reference: string | null;
+    pending_remittance: boolean;
+  } | null;
+  allowed_actions?: string[] | null;
   items?: Array<{
     id: number;
     product_name: string;
@@ -97,14 +108,51 @@ export default function OrderDetailDialog({
   isUpdating,
   onClose,
   onUpdateStatus,
+  onCodCollect,
+  onCodRemit,
 }: {
   order: OrderItem;
   isUpdating: boolean;
   onClose: () => void;
   onUpdateStatus: (orderId: number, updates: OrderStatusUpdate) => void;
+  onCodCollect?: (orderId: number, reference: string, amountDong: number) => void;
+  onCodRemit?: (orderId: number, reference: string, amountDong: number) => void;
 }) {
   const cancelled = order.status === "cancelled";
   const update = (updates: OrderStatusUpdate) => onUpdateStatus(order.id, updates);
+  const allowed = order.allowed_actions ?? null;
+  const can = (action: string) => (allowed ? allowed.includes(action) : true);
+
+  // The default differs by event: collection defaults to the order total, but
+  // remittance defaults to what was *actually collected* (they can differ).
+  const codCollectedDong = Number(order.cod?.collected_dong ?? order.grand_total ?? 0);
+  const codExpectedDong = Number(order.grand_total ?? 0);
+
+  /**
+   * Prompt for an evidence reference + amount. Returns null when the user
+   * cancels either prompt, so cancelling never posts a monetary event.
+   */
+  const promptCod = (
+    label: string,
+    defaultAmountDong: number,
+  ): { reference: string; amountDong: number } | null => {
+    const reference = window.prompt(label);
+    if (reference === null) return null;
+
+    const amountRaw = window.prompt(
+      `Số tiền (VND) — mặc định ${defaultAmountDong.toLocaleString("vi-VN")}:`,
+      String(defaultAmountDong),
+    );
+    if (amountRaw === null) return null;
+
+    const amountDong = parseVndAmount(amountRaw);
+    if (amountDong === null) {
+      window.alert("Số tiền không hợp lệ. Chỉ nhập số nguyên VND (ví dụ 360000 hoặc 360.000).");
+      return null;
+    }
+
+    return { reference: reference.trim(), amountDong };
+  };
 
   return (
     <ModalOverlay onClose={onClose} className="bg-slate-900/60 backdrop-blur-sm">
@@ -216,7 +264,7 @@ export default function OrderDetailDialog({
               label="Đơn hàng"
               badge={<OrderStatusBadge status={order.status} />}
             >
-              {order.status === "open" && (
+              {order.status === "open" && can("confirm") && (
                 <button
                   disabled={isUpdating}
                   onClick={() => update({ status: "confirmed" })}
@@ -225,7 +273,7 @@ export default function OrderDetailDialog({
                   Xác nhận đơn
                 </button>
               )}
-              {order.status === "confirmed" && (
+              {order.status === "confirmed" && can("complete") && (
                 <button
                   disabled={isUpdating}
                   onClick={() => update({ status: "completed" })}
@@ -234,7 +282,7 @@ export default function OrderDetailDialog({
                   Hoàn thành đơn
                 </button>
               )}
-              {!cancelled && order.status !== "completed" && (
+              {!cancelled && order.status !== "completed" && can("cancel") && (
                 <button
                   disabled={isUpdating}
                   onClick={() => {
@@ -254,35 +302,73 @@ export default function OrderDetailDialog({
               badge={<PaymentStatusBadge status={order.financial_status} />}
               hint={<PaymentMethodChip method={order.payment_method} />}
             >
-              {!order.uses_bank_hub && !cancelled && order.financial_status === "pending" && (
-                <button
-                  disabled={isUpdating}
-                  onClick={() => update({ financial_status: "paid" })}
-                  className={actionClass.neutral}
-                >
-                  Xác nhận đã thanh toán
-                </button>
-              )}
-              {!order.uses_bank_hub && order.financial_status === "paid" && (
+              {/* COD money is evidence-backed, never a free "mark paid" click.
+                  Collection (customer -> courier) and remittance (courier ->
+                  shop, which marks paid) are separate, audited events. */}
+              {order.payment_method === "cod" && !cancelled && can("record_cod_collection") && onCodCollect && (
                 <button
                   disabled={isUpdating}
                   onClick={() => {
-                    if (window.confirm("Đánh dấu đơn này đã hoàn tiền cho khách?")) {
-                      update({ financial_status: "refunded" });
-                    }
+                    const result = promptCod(
+                      "Mã/biên nhận shipper đã thu tiền (có thể để trống):",
+                      codExpectedDong,
+                    );
+                    if (!result) return;
+                    onCodCollect(order.id, result.reference, result.amountDong);
                   }}
                   className={actionClass.neutral}
                 >
-                  Hoàn tiền
+                  Đã thu tiền từ khách
                 </button>
               )}
+              {order.payment_method === "cod" && can("record_cod_remittance") && onCodRemit && (
+                <button
+                  disabled={isUpdating}
+                  onClick={() => {
+                    const result = promptCod(
+                      "Mã chứng từ shop đã nhận tiền (có thể để trống):",
+                      codCollectedDong,
+                    );
+                    if (!result) return;
+                    onCodRemit(order.id, result.reference, result.amountDong);
+                  }}
+                  className={actionClass.primary}
+                >
+                  Shop đã nhận tiền
+                </button>
+              )}
+              {order.payment_method !== "cod" && !order.uses_bank_hub && order.financial_status === "paid" && (
+                <span className="text-[11px] text-slate-400">
+                  Hoàn tiền cho đơn đã thanh toán thuộc quy trình P3 (chưa mở).
+                </span>
+              )}
             </StatusRow>
+
+            {order.cod && (order.cod.collected_at || order.cod.remitted_at) ? (
+              <div className="px-4 py-3 text-xs text-slate-600" data-testid="cod-evidence">
+                <div className="font-semibold text-slate-700">Bằng chứng COD</div>
+                {order.cod.collected_at && (
+                  <p>
+                    Khách đã trả: {formatMoney(order.cod.collected_dong ?? 0)} · {new Date(order.cod.collected_at).toLocaleString("vi-VN")}
+                    {order.cod.collection_reference ? ` · ${order.cod.collection_reference}` : ""}
+                  </p>
+                )}
+                {order.cod.remitted_at ? (
+                  <p>
+                    Shop đã nhận: {formatMoney(order.cod.remitted_dong ?? 0)} · {new Date(order.cod.remitted_at).toLocaleString("vi-VN")}
+                    {order.cod.remittance_reference ? ` · ${order.cod.remittance_reference}` : ""}
+                  </p>
+                ) : (
+                  <p className="text-amber-700">Đang chờ shop xác nhận đã nhận tiền (remittance).</p>
+                )}
+              </div>
+            ) : null}
 
             <StatusRow
               label="Giao hàng"
               badge={<FulfillmentStatusBadge status={order.fulfillment_status} />}
             >
-              {!cancelled && order.fulfillment_status === "unfulfilled" && (
+              {!cancelled && order.fulfillment_status === "unfulfilled" && can("dispatch") && (
                 <button
                   disabled={isUpdating}
                   onClick={() => update({ fulfillment_status: "fulfilled" })}
@@ -291,7 +377,7 @@ export default function OrderDetailDialog({
                   Bắt đầu giao hàng
                 </button>
               )}
-              {!cancelled && order.fulfillment_status === "fulfilled" && (
+              {!cancelled && order.fulfillment_status === "fulfilled" && can("mark_delivered") && (
                 <button
                   disabled={isUpdating}
                   onClick={() => update({ fulfillment_status: "delivered" })}

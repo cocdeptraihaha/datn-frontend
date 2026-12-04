@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { unwrapData, unwrapEntity } from '@/lib/apiEnvelope';
 import { queryKeys, useAdminInvalidate } from '@/lib/queries';
+import { parseVndAmount } from '@/lib/format';
 import {
   ArrowLeft,
   Package,
@@ -36,6 +37,11 @@ export default function OrderDetailPage() {
   const invalidateAdmin = useAdminInvalidate();
   const order: unknown = orderQuery.data ?? null;
   const loading = orderQuery.isLoading;
+  // Declared before the handlers so they can read the current order safely.
+  const typedOrder = (order ?? {}) as Record<string, unknown>;
+  const allowedActions: string[] = Array.isArray(typedOrder.allowed_actions)
+    ? (typedOrder.allowed_actions as string[])
+    : [];
   const error = orderQuery.isError
     ? (orderQuery.error as { response?: { data?: { message?: string } } }).response?.data?.message ||
       'Failed to load order'
@@ -45,37 +51,77 @@ export default function OrderDetailPage() {
     if (orderQuery.isError) toast.error('Failed to load order details');
   }, [orderQuery.isError]);
 
-  const updateStatus = async (status: string) => {
+  const updateStatus = async (updates: { status?: string; fulfillment_status?: string }) => {
     try {
-      await api.put(`/admin/orders/${identifier}/status`, { status });
-      toast.success(`Order marked as ${status}`);
-      invalidateAdmin('orders', true);
-    } catch {
-      toast.error('Failed to update status');
+      await api.put(`/admin/orders/${identifier}/status`, updates);
+      toast.success("Đã cập nhật đơn hàng");
+      invalidateAdmin("orders", true);
+      await orderQuery.refetch();
+    } catch (err: unknown) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Cập nhật trạng thái thất bại",
+      );
     }
   };
 
-  const updateFinancialStatus = async (financial_status: string) => {
+  // COD money is evidence-backed: collection records the customer paying the
+  // courier; remittance (which marks paid) is a separate owner/admin step.
+  const recordCod = async (kind: "collection" | "remittance") => {
+    // Collection defaults to the order total; remittance defaults to what was
+    // actually collected, since the two can legitimately differ.
+    const expected =
+      kind === "collection"
+        ? Number(typedOrder.grand_total ?? 0)
+        : Number((typedOrder.cod as { collected_dong?: number } | undefined)?.collected_dong ?? typedOrder.grand_total ?? 0);
+
+    const reference = window.prompt(
+      kind === "collection"
+        ? "Mã/biên nhận shipper đã thu tiền (có thể để trống):"
+        : "Mã chứng từ shop đã nhận tiền (có thể để trống):",
+    );
+    // Esc/Cancel must abort: never post a monetary event on a cancelled prompt.
+    if (reference === null) return;
+
+    const amountRaw = window.prompt(
+      `Số tiền (VND) — mặc định ${expected.toLocaleString("vi-VN")}:`,
+      String(expected),
+    );
+    if (amountRaw === null) return;
+
+    const amountDong = parseVndAmount(amountRaw);
+    if (amountDong === null) {
+      toast.error("Số tiền không hợp lệ. Chỉ nhập số nguyên VND.");
+      return;
+    }
+
     try {
-      await api.put(`/admin/orders/${identifier}/status`, { financial_status });
-      toast.success(`Payment marked as ${financial_status}`);
-      invalidateAdmin('orders', true);
-    } catch {
-      toast.error('Failed to update financial status');
+      await api.post(`/admin/orders/${identifier}/cod/${kind}`, {
+        reference: reference.trim() || null,
+        amount_dong: amountDong,
+      });
+      toast.success("Đã ghi nhận sự kiện COD");
+      invalidateAdmin("orders", true);
+      await orderQuery.refetch();
+    } catch (err: unknown) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Không thể ghi nhận sự kiện COD",
+      );
     }
   };
 
   const handleRefused = async () => {
     try {
-      // `fulfillment_status` chỉ nhận unfulfilled|fulfilled|delivered; từ chối
-      // nhận hàng là huỷ đơn, trạng thái giao hàng giữ nguyên.
-      await api.put(`/admin/orders/${identifier}/status`, {
-        status: 'cancelled',
-      });
-      toast.success('Order marked as refused and cancelled');
-      invalidateAdmin('orders', true);
-    } catch {
-      toast.error('Failed to mark order as refused');
+      await api.put(`/admin/orders/${identifier}/status`, { status: "cancelled" });
+      toast.success("Đã ghi nhận khách từ chối nhận và hủy đơn");
+      invalidateAdmin("orders", true);
+      await orderQuery.refetch();
+    } catch (err: unknown) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Không thể hủy đơn",
+      );
     }
   };
 
@@ -179,8 +225,6 @@ export default function OrderDetailPage() {
   if (error) return <div className="p-8 text-red-500">{error}</div>;
   if (!order) return <div className="p-8">Order not found</div>;
 
-  const typedOrder = order as Record<string, unknown>;
-
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
@@ -212,41 +256,66 @@ export default function OrderDetailPage() {
           </div>
         </div>
 
-        {/* Actions */}
+        {/* Actions — driven by the backend's allowed_actions so the UI never
+            offers a transition (or a bare "mark paid") the API would reject. */}
         <div className="flex flex-wrap gap-2 justify-end">
-          {typedOrder.status === 'open' && (
+          {allowedActions.includes('confirm') && (
             <button
-              onClick={() => updateStatus('confirmed')}
+              onClick={() => updateStatus({ status: 'confirmed' })}
               className="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm font-medium hover:bg-emerald-700 transition-colors"
             >
               Confirm Order
             </button>
           )}
-          {['open', 'confirmed'].includes(typedOrder.status as string) && (
+          {allowedActions.includes('complete') && (
             <button
-              onClick={() => updateStatus('cancelled')}
-              className="px-4 py-2 bg-white border border-red-200 text-red-600 rounded-md text-sm font-medium hover:bg-red-50 transition-colors"
-            >
-              Cancel Order
-            </button>
-          )}
-          {typedOrder.status === 'confirmed' && (
-            <button
-              onClick={() => updateStatus('completed')}
+              onClick={() => updateStatus({ status: 'completed' })}
               className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors"
             >
               Mark Completed
             </button>
           )}
-          {!typedOrder.uses_bank_hub && typedOrder.financial_status !== 'paid' && !['cancelled', 'refused'].includes(typedOrder.status as string) && (
+          {allowedActions.includes('cancel') && (
             <button
-              onClick={() => updateFinancialStatus('paid')}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+              onClick={() => updateStatus({ status: 'cancelled' })}
+              className="px-4 py-2 bg-white border border-red-200 text-red-600 rounded-md text-sm font-medium hover:bg-red-50 transition-colors"
             >
-              Confirm Payment
+              Cancel Order
             </button>
           )}
-          {['unfulfilled', 'shipped'].includes(typedOrder.fulfillment_status as string) && typedOrder.status !== 'cancelled' && (
+          {allowedActions.includes('dispatch') && (
+            <button
+              onClick={() => updateStatus({ fulfillment_status: 'fulfilled' })}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              Bắt đầu giao hàng
+            </button>
+          )}
+          {allowedActions.includes('mark_delivered') && (
+            <button
+              onClick={() => updateStatus({ fulfillment_status: 'delivered' })}
+              className="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm font-medium hover:bg-emerald-700 transition-colors"
+            >
+              Xác nhận đã giao
+            </button>
+          )}
+          {allowedActions.includes('record_cod_collection') && (
+            <button
+              onClick={() => void recordCod('collection')}
+              className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-md text-sm font-medium hover:bg-slate-50 transition-colors"
+            >
+              Đã thu tiền từ khách
+            </button>
+          )}
+          {allowedActions.includes('record_cod_remittance') && (
+            <button
+              onClick={() => void recordCod('remittance')}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+            >
+              Shop đã nhận tiền
+            </button>
+          )}
+          {['unfulfilled', 'shipped'].includes(typedOrder.fulfillment_status as string) && typedOrder.status === 'confirmed' && (
             <button
               onClick={handleRefused}
               className="px-4 py-2 bg-orange-600 text-white rounded-md text-sm font-medium hover:bg-orange-700 transition-colors"

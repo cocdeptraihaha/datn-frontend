@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import {
   adminRows,
   useSuperadminInvalidate,
@@ -21,6 +23,12 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  buildSubscriptionAssignPayload,
+  subscriptionAssignSchema,
+  type SubscriptionAssignFormValues,
+} from "@/lib/subscription-form-schema";
 
 interface TenantItem {
   id: string;
@@ -56,8 +64,19 @@ export default function SuperAdminTenantsPage() {
 
   // Modal State for Subscription Assignment
   const [selectedTenant, setSelectedTenant] = useState<TenantItem | null>(null);
-  const [selectedPlanId, setSelectedPlanId] = useState<number | string>("");
   const [isSubmittingSub, setIsSubmittingSub] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<SubscriptionAssignFormValues>({
+    resolver: zodResolver(subscriptionAssignSchema),
+    defaultValues: { planId: "" },
+    mode: "onTouched",
+  });
 
   const params: Record<string, string> = {};
   if (search) params.search = search;
@@ -103,25 +122,41 @@ export default function SuperAdminTenantsPage() {
     }
   };
 
-  const handleAssignSubscription = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTenant || !selectedPlanId) return;
+  const handleAssignSubscription = async (values: SubscriptionAssignFormValues) => {
+    if (!selectedTenant) return;
 
     setIsSubmittingSub(true);
     try {
-      await api.post(`/superadmin/tenants/${selectedTenant.id}/subscription`, {
-        plan_id: Number(selectedPlanId),
-        status: "active",
-      });
+      await api.post(
+        `/superadmin/tenants/${selectedTenant.id}/subscription`,
+        buildSubscriptionAssignPayload(values),
+      );
 
       toast.success("Đã gán gói cước cho tenant thành công!");
       setSelectedTenant(null);
       invalidateSuperadmin("tenants");
     } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Gán gói cước thất bại");
+      // Keep the modal open so the admin can retry the rejected selection.
+      const data = (error as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const planMessage = data?.errors?.plan_id;
+      if (planMessage) {
+        setError("planId", {
+          type: "server",
+          message: Array.isArray(planMessage) ? planMessage[0] : planMessage,
+        });
+      }
+      toast.error(data?.message || "Gán gói cước thất bại");
     } finally {
       setIsSubmittingSub(false);
     }
+  };
+
+  const openAssignModal = (tenant: TenantItem) => {
+    setSelectedTenant(tenant);
+    const initialPlan = tenant.active_subscription?.plan_id ?? plans[0]?.id ?? "";
+    reset({ planId: initialPlan ? String(initialPlan) : "" });
   };
 
   return (
@@ -273,10 +308,7 @@ export default function SuperAdminTenantsPage() {
                       </td>
                       <td className="py-4 px-6 text-right space-x-2">
                         <button
-                          onClick={() => {
-                            setSelectedTenant(t);
-                            setSelectedPlanId(t.active_subscription?.plan_id || plans[0]?.id || "");
-                          }}
+                          onClick={() => openAssignModal(t)}
                           className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
                         >
                           Gán Gói
@@ -304,7 +336,12 @@ export default function SuperAdminTenantsPage() {
       {/* Modal Assign Subscription */}
       {selectedTenant && (
         <ModalOverlay onClose={() => setSelectedTenant(null)} className="bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assign-plan-title"
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150"
+          >
             <button
               onClick={() => setSelectedTenant(null)}
               className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
@@ -312,27 +349,31 @@ export default function SuperAdminTenantsPage() {
               <X className="h-5 w-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Gán Gói Cước SaaS</h3>
+            <h3 id="assign-plan-title" className="text-lg font-bold text-slate-900 mb-1">Gán Gói Cước SaaS</h3>
             <p className="text-xs text-slate-500 mb-4">
               Cập nhật gói cước dịch vụ cho cửa hàng <strong className="text-slate-800">{selectedTenant.id}</strong>.
             </p>
 
-            <form onSubmit={handleAssignSubscription} className="space-y-4">
+            <form onSubmit={handleSubmit(handleAssignSubscription)} noValidate className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1.5">
+                <label htmlFor="assign-plan" className="block text-xs font-bold uppercase text-slate-600 mb-1.5">
                   Chọn Gói Dịch Vụ
                 </label>
                 <select
-                  value={selectedPlanId}
-                  onChange={(e) => setSelectedPlanId(e.target.value)}
+                  id="assign-plan"
+                  aria-invalid={errors.planId ? true : undefined}
+                  aria-describedby={errors.planId ? "assign-plan-error" : undefined}
+                  {...register("planId")}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                 >
+                  <option value="">-- Chọn gói --</option>
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({Number(p.price).toLocaleString("vi-VN")} đ)
                     </option>
                   ))}
                 </select>
+                <FormFieldError id="assign-plan-error" message={errors.planId?.message} />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

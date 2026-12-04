@@ -2,6 +2,8 @@
 
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { adminRows, useSuperadminInvalidate, useSuperadminListQuery } from "@/lib/queries";
 import {
   CreditCard,
@@ -15,6 +17,14 @@ import {
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  buildPlanPayload,
+  createEmptyPlanForm,
+  mapPlanApiErrors,
+  planFormSchema,
+  type PlanFormValues,
+} from "@/lib/plan-form-schema";
 
 interface PlanItem {
   id: number;
@@ -40,15 +50,19 @@ export default function SuperAdminPlansPage() {
   // Form Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<PlanItem | null>(null);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [price, setPrice] = useState<number | string>(0);
-  const [interval, setInterval] = useState("month");
-  const [maxProducts, setMaxProducts] = useState<number | string>(50);
-  const [maxStorageMb, setMaxStorageMb] = useState<number | string>(500);
-  const [featuresStr, setFeaturesStr] = useState("custom_domain, payment_gateways");
-  const [isActive, setIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<PlanFormValues>({
+    resolver: zodResolver(planFormSchema),
+    defaultValues: createEmptyPlanForm(),
+    mode: "onTouched",
+  });
 
   useEffect(() => {
     if (!plansQuery.isError) return;
@@ -60,51 +74,30 @@ export default function SuperAdminPlansPage() {
 
   const openCreateModal = () => {
     setEditingPlan(null);
-    setName("");
-    setSlug("");
-    setPrice(0);
-    setInterval("month");
-    setMaxProducts(50);
-    setMaxStorageMb(500);
-    setFeaturesStr("custom_domain, payment_gateways");
-    setIsActive(true);
+    reset(createEmptyPlanForm());
     setModalOpen(true);
   };
 
   const openEditModal = (p: PlanItem) => {
     setEditingPlan(p);
-    setName(p.name);
-    setSlug(p.slug);
-    setPrice(p.price);
-    setInterval(p.interval);
-    setMaxProducts(p.limits?.max_products ?? 50);
-    setMaxStorageMb(p.limits?.max_storage_mb ?? 500);
-    setFeaturesStr(p.features ? p.features.join(", ") : "");
-    setIsActive(p.is_active);
+    reset({
+      name: p.name,
+      slug: p.slug,
+      price: String(p.price ?? 0),
+      interval: p.interval === "year" ? "year" : "month",
+      maxProducts: String(p.limits?.max_products ?? 50),
+      maxStorageMb: String(p.limits?.max_storage_mb ?? 500),
+      features: p.features ? p.features.join(", ") : "",
+      isActive: p.is_active,
+    });
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: PlanFormValues) => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
 
-    const featuresArray = featuresStr
-      .split(",")
-      .map((f) => f.trim())
-      .filter((f) => f.length > 0);
-
-    const payload = {
-      name,
-      slug: slug || undefined,
-      price: Number(price),
-      interval,
-      limits: {
-        max_products: Number(maxProducts),
-        max_storage_mb: Number(maxStorageMb),
-      },
-      features: featuresArray,
-      is_active: isActive,
-    };
+    const payload = buildPlanPayload(values);
 
     try {
       if (editingPlan) {
@@ -117,7 +110,24 @@ export default function SuperAdminPlansPage() {
       setModalOpen(false);
       invalidateSuperadmin("plans");
     } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Lỗi lưu gói cước");
+      // Keep the modal open with the entered values so the admin can fix the
+      // rejected field instead of re-typing the whole plan.
+      const data = (error as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+
+      const mapped = mapPlanApiErrors(data?.errors);
+      for (const [field, message] of Object.entries(mapped.fields)) {
+        setError(field as keyof PlanFormValues, { type: "server", message });
+      }
+
+      toast.error(
+        data?.message ||
+          mapped.unmapped[0] ||
+          (Object.keys(mapped.fields).length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Lỗi lưu gói cước"),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -266,7 +276,12 @@ export default function SuperAdminPlansPage() {
       {/* Modal Create / Edit Plan */}
       {modalOpen && (
         <ModalOverlay onClose={() => setModalOpen(false)} className="bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plan-modal-title"
+            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150"
+          >
             <button
               onClick={() => setModalOpen(false)}
               className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
@@ -274,117 +289,131 @@ export default function SuperAdminPlansPage() {
               <X className="h-5 w-5" />
             </button>
 
-            <h3 className="text-lg font-bold text-slate-900 mb-1">
+            <h3 id="plan-modal-title" className="text-lg font-bold text-slate-900 mb-1">
               {editingPlan ? "Chỉnh Sửa Gói Cước" : "Tạo Gói Cước SaaS Mới"}
             </h3>
             <p className="text-xs text-slate-500 mb-4">
               Cấu hình thông tin chi phí, thời hạn và phân quyền tính năng cho tenant.
             </p>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  <label htmlFor="plan-name" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                     Tên gói cước *
                   </label>
                   <input
+                    id="plan-name"
                     type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    aria-invalid={errors.name ? true : undefined}
+                    aria-describedby={errors.name ? "plan-name-error" : undefined}
+                    {...register("name")}
                     placeholder="VD: Pro Merchant"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   />
+                  <FormFieldError id="plan-name-error" message={errors.name?.message} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  <label htmlFor="plan-slug" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                     Slug định danh
                   </label>
                   <input
+                    id="plan-slug"
                     type="text"
-                    value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
+                    aria-invalid={errors.slug ? true : undefined}
+                    aria-describedby={errors.slug ? "plan-slug-error" : undefined}
+                    {...register("slug")}
                     placeholder="pro-merchant"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   />
+                  <FormFieldError id="plan-slug-error" message={errors.slug?.message} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  <label htmlFor="plan-price" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                     Giá (VNĐ) *
                   </label>
                   <input
+                    id="plan-price"
                     type="number"
-                    required
                     min="0"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
+                    aria-invalid={errors.price ? true : undefined}
+                    aria-describedby={errors.price ? "plan-price-error" : undefined}
+                    {...register("price")}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   />
+                  <FormFieldError id="plan-price-error" message={errors.price?.message} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  <label htmlFor="plan-interval" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                     Chu kỳ thanh toán
                   </label>
                   <select
-                    value={interval}
-                    onChange={(e) => setInterval(e.target.value)}
+                    id="plan-interval"
+                    {...register("interval")}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   >
                     <option value="month">Hàng tháng (Month)</option>
                     <option value="year">Hàng năm (Year)</option>
                   </select>
+                  <FormFieldError id="plan-interval-error" message={errors.interval?.message} />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  <label htmlFor="plan-max-products" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                     Max Sản phẩm
                   </label>
                   <input
+                    id="plan-max-products"
                     type="number"
                     min="1"
-                    value={maxProducts}
-                    onChange={(e) => setMaxProducts(e.target.value)}
+                    aria-invalid={errors.maxProducts ? true : undefined}
+                    aria-describedby={errors.maxProducts ? "plan-max-products-error" : undefined}
+                    {...register("maxProducts")}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   />
+                  <FormFieldError id="plan-max-products-error" message={errors.maxProducts?.message} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  <label htmlFor="plan-max-storage" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                     Max Dung lượng (MB)
                   </label>
                   <input
+                    id="plan-max-storage"
                     type="number"
                     min="10"
-                    value={maxStorageMb}
-                    onChange={(e) => setMaxStorageMb(e.target.value)}
+                    aria-invalid={errors.maxStorageMb ? true : undefined}
+                    aria-describedby={errors.maxStorageMb ? "plan-max-storage-error" : undefined}
+                    {...register("maxStorageMb")}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                   />
+                  <FormFieldError id="plan-max-storage-error" message={errors.maxStorageMb?.message} />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                <label htmlFor="plan-features" className="block text-xs font-bold uppercase text-slate-600 mb-1">
                   Tính năng (cách nhau bằng dấu phẩy)
                 </label>
                 <input
+                  id="plan-features"
                   type="text"
-                  value={featuresStr}
-                  onChange={(e) => setFeaturesStr(e.target.value)}
+                  {...register("features")}
                   placeholder="custom_domain, payment_gateways, priority_support"
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
                 />
+                <FormFieldError id="plan-features-error" message={errors.features?.message} />
               </div>
 
               <div className="flex items-center gap-2 pt-1">
                 <input
                   type="checkbox"
                   id="isActiveCheck"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
+                  {...register("isActive")}
                   className="rounded text-rose-600 focus:ring-rose-500 h-4 w-4"
                 />
                 <label htmlFor="isActiveCheck" className="text-xs font-semibold text-slate-700">

@@ -2,13 +2,22 @@
 
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { Plus, X, MapPin, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import AddressFields from "@/components/address/AddressFields";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  locationFormSchema,
+  mapMerchantApiErrors,
+  type LocationFormInput,
+  type LocationFormOutput,
+} from "@/lib/merchant-form-schema";
 import { useAdminListQuery } from "@/lib/queries";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { insertAdminRow, temporaryAdminId, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
-import { buildAddressLabel, emptyAddress, type AddressValue } from "@/lib/provinces";
+import { buildAddressLabel, type AddressValue } from "@/lib/provinces";
 import { toast } from "sonner";
 
 interface Location {
@@ -27,30 +36,85 @@ export default function LocationsPage() {
   const loading = locationsQuery.isLoading;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newLocationName, setNewLocationName] = useState("");
-  const [newLocationCode, setNewLocationCode] = useState("");
-  const [newLocationAddress, setNewLocationAddress] = useState<AddressValue>(emptyAddress());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [addressNames, setAddressNames] = useState({
+    provinceName: "",
+    wardName: "",
+  });
 
-  const handleAddLocation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSubmitting || !newLocationName || !newLocationCode) return;
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    setError,
+    setFocus,
+    control,
+    formState: { errors },
+  } = useForm<LocationFormInput, unknown, LocationFormOutput>({
+    resolver: zodResolver(locationFormSchema),
+    defaultValues: {
+      name: "",
+      code: "",
+      province_code: null,
+      ward_code: null,
+      street: "",
+    },
+    mode: "onTouched",
+  });
 
-    if (!newLocationAddress.provinceCode || !newLocationAddress.wardCode) {
-      toast.error("Vui lòng chọn tỉnh/thành và phường/xã");
-      return;
-    }
+  const street = useWatch({ control, name: "street" });
+  const provinceCode = useWatch({ control, name: "province_code" });
+  const wardCode = useWatch({ control, name: "ward_code" });
+  const addressValue: AddressValue = {
+    street,
+    provinceCode,
+    wardCode,
+    provinceName: addressNames.provinceName,
+    wardName: addressNames.wardName,
+  };
+
+  const handleAddressChange = (next: AddressValue) => {
+    setValue("street", next.street, { shouldDirty: true, shouldValidate: true });
+    setValue("province_code", next.provinceCode, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setValue("ward_code", next.wardCode, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setAddressNames({
+      provinceName: next.provinceName,
+      wardName: next.wardName,
+    });
+  };
+
+  const openModal = () => {
+    reset({
+      name: "",
+      code: "",
+      province_code: null,
+      ward_code: null,
+      street: "",
+    });
+    setAddressNames({ provinceName: "", wardName: "" });
+    setIsModalOpen(true);
+  };
+
+  const onSubmit = async (values: LocationFormOutput) => {
+    if (isSubmitting) return;
 
     const id = temporaryAdminId();
     const payload = {
-      name: newLocationName,
-      code: newLocationCode,
-      province_id: newLocationAddress.provinceCode,
+      name: values.name,
+      code: values.code,
+      province_id: values.province_code,
       district_id: null,
       address: buildAddressLabel(
-        newLocationAddress.street,
-        newLocationAddress.wardName,
-        newLocationAddress.provinceName,
+        values.street,
+        addressNames.wardName,
+        addressNames.provinceName,
       ),
     };
     const draft: Location = { id, ...payload, is_active: true };
@@ -62,14 +126,42 @@ export default function LocationsPage() {
         const saved = unwrapEntity<Location>(response.data);
         return saved ? insertAdminRow(saved) : undefined;
       });
-      setNewLocationName("");
-      setNewLocationCode("");
-      setNewLocationAddress(emptyAddress());
+      reset({
+        name: "",
+        code: "",
+        province_code: null,
+        ward_code: null,
+        street: "",
+      });
+      setAddressNames({ provinceName: "", wardName: "" });
       toast.success("Đã thêm kho hàng");
     } catch (err: unknown) {
       setIsModalOpen(true);
       console.error("Failed to add location", err);
-      toast.error((err as Error).message || "Không thể thêm kho hàng");
+      const data = (err as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(data?.errors, (path) => {
+        if (path === "name" || path === "code") return path;
+        if (path === "province_id") return "province_code";
+        if (path === "address") return "street";
+        return null;
+      });
+      for (const field of mapped.fields) {
+        setError(field.path as keyof LocationFormInput, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof LocationFormInput);
+      }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Không thể thêm kho hàng"),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -83,7 +175,7 @@ export default function LocationsPage() {
           <p className="text-sm text-slate-500 mt-1">Quản lý địa điểm kho và điểm bán.</p>
         </div>
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={openModal}
           disabled={isSubmitting}
           className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
         >
@@ -167,47 +259,56 @@ export default function LocationsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleAddLocation} className="p-6">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="p-6">
               <div className="space-y-4">
                 <div>
-                  <label htmlFor="code" className="mb-1 block text-sm font-medium text-slate-700">
+                  <label htmlFor="location-code" className="mb-1 block text-sm font-medium text-slate-700">
                     Mã kho
                   </label>
                   <input
-                    id="code"
+                    id="location-code"
                     type="text"
                     required
-                    value={newLocationCode}
-                    onChange={(e) => setNewLocationCode(e.target.value)}
+                    aria-invalid={errors.code ? true : undefined}
+                    aria-describedby={errors.code ? "location-code-error" : undefined}
+                    {...register("code")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                     placeholder="VD: WH01"
                   />
+                  <FormFieldError id="location-code-error" message={errors.code?.message} />
                 </div>
 
                 <div>
-                  <label htmlFor="name" className="mb-1 block text-sm font-medium text-slate-700">
+                  <label htmlFor="location-name" className="mb-1 block text-sm font-medium text-slate-700">
                     Tên kho
                   </label>
                   <input
-                    id="name"
+                    id="location-name"
                     type="text"
                     required
-                    value={newLocationName}
-                    onChange={(e) => setNewLocationName(e.target.value)}
+                    aria-invalid={errors.name ? true : undefined}
+                    aria-describedby={errors.name ? "location-name-error" : undefined}
+                    {...register("name")}
                     className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                     placeholder="VD: Kho chính"
                   />
+                  <FormFieldError id="location-name-error" message={errors.name?.message} />
                 </div>
 
                 <AddressFields
-                  value={newLocationAddress}
-                  onChange={setNewLocationAddress}
+                  value={addressValue}
+                  onChange={handleAddressChange}
                   idPrefix="location-address"
                   required
                   showStreet
                   streetPlaceholder="Số nhà, tên đường (không bắt buộc)"
                   inputClassName="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
                   labelClassName="mb-1 block text-sm font-medium text-slate-700"
+                  errors={{
+                    street: errors.street?.message,
+                    province: errors.province_code?.message,
+                    ward: errors.ward_code?.message,
+                  }}
                 />
               </div>
 

@@ -2,6 +2,8 @@
 
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import {
   Package,
   Search,
@@ -11,6 +13,15 @@ import {
   PlusSquare,
   MinusSquare,
 } from "lucide-react";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  inventoryAdjustSchema,
+  mapMerchantApiErrors,
+  nullableNumberInput,
+  pickFieldPaths,
+  type InventoryAdjustFormInput,
+  type InventoryAdjustFormOutput,
+} from "@/lib/merchant-form-schema";
 import api from "@/lib/api";
 import { useAdminListQuery } from "@/lib/queries";
 import { unwrapEntity, unwrapMeta } from "@/lib/apiEnvelope";
@@ -39,9 +50,23 @@ export default function AdminInventoryPage() {
   const [search, setSearch] = useState("");
 
   const [adjustModal, setAdjustModal] = useState<InventoryLevel | null>(null);
-  const [adjustQty, setAdjustQty] = useState<number | "">("");
-  const [adjustType, setAdjustType] = useState<"add" | "subtract">("add");
   const [isAdjusting, setIsAdjusting] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    setFocus,
+    setValue,
+    control,
+    formState: { errors },
+  } = useForm<InventoryAdjustFormInput, unknown, InventoryAdjustFormOutput>({
+    resolver: zodResolver(inventoryAdjustSchema),
+    defaultValues: { type: "add", qty: null },
+    mode: "onTouched",
+  });
+  const adjustType = useWatch({ control, name: "type" });
 
   const params: Record<string, string> = {};
   if (selectedLocation !== "all") params.location_id = selectedLocation;
@@ -69,16 +94,11 @@ export default function AdminInventoryPage() {
     void inventoryQuery.refetch();
   };
 
-  const handleAdjustSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!adjustModal || adjustQty === "" || Number(adjustQty) <= 0) {
-      toast.error("Vui lòng nhập số lượng hợp lệ");
-      return;
-    }
+  const onSubmitAdjust = async (values: InventoryAdjustFormOutput) => {
+    if (!adjustModal || isAdjusting) return;
 
-    if (isAdjusting) return;
     const level = adjustModal;
-    const quantity = adjustType === "add" ? Number(adjustQty) : -Number(adjustQty);
+    const quantity = values.type === "add" ? values.qty : -values.qty;
     const onHand = level.on_hand + quantity;
     const preview = updateAdminRow(level.id, (row: InventoryLevel) => ({
       ...row,
@@ -99,10 +119,31 @@ export default function AdminInventoryPage() {
         return saved ? updateAdminRow(level.id, (row: InventoryLevel) => ({ ...row, ...saved })) : undefined;
       });
       toast.success("Điều chỉnh tồn kho thành công!");
-      setAdjustQty("");
+      reset({ type: "add", qty: null });
     } catch (error: unknown) {
       setAdjustModal(level);
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Điều chỉnh tồn kho thất bại");
+      const data = (error as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(
+        data?.errors,
+        pickFieldPaths(["qty", "type"]),
+      );
+      for (const field of mapped.fields) {
+        setError(field.path as keyof InventoryAdjustFormInput, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof InventoryAdjustFormInput);
+      }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Điều chỉnh tồn kho thất bại"),
+      );
     } finally {
       setIsAdjusting(false);
     }
@@ -217,9 +258,8 @@ export default function AdminInventoryPage() {
                     <td className="py-4 px-6 text-center">
                       <button
                         onClick={() => {
+                          reset({ type: "add", qty: null });
                           setAdjustModal(lvl);
-                          setAdjustQty("");
-                          setAdjustType("add");
                         }}
                         disabled={isAdjusting || isPending(lvl.id)}
                         className="inline-flex items-center px-3 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
@@ -254,11 +294,11 @@ export default function AdminInventoryPage() {
               <strong>{adjustModal.location?.name ?? `kho #${adjustModal.location_id}`}</strong>
             </p>
 
-            <form onSubmit={handleAdjustSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmitAdjust)} noValidate className="space-y-4">
               <div className="flex gap-2 p-1 bg-slate-100 rounded-lg">
                 <button
                   type="button"
-                  onClick={() => setAdjustType("add")}
+                  onClick={() => setValue("type", "add")}
                   className={`flex-1 py-2 text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition-colors ${
                     adjustType === "add"
                       ? "bg-white text-emerald-600 shadow-sm"
@@ -269,7 +309,7 @@ export default function AdminInventoryPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAdjustType("subtract")}
+                  onClick={() => setValue("type", "subtract")}
                   className={`flex-1 py-2 text-sm font-semibold rounded-md flex items-center justify-center gap-2 transition-colors ${
                     adjustType === "subtract"
                       ? "bg-white text-rose-600 shadow-sm"
@@ -281,18 +321,21 @@ export default function AdminInventoryPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                <label htmlFor="inventory-adjust-qty" className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
                   Số lượng
                 </label>
                 <input
+                  id="inventory-adjust-qty"
                   type="number"
                   min="1"
                   required
-                  value={adjustQty}
-                  onChange={(e) => setAdjustQty(e.target.value ? Number(e.target.value) : "")}
+                  aria-invalid={errors.qty ? true : undefined}
+                  aria-describedby={errors.qty ? "inventory-adjust-qty-error" : undefined}
+                  {...register("qty", { setValueAs: nullableNumberInput })}
                   placeholder="Nhập số lượng..."
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                 />
+                <FormFieldError id="inventory-adjust-qty-error" message={errors.qty?.message} className="mt-1 text-xs text-rose-600" />
               </div>
 
               <div className="pt-2 flex gap-3">

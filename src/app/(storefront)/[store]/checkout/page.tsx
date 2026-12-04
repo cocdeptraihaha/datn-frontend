@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, Banknote, Loader2, Landmark } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
@@ -13,6 +15,23 @@ import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useCartQuery, useCheckoutMutation, useCheckoutQuoteMutation, type CheckoutQuote } from "@/lib/queries";
 import { emptyAddress, type AddressValue } from "@/lib/provinces";
+import {
+  checkoutSchema,
+  readApiError,
+  type CheckoutFormValues,
+} from "@/lib/auth-storefront-schema";
+import {
+  mapCheckoutValidationErrors,
+  normalizePhone,
+  type CheckoutAddressErrors,
+} from "@/lib/form-validation";
+
+type CheckoutSubmitValues = {
+  name: string;
+  phone: string;
+  email: string | null;
+  notes: string | null;
+};
 
 const sepayPaymentTokenKey = (orderNumber: string) => `sepay_payment_token:${orderNumber}`;
 
@@ -41,13 +60,23 @@ function CheckoutContent() {
   // the row turns real (positive id) when the add-to-cart request settles.
   const syncing = items.some((item) => item.id < 0);
 
-  // Form State
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  // The cascading address picker owns its own combobox behavior and stays
+  // controlled here; checkoutSchema validates only the delivery text fields.
   const [shipAddress, setShipAddress] = useState<AddressValue>(emptyAddress());
   const [paymentMethod, setPaymentMethod] = useState("cod");
-  const [notes, setNotes] = useState("");
+  const [addressErrors, setAddressErrors] = useState<CheckoutAddressErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: { name: "", phone: "", email: "", notes: "" },
+    mode: "onTouched",
+  });
 
   // Server-authoritative quote/snapshot. Never trust client-computed totals for
   // display once a quote exists; until then, show a clearly-marked estimate.
@@ -104,8 +133,8 @@ function CheckoutContent() {
         }
       } catch (err: unknown) {
         if (cancelled) return;
-        const data = (err as { response?: { data?: { message?: string } } }).response?.data;
-        setQuoteError(data?.message || "Không thể tính giá đơn hàng.");
+        const data = readApiError(err);
+        setQuoteError(data.message || "Không thể tính giá đơn hàng.");
         setQuote(null);
       }
     })();
@@ -117,24 +146,24 @@ function CheckoutContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartReady, couponCode, buySession]);
 
-  const placeOrder = async (activeQuote: CheckoutQuote) => {
+  const placeOrder = async (activeQuote: CheckoutQuote, values: CheckoutSubmitValues) => {
     const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
 
     try {
       const res = await checkoutMutation.mutateAsync({
         session_id: sessionId,
-        customer_name: name,
-        customer_phone: phone,
-        customer_email: email || null,
+        customer_name: values.name,
+        customer_phone: values.phone,
+        customer_email: values.email,
         shipping_address: {
-          address: shipAddress.street,
+          address: shipAddress.street.trim(),
           city: shipAddress.provinceName,
           ward: shipAddress.wardName,
           province_code: shipAddress.provinceCode,
           ward_code: shipAddress.wardCode,
         },
         payment_method: effectivePaymentMethod,
-        notes: notes || null,
+        notes: values.notes,
         // Submit exactly the coupon the shown quote was priced with.
         couponCode: couponCode.trim() || null,
         quoteToken: activeQuote.token,
@@ -154,7 +183,7 @@ function CheckoutContent() {
         )?.meta?.bank_hub_payment_token;
 
         if (!orderNumber || !bankHubToken) {
-          alert("Không thể khởi tạo thanh toán chuyển khoản. Vui lòng thử lại.");
+          setFormError("Không thể khởi tạo thanh toán chuyển khoản. Vui lòng thử lại.");
           return;
         }
 
@@ -165,8 +194,16 @@ function CheckoutContent() {
 
       router.push(`/checkout/success?order_number=${encodeURIComponent(orderNumber ?? "")}`);
     } catch (err: unknown) {
-      const data = (err as { response?: { data?: { code?: string; message?: string; data?: CheckoutQuote } } })
-        .response?.data;
+      const data = (err as {
+        response?: {
+          data?: {
+            code?: string;
+            message?: string;
+            data?: CheckoutQuote;
+            errors?: Record<string, string[]>;
+          };
+        };
+      }).response?.data;
 
       // Repriced: adopt the fresh server quote and require explicit confirmation.
       if (data?.code === "quote_stale" && data.data) {
@@ -186,36 +223,77 @@ function CheckoutContent() {
         return;
       }
 
-      alert(data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
+      // Laravel 422: map nested keys back onto the fields and keep entered values.
+      if (data?.errors) {
+        const mapped = mapCheckoutValidationErrors(data.errors);
+        let mappedAny = false;
+
+        if (mapped.fields.name) {
+          setError("name", { type: "server", message: mapped.fields.name });
+          mappedAny = true;
+        }
+        if (mapped.fields.phone) {
+          setError("phone", { type: "server", message: mapped.fields.phone });
+          mappedAny = true;
+        }
+        if (mapped.fields.email) {
+          setError("email", { type: "server", message: mapped.fields.email });
+          mappedAny = true;
+        }
+        if (mapped.fields.notes) {
+          setError("notes", { type: "server", message: mapped.fields.notes });
+          mappedAny = true;
+        }
+        if (mapped.address.street || mapped.address.province || mapped.address.ward) {
+          setAddressErrors((prev) => ({ ...prev, ...mapped.address }));
+          mappedAny = true;
+        }
+
+        setFormError(
+          mapped.unmapped[0] ??
+            data.message ??
+            (mappedAny ? null : "Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin."),
+        );
+        return;
+      }
+
+      setFormError(data?.message || "Đặt hàng thất bại. Vui lòng thử lại.");
     }
   };
 
-  const handleSubmitOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  const onValidSubmit = async (values: CheckoutFormValues) => {
     // Wait for the buy-now cart to exist on the server (Enter can submit the
     // form even while the button below is disabled).
     if (syncing || submitting) return;
 
-    if (
-      !name.trim() ||
-      !phone.trim() ||
-      !shipAddress.street.trim() ||
-      !shipAddress.provinceCode ||
-      !shipAddress.wardCode
-    ) {
-      alert("Vui lòng điền họ tên, số điện thoại, địa chỉ, tỉnh/thành và phường/xã.");
+    setFormError(null);
+
+    const nextAddressErrors: CheckoutAddressErrors = {
+      street: shipAddress.street.trim() ? undefined : "Vui lòng nhập địa chỉ chi tiết.",
+      province: shipAddress.provinceCode ? undefined : "Vui lòng chọn tỉnh/thành.",
+      ward: shipAddress.wardCode ? undefined : "Vui lòng chọn phường/xã.",
+    };
+    setAddressErrors(nextAddressErrors);
+    if (nextAddressErrors.street || nextAddressErrors.province || nextAddressErrors.ward) {
       return;
     }
 
     // A quote must already be on screen: submitting never triggers a fresh
     // fetch and then silently places an order at a price the shopper never saw.
     if (!quote) {
-      alert("Đang tải giá đơn hàng. Vui lòng đợi giá hiển thị rồi xác nhận.");
+      setFormError("Đang tải giá đơn hàng. Vui lòng đợi giá hiển thị rồi xác nhận.");
       return;
     }
 
-    await placeOrder(quote);
+    // Leading zeros are preserved by the normalized digits the server stores.
+    const normalizedPhone = normalizePhone(values.phone);
+
+    await placeOrder(quote, {
+      name: values.name.trim(),
+      phone: normalizedPhone ?? values.phone.trim(),
+      email: values.email.trim() ? values.email.trim() : null,
+      notes: values.notes.trim() ? values.notes.trim() : null,
+    });
   };
 
   const refreshQuote = async () => {
@@ -229,8 +307,8 @@ function CheckoutContent() {
       setQuote(fresh);
       setQuoteError(null);
     } catch (err: unknown) {
-      const data = (err as { response?: { data?: { message?: string } } }).response?.data;
-      setQuoteError(data?.message || "Không thể tính giá. Vui lòng kiểm tra mã giảm giá.");
+      const data = readApiError(err);
+      setQuoteError(data.message || "Không thể tính giá. Vui lòng kiểm tra mã giảm giá.");
       setQuote(null);
     }
   };
@@ -269,7 +347,7 @@ function CheckoutContent() {
           <span className="text-tenant-foreground font-medium">Thanh toán</span>
         </div>
 
-        <form onSubmit={handleSubmitOrder} className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Shipping and Payment Info */}
           <div className="lg:col-span-7 space-y-6">
             {/* Customer Info Card */}
@@ -278,62 +356,102 @@ function CheckoutContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-700">
+                  <label htmlFor="checkout-name" className="text-xs font-semibold text-gray-700">
                     Họ và tên <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="checkout-name"
                     type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    autoComplete="name"
                     placeholder="Nguyễn Văn A"
+                    aria-required="true"
+                    aria-invalid={errors.name ? true : undefined}
+                    aria-describedby={errors.name ? "checkout-name-error" : undefined}
                     className="w-full px-4 py-2.5 text-sm bg-gray-50 rounded-xl border border-gray-200 focus:bg-tenant-surface focus:border-tenant-primary outline-none"
+                    {...register("name")}
                   />
+                  {errors.name ? (
+                    <p id="checkout-name-error" role="alert" className="text-xs text-rose-600">
+                      {errors.name.message}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-700">
+                  <label htmlFor="checkout-phone" className="text-xs font-semibold text-gray-700">
                     Số điện thoại <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="checkout-phone"
                     type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    inputMode="tel"
+                    autoComplete="tel"
                     placeholder="0912345678"
+                    aria-required="true"
+                    aria-invalid={errors.phone ? true : undefined}
+                    aria-describedby={errors.phone ? "checkout-phone-error" : undefined}
                     className="w-full px-4 py-2.5 text-sm bg-gray-50 rounded-xl border border-gray-200 focus:bg-tenant-surface focus:border-tenant-primary outline-none"
+                    {...register("phone")}
                   />
+                  {errors.phone ? (
+                    <p id="checkout-phone-error" role="alert" className="text-xs text-rose-600">
+                      {errors.phone.message}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-700">Email (để nhận hóa đơn)</label>
+                  <label htmlFor="checkout-email" className="text-xs font-semibold text-gray-700">
+                    Email (để nhận hóa đơn)
+                  </label>
                   <input
+                    id="checkout-email"
                     type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="email"
                     placeholder="example@gmail.com"
+                    aria-invalid={errors.email ? true : undefined}
+                    aria-describedby={errors.email ? "checkout-email-error" : undefined}
                     className="w-full px-4 py-2.5 text-sm bg-gray-50 rounded-xl border border-gray-200 focus:bg-tenant-surface focus:border-tenant-primary outline-none"
+                    {...register("email")}
                   />
+                  {errors.email ? (
+                    <p id="checkout-email-error" role="alert" className="text-xs text-rose-600">
+                      {errors.email.message}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="sm:col-span-2">
                   <AddressFields
                     value={shipAddress}
-                    onChange={setShipAddress}
+                    onChange={(next) => {
+                      setShipAddress(next);
+                      setAddressErrors({});
+                    }}
                     required
                     streetPlaceholder="Số nhà, tên đường..."
+                    errors={addressErrors}
                   />
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-700">Ghi chú đơn hàng</label>
+                  <label htmlFor="checkout-notes" className="text-xs font-semibold text-gray-700">
+                    Ghi chú đơn hàng
+                  </label>
                   <textarea
+                    id="checkout-notes"
                     rows={2}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
                     placeholder="Giao hàng trong giờ hành chính..."
+                    aria-invalid={errors.notes ? true : undefined}
+                    aria-describedby={errors.notes ? "checkout-notes-error" : undefined}
                     className="w-full px-4 py-2 text-sm bg-gray-50 rounded-xl border border-gray-200 focus:bg-tenant-surface focus:border-tenant-primary outline-none"
+                    {...register("notes")}
                   />
+                  {errors.notes ? (
+                    <p id="checkout-notes-error" role="alert" className="text-xs text-rose-600">
+                      {errors.notes.message}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -520,6 +638,12 @@ function CheckoutContent() {
                   </p>
                 )}
               </div>
+
+              {formError ? (
+                <p role="alert" className="text-xs text-rose-600" data-testid="checkout-form-error">
+                  {formError}
+                </p>
+              ) : null}
 
               <button
                 type="submit"

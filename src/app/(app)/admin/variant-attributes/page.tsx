@@ -2,7 +2,18 @@
 
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { Plus, Trash2, Edit2, Loader2, Sliders, X } from "lucide-react";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  attributeFormSchema,
+  attributeValueFormSchema,
+  mapMerchantApiErrors,
+  pickFieldPaths,
+  type AttributeFormValues,
+  type AttributeValueFormValues,
+} from "@/lib/merchant-form-schema";
 import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { useAdminListQuery } from "@/lib/queries";
@@ -61,21 +72,38 @@ function AdminAttributesContent() {
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    code: "",
-    type: "select",
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    setFocus,
+    formState: { errors },
+  } = useForm<AttributeFormValues>({
+    resolver: zodResolver(attributeFormSchema),
+    defaultValues: { name: "", code: "", type: "select" },
+    mode: "onTouched",
   });
 
   // Value inline modal
   const [valueModalId, setValueModalId] = useState<number | null>(null);
   const valueModalAttr = attributes.find((attribute) => attribute.id === valueModalId);
-  const [newValueData, setNewValueData] = useState({
-    value: "",
-    label: "",
-    color_code: "",
-  });
   const [submittingValue, setSubmittingValue] = useState(false);
+  const {
+    register: registerValue,
+    handleSubmit: handleValueSubmit,
+    reset: resetValue,
+    setError: setValueError,
+    setValue: setValueField,
+    control: valueControl,
+    formState: { errors: valueErrors },
+  } = useForm<AttributeValueFormValues>({
+    resolver: zodResolver(attributeValueFormSchema),
+    defaultValues: { value: "", label: "", color_code: "" },
+    mode: "onTouched",
+  });
+  const colorCode = useWatch({ control: valueControl, name: "color_code" });
 
   useEffect(() => {
     if (attributesQuery.isError) toast.error("Không thể tải danh sách thuộc tính biến thể");
@@ -84,33 +112,32 @@ function AdminAttributesContent() {
   const handleOpenModal = (attr?: Attribute) => {
     if (attr) {
       setEditingId(attr.id);
-      setFormData({
+      reset({
         name: attr.name,
         code: attr.code,
-        type: attr.type,
+        type: attr.type as AttributeFormValues["type"],
       });
     } else {
       setEditingId(null);
-      setFormData({ name: "", code: "", type: "select" });
+      reset({ name: "", code: "", type: "select" });
     }
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: AttributeFormValues) => {
     if (submitting) return;
     const id = editingId ?? temporaryAdminId();
     const preview = editingId
-      ? updateAdminRow(id, (attribute: Attribute) => ({ ...attribute, ...formData }))
-      : insertAdminRow<Attribute>({ id, ...formData, values: [] });
+      ? updateAdminRow<Attribute>(id, (attribute: Attribute) => ({ ...attribute, ...values }))
+      : insertAdminRow<Attribute>({ id, ...values, values: [] });
     setSubmitting(true);
     setModalOpen(false);
 
     try {
       await mutateAttribute(id, preview, () =>
         editingId
-          ? api.put(`/admin/attributes/${editingId}`, formData)
-          : api.post("/admin/attributes", formData),
+          ? api.put(`/admin/attributes/${editingId}`, values)
+          : api.post("/admin/attributes", values),
       (response) => {
         const saved = unwrapEntity<Attribute>(response.data);
         if (!saved) return;
@@ -121,7 +148,28 @@ function AdminAttributesContent() {
       toast.success(editingId ? "Cập nhật thuộc tính thành công" : "Tạo thuộc tính mới thành công");
     } catch (err: unknown) {
       setModalOpen(true);
-      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
+      const data = (err as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(
+        data?.errors,
+        pickFieldPaths(["name", "code", "type"]),
+      );
+      for (const field of mapped.fields) {
+        setError(field.path as keyof AttributeFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length > 0) {
+        setFocus(mapped.fields[0].path as keyof AttributeFormValues);
+      }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Có lỗi xảy ra"),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -139,14 +187,13 @@ function AdminAttributesContent() {
     }
   };
 
-  const handleAddValue = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onAddValue = async (values: AttributeValueFormValues) => {
     if (!valueModalAttr || isPending(valueModalAttr.id)) return;
     const attributeId = valueModalAttr.id;
     const payload = {
-      value: newValueData.value,
-      label: newValueData.label || undefined,
-      color_code: newValueData.color_code || undefined,
+      value: values.value,
+      label: values.label || undefined,
+      color_code: values.color_code || undefined,
     };
     const draft = { id: temporaryAdminId(), attribute_id: attributeId, ...payload };
     const appendValue = (value: AttributeValue) =>
@@ -164,9 +211,24 @@ function AdminAttributesContent() {
         return saved ? appendValue(saved) : undefined;
       });
       toast.success("Thêm giá trị thành công");
-      setNewValueData({ value: "", label: "", color_code: "" });
+      resetValue({ value: "", label: "", color_code: "" });
     } catch (err: unknown) {
-      toast.error((err as { response?: { data?: { message?: string } } }).response?.data?.message || "Có lỗi xảy ra");
+      const data = (err as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const mapped = mapMerchantApiErrors(
+        data?.errors,
+        pickFieldPaths(["value", "label", "color_code"]),
+      );
+      for (const field of mapped.fields) {
+        setValueError(field.path as keyof AttributeValueFormValues, {
+          type: "server",
+          message: field.message,
+        });
+      }
+      if (mapped.fields.length === 0) {
+        toast.error(data?.message || "Có lỗi xảy ra");
+      }
     } finally {
       setSubmittingValue(false);
     }
@@ -263,7 +325,10 @@ function AdminAttributesContent() {
                           </span>
                         ))}
                         <button
-                          onClick={() => setValueModalId(attr.id)}
+                          onClick={() => {
+                            setValueModalId(attr.id);
+                            resetValue({ value: "", label: "", color_code: "" });
+                          }}
                           disabled={submitting || isPending(attr.id)}
                           className="inline-flex items-center gap-1 px-2 py-0.5 text-xs text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded border border-dashed border-slate-300"
                         >
@@ -306,48 +371,50 @@ function AdminAttributesContent() {
               {editingId ? "Cập nhật thuộc tính" : "Thêm thuộc tính mới"}
             </h2>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="attribute-name" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                   Tên hiển thị *
                 </label>
                 <input
+                  id="attribute-name"
                   type="text"
                   required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
+                  aria-invalid={errors.name ? true : undefined}
+                  aria-describedby={errors.name ? "attribute-name-error" : undefined}
+                  {...register("name")}
                   placeholder="Ví dụ: Kích cỡ, Màu sắc, Dung lượng..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 />
+                <FormFieldError id="attribute-name-error" message={errors.name?.message} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="attribute-code" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                   Mã Code định danh *
                 </label>
                 <input
+                  id="attribute-code"
                   type="text"
                   required
-                  value={formData.code}
-                  onChange={(e) =>
-                    setFormData({ ...formData, code: e.target.value })
-                  }
+                  aria-invalid={errors.code ? true : undefined}
+                  aria-describedby={errors.code ? "attribute-code-error" : undefined}
+                  {...register("code")}
                   placeholder="Ví dụ: size, color, storage, ram..."
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 />
+                <FormFieldError id="attribute-code-error" message={errors.code?.message} />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="attribute-type" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
                   Loại thuộc tính
                 </label>
                 <select
-                  value={formData.type}
-                  onChange={(e) =>
-                    setFormData({ ...formData, type: e.target.value })
-                  }
+                  id="attribute-type"
+                  aria-invalid={errors.type ? true : undefined}
+                  aria-describedby={errors.type ? "attribute-type-error" : undefined}
+                  {...register("type")}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
                 >
                   <option value="select">Dropdown / Danh sách lựa chọn (select)</option>
@@ -355,6 +422,7 @@ function AdminAttributesContent() {
                   <option value="text">Văn bản (text)</option>
                   <option value="number">Số lượng / Kích thước (number)</option>
                 </select>
+                <FormFieldError id="attribute-type-error" message={errors.type?.message} />
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
@@ -431,7 +499,8 @@ function AdminAttributesContent() {
 
             {/* Add new value form */}
             <form
-              onSubmit={handleAddValue}
+              onSubmit={handleValueSubmit(onAddValue)}
+              noValidate
               className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3"
             >
               <h3 className="text-xs font-semibold uppercase text-slate-700">
@@ -439,66 +508,62 @@ function AdminAttributesContent() {
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">
+                  <label htmlFor="attribute-value" className="block text-xs text-slate-600 mb-1">
                     Giá trị (Value) *
                   </label>
                   <input
+                    id="attribute-value"
                     type="text"
                     required
-                    value={newValueData.value}
-                    onChange={(e) =>
-                      setNewValueData({ ...newValueData, value: e.target.value })
-                    }
+                    aria-invalid={valueErrors.value ? true : undefined}
+                    aria-describedby={valueErrors.value ? "attribute-value-error" : undefined}
+                    {...registerValue("value")}
                     placeholder="VD: XL, 256GB, Đỏ..."
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                   />
+                  <FormFieldError id="attribute-value-error" message={valueErrors.value?.message} />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">
+                  <label htmlFor="attribute-value-label" className="block text-xs text-slate-600 mb-1">
                     Nhãn (Label)
                   </label>
                   <input
+                    id="attribute-value-label"
                     type="text"
-                    value={newValueData.label}
-                    onChange={(e) =>
-                      setNewValueData({ ...newValueData, label: e.target.value })
-                    }
+                    aria-invalid={valueErrors.label ? true : undefined}
+                    aria-describedby={valueErrors.label ? "attribute-value-label-error" : undefined}
+                    {...registerValue("label")}
                     placeholder="VD: Extra Large..."
                     className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                   />
+                  <FormFieldError id="attribute-value-label-error" message={valueErrors.label?.message} />
                 </div>
               </div>
 
               {valueModalAttr.type === "color" && (
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">
+                  <label htmlFor="attribute-value-color" className="block text-xs text-slate-600 mb-1">
                     Mã màu Hex (Color Code)
                   </label>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={newValueData.color_code || "#000000"}
-                      onChange={(e) =>
-                        setNewValueData({
-                          ...newValueData,
-                          color_code: e.target.value,
-                        })
-                      }
+                      aria-label="Chọn màu"
+                      value={colorCode || "#000000"}
+                      onChange={(e) => setValueField("color_code", e.target.value)}
                       className="h-8 w-12 border border-slate-300 rounded cursor-pointer"
                     />
                     <input
+                      id="attribute-value-color"
                       type="text"
-                      value={newValueData.color_code}
-                      onChange={(e) =>
-                        setNewValueData({
-                          ...newValueData,
-                          color_code: e.target.value,
-                        })
-                      }
+                      aria-invalid={valueErrors.color_code ? true : undefined}
+                      aria-describedby={valueErrors.color_code ? "attribute-value-color-error" : undefined}
+                      {...registerValue("color_code")}
                       placeholder="#FF0000"
                       className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
                     />
                   </div>
+                  <FormFieldError id="attribute-value-color-error" message={valueErrors.color_code?.message} />
                 </div>
               )}
 

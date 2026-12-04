@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OrderDetailDialog, { type OrderItem } from "@/components/admin/OrderDetailDialog";
 
@@ -30,8 +30,8 @@ const baseOrder: OrderItem = {
 };
 
 const renderDialog = (order: Partial<OrderItem> = {}, handlers: {
-  onCodCollect?: (id: number, reference: string) => void;
-  onCodRemit?: (id: number, reference: string) => void;
+  onCodCollect?: (id: number, reference: string | null, amountDong: number) => void | Promise<void>;
+  onCodRemit?: (id: number, reference: string | null, amountDong: number) => void | Promise<void>;
 } = {}) => {
   const onUpdateStatus = vi.fn();
   const onClose = vi.fn();
@@ -54,9 +54,8 @@ afterEach(() => {
 });
 
 describe("OrderDetailDialog status actions", () => {
-  it("sends exactly one status axis per action and COD money is evidence-backed", () => {
-    const onCodCollect = vi.fn();
-    vi.spyOn(window, "prompt").mockReturnValueOnce("COURIER-1").mockReturnValueOnce("360000");
+  it("sends exactly one status axis per action and COD money is evidence-backed", async () => {
+    const onCodCollect = vi.fn().mockResolvedValue(undefined);
     const { onUpdateStatus } = renderDialog({}, { onCodCollect });
 
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
@@ -65,7 +64,20 @@ describe("OrderDetailDialog status actions", () => {
     // COD has no bare "mark paid" click: collection records evidence instead.
     expect(screen.queryByRole("button", { name: "Xác nhận đã thanh toán" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
-    expect(onCodCollect).toHaveBeenCalledWith(11, "COURIER-1", 360000);
+
+    // The shared evidence dialog opens with the order total pre-filled.
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Số tiền khách đã trả (VND)") as HTMLInputElement).value).toBe(
+      "360.000",
+    );
+    fireEvent.change(within(dialog).getByLabelText(/Mã\/biên nhận shipper/), {
+      target: { value: "COURIER-1" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận" }));
+
+    await waitFor(() =>
+      expect(onCodCollect).toHaveBeenCalledWith(11, "COURIER-1", 360000),
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu giao hàng" }));
     expect(onUpdateStatus).toHaveBeenLastCalledWith(11, {
@@ -73,9 +85,8 @@ describe("OrderDetailDialog status actions", () => {
     });
   });
 
-  it("only offers the remittance action once COD money was collected", () => {
-    const onCodRemit = vi.fn();
-    vi.spyOn(window, "prompt").mockReturnValueOnce("BANK-1").mockReturnValueOnce("360000");
+  it("only offers the remittance action once COD money was collected", async () => {
+    const onCodRemit = vi.fn().mockResolvedValue(undefined);
 
     renderDialog(
       {
@@ -95,34 +106,67 @@ describe("OrderDetailDialog status actions", () => {
 
     expect(screen.queryByRole("button", { name: "Đã thu tiền từ khách" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Shop đã nhận tiền" }));
-    expect(onCodRemit).toHaveBeenCalledWith(11, "BANK-1", 360000);
+
+    const dialog = await screen.findByRole("dialog");
+    // Remittance defaults to what was actually collected.
+    expect((within(dialog).getByLabelText("Số tiền shop đã nhận (VND)") as HTMLInputElement).value).toBe(
+      "360.000",
+    );
+    fireEvent.change(within(dialog).getByLabelText(/Mã chứng từ shop/), {
+      target: { value: "BANK-1" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận" }));
+
+    await waitFor(() =>
+      expect(onCodRemit).toHaveBeenCalledWith(11, "BANK-1", 360000),
+    );
     expect(screen.getByTestId("cod-evidence")).toBeTruthy();
   });
 
-  it("cancelling the COD prompt never posts a monetary event", () => {
-    const onCodCollect = vi.fn();
-    // Esc/Cancel on the reference prompt returns null — the handler must stop.
-    vi.spyOn(window, "prompt").mockReturnValue(null);
+  it("cancelling the COD dialog never posts a monetary event", async () => {
+    const onCodCollect = vi.fn().mockResolvedValue(undefined);
 
     renderDialog({}, { onCodCollect });
 
     fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Hủy" }));
+
+    expect(onCodCollect).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("rejects a malformed amount inline without posting", async () => {
+    const onCodCollect = vi.fn().mockResolvedValue(undefined);
+
+    renderDialog({}, { onCodCollect });
+
+    fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Số tiền khách đã trả (VND)"), {
+      target: { value: "abc" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận" }));
+
+    expect(
+      await within(dialog).findByText(/Số tiền phải là số nguyên VND không âm/),
+    ).toBeTruthy();
     expect(onCodCollect).not.toHaveBeenCalled();
   });
 
-  it("cancelling the amount prompt never posts a monetary event", () => {
-    const onCodCollect = vi.fn();
-    // Reference given, then the amount prompt is cancelled.
-    const promptMock = vi
-      .spyOn(window, "prompt")
-      .mockReturnValueOnce("COURIER-1")
-      .mockReturnValueOnce(null);
+  it("keeps the dialog open and shows the server 422 on the field", async () => {
+    const onCodCollect = vi.fn().mockRejectedValue({
+      response: { status: 422, data: { message: "Invalid", errors: { amount_dong: ["Số tiền vượt quá giới hạn."] } } },
+    });
 
     renderDialog({}, { onCodCollect });
 
     fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
-    expect(promptMock).toHaveBeenCalledTimes(2);
-    expect(onCodCollect).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận" }));
+
+    expect(await within(dialog).findByText("Số tiền vượt quá giới hạn.")).toBeTruthy();
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it("advances shipping from fulfilled to delivered without touching payment", () => {

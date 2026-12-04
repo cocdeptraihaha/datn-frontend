@@ -167,7 +167,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
   const handleCodEvent = async (
     orderId: number,
     kind: "collection" | "remittance",
-    reference: string,
+    reference: string | null,
     amountDong: number,
   ) => {
     if (isUpdating) return;
@@ -183,11 +183,6 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
         queryClient.setQueryData<OrderItem>(["admin-order-detail", tenantId, orderId], saved);
       }
       toast.success(unwrapMessage(response.data) || "Đã ghi nhận sự kiện COD.");
-    } catch (error: unknown) {
-      toast.error(
-        (error as { response?: { data?: { message?: string } } }).response?.data?.message ||
-          "Không thể ghi nhận sự kiện COD",
-      );
     } finally {
       setIsUpdating(false);
     }

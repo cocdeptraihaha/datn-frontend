@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { MapPin, Phone, User, X } from "lucide-react";
 import {
@@ -8,7 +9,9 @@ import {
   PaymentMethodChip,
   PaymentStatusBadge,
 } from "@/components/admin/OrderStatusBadges";
-import { formatMoney, parseVndAmount } from "@/lib/format";
+import CodEvidenceDialog, { type CodEvidenceConfirmPayload } from "@/components/admin/CodEvidenceDialog";
+import { formatMoney } from "@/lib/format";
+import type { CodEvidenceKind } from "@/lib/payment-form-schema";
 
 export interface OrderItem {
   id: number;
@@ -115,8 +118,8 @@ export default function OrderDetailDialog({
   isUpdating: boolean;
   onClose: () => void;
   onUpdateStatus: (orderId: number, updates: OrderStatusUpdate) => void;
-  onCodCollect?: (orderId: number, reference: string, amountDong: number) => void;
-  onCodRemit?: (orderId: number, reference: string, amountDong: number) => void;
+  onCodCollect?: (orderId: number, reference: string | null, amountDong: number) => void | Promise<void>;
+  onCodRemit?: (orderId: number, reference: string | null, amountDong: number) => void | Promise<void>;
 }) {
   const cancelled = order.status === "cancelled";
   const update = (updates: OrderStatusUpdate) => onUpdateStatus(order.id, updates);
@@ -128,33 +131,19 @@ export default function OrderDetailDialog({
   const codCollectedDong = Number(order.cod?.collected_dong ?? order.grand_total ?? 0);
   const codExpectedDong = Number(order.grand_total ?? 0);
 
-  /**
-   * Prompt for an evidence reference + amount. Returns null when the user
-   * cancels either prompt, so cancelling never posts a monetary event.
-   */
-  const promptCod = (
-    label: string,
-    defaultAmountDong: number,
-  ): { reference: string; amountDong: number } | null => {
-    const reference = window.prompt(label);
-    if (reference === null) return null;
+  // Which COD evidence event the shared dialog is recording; null means closed.
+  const [codDialog, setCodDialog] = useState<CodEvidenceKind | null>(null);
 
-    const amountRaw = window.prompt(
-      `Số tiền (VND) — mặc định ${defaultAmountDong.toLocaleString("vi-VN")}:`,
-      String(defaultAmountDong),
-    );
-    if (amountRaw === null) return null;
-
-    const amountDong = parseVndAmount(amountRaw);
-    if (amountDong === null) {
-      window.alert("Số tiền không hợp lệ. Chỉ nhập số nguyên VND (ví dụ 360000 hoặc 360.000).");
-      return null;
+  const handleCodConfirm = async (payload: CodEvidenceConfirmPayload) => {
+    if (codDialog === "collection") {
+      await onCodCollect?.(order.id, payload.reference, payload.amountDong);
+    } else if (codDialog === "remittance") {
+      await onCodRemit?.(order.id, payload.reference, payload.amountDong);
     }
-
-    return { reference: reference.trim(), amountDong };
   };
 
   return (
+    <>
     <ModalOverlay onClose={onClose} className="bg-slate-900/60 backdrop-blur-sm">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150 space-y-5">
         <button
@@ -308,14 +297,7 @@ export default function OrderDetailDialog({
               {order.payment_method === "cod" && !cancelled && can("record_cod_collection") && onCodCollect && (
                 <button
                   disabled={isUpdating}
-                  onClick={() => {
-                    const result = promptCod(
-                      "Mã/biên nhận shipper đã thu tiền (có thể để trống):",
-                      codExpectedDong,
-                    );
-                    if (!result) return;
-                    onCodCollect(order.id, result.reference, result.amountDong);
-                  }}
+                  onClick={() => setCodDialog("collection")}
                   className={actionClass.neutral}
                 >
                   Đã thu tiền từ khách
@@ -324,14 +306,7 @@ export default function OrderDetailDialog({
               {order.payment_method === "cod" && can("record_cod_remittance") && onCodRemit && (
                 <button
                   disabled={isUpdating}
-                  onClick={() => {
-                    const result = promptCod(
-                      "Mã chứng từ shop đã nhận tiền (có thể để trống):",
-                      codCollectedDong,
-                    );
-                    if (!result) return;
-                    onCodRemit(order.id, result.reference, result.amountDong);
-                  }}
+                  onClick={() => setCodDialog("remittance")}
                   className={actionClass.primary}
                 >
                   Shop đã nhận tiền
@@ -391,5 +366,14 @@ export default function OrderDetailDialog({
         </div>
       </div>
     </ModalOverlay>
+    {codDialog ? (
+      <CodEvidenceDialog
+        kind={codDialog}
+        defaultAmountDong={codDialog === "remittance" ? codCollectedDong : codExpectedDong}
+        onClose={() => setCodDialog(null)}
+        onConfirm={handleCodConfirm}
+      />
+    ) : null}
+    </>
   );
 }

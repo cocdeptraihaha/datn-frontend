@@ -6,7 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { unwrapData, unwrapEntity } from '@/lib/apiEnvelope';
 import { queryKeys, useAdminInvalidate } from '@/lib/queries';
-import { parseVndAmount } from '@/lib/format';
+import CodEvidenceDialog, { type CodEvidenceConfirmPayload } from '@/components/admin/CodEvidenceDialog';
+import type { CodEvidenceKind } from '@/lib/payment-form-schema';
 import {
   ArrowLeft,
   Package,
@@ -26,6 +27,8 @@ export default function OrderDetailPage() {
   const router = useRouter();
   const [rmaFiles, setRmaFiles] = useState<Array<{ file: File; preview: string }>>([]);
   const rmaInputRef = useRef<HTMLInputElement>(null);
+  // Which COD evidence event the shared dialog is recording; null means closed.
+  const [codDialog, setCodDialog] = useState<CodEvidenceKind | null>(null);
 
   const orderQuery = useQuery({
     queryKey: queryKeys.adminOrderDetail(String(identifier)),
@@ -67,48 +70,26 @@ export default function OrderDetailPage() {
 
   // COD money is evidence-backed: collection records the customer paying the
   // courier; remittance (which marks paid) is a separate owner/admin step.
-  const recordCod = async (kind: "collection" | "remittance") => {
-    // Collection defaults to the order total; remittance defaults to what was
-    // actually collected, since the two can legitimately differ.
-    const expected =
-      kind === "collection"
-        ? Number(typedOrder.grand_total ?? 0)
-        : Number((typedOrder.cod as { collected_dong?: number } | undefined)?.collected_dong ?? typedOrder.grand_total ?? 0);
+  // Collection defaults to the order total; remittance defaults to what was
+  // actually collected, since the two can legitimately differ.
+  const codDefaultAmount = (kind: CodEvidenceKind): number =>
+    kind === 'collection'
+      ? Number(typedOrder.grand_total ?? 0)
+      : Number((typedOrder.cod as { collected_dong?: number } | undefined)?.collected_dong ?? typedOrder.grand_total ?? 0);
 
-    const reference = window.prompt(
-      kind === "collection"
-        ? "Mã/biên nhận shipper đã thu tiền (có thể để trống):"
-        : "Mã chứng từ shop đã nhận tiền (có thể để trống):",
-    );
-    // Esc/Cancel must abort: never post a monetary event on a cancelled prompt.
-    if (reference === null) return;
-
-    const amountRaw = window.prompt(
-      `Số tiền (VND) — mặc định ${expected.toLocaleString("vi-VN")}:`,
-      String(expected),
-    );
-    if (amountRaw === null) return;
-
-    const amountDong = parseVndAmount(amountRaw);
-    if (amountDong === null) {
-      toast.error("Số tiền không hợp lệ. Chỉ nhập số nguyên VND.");
-      return;
-    }
-
-    try {
-      await api.post(`/admin/orders/${identifier}/cod/${kind}`, {
-        reference: reference.trim() || null,
-        amount_dong: amountDong,
-      });
-      toast.success("Đã ghi nhận sự kiện COD");
-      invalidateAdmin("orders", true);
-      await orderQuery.refetch();
-    } catch (err: unknown) {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
-          "Không thể ghi nhận sự kiện COD",
-      );
-    }
+  const recordCod = async (
+    kind: CodEvidenceKind,
+    payload: CodEvidenceConfirmPayload,
+  ): Promise<void> => {
+    // A rejection (e.g. a 422) propagates to the dialog, which keeps the
+    // entered values and maps the server message onto the field.
+    await api.post(`/admin/orders/${identifier}/cod/${kind}`, {
+      reference: payload.reference,
+      amount_dong: payload.amountDong,
+    });
+    toast.success("Đã ghi nhận sự kiện COD");
+    invalidateAdmin("orders", true);
+    await orderQuery.refetch();
   };
 
   const handleRefused = async () => {
@@ -226,6 +207,7 @@ export default function OrderDetailPage() {
   if (!order) return <div className="p-8">Order not found</div>;
 
   return (
+    <>
     <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -301,7 +283,7 @@ export default function OrderDetailPage() {
           )}
           {allowedActions.includes('record_cod_collection') && (
             <button
-              onClick={() => void recordCod('collection')}
+              onClick={() => setCodDialog('collection')}
               className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-md text-sm font-medium hover:bg-slate-50 transition-colors"
             >
               Đã thu tiền từ khách
@@ -309,7 +291,7 @@ export default function OrderDetailPage() {
           )}
           {allowedActions.includes('record_cod_remittance') && (
             <button
-              onClick={() => void recordCod('remittance')}
+              onClick={() => setCodDialog('remittance')}
               className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
             >
               Shop đã nhận tiền
@@ -547,5 +529,14 @@ export default function OrderDetailPage() {
         </div>
       </div>
     </div>
+    {codDialog ? (
+      <CodEvidenceDialog
+        kind={codDialog}
+        defaultAmountDong={codDefaultAmount(codDialog)}
+        onClose={() => setCodDialog(null)}
+        onConfirm={(payload) => recordCod(codDialog, payload)}
+      />
+    ) : null}
+    </>
   );
 }

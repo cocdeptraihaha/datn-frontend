@@ -18,6 +18,24 @@ import { unwrapEntity } from "@/lib/apiEnvelope";
 import { insertAdminRow, removeAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
 import { toast } from "sonner";
 import Image from "next/image";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import FormFieldError from "@/components/admin/FormFieldError";
+import {
+  buildMediaRenamePayload,
+  mediaRenameSchema,
+  type MediaRenameFormValues,
+} from "@/lib/media-form-schema";
 
 interface MediaItem {
   id: number;
@@ -31,12 +49,26 @@ interface MediaItem {
 export default function AdminMediaPage() {
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [renameTarget, setRenameTarget] = useState<MediaItem | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const mediaQuery = useAdminListQuery("media");
   const mutateMedia = useAdminListMutation<MediaItem>("media", true);
   const { rows: mediaList, isPending } = useOptimisticAdminRows<MediaItem>("media", mediaQuery.data);
   const loading = mediaQuery.isLoading;
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<MediaRenameFormValues>({
+    resolver: zodResolver(mediaRenameSchema),
+    defaultValues: { altText: "" },
+    mode: "onTouched",
+  });
 
   useEffect(() => {
     if (mediaQuery.isError) toast.error("Không thể tải thư viện Media");
@@ -80,19 +112,46 @@ export default function AdminMediaPage() {
     }
   };
 
-  const handleRename = async (media: MediaItem) => {
-    const altText = window.prompt("Tên ảnh", media.alt_text ?? "");
-    if (altText === null) return;
+  const openRename = (media: MediaItem) => {
+    setRenameTarget(media);
+    reset({ altText: media.alt_text ?? "" });
+  };
+
+  const closeRename = () => {
+    if (renaming) return;
+    setRenameTarget(null);
+  };
+
+  const handleRename = async (values: MediaRenameFormValues) => {
+    if (!renameTarget || renaming) return;
+    setRenaming(true);
+
+    const media = renameTarget;
+    const payload = buildMediaRenamePayload(values);
 
     try {
-      const preview = updateAdminRow<MediaItem>(media.id, (row) => ({ ...row, alt_text: altText }));
-      await mutateMedia(media.id, preview, () => api.put(`/admin/media/${media.id}`, { alt_text: altText }), (response) => {
+      const preview = updateAdminRow<MediaItem>(media.id, (row) => ({ ...row, alt_text: payload.alt_text }));
+      await mutateMedia(media.id, preview, () => api.put(`/admin/media/${media.id}`, payload), (response) => {
         const saved = unwrapEntity<MediaItem>(response.data);
         return saved ? updateAdminRow(media.id, (row: MediaItem) => ({ ...row, ...saved })) : undefined;
       });
       toast.success("Đã cập nhật tên ảnh");
-    } catch {
-      toast.error("Không cập nhật được media");
+      setRenameTarget(null);
+    } catch (err: unknown) {
+      // Keep the dialog open with the entered value so a 422 can be corrected.
+      const data = (err as {
+        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
+      }).response?.data;
+      const altMessage = data?.errors?.alt_text;
+      if (altMessage) {
+        setError("altText", {
+          type: "server",
+          message: Array.isArray(altMessage) ? altMessage[0] : altMessage,
+        });
+      }
+      toast.error(data?.message || "Không cập nhật được media");
+    } finally {
+      setRenaming(false);
     }
   };
 
@@ -195,7 +254,7 @@ export default function AdminMediaPage() {
 
                   <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
-                      onClick={() => handleRename(media)}
+                      onClick={() => openRename(media)}
                       disabled={isPending(media.id)}
                       className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm"
                       title="Đổi tên ảnh"
@@ -240,6 +299,51 @@ export default function AdminMediaPage() {
           </div>
         )}
       </div>
+
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) closeRename();
+        }}
+      >
+        <DialogContent className="sm:max-w-[420px]">
+          <form onSubmit={handleSubmit(handleRename)} noValidate>
+            <DialogHeader>
+              <DialogTitle>Đổi tên ảnh</DialogTitle>
+              <DialogDescription>
+                Cập nhật tên hiển thị (alt text) cho tệp media đã chọn.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-2 py-4">
+              <label htmlFor="media-alt-text" className="text-sm font-medium">
+                Tên ảnh
+              </label>
+              <Input
+                id="media-alt-text"
+                aria-invalid={errors.altText ? true : undefined}
+                aria-describedby={errors.altText ? "media-alt-text-error" : undefined}
+                {...register("altText")}
+              />
+              <FormFieldError id="media-alt-text-error" message={errors.altText?.message} />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeRename}
+                disabled={renaming}
+              >
+                Hủy
+              </Button>
+              <Button type="submit" disabled={renaming}>
+                {renaming ? "Đang lưu..." : "Lưu tên"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

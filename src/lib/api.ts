@@ -123,9 +123,12 @@ api.interceptors.request.use((config) => {
       config.headers["X-Cart-Session"] = cartSessionId;
     }
 
-    // 3. Attach auth token
+    // 3. Attach auth token, except for checkout: the checkout mutation uses the
+    // customer client when signed in, and guest checkout must not send a
+    // merchant admin token.
+    const isCheckoutRequest = (config.url ?? "") === "/checkout";
     const token = localStorage.getItem("access_token");
-    if (token) {
+    if (token && !isCheckoutRequest) {
       config.headers.Authorization = `Bearer ${token}`;
     }
 

@@ -7,10 +7,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
-import customerApi from "@/lib/customerApi";
+import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { fetchProvinces, fetchWards } from "@/lib/provinces";
 import { fetchSitePages } from "@/page-builder/services/site-pages";
 
@@ -276,11 +277,124 @@ export const useAdminPrefetch = () => {
   );
 };
 
+export type CustomerHistoryOrderItem = {
+  id: number | string;
+  product_name: string;
+  quantity: number;
+  total?: number | string | null;
+};
+
+export type CustomerHistoryOrder = {
+  id: number | string;
+  order_number: string;
+  status: string;
+  grand_total: number | string;
+  created_at: string;
+  financial_status?: string | null;
+  fulfillment_status?: string | null;
+  items?: CustomerHistoryOrderItem[];
+};
+
 export const useCustomerOrdersQuery = (enabled = true) =>
   useQuery({
     queryKey: queryKeys.customerOrders,
     queryFn: async () => unwrapList<unknown>((await customerApi.get("/customer/orders")).data),
     enabled,
+  });
+
+export type CustomerOrderHistoryPage = {
+  orders: CustomerHistoryOrder[];
+  pageInfo: AdminPageInfo | null;
+};
+
+export const isCustomerOrderAccessError = (error: unknown): boolean => {
+  if (isAxiosError(error)) {
+    const status = error.response?.status;
+    return status === 401 || status === 403;
+  }
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const response = (error as { response?: { status?: unknown } | null })
+      .response;
+    const status = response?.status;
+    return status === 401 || status === 403;
+  }
+  return false;
+};
+
+export type CustomerOrderHistoryFilters = {
+  status?: string;
+  fulfillment_status?: string;
+  financial_status?: string;
+  sort?: "newest" | "oldest";
+};
+
+export function useCustomerOrderHistoryQuery(
+  page: number,
+  enabled = true,
+  orderNumber: string | null = null,
+  filters: CustomerOrderHistoryFilters = {},
+) {
+  return useQuery({
+    queryKey: [
+      ...queryKeys.customerOrders,
+      "history",
+      page,
+      orderNumber,
+      filters,
+    ],
+    queryFn: async ({ signal }) => {
+      if (orderNumber) {
+        try {
+          const response = await customerApi.get(
+            "/customer/orders/" + encodeURIComponent(orderNumber),
+            { signal },
+          );
+          const order = unwrapData<CustomerHistoryOrder>(response.data);
+          if (!order) return { orders: [], pageInfo: null };
+          const matchesStatus =
+            (filters.status === undefined ||
+              order.status === filters.status) &&
+            (filters.fulfillment_status === undefined ||
+              order.fulfillment_status === filters.fulfillment_status) &&
+            (filters.financial_status === undefined ||
+              order.financial_status === filters.financial_status);
+
+          return { orders: matchesStatus ? [order] : [], pageInfo: null };
+        } catch (error) {
+          if (isAxiosError(error) && error.response?.status === 404) {
+            return { orders: [], pageInfo: null };
+          }
+          throw error;
+        }
+      }
+
+      const response = await customerApi.get("/customer/orders", {
+        params: { page, ...filters },
+        signal,
+      });
+      const orders = unwrapList<CustomerHistoryOrder>(response.data);
+      return { orders, pageInfo: adminPageInfo(response.data) };
+    },
+    enabled,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchIntervalInBackground: false,
+    refetchInterval: (query) =>
+      isCustomerOrderAccessError(query.state.error) ? false : 30_000,
+  });
+}
+
+export const useCustomerOrderDetailQuery = (orderNumber: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.customerOrders, "detail", orderNumber] as const,
+    queryFn: async ({ signal }) => {
+      const response = await customerApi.get(
+        `/customer/orders/${encodeURIComponent(orderNumber ?? "")}`,
+        { signal },
+      );
+      return unwrapData<CustomerHistoryOrder>(response.data);
+    },
+    enabled: orderNumber !== null,
   });
 
 // Administrative data changes rarely; keep it in memory for a day.
@@ -630,12 +744,21 @@ export const useCheckoutMutation = () => {
       const headers = payload.idempotencyKey
         ? { "Idempotency-Key": payload.idempotencyKey }
         : undefined;
+      const config = headers ? { headers } : undefined;
 
-      return (await api.post("/checkout", body, headers ? { headers } : undefined)).data;
+      // Signed-in shoppers use the customer client so its interceptor sends
+      // the Bearer token for the tenant host. Guests keep the guest API; its
+      // interceptor no longer attaches the merchant token to /checkout.
+      if (getCustomerToken()) {
+        return (await customerApi.post("/checkout", body, config)).data;
+      }
+
+      return (await api.post("/checkout", body, config)).data;
     },
     // The backend clears the ordered cart. A buy-now cart is a throwaway
     // session, so only its own cache entry is dropped.
     onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.customerOrders });
       if (variables.buySession) {
         queryClient.removeQueries({
           queryKey: ["cart", "session", variables.buySession],

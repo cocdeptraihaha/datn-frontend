@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
-import customerApi from "@/lib/customerApi";
+import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { createTestQueryClient } from "@/test-utils";
 import {
   adminPageInfo,
@@ -16,13 +16,17 @@ import {
   useAdminListQuery,
   useAdminPrefetch,
   useCustomerOrdersQuery,
+  useCheckoutMutation,
   sitePagesQueryOptions,
 } from "./queries";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
-vi.mock("@/lib/customerApi", () => ({ default: { get: vi.fn() } }));
+vi.mock("@/lib/customerApi", () => ({
+  default: { get: vi.fn(), post: vi.fn() },
+  getCustomerToken: vi.fn(),
+}));
 // useAdminPrefetch reads the selected shop; stub the provider for unit tests.
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => ({ tenantId: "tenant-test" }),
@@ -31,6 +35,8 @@ vi.mock("@/components/admin/AdminAccessProvider", () => ({
 const getRequest = api.get as unknown as Mock;
 const postRequest = api.post as unknown as Mock;
 const customerGet = customerApi.get as unknown as Mock;
+const customerPost = customerApi.post as unknown as Mock;
+const getCustomerTokenMock = getCustomerToken as unknown as Mock;
 
 const makeWrapper = () => {
   const queryClient = createTestQueryClient();
@@ -45,6 +51,7 @@ describe("queries", () => {
     getRequest.mockReset();
     postRequest.mockReset();
     customerGet.mockReset();
+    customerPost.mockReset();
   });
 
   it("builds stable query keys per resource and param set", () => {
@@ -115,6 +122,43 @@ describe("queries", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(customerGet).toHaveBeenCalledWith("/customer/orders");
     expect(result.current.data).toEqual([{ id: 9 }]);
+  });
+
+  it("checks out through the customer client and refreshes order history", async () => {
+    postRequest.mockClear();
+    getCustomerTokenMock.mockReturnValue("customer-token");
+    customerPost.mockResolvedValue({ data: { order_number: "ORD-1" } });
+    const { queryClient, Wrapper } = makeWrapper();
+    queryClient.setQueryData(queryKeys.customerOrders, [{ id: 1 }]);
+
+    const { result } = renderHook(() => useCheckoutMutation(), { wrapper: Wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        session_id: "session-1",
+        customer_name: "Khach",
+        customer_phone: "0900000000",
+        customer_email: "khach@example.test",
+        shipping_address: { address: "1 Duong" },
+        payment_method: "cod",
+        notes: "",
+        couponCode: null,
+        quoteToken: null,
+        idempotencyKey: "key-1",
+      });
+    });
+
+    expect(customerPost).toHaveBeenCalledWith(
+      "/checkout",
+      expect.objectContaining({ session_id: "session-1" }),
+      { headers: { "Idempotency-Key": "key-1" } },
+    );
+    expect(postRequest).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.customerOrders)?.isInvalidated).toBe(true),
+    );
+
+    getCustomerTokenMock.mockReturnValue(undefined);
   });
 
   it("adds a cart row optimistically before the server responds", async () => {

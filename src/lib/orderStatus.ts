@@ -35,6 +35,7 @@ export const FULFILLMENT_STATUS: Record<string, StatusMeta> = {
   unfulfilled: { label: "Chưa giao", tone: "slate" },
   fulfilled: { label: "Đang giao", tone: "blue" },
   delivered: { label: "Đã giao", tone: "emerald" },
+  returned: { label: "Đã trả hàng", tone: "amber" },
 };
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {

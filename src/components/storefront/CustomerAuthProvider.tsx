@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import customerApi, {
   clearCustomerToken,
@@ -36,6 +44,19 @@ interface CustomerAuthContextValue {
   refresh: () => Promise<void>;
 }
 
+// Stable module-scope subscription: the identity never changes between
+// renders, so React does not tear down and re-register the listener.
+const subscribeToCustomerToken = (onStoreChange: () => void) => {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", onStoreChange);
+  return () => window.removeEventListener("storage", onStoreChange);
+};
+
+// `undefined` is the server snapshot: the stored session has not been read
+// yet, which is distinct from a read that produced no token (`null`).
+const getCustomerTokenSnapshot = () => getCustomerToken();
+const getCustomerTokenServerSnapshot = () => undefined;
+
 const CustomerAuthContext = createContext<CustomerAuthContextValue | null>(null);
 
 // The token is part of the key so a new session never reuses the old cache.
@@ -43,9 +64,17 @@ const customerMeKey = (token: string | null) => ["customer", "me", token ?? "ano
 
 export function CustomerAuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [token, setToken] = useState<string | null>(() =>
-    typeof window !== "undefined" ? getCustomerToken() : null,
+  // `undefined` means the stored session has not been read yet. The override
+  // stays undefined until verifyOtp/logout/refresh call setToken, so those
+  // flows keep working while the first hydration render reads the snapshot.
+  const [tokenOverride, setToken] = useState<string | null | undefined>(undefined);
+  const storedToken = useSyncExternalStore<string | null | undefined>(
+    subscribeToCustomerToken,
+    getCustomerTokenSnapshot,
+    getCustomerTokenServerSnapshot,
   );
+  const token = tokenOverride !== undefined ? tokenOverride : (storedToken ?? null);
+  const sessionReady = tokenOverride !== undefined || storedToken !== undefined;
 
   const meQuery = useQuery({
     queryKey: customerMeKey(token),
@@ -70,7 +99,9 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   const customer: TenantCustomer | null = sessionToken
     ? (unwrapData<{ customer?: TenantCustomer }>(meQuery.data)?.customer ?? null)
     : null;
-  const loading = Boolean(sessionToken) && meQuery.isLoading;
+  // Report loading until the client snapshot is read, otherwise the header
+  // would flash the signed-out state between SSR and hydration.
+  const loading = !sessionReady || (Boolean(sessionToken) && meQuery.isLoading);
 
   const refresh = useCallback(async () => {
     if (!getCustomerToken()) {

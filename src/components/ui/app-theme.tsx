@@ -11,6 +11,21 @@ import {
 import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Next.js "Preventing Flash Before Hydration": the server emits an executable
+ * script while the client emits an inert text/plain copy with the same markup,
+ * so hydration matches without losing the synchronous pre-paint execution.
+ */
+export function AppThemeScript({ html }: { html: string }) {
+  return (
+    <script
+      type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
+      suppressHydrationWarning
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
 export type AppThemeMode = "light" | "dark";
 
 /** Per-browser preference for the admin shells (Merchant and Super Admin). */

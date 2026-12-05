@@ -44,7 +44,18 @@ vi.mock("@/lib/queries", async () => {
   const actual = await vi.importActual<typeof import("@/lib/queries")>("@/lib/queries");
   return {
     ...actual,
-    useCustomerOrdersQuery: () => ({ data: [], isLoading: false, isError: false }),
+    useCustomerOrderHistoryQuery: () => ({
+      data: { orders: [], pageInfo: null },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }),
+    useCustomerOrderDetailQuery: () => ({
+      data: undefined,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    }),
   };
 });
 vi.mock("@/lib/provinces", async () => {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { QueryProvider } from "@/components/providers/QueryProvider";
-import { AppThemeProvider } from "@/components/ui/app-theme";
+import { AppThemeProvider, AppThemeScript } from "@/components/ui/app-theme";
 import "./globals.css";
 
 /**
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${inter.variable} h-full antialiased font-sans`}
     >
       <body className="min-h-full flex flex-col">
-        <script dangerouslySetInnerHTML={{ __html: APP_THEME_SCRIPT }} />
+        <AppThemeScript html={APP_THEME_SCRIPT} />
         <AppThemeProvider>
           <QueryProvider>{children}</QueryProvider>
         </AppThemeProvider>

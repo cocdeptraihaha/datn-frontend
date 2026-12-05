@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LogIn, LogOut, MapPin, Package, User } from "lucide-react";
+import { ArrowLeft, Loader2, LogIn, LogOut, MapPin, Package, User } from "lucide-react";
 import {
   CustomerAccount,
   TenantCustomer,
@@ -11,8 +11,32 @@ import {
 } from "@/components/storefront/CustomerAuthProvider";
 import { useCustomerLogin } from "@/components/storefront/CustomerLoginProvider";
 import AddressFields from "@/components/address/AddressFields";
+import { OrderHistoryTable } from "@/components/storefront/OrderHistoryTable";
 import customerApi from "@/lib/customerApi";
-import { useCustomerOrdersQuery } from "@/lib/queries";
+import {
+  isCustomerOrderAccessError,
+  useCustomerOrderDetailQuery,
+  useCustomerOrderHistoryQuery,
+} from "@/lib/queries";
+import type {
+  CustomerHistoryOrder,
+  CustomerOrderHistoryFilters,
+} from "@/lib/queries";
+import {
+  FINANCIAL_STATUS,
+  FULFILLMENT_STATUS,
+  ORDER_STATUS,
+  statusMeta,
+} from "@/lib/orderStatus";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import Link from "next/link";
 import { parseStoredAddress, type AddressValue, type StoredAddress } from "@/lib/provinces";
 import {
   CUSTOMER_ADDRESS_FIELD_MAP,
@@ -25,21 +49,100 @@ import {
   type CustomerProfileFormValues,
 } from "@/lib/auth-storefront-schema";
 
-interface OrderItem {
-  id: number;
-}
-
-interface CustomerOrder {
-  id: number;
-  order_number: string;
-  status: string;
-  grand_total: number | string;
-  created_at: string;
-  items?: OrderItem[];
-}
-
 const formatMoney = (value: number | string) =>
   Number(value).toLocaleString("vi-VN", { style: "currency", currency: "VND" });
+
+function OrderStatuses({ order }: { order: CustomerHistoryOrder }) {
+  const rows: Array<{ label: string; value: string }> = [
+    {
+      label: "Đơn hàng",
+      value: order.status
+        ? statusMeta(ORDER_STATUS, order.status).label
+        : "Chưa có thông tin",
+    },
+    {
+      label: "Giao hàng",
+      value: order.fulfillment_status
+        ? statusMeta(FULFILLMENT_STATUS, order.fulfillment_status).label
+        : "Chưa có thông tin",
+    },
+    {
+      label: "Thanh toán",
+      value: order.financial_status
+        ? statusMeta(FINANCIAL_STATUS, order.financial_status).label
+        : "Chưa có thông tin",
+    },
+  ];
+
+  return (
+    <dl className="mt-3 grid w-full basis-full grid-cols-1 gap-2 text-left text-sm sm:grid-cols-3">
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
+        >
+          <dt className="text-slate-700">{row.label}</dt>
+          <dd className="mt-0.5 font-semibold text-slate-900">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function OrderDetail({ orderNumber }: { orderNumber: string }) {
+  const detailQuery = useCustomerOrderDetailQuery(orderNumber);
+
+  if (detailQuery.isLoading) {
+    return (
+      <div className="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 text-sm text-gray-500">
+        <Loader2 className="h-4 w-4 animate-spin text-tenant-primary" />
+        Đang tải chi tiết đơn hàng
+      </div>
+    );
+  }
+
+  if (detailQuery.isError || !detailQuery.data) {
+    return (
+      <div className="mt-3 border-t border-gray-100 pt-3 text-sm text-red-600">
+        <p>Không thể tải chi tiết đơn hàng</p>
+        <button
+          type="button"
+          onClick={() => detailQuery.refetch()}
+          className="mt-2 rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
+  const order = detailQuery.data;
+
+  return (
+    <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+      {order.items && order.items.length > 0 ? (
+        <ul className="space-y-1">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-tenant-foreground">
+                {item.product_name} × {item.quantity}
+              </span>
+              <span className="text-slate-700">
+                {item.total !== undefined && item.total !== null ? formatMoney(item.total) : "—"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-gray-500">Đơn hàng chưa có chi tiết sản phẩm.</p>
+      )}
+      <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-sm font-semibold text-tenant-foreground">
+        <span>Tổng cộng</span>
+        <span>{formatMoney(order.grand_total)}</span>
+      </div>
+    </div>
+  );
+}
 
 const inputClass =
   "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary";
@@ -53,6 +156,18 @@ const addressFromStored = (stored: StoredAddress | null): AddressValue => ({
   wardCode: stored?.ward_code ?? null,
   wardName: stored?.ward ?? "",
 });
+
+function StoreHomeLink() {
+  return (
+    <Link
+      href="/"
+      className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-tenant-primary transition-colors hover:bg-tenant-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      Quay lại cửa hàng
+    </Link>
+  );
+}
 
 export default function AccountPage() {
   const { account, customer, loading, logout, refresh } = useCustomerAuth();
@@ -69,6 +184,7 @@ export default function AccountPage() {
   if (!customer) {
     return (
       <div className="container mx-auto py-16 px-4 max-w-md min-h-[60vh]">
+        <StoreHomeLink />
         <div className="rounded-2xl border border-gray-200 bg-tenant-surface p-8 text-center shadow-sm">
           <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tenant-primary/10 text-tenant-primary">
             <LogIn className="h-6 w-6" />
@@ -113,9 +229,85 @@ function AccountContent({
   onRefresh: () => Promise<void>;
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("orders");
-  const ordersQuery = useCustomerOrdersQuery();
-  const orders = (ordersQuery.data ?? []) as CustomerOrder[];
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [orderSearchDraft, setOrderSearchDraft] = useState("");
+  const [appliedOrderNumber, setAppliedOrderNumber] = useState<string | null>(null);
+  const [orderFilters, setOrderFilters] = useState<CustomerOrderHistoryFilters>({});
+  const ordersQuery = useCustomerOrderHistoryQuery(
+    ordersPage,
+    activeTab === "orders",
+    appliedOrderNumber,
+    orderFilters,
+  );
+  const orders = ordersQuery.data?.orders ?? [];
+  const pageInfo = ordersQuery.data?.pageInfo ?? null;
   const ordersLoading = ordersQuery.isLoading;
+  const trimmedOrderSearch = orderSearchDraft.trim();
+  const isOrderSearchActive = appliedOrderNumber !== null;
+  const hasStatusFilters = Boolean(
+    orderFilters.status ||
+      orderFilters.fulfillment_status ||
+      orderFilters.financial_status,
+  );
+  const hasOrderFilters = Boolean(
+    hasStatusFilters ||
+      (orderFilters.sort !== undefined && orderFilters.sort !== "newest"),
+  );
+  const ordersEmpty = ordersQuery.isSuccess && orders.length === 0;
+  const orderFilterNoMatch = hasStatusFilters && ordersEmpty;
+  const orderSearchNotFound =
+    isOrderSearchActive &&
+    !hasStatusFilters &&
+    ordersQuery.isSuccess &&
+    orders.length === 0;
+
+  const handleOrderSearchClear = () => {
+    setOrderSearchDraft("");
+    setAppliedOrderNumber(null);
+    setOrdersPage(1);
+  };
+
+  const handleOrderFilterChange = (
+    key: "status" | "fulfillment_status" | "financial_status",
+    value: string,
+  ) => {
+    setOrderFilters((current) => {
+      const next: CustomerOrderHistoryFilters = { ...current };
+      if (value) {
+        next[key] = value;
+      } else {
+        delete next[key];
+      }
+      return next;
+    });
+    setOrdersPage(1);
+  };
+
+  const handleOrderSortChange = (value: string) => {
+    setOrderFilters((current) => {
+      const next: CustomerOrderHistoryFilters = { ...current };
+      if (value === "oldest") {
+        next.sort = "oldest";
+      } else {
+        delete next.sort;
+      }
+      return next;
+    });
+    setOrdersPage(1);
+  };
+
+  const handleOrderFiltersClear = () => {
+    setOrderFilters({});
+    setOrdersPage(1);
+  };
+
+  const toStatusOptions = (source: Record<string, { label: string }>) =>
+    Object.entries(source).map(([value, meta]) => ({ value, label: meta.label }));
+
+  const orderStatusOptions = toStatusOptions(ORDER_STATUS);
+  const fulfillmentOptions = toStatusOptions(FULFILLMENT_STATUS);
+  const financialOptions = toStatusOptions(FINANCIAL_STATUS);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -223,6 +415,7 @@ function AccountContent({
 
   return (
     <div className="container mx-auto py-10 px-4 md:px-6 max-w-6xl min-h-[70vh]">
+      <StoreHomeLink />
       <h1 className="text-3xl font-bold mb-8 text-tenant-primary">Tài khoản của tôi</h1>
 
       <div className="flex flex-col md:flex-row gap-8">
@@ -272,49 +465,246 @@ function AccountContent({
           </nav>
         </aside>
 
-        <main className="flex-1 space-y-4">
+        <main className="min-w-0 flex-1 space-y-4">
           {message && <p className="text-sm text-green-600">{message}</p>}
           {error && <p className="text-sm text-red-600">{error}</p>}
 
+          {activeTab === "orders" && (
+            <section className="space-y-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <h2 className="text-xl font-semibold text-tenant-foreground">Lịch sử đơn hàng</h2>
+                {ordersQuery.isSuccess && (
+                  <p className="text-sm text-slate-600">
+                    {ordersQuery.data?.pageInfo?.total ?? orders.length} đơn hàng
+                  </p>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-tenant-surface p-4 xl:grid-cols-3">
+                <form
+                  role="search"
+                  aria-label="Tìm theo mã đơn hàng"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const nextOrderNumber = orderSearchDraft.trim().toUpperCase();
+                    setAppliedOrderNumber(nextOrderNumber === "" ? null : nextOrderNumber);
+                    setOrdersPage(1);
+                  }}
+                  className="min-w-0 space-y-4 xl:col-span-1"
+                >
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1">
+                      <label
+                        htmlFor="order-number-search"
+                        className="mb-1 block text-sm font-medium text-tenant-foreground"
+                      >
+                        Tìm theo mã đơn hàng
+                      </label>
+                      <input
+                        id="order-number-search"
+                        type="search"
+                        value={orderSearchDraft}
+                        onChange={(event) => setOrderSearchDraft(event.target.value)}
+                        placeholder="ORD-..."
+                        autoComplete="off"
+                        className="min-h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground placeholder:text-gray-400 focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        className="min-h-11 rounded-md bg-tenant-primary px-4 text-sm font-medium text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      >
+                        Tìm
+                      </button>
+                      {(isOrderSearchActive || trimmedOrderSearch !== "") && (
+                        <button
+                          type="button"
+                          onClick={handleOrderSearchClear}
+                          className="min-h-11 rounded-md border border-gray-300 px-4 text-sm font-medium text-tenant-foreground hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        >
+                          Xóa tìm kiếm
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p aria-live="polite" className="sr-only">
+                    {isOrderSearchActive && appliedOrderNumber
+                      ? `Đang lọc theo mã đơn hàng ${appliedOrderNumber}`
+                      : ""}
+                  </p>
+                </form>
+                <div className="min-w-0 space-y-3 xl:col-span-2">
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
+                      Đơn hàng
+                      <select
+                        value={orderFilters.status ?? ""}
+                        onChange={(event) => handleOrderFilterChange("status", event.target.value)}
+                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      >
+                        <option value="">Tất cả</option>
+                        {orderStatusOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
+                      Giao hàng
+                      <select
+                        value={orderFilters.fulfillment_status ?? ""}
+                        onChange={(event) =>
+                          handleOrderFilterChange("fulfillment_status", event.target.value)
+                        }
+                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      >
+                        <option value="">Tất cả</option>
+                        {fulfillmentOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
+                      Thanh toán
+                      <select
+                        value={orderFilters.financial_status ?? ""}
+                        onChange={(event) =>
+                          handleOrderFilterChange("financial_status", event.target.value)
+                        }
+                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      >
+                        <option value="">Tất cả</option>
+                        {financialOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
+                      Sắp xếp
+                      <select
+                        value={orderFilters.sort ?? "newest"}
+                        onChange={(event) => handleOrderSortChange(event.target.value)}
+                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      >
+                        <option value="newest">Mới nhất</option>
+                        <option value="oldest">Cũ nhất</option>
+                      </select>
+                    </label>
+                  </div>
+                  {hasOrderFilters && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={handleOrderFiltersClear}
+                        className="min-h-11 rounded-md border border-gray-300 px-4 text-sm font-medium text-tenant-foreground hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {activeTab === "orders" &&
-            (ordersQuery.isError ? (
+            (orderFilterNoMatch ? (
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
+                <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+                <h2 className="font-semibold text-tenant-foreground">
+                  Không có đơn hàng phù hợp với bộ lọc
+                </h2>
+              </div>
+            ) : orderSearchNotFound ? (
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
+                <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+                <h2 className="font-semibold text-tenant-foreground">
+                  Không tìm thấy đơn hàng theo mã này
+                </h2>
+              </div>
+            ) : ordersQuery.isError &&
+              (!ordersQuery.data || isCustomerOrderAccessError(ordersQuery.error)) ? (
               <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center text-sm text-red-600">
-                Không thể tải lịch sử đơn hàng
+                <p>Không thể tải lịch sử đơn hàng</p>
+                <button
+                  type="button"
+                  onClick={() => ordersQuery.refetch()}
+                  className="mt-3 rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                >
+                  Thử lại
+                </button>
               </div>
             ) : ordersLoading ? (
-              <div className="flex justify-center py-10">
+              <div aria-live="polite" className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
                 <Loader2 className="w-5 h-5 animate-spin text-tenant-primary" />
+                Đang tải lịch sử đơn hàng
               </div>
             ) : orders.length === 0 ? (
               <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
                 <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                <h2 className="font-semibold text-tenant-foreground">Không có dữ liệu</h2>
-                <p className="text-sm text-gray-500 mt-1">Bạn chưa có đơn hàng nào.</p>
+                <h2 className="font-semibold text-tenant-foreground">Bạn chưa có đơn hàng nào</h2>
+                <Link
+                  href="/collections"
+                  className="mt-4 inline-block rounded-md bg-tenant-primary px-4 py-2 text-sm font-medium text-white"
+                >
+                  Mua sắm ngay
+                </Link>
               </div>
             ) : (
               <div className="space-y-3">
-                {orders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="bg-tenant-surface rounded-lg border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <div>
-                      <p className="font-semibold text-tenant-foreground">{order.order_number}</p>
-                      <p className="text-xs text-gray-500">
-                        {new Date(order.created_at).toLocaleDateString("vi-VN")} ·{" "}
-                        {order.items?.length ?? 0} sản phẩm
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold text-tenant-foreground">
-                        {formatMoney(order.grand_total)}
-                      </p>
-                      <span className="text-xs rounded-full bg-gray-100 px-2 py-0.5 text-gray-600">
-                        {order.status}
-                      </span>
-                    </div>
+                <OrderHistoryTable
+                  orders={orders}
+                  renderAction={(order) => (
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <button
+                          type="button"
+                          className="min-h-11 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        >
+                          Chi tiết
+                        </button>
+                      </DialogTrigger>
+                      <DialogContent className="app-light max-h-[85dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto bg-tenant-surface text-tenant-foreground">
+                        <DialogHeader>
+                          <DialogTitle>Chi tiết đơn hàng</DialogTitle>
+                          <DialogDescription className="text-slate-600">Mã đơn {order.order_number}</DialogDescription>
+                        </DialogHeader>
+                        <OrderStatuses order={order} />
+                        <OrderDetail orderNumber={order.order_number} />
+                      </DialogContent>
+                    </Dialog>
+                  )}
+                />
+                {pageInfo && pageInfo.lastPage > 1 && (
+                  <div className="flex items-center justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setOrdersPage((page) => Math.max(1, page - 1))}
+                      disabled={pageInfo.page <= 1}
+                      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Trước
+                    </button>
+                    <span className="text-sm text-gray-500">
+                      Trang {pageInfo.page}/{pageInfo.lastPage}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOrdersPage((page) => Math.min(pageInfo.lastPage, page + 1))
+                      }
+                      disabled={pageInfo.page >= pageInfo.lastPage}
+                      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Sau
+                    </button>
                   </div>
-                ))}
+                )}
               </div>
             ))}
 

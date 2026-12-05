@@ -118,7 +118,7 @@ function SuccessContent() {
             Về trang chủ
           </Link>
           <Link
-            href="#"
+            href="/account"
             className="w-full sm:w-auto px-8 py-3.5 bg-tenant-surface border border-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
           >
             Theo dõi đơn hàng

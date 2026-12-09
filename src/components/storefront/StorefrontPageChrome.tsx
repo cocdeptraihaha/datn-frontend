@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Store } from "lucide-react";
@@ -8,19 +8,26 @@ import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import { useCartQuery, useCategoriesQuery, useTenantInfoQuery } from "@/lib/queries";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
+import StorefrontBanners from "@/components/storefront/StorefrontBanners";
+import { useStorefrontTheme } from "@/components/storefront/StorefrontThemeProvider";
 
 type StorefrontPageChromeProps = {
   children: React.ReactNode;
   tenantName: string;
 };
 
-export default function StorefrontPageChrome({ children, tenantName }: StorefrontPageChromeProps) {
+export default function StorefrontPageChrome({
+  children,
+  tenantName,
+}: StorefrontPageChromeProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [cartOpen, setCartOpen] = useState(false);
   const selectedCategory = pathname.startsWith("/collections/")
     ? pathname.split("/collections/")[1]?.split("/")[0] ?? ""
     : "";
+
+  const { banners } = useStorefrontTheme();
 
   // Shared with the drawer and header badge so a single request keeps the
   // whole page shell in sync.
@@ -44,6 +51,11 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
   const categories: Array<{ id: number; name: string; slug: string }> =
     unwrapList<{ id: number; name: string; slug: string }>(categoriesQuery.data);
 
+  const footerBanners = useMemo(
+    () => banners.filter((banner) => banner.placement === "footer"),
+    [banners],
+  );
+
   return (
     <div className="sf-canvas flex min-h-screen flex-col">
       <StoreHeader
@@ -58,6 +70,12 @@ export default function StorefrontPageChrome({ children, tenantName }: Storefron
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
         {children}
       </main>
+
+      {footerBanners.length > 0 ? (
+        <div className="mx-auto w-full max-w-7xl px-4 pb-6 sm:px-6 sm:pb-10 lg:px-8">
+          <StorefrontBanners placement="footer" banners={footerBanners} shop={tenantName} />
+        </div>
+      ) : null}
 
       <footer className="mt-16 border-t border-slate-200/70 bg-tenant-surface">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">

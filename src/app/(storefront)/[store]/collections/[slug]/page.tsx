@@ -8,6 +8,8 @@ import { unwrapList } from "@/lib/apiEnvelope";
 import { useCategoriesQuery, useProductsQuery } from "@/lib/queries";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import StorefrontPageChrome from "@/components/storefront/StorefrontPageChrome";
+import StorefrontBanners from "@/components/storefront/StorefrontBanners";
+import { useStorefrontTheme } from "@/components/storefront/StorefrontThemeProvider";
 
 interface CategoryItem {
   id: number;
@@ -37,6 +39,11 @@ export default function CollectionPage() {
 
   const currentCategory = categories.find((category) => category.slug === slug);
   const title = slug === "all" ? "Tất cả sản phẩm" : currentCategory?.name || slug;
+  const { banners } = useStorefrontTheme();
+
+  const categoryBanners = banners.filter(
+    (banner) => banner.placement === "category" && (!banner.categorySlug || banner.categorySlug === slug),
+  );
 
   const categoryLink = (categorySlug: string) => `/collections/${categorySlug}`;
 
@@ -97,6 +104,12 @@ export default function CollectionPage() {
         </aside>
 
         <div className="min-w-0 flex-1">
+          <StorefrontBanners
+            placement="category"
+            banners={categoryBanners}
+            shop={store}
+            categorySlug={slug}
+          />
           <div className="mb-5 flex justify-end">
             <label className="flex items-center gap-2 text-sm text-slate-500">
               <span className="hidden sm:inline">Sắp xếp</span>

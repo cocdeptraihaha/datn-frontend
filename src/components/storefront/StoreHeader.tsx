@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShoppingBag, Store, Menu, X, ShieldCheck, User } from "lucide-react";
 import { unwrapData } from "@/lib/apiEnvelope";
@@ -9,6 +9,8 @@ import { useTenantInfoQuery } from "@/lib/queries";
 import { useCustomerAuth } from "./CustomerAuthProvider";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 import HeaderSearch from "./HeaderSearch";
+import StorefrontBanners from "./StorefrontBanners";
+import { useStorefrontTheme } from "./StorefrontThemeProvider";
 
 interface StoreHeaderProps {
   tenantName?: string;
@@ -27,6 +29,9 @@ export default function StoreHeader({
   selectedCategory = "",
   onSelectCategory,
 }: StoreHeaderProps) {
+  const params = useParams();
+  const shop = typeof params.store === "string" ? params.store : "";
+  const { banners } = useStorefrontTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const router = useRouter();
   const { account } = useCustomerAuth();
@@ -52,8 +57,10 @@ export default function StoreHeader({
   const storeName = tenantName || resolvedName || "Cửa hàng";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-tenant-surface/85 backdrop-blur-xl">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <>
+      <StorefrontBanners placement="above-header" banners={banners} shop={shop} />
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-tenant-surface/85 backdrop-blur-xl">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
           <Link
             href="/"
@@ -214,6 +221,8 @@ export default function StoreHeader({
           </div>
         )}
       </div>
+      <StorefrontBanners placement="below-header" banners={banners} shop={shop} />
     </header>
+    </>
   );
 }

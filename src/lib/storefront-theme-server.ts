@@ -4,12 +4,13 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { parseStorefrontTheme, type StorefrontTheme } from "@/lib/storefront-theme";
+import type { StorefrontBanner } from "@/page-builder/types";
 
 /**
- * Server-side palette lookup for storefront chrome and commerce routes.
+ * Server-side palette and banner lookup for storefront chrome and commerce routes.
  *
  * The backend exposes a lightweight `GET /api/storefront-theme` that returns
- * `{ data: { theme } }` for the tenant resolved from the request host, so this
+ * `{ data: { theme, banners } }` for the tenant resolved from the request host, so this
  * helper never downloads the home page's blocks and never hardcodes a host.
  *
  * `fetch` is deliberately not used: on this Windows Node runtime it drops the
@@ -22,6 +23,11 @@ const THEME_TIMEOUT_MS = 800;
 type ThemeApiTarget = { baseUrl: string; tenantHost: string };
 
 type JsonResponse = { status: number; body: string };
+
+export type StorefrontThemeAndBanners = {
+  theme: StorefrontTheme | null;
+  banners: StorefrontBanner[];
+};
 
 const themeApiTarget = async (): Promise<ThemeApiTarget | null> => {
   const baseUrl = process.env.BACKEND_API_URL;
@@ -80,14 +86,16 @@ function requestJson(url: string, tenantHost: string): Promise<JsonResponse> {
   });
 }
 
+const emptyResult: StorefrontThemeAndBanners = { theme: null, banners: [] };
+
 // `cache` deduplicates the lookup across the layout, page and metadata of the
 // same server request. It is request-scoped, so no cross-tenant cache entry can
 // survive between shops.
 export const getPublishedStorefrontTheme = cache(
-  async (): Promise<StorefrontTheme | null> => {
+  async (): Promise<StorefrontThemeAndBanners> => {
     const target = await themeApiTarget();
     if (!target) {
-      return null;
+      return emptyResult;
     }
 
     try {
@@ -97,18 +105,35 @@ export const getPublishedStorefrontTheme = cache(
       );
 
       if (response.status < 200 || response.status >= 300) {
-        return null;
+        return emptyResult;
       }
 
       const payload = JSON.parse(response.body) as unknown;
-      const data = unwrapData<{ theme?: unknown }>(payload);
+      const data = unwrapData<{ theme?: unknown; banners?: unknown }>(payload);
 
-      return parseStorefrontTheme(data?.theme);
+      const theme = parseStorefrontTheme(data?.theme);
+      const rawBanners = Array.isArray(data?.banners) ? data.banners : [];
+      const banners: StorefrontBanner[] = rawBanners
+        .filter(
+          (banner: unknown): banner is StorefrontBanner =>
+            typeof banner === "object" &&
+            banner !== null &&
+            "id" in banner &&
+            typeof (banner as Record<string, unknown>).id === "string" &&
+            "placement" in banner &&
+            typeof (banner as Record<string, unknown>).placement === "string",
+        )
+        .map((banner) => ({
+          ...banner,
+          content: (banner as { content?: unknown }).content ?? {},
+        }));
+
+      return { theme, banners };
     } catch (error) {
       // A slow or unreachable tenant API must not delay or break the storefront;
       // it just keeps the default palette.
       console.error("[storefront-theme] failed to load the published palette", error);
-      return null;
+      return emptyResult;
     }
   },
 );

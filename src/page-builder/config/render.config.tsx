@@ -9,9 +9,10 @@ import ProductSearch from "@/page-builder/components/ProductSearch";
 import FaqSection from "@/page-builder/components/FaqSection";
 import ImageGallery from "@/page-builder/components/ImageGallery";
 import PromoBanner from "@/page-builder/components/PromoBanner";
+import CampaignBanner from "@/page-builder/components/CampaignBanner";
 import IconCard from "@/page-builder/components/IconCard";
 import GridSection from "@/page-builder/components/GridSection";
-import type { SitePageProps, SitePageRootProps } from "@/page-builder/types";
+import type { CampaignBannerProps, SitePageProps, SitePageRootProps } from "@/page-builder/types";
 
 /**
  * Server-safe config for `<Render>`. Client blocks are wrapped so Puck's
@@ -73,6 +74,16 @@ export const sitePageRenderConfig: Config<SitePageProps, SitePageRootProps> = {
           buttonHref={buttonHref}
           image={image}
           align={align}
+        />
+      ),
+    },
+    CampaignBanner: {
+      render: (props: CampaignBannerProps) => (
+        <CampaignBanner
+          layout={props.layout}
+          align={props.align}
+          ratio={props.ratio}
+          slides={props.slides}
         />
       ),
     },

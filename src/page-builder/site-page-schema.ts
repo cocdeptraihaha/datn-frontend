@@ -28,6 +28,7 @@ export const SITE_PAGE_COMPONENT_TYPES = [
   "ImageGallery",
   "PromoBanner",
   "IconCard",
+  "CampaignBanner",
 ] as const;
 
 export const SITE_PAGE_GRID_PRESETS = [

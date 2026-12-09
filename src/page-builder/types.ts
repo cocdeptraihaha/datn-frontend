@@ -122,6 +122,34 @@ export type IconCardProps = {
   href?: string;
 };
 
+export type CampaignBannerPreset = "discount" | "new" | "bestseller" | "trust" | "seasonal";
+
+export type CampaignBannerLayout = "inline" | "hero";
+
+export type CampaignBannerAlign = "left" | "center" | "right";
+
+export type CampaignBannerRatio = "auto" | "square" | "portrait" | "landscape";
+
+export type CampaignSlide = {
+  id?: string;
+  preset?: CampaignBannerPreset | string;
+  eyebrow?: string;
+  title?: string;
+  description?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  desktopImage?: MediaValue | null;
+  mobileImage?: MediaValue | null;
+};
+
+export type CampaignBannerProps = {
+  id?: string;
+  layout?: CampaignBannerLayout | string;
+  align?: CampaignBannerAlign;
+  ratio?: CampaignBannerRatio;
+  slides?: CampaignSlide[];
+};
+
 export type GridPreset = "one" | "halves" | "third-left" | "third-right" | "thirds" | "quarters";
 
 export type GridSlotName = "column1" | "column2" | "column3" | "column4";
@@ -171,6 +199,7 @@ export type SitePageProps = {
   ImageGallery: ImageGalleryProps;
   PromoBanner: PromoBannerProps;
   IconCard: IconCardProps;
+  CampaignBanner: CampaignBannerProps;
   GridSection: GridSectionProps;
 };
 

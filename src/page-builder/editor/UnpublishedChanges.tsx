@@ -26,6 +26,7 @@ const blockTypeLabels: Record<string, string> = {
   FaqSection: "FAQ",
   ImageGallery: "Thư viện ảnh",
   PromoBanner: "Banner",
+  CampaignBanner: "Banner chiến dịch",
   IconCard: "Thẻ icon",
   GridSection: "Lưới bố cục",
 };
@@ -38,6 +39,9 @@ const fieldLabels: Record<string, string> = {
   image: "Ảnh",
   iconImage: "Ảnh icon",
   icon: "Biểu tượng",
+  layout: "Bố cục",
+  align: "Căn nội dung",
+  ratio: "Tỷ lệ ảnh",
   "theme.primary": "Màu thương hiệu",
   "theme.accent": "Màu nhấn",
   "theme.background": "Nền trang",

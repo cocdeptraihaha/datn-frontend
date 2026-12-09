@@ -11,6 +11,7 @@ import ProductSearch from "@/page-builder/components/ProductSearch";
 import FaqSection from "@/page-builder/components/FaqSection";
 import ImageGallery from "@/page-builder/components/ImageGallery";
 import PromoBanner from "@/page-builder/components/PromoBanner";
+import CampaignBanner from "@/page-builder/components/CampaignBanner";
 import IconCard from "@/page-builder/components/IconCard";
 import GridSection, { type GridSectionRenderProps } from "@/page-builder/components/GridSection";
 import { iconPresetOptions } from "@/page-builder/components/IconGlyph";
@@ -22,6 +23,8 @@ import ImageListField from "@/page-builder/fields/imageListField";
 import type { StorefrontTheme } from "@/page-builder/theme";
 import type {
   BenefitsProps,
+  CampaignBannerProps,
+  CampaignSlide,
   CategoryGridProps,
   FaqSectionProps,
   GridSectionProps,
@@ -138,9 +141,13 @@ const gridSlotField = (label: string) => ({
 });
 export const puckConfig: Config<SitePageProps, SitePageRootProps> = {
   categories: {
+    banner: {
+      title: "Banner",
+      components: ["HeroSection", "PromoBanner", "CampaignBanner"],
+    },
     content: {
       title: "Nội dung",
-      components: ["HeroSection", "RichTextSection", "ImageSection", "PromoBanner", "ImageGallery"],
+      components: ["RichTextSection", "ImageSection", "ImageGallery"],
     },
     catalog: {
       title: "Sản phẩm & danh mục",
@@ -371,6 +378,145 @@ export const puckConfig: Config<SitePageProps, SitePageRootProps> = {
         align: "left",
       },
       render: (props: PromoBannerProps) => <PromoBanner {...props} />,
+    },
+    CampaignBanner: {
+      label: "Banner chiến dịch",
+      fields: {
+        layout: {
+          type: "select",
+          label: "Bố cục",
+          options: [
+            { label: "Inline", value: "inline" },
+            { label: "Hero", value: "hero" },
+          ],
+        },
+        align: {
+          type: "select",
+          label: "Căn nội dung",
+          options: [
+            { label: "Trái", value: "left" },
+            { label: "Giữa", value: "center" },
+            { label: "Phải", value: "right" },
+          ],
+        },
+        ratio: {
+          type: "select",
+          label: "Tỷ lệ ảnh",
+          options: [
+            { label: "Tự động", value: "auto" },
+            { label: "Vuông", value: "square" },
+            { label: "Dọc", value: "portrait" },
+            { label: "Ngang", value: "landscape" },
+          ],
+        },
+        slides: {
+          type: "array",
+          label: "Slide",
+          arrayFields: {
+            preset: {
+              type: "select",
+              label: "Preset",
+              options: [
+                { label: "Giảm giá", value: "discount" },
+                { label: "Mới", value: "new" },
+                { label: "Bán chạy", value: "bestseller" },
+                { label: "Uy tín", value: "trust" },
+                { label: "Mùa vụ", value: "seasonal" },
+              ],
+            },
+            eyebrow: { type: "text", label: "Nhãn nhỏ" },
+            title: { type: "text", label: "Tiêu đề" },
+            description: { type: "textarea", label: "Mô tả" },
+            ctaLabel: { type: "text", label: "Nhãn CTA" },
+            ctaHref: { type: "text", label: "Liên kết CTA (nội bộ hoặc https://)" },
+            desktopImage: mediaField,
+            mobileImage: mediaField,
+          },
+          defaultItemProps: {
+            preset: "discount",
+            eyebrow: "",
+            title: "",
+            description: "",
+            ctaLabel: "",
+            ctaHref: "",
+            desktopImage: null,
+            mobileImage: null,
+          },
+          getItemSummary: (item: CampaignSlide) => item.title || "Slide",
+        },
+      },
+      defaultProps: {
+        layout: "inline",
+        align: "left",
+        ratio: "auto",
+        slides: [
+          {
+            id: "preset-discount",
+            preset: "discount",
+            eyebrow: "Giảm giá",
+            title: "Ưu đãi đến 50%",
+            description: "Săn deal cuối tuần trước khi hết hàng.",
+            ctaLabel: "Mua ngay",
+            ctaHref: "/collections/sale",
+            desktopImage: null,
+            mobileImage: null,
+          },
+        ],
+      },
+      resolveData: (data, { trigger, lastData }) => {
+        if (trigger !== "insert" && trigger !== "replace") {
+          return data;
+        }
+
+        const defaultsByPreset: Record<string, Partial<CampaignSlide>> = {
+          discount: { eyebrow: "Giảm giá", title: "Ưu đãi đến 50%", description: "Săn deal cuối tuần trước khi hết hàng.", ctaLabel: "Mua ngay", ctaHref: "/collections/sale" },
+          new: { eyebrow: "Mới ra mắt", title: "Bộ sưu tập mới", description: "Khám phá xu hướng mới nhất vừa cập bến.", ctaLabel: "Khám phá", ctaHref: "/collections/new" },
+          bestseller: { eyebrow: "Bán chạy", title: "Top sản phẩm được yêu thích", description: "Khách hàng đánh giá cao và mua nhiều nhất.", ctaLabel: "Xem ngay", ctaHref: "/collections/best-sellers" },
+          trust: { eyebrow: "Yên tâm mua sắm", title: "Chính hãng 100%", description: "Cam kết chất lượng và bảo hành đầy đủ.", ctaLabel: "Tìm hiểu", ctaHref: "/about" },
+          seasonal: { eyebrow: "Mùa này", title: "Gợi ý theo mùa", description: "Chọn sản phẩm phù hợp với thời tiết hiện tại.", ctaLabel: "Khám phá", ctaHref: "/collections/seasonal" },
+        };
+
+        const lastSlides = (lastData?.props?.slides ?? []) as CampaignSlide[];
+        const lastById = new Map(lastSlides.map((s, index) => [s.id ?? `slide-${index}`, s]));
+
+        const seeded = (data.props.slides ?? []).map((slide, index) => {
+          const preset = slide.preset || "discount";
+          const defaults = defaultsByPreset[preset];
+          if (!defaults) return slide;
+
+          const previous = lastById.get(slide.id ?? `slide-${index}`);
+          const previousPreset = previous?.preset || "discount";
+          const previousDefaults = defaultsByPreset[previousPreset] ?? {};
+          const isNew = trigger === "insert" && !previous;
+          const presetChanged = previousPreset !== preset;
+
+          if (!isNew && !presetChanged) {
+            return slide;
+          }
+
+          const next = { ...slide };
+          (Object.keys(defaults) as Array<keyof CampaignSlide>).forEach((key) => {
+            if (key === "desktopImage" || key === "mobileImage") return;
+            const current = slide[key as keyof CampaignSlide];
+            const previousDefault = previousDefaults[key as keyof CampaignSlide];
+
+            if (isNew) {
+              if (!current) {
+                (next as Record<string, unknown>)[key as string] = defaults[key as keyof CampaignSlide];
+              }
+            } else if (presetChanged) {
+              if (!current || current === previousDefault) {
+                (next as Record<string, unknown>)[key as string] = defaults[key as keyof CampaignSlide];
+              }
+            }
+          });
+
+          return next as CampaignSlide;
+        });
+
+        return { props: { ...data.props, slides: seeded } };
+      },
+      render: (props: CampaignBannerProps) => <CampaignBanner {...props} />,
     },
     IconCard: {
       label: "Thẻ icon",

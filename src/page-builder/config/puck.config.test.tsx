@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import api from "@/lib/api";
+import type { CampaignSlide } from "@/page-builder/types";
 import { mediaField, puckConfig } from "./puck.config";
 
 vi.mock("@/lib/api", () => ({
@@ -110,5 +111,71 @@ describe("puckConfig blocks", () => {
 
     expect(benefitItems?.arrayFields?.iconImage?.type).toBe("custom");
     expect(iconCardFields.iconImage?.type).toBe("custom");
+  });
+});
+
+describe("puckConfig categories", () => {
+  it("places banner components in their own visible Banner category", () => {
+    expect(puckConfig.categories?.banner?.components).toEqual(
+      expect.arrayContaining(["HeroSection", "PromoBanner", "CampaignBanner"]),
+    );
+    expect(puckConfig.categories?.content?.components).not.toEqual(
+      expect.arrayContaining(["HeroSection", "PromoBanner", "CampaignBanner"]),
+    );
+  });
+});
+
+describe("CampaignBanner resolveData", () => {
+  type SlideData = { props: { slides: CampaignSlide[] } };
+  type ResolveParams = { trigger: string; lastData?: SlideData };
+  type ResolveDataFn = (data: SlideData, params: ResolveParams) => SlideData;
+
+  const campaignConfig = (puckConfig.components as unknown as Record<string, { resolveData?: ResolveDataFn }>).CampaignBanner;
+
+  const dataWithSlide = (slide: CampaignSlide) => ({
+    props: { slides: [slide] },
+  });
+
+  function requireResolver<T>(resolver: T | undefined): T {
+    if (!resolver) {
+      throw new Error("CampaignBanner resolveData is required");
+    }
+    return resolver;
+  }
+
+  const resolve = (data: SlideData, trigger: string, lastData?: SlideData): SlideData =>
+    requireResolver(campaignConfig.resolveData)(data, { trigger, lastData });
+
+  it("seeds template defaults when a slide is inserted", () => {
+    const data = dataWithSlide({ id: "s1", preset: "discount" });
+    const result = resolve(data, "insert");
+    expect(result.props.slides[0].title).toBe("Ưu đãi đến 50%");
+  });
+
+  it("does not mutate saved data on load", () => {
+    const data = dataWithSlide({ id: "s1", preset: "discount", title: "" });
+    const result = resolve(data, "load");
+    expect(result.props.slides[0].title).toBe("");
+  });
+
+  it("switches template defaults when preset changes", () => {
+    const lastData = dataWithSlide({ id: "s1", preset: "discount", title: "Ưu đãi đến 50%" });
+    const data = dataWithSlide({ id: "s1", preset: "new", title: "Ưu đãi đến 50%" });
+    const result = resolve(data, "replace", lastData);
+    expect(result.props.slides[0].title).toBe("Bộ sưu tập mới");
+  });
+
+  it("preserves manually entered values when preset changes", () => {
+    const lastData = dataWithSlide({ id: "s1", preset: "discount", title: "Ưu đãi đến 50%" });
+    const data = dataWithSlide({ id: "s1", preset: "new", title: "Tiêu đề tùy chỉnh" });
+    const result = resolve(data, "replace", lastData);
+    expect(result.props.slides[0].title).toBe("Tiêu đề tùy chỉnh");
+  });
+
+  it("does not repopulate a deliberately cleared field in an unchanged preset", () => {
+    const lastData = dataWithSlide({ id: "s1", preset: "discount", title: "Ưu đãi đến 50%" });
+    const data = dataWithSlide({ id: "s1", preset: "discount", title: "" });
+    const result = resolve(data, "replace", lastData);
+    expect(result.props.slides[0].title).toBe("");
   });
 });

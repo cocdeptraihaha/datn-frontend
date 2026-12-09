@@ -20,6 +20,7 @@ import IconImageField from "@/page-builder/fields/iconImageField";
 import ThemeField from "@/page-builder/fields/themeField";
 import GridSpansField from "@/page-builder/fields/gridSpansField";
 import ImageListField from "@/page-builder/fields/imageListField";
+import StorefrontBannersField from "@/page-builder/fields/storefrontBannersField";
 import type { StorefrontTheme } from "@/page-builder/theme";
 import type {
   BenefitsProps,
@@ -105,6 +106,18 @@ const themeField: Field<SitePageRootProps["theme"]> = {
     <ThemeField
       value={(props.value as StorefrontTheme | undefined) ?? null}
       onChange={(value) => props.onChange(value as SitePageRootProps["theme"])}
+      readOnly={props.readOnly}
+    />
+  ),
+};
+
+const storefrontBannersField: Field<SitePageRootProps["storefrontBanners"]> = {
+  type: "custom",
+  label: "Banner cửa hàng",
+  render: (props) => (
+    <StorefrontBannersField
+      value={props.value ?? []}
+      onChange={(value) => props.onChange(value)}
       readOnly={props.readOnly}
     />
   ),
@@ -618,12 +631,13 @@ export const puckConfig: Config<SitePageProps, SitePageRootProps> = {
       const slug = (metadata as { pageSlug?: string } | undefined)?.pageSlug;
 
       if (slug && slug !== "home") {
-        return { title: { type: "text", label: "Tiêu đề trang" }, theme: undefined };
+        return { title: { type: "text", label: "Tiêu đề trang" }, theme: undefined, storefrontBanners: undefined };
       }
 
       return {
         title: { type: "text", label: "Tiêu đề trang" },
         theme: themeField,
+        storefrontBanners: storefrontBannersField,
       };
     },
   },

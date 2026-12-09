@@ -150,6 +150,22 @@ export type CampaignBannerProps = {
   slides?: CampaignSlide[];
 };
 
+export type StorefrontBannerPlacement =
+  | "above-header"
+  | "below-header"
+  | "category"
+  | "footer"
+  | "sticky"
+  | "popup";
+
+export type StorefrontBanner = {
+  id: string;
+  placement: StorefrontBannerPlacement;
+  categorySlug?: string;
+  delay?: number;
+  content: CampaignSlide;
+};
+
 export type GridPreset = "one" | "halves" | "third-left" | "third-right" | "thirds" | "quarters";
 
 export type GridSlotName = "column1" | "column2" | "column3" | "column4";
@@ -206,6 +222,7 @@ export type SitePageProps = {
 export type SitePageRootProps = {
   title?: string;
   theme?: StorefrontThemeValue;
+  storefrontBanners?: StorefrontBanner[];
 };
 
 export type SitePageData = Data<SitePageProps, SitePageRootProps>;

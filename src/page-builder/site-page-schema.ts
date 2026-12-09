@@ -71,9 +71,6 @@ const HREF_PATTERN = /^(\/|https?:\/\/)/i;
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Laravel's `is_array` accepts associative arrays, so both object and list. */
-const objectOrListSchema = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]);
-
 /** Component props are arbitrary, but must be an object like on the server. */
 const blockPropsSchema = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())], {
   error: "Block thiếu props hợp lệ.",
@@ -173,9 +170,73 @@ export const sitePageBlockSchema: z.ZodType<BlockShape> = z
     }
   });
 
+const PLACEMENTS = ["above-header", "below-header", "category", "footer", "sticky", "popup"] as const;
+
+const storefrontBannerSchema = z.strictObject(
+  {
+    id: z.string({ error: "Banner cửa hàng cần id." }).min(1, "Banner cửa hàng cần id."),
+    placement: z.enum(PLACEMENTS, {
+      error: "Vị trí banner cửa hàng không hợp lệ.",
+    }),
+    categorySlug: z.string().min(1).nullish(),
+    delay: z.number().int().min(0).max(60).nullish(),
+    content: z.record(z.string(), z.unknown()).nullish(),
+  },
+  { error: "Banner cửa hàng không hợp lệ." },
+);
+
+const rootPropsSchema = z.record(z.string(), z.unknown()).superRefine((value, ctx) => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return;
+  }
+
+  const props = value as Record<string, unknown>;
+
+  if (props.storefrontBanners !== undefined && props.storefrontBanners !== null) {
+    if (!Array.isArray(props.storefrontBanners)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["storefrontBanners"],
+        message: "Banner cửa hàng phải là mảng.",
+      });
+    } else if (props.storefrontBanners.length > 20) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["storefrontBanners"],
+        message: "Tối đa 20 banner cửa hàng.",
+      });
+    } else {
+      const ids = new Set<string>();
+      props.storefrontBanners.forEach((banner, index) => {
+        const result = storefrontBannerSchema.safeParse(banner);
+        if (!result.success) {
+          result.error.issues.forEach((issue) => {
+            ctx.addIssue({
+              code: "custom",
+              path: ["storefrontBanners", index, ...issue.path],
+              message: issue.message,
+            });
+          });
+        } else {
+          const parsed = result.data;
+          if (ids.has(parsed.id)) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["storefrontBanners", index, "id"],
+              message: `Banner id '${parsed.id}' bị trùng.`,
+            });
+          } else {
+            ids.add(parsed.id);
+          }
+        }
+      });
+    }
+  }
+});
+
 const rootSchema = z.strictObject(
   {
-    props: objectOrListSchema.optional(),
+    props: rootPropsSchema.optional(),
     readOnly: readOnlySchema.optional(),
   },
   {

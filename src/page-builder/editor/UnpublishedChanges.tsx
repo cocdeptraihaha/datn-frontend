@@ -39,6 +39,7 @@ const fieldLabels: Record<string, string> = {
   image: "Ảnh",
   iconImage: "Ảnh icon",
   icon: "Biểu tượng",
+  storefrontBanners: "Banner cửa hàng",
   layout: "Bố cục",
   align: "Căn nội dung",
   ratio: "Tỷ lệ ảnh",

@@ -13,8 +13,9 @@ import {
 
 export default function AdminSidebar() {
   const pathname = usePathname();
-  const { can, loading, domain, tenantName, role } = useAdminAccess();
+  const { can, loading, domain, tenantName, role, stores } = useAdminAccess();
   const prefetch = useAdminPrefetch();
+  const ownsAnyStore = stores.some((store) => store.role === "owner");
 
   const storefrontUrl =
     domain && typeof window !== "undefined"
@@ -25,7 +26,9 @@ export default function AdminSidebar() {
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => loading || ((!item.ownerOnly || role === "owner") && can(item.permission)),
+        (item) => item.ownerOfAnyStore
+          ? !loading && ownsAnyStore
+          : (!item.ownerOnly || (!loading && role === "owner")) && (loading || can(item.permission)),
       ),
     }))
     .filter((group) => group.items.length > 0);

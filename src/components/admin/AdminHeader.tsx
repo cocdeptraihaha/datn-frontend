@@ -12,15 +12,19 @@ import {
   X,
 } from "lucide-react";
 import api, { TENANT_ID_KEY } from "@/lib/api";
+import { useAccessToken } from "@/lib/useAccessToken";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import { OrderNotificationBell } from "@/components/admin/OrderNotificationBell";
 import SubscriptionStatusBadge from "@/components/admin/SubscriptionStatusBadge";
 import { adminNavItems } from "@/components/admin/adminNav";
 import { AppThemeToggle } from "@/components/ui/app-theme";
+import AdminStoreMenu from "@/components/admin/AdminStoreMenu";
 
 export default function AdminHeader() {
   const router = useRouter();
   const { tenantName, loading, stores, role, can } = useAdminAccess();
+  const accessToken = useAccessToken();
+  const ownsAnyStore = stores.some((store) => store.role === "owner");
   const [loggingOut, setLoggingOut] = useState(false);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -47,7 +51,9 @@ export default function AdminHeader() {
     ? adminNavItems
         .filter(
           (item) =>
-            (loading || ((!item.ownerOnly || role === "owner") && can(item.permission))) &&
+            (item.ownerOfAnyStore
+              ? !loading && ownsAnyStore
+              : (!item.ownerOnly || (!loading && role === "owner")) && (loading || can(item.permission))) &&
             (item.name.toLowerCase().includes(query.trim().toLowerCase()) ||
               item.description.toLowerCase().includes(query.trim().toLowerCase())),
         )
@@ -184,24 +190,14 @@ export default function AdminHeader() {
           </div>
         )}
 
-        <SubscriptionStatusBadge />
+        {role === "owner" && accessToken ? <SubscriptionStatusBadge key={accessToken} /> : null}
 
         <OrderNotificationBell />
         <AppThemeToggle />
 
         <div className="mx-1 hidden h-8 w-px bg-slate-200 lg:block" />
 
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white app-inverse">
-            {(tenantName || "M").charAt(0).toUpperCase()}
-          </div>
-          <div className="hidden leading-tight lg:block">
-            <p className="max-w-[140px] truncate text-sm font-semibold text-slate-900">
-              {tenantName || "Merchant Admin"}
-            </p>
-            <p className="text-[11px] text-slate-500">{roleLabel}</p>
-          </div>
-        </div>
+        <AdminStoreMenu roleLabel={roleLabel} />
 
         <button
           onClick={handleLogout}

@@ -77,16 +77,14 @@ describe("store switch", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
-    vi.mocked(api.get).mockImplementation(async () => {
-      // The fake server answers for whichever tenant the client last selected.
-      const tenant = localStorage.getItem("tenant_id");
+    vi.mocked(api.get).mockImplementation(async (_path, config) => {
+      const requested = config?.headers?.["X-Tenant-Id"];
+      const tenant = typeof requested === "string" ? requested : localStorage.getItem("tenant_id");
       return { data: { data: accessBody(tenant ?? "shop-a") } } as never;
     });
   });
 
-  it("refetches the mounted access observer for the new shop after clearing the cache", async () => {
-    // Default gcTime/retry mirrors production; the mounted provider rewrite
-    // only happens if the explicit refresh actually refetches cleared data.
+  it("validates the new shop explicitly before updating the mounted access observer", async () => {
     renderChooser();
 
     await waitFor(() => expect(screen.getByTestId("probe").textContent).toBe("shop-a:*"));
@@ -97,6 +95,10 @@ describe("store switch", () => {
       expect(screen.getByTestId("probe").textContent).toBe("shop-b:orders.view"),
     );
     expect(mockPush).toHaveBeenCalledWith("/admin");
+    expect(vi.mocked(api.get)).toHaveBeenCalledWith("/admin/access-context", expect.objectContaining({
+      headers: { "X-Tenant-Id": "shop-b" },
+    }));
+    expect(localStorage.getItem("tenant_id")).toBe("shop-b");
   });
 
   it("shows each shop's own role and staff permission groups", async () => {
@@ -142,8 +144,8 @@ describe("store switch", () => {
   });
 
   it("keeps the chooser retryable when the server refuses a revoked membership", async () => {
-    vi.mocked(api.get).mockImplementation(async () => {
-      if (localStorage.getItem("tenant_id") === "shop-b") {
+    vi.mocked(api.get).mockImplementation(async (_path, config) => {
+      if (config?.headers?.["X-Tenant-Id"] === "shop-b") {
         throw { response: { status: 403 } };
       }
       return { data: { data: accessBody("shop-a") } } as never;
@@ -163,5 +165,29 @@ describe("store switch", () => {
     // The cards are interactive again, so the user can pick another shop.
     const otherShop = screen.getByRole("button", { name: /Shop C/ }) as HTMLButtonElement;
     expect(otherShop.disabled).toBe(false);
+  });
+
+  it("does not apply a late response after the merchant signs out", async () => {
+    localStorage.setItem("access_token", "synthetic-owner");
+    let releaseTarget!: (value: Awaited<ReturnType<typeof api.get>>) => void;
+    const pendingTarget = new Promise<Awaited<ReturnType<typeof api.get>>>((resolve) => {
+      releaseTarget = resolve;
+    });
+    vi.mocked(api.get).mockImplementation(async (_path, config) =>
+      config?.headers?.["X-Tenant-Id"] === "shop-b"
+        ? pendingTarget
+        : { data: { data: accessBody("shop-a") } } as never,
+    );
+
+    renderChooser();
+    await waitFor(() => expect(screen.getByTestId("probe").textContent).toBe("shop-a:*"));
+    fireEvent.click(screen.getByRole("button", { name: /Shop B/ }));
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("tenant_id");
+    releaseTarget({ data: { data: accessBody("shop-b") } } as never);
+
+    await waitFor(() => expect((screen.getByRole("button", { name: /Shop C/ }) as HTMLButtonElement).disabled).toBe(false));
+    expect(localStorage.getItem("tenant_id")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 });

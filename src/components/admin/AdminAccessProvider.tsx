@@ -1,8 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
-import { useAccessContextQuery } from "@/lib/queries";
+import { queryKeys, useAccessContextQuery } from "@/lib/queries";
 import { readRememberedTenant, writeRememberedTenant } from "@/lib/useStoreStatus";
 
 type TenantRole = "owner" | "admin" | "staff" | string;
@@ -33,6 +36,8 @@ type AdminAccessContextValue = {
   loading: boolean;
   refresh: () => Promise<RefreshAccessResult>;
   can: (permission: string) => boolean;
+  switchingStoreId: string | null;
+  switchStore: (storeId: string) => Promise<boolean>;
 };
 
 type AccessContextResponse = {
@@ -84,6 +89,7 @@ const readAccessContext = (payload: unknown): AccessContextResponse | undefined 
 const AdminAccessContext = createContext<AdminAccessContextValue | null>(null);
 
 export function AdminAccessProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const query = useAccessContextQuery();
   const { refetch, isSuccess, isError, error } = query;
   const data = readAccessContext(query.data);
@@ -99,6 +105,8 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const stores = useMemo(() => (Array.isArray(data?.stores) ? data.stores : []), [data]);
 
   const recoveredStaleTenant = useRef(false);
+  const switchLockRef = useRef(false);
+  const [switchingStoreId, setSwitchingStoreId] = useState<string | null>(null);
 
   // Mirror the tenant id for admin requests made from the root host.
   useEffect(() => {
@@ -140,6 +148,56 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
     };
   }, [refetch]);
 
+  const switchStore = useCallback(async (storeId: string): Promise<boolean> => {
+    if (storeId === tenantId || switchLockRef.current) return false;
+    if (!stores.some((store) => store.id === storeId)) {
+      toast.error("Bạn không có quyền truy cập cửa hàng này.");
+      return false;
+    }
+
+    switchLockRef.current = true;
+    setSwitchingStoreId(storeId);
+    const previousTenantId = readRememberedTenant();
+    let changedTenant = false;
+
+    try {
+      const sessionToken = window.localStorage.getItem("access_token");
+      // Confirm membership before changing the header of any other admin request.
+      const response = await api.get("/admin/access-context", {
+        headers: { "X-Tenant-Id": storeId },
+        timeout: 15000,
+      });
+      if (window.localStorage.getItem("access_token") !== sessionToken) return false;
+      if (readAccessContext(response.data)?.tenant !== storeId) {
+        toast.error("Cửa hàng đã chọn không khớp với ngữ cảnh truy cập.");
+        return false;
+      }
+
+      await queryClient.cancelQueries();
+      if (window.localStorage.getItem("access_token") !== sessionToken) return false;
+      writeRememberedTenant(storeId);
+      if (readRememberedTenant() !== storeId) {
+        throw new Error("Could not persist the selected store");
+      }
+      changedTenant = true;
+
+      // Keep the mounted context and account observers. All shop data must be fetched again.
+      const cache = queryClient.getQueryCache();
+      const contextQuery = cache.find({ queryKey: queryKeys.accessContext });
+      const accountQuery = cache.find({ queryKey: queryKeys.authMe });
+      queryClient.removeQueries({ predicate: (entry) => entry !== contextQuery && entry !== accountQuery });
+      queryClient.setQueryData(queryKeys.accessContext, response.data);
+      return true;
+    } catch {
+      if (changedTenant) writeRememberedTenant(previousTenantId);
+      toast.error("Không thể chuyển cửa hàng. Vui lòng thử lại.");
+      return false;
+    } finally {
+      switchLockRef.current = false;
+      setSwitchingStoreId(null);
+    }
+  }, [queryClient, stores, tenantId]);
+
   const can = useCallback(
     (permission: string) => permissions.includes("*") || permissions.includes(permission),
     [permissions],
@@ -148,8 +206,8 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const loading = query.isPending || query.isFetching;
 
   const value = useMemo(
-    () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can }),
-    [tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can],
+    () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can, switchingStoreId, switchStore }),
+    [tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can, switchingStoreId, switchStore],
   );
 
   return <AdminAccessContext.Provider value={value}>{children}</AdminAccessContext.Provider>;

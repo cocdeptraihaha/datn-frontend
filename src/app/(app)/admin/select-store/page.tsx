@@ -1,15 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Boxes, Loader2, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { toast } from "sonner";
 import { useAdminAccess, type AdminStoreOption } from "@/components/admin/AdminAccessProvider";
 import { groupLabel } from "@/lib/staffPermissions";
-import { writeRememberedTenant } from "@/lib/useStoreStatus";
 
 type RoleMeta = {
   label: string;
@@ -134,45 +130,12 @@ function StoreCard({
 }
 
 export default function SelectStorePage() {
-  const { stores, tenantId, loading, refresh } = useAdminAccess();
+  const { stores, tenantId, loading, switchStore, switchingStoreId: pendingId } = useAdminAccess();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const [pendingId, setPendingId] = useState<string | null>(null);
 
   const selectStore = async (store: AdminStoreOption) => {
     if (pendingId) return;
-
-    const previousTenantId = tenantId;
-    setPendingId(store.id);
-    writeRememberedTenant(store.id);
-
-    // Drop the cached data of the previous tenant before the admin screens
-    // refetch, so lists, pending previews and detail caches cannot leak across
-    // stores behind the same URLs. Clearing alone leaves the already-mounted
-    // access observer on the old shop, so refetch it explicitly before the
-    // shared admin layout keeps the provider mounted across the route push.
-    queryClient.clear();
-
-    try {
-      const result = await refresh();
-      if (result.isError) throw result.error;
-
-      // Only enter the shop the server actually confirmed. A lost header or a
-      // context for another store must not navigate into the wrong shop.
-      if (result.tenantId !== store.id) {
-        throw new Error("Mismatched tenant context");
-      }
-
-      router.push("/admin");
-    } catch {
-      // A membership can be revoked between rendering the cards and clicking
-      // one. Restore the previous valid shop so the chooser stays retryable.
-      writeRememberedTenant(previousTenantId);
-      toast.error("Không thể mở cửa hàng này. Quyền truy cập có thể đã thay đổi.");
-      await refresh();
-    } finally {
-      setPendingId(null);
-    }
+    if (store.id === tenantId || await switchStore(store.id)) router.push("/admin");
   };
 
   return (

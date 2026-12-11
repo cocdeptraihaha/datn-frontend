@@ -8,9 +8,11 @@ import {
   LayoutDashboard,
   Palette,
   Package,
+  Receipt,
   ShoppingBag,
   Sliders,
   Star,
+  Store,
   Tag,
   TriangleAlert,
   UserRound,
@@ -26,6 +28,7 @@ export type AdminNavItem = {
   permission: string;
   description: string;
   ownerOnly?: boolean;
+  ownerOfAnyStore?: boolean;
   /** Match the path exactly instead of by prefix (used for parent routes). */
   exact?: boolean;
 };
@@ -152,6 +155,14 @@ export const adminNavGroups: AdminNavGroup[] = [
     label: "Cửa hàng",
     items: [
       {
+        name: "Quản lý cửa hàng",
+        href: "/admin/stores",
+        icon: Store,
+        permission: "dashboard.view",
+        ownerOfAnyStore: true,
+        description: "Tạo, đổi tên và xóa cửa hàng bạn sở hữu",
+      },
+      {
         name: "Cửa hàng trực tuyến",
         href: "/admin/online-store",
         icon: Globe,
@@ -171,6 +182,14 @@ export const adminNavGroups: AdminNavGroup[] = [
   {
     label: "Hệ thống",
     items: [
+      {
+        name: "Gói cước",
+        href: "/admin/subscription",
+        icon: Receipt,
+        permission: "dashboard.view",
+        ownerOnly: true,
+        description: "Xem gói cước và thời hạn",
+      },
       {
         name: "Thanh toán",
         href: "/admin/payments",

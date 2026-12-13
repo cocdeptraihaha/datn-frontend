@@ -83,32 +83,36 @@ function StoreList({ tenantId, memberships, refresh }: {
   );
   if (stores.length === 0) return <p className="admin-card p-6">Chưa có cửa hàng nào.</p>;
   return (
-    <ul className="space-y-3">
-      {stores.map((store) => (
-        <li key={store.id} className="admin-card flex min-w-0 flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <div className="min-w-0">
-              <p className="truncate font-medium">{store.name}</p>
-              <p className="truncate text-sm opacity-70">{store.domain ?? "Chưa có tên miền"}</p>
+    <div className="min-w-0 rounded-xl border border-admin-border bg-card text-card-foreground">
+      <div aria-hidden="true" className="hidden items-center justify-between rounded-t-xl border-b border-admin-border bg-muted px-5 py-3 text-sm font-medium text-muted-foreground sm:flex">
+        <span>Cửa hàng</span>
+        <span>Thao tác</span>
+      </div>
+      <ul role="list" className="divide-y divide-admin-border">
+        {stores.map((store) => (
+          <li key={store.id} className="flex min-w-0 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="min-w-0 wrap-anywhere">
+                <p className="font-medium">{store.name}</p>
+                <p className="text-sm text-muted-foreground">{store.domain ?? "Chưa có tên miền"}</p>
+              </div>
+              {store.id === tenantId ? (
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 [html[data-app-theme=dark]_&]:bg-emerald-950 [html[data-app-theme=dark]_&]:text-emerald-200">
+                  Đang quản lý
+                </span>
+              ) : null}
             </div>
-            {store.id === tenantId ? <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800">Đang quản lý</span> : null}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {store.id !== tenantId ? (
-              <button
-                type="button"
-                aria-label={`Chuyển sang ${store.name}`}
-                disabled={switchingStoreId !== null}
-                onClick={() => void onSwitch(store.id)}
-                className="min-h-11 rounded-md border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50"
-              >
-                {switchingStoreId === store.id ? "Đang chuyển…" : "Chuyển sang"}
-              </button>
-            ) : null}
-            <StoreManagementActions store={store} onRenamed={onRenamed} onDeleted={onDeleted} />
-          </div>
-        </li>
-      ))}
-    </ul>
+            <StoreManagementActions
+              store={store}
+              onRenamed={onRenamed}
+              onDeleted={onDeleted}
+              onSwitch={store.id === tenantId ? undefined : () => void onSwitch(store.id)}
+              switchPending={switchingStoreId === store.id}
+              switchDisabled={switchingStoreId !== null}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -31,6 +31,7 @@ export default function ProductReviews({
         limit={Math.min(Math.max(Number(limit) || 10, 1), 50)}
         showSummary={showSummary}
         showForm={showForm}
+        enabled={!isAdminPreview}
       />
     </section>
   );

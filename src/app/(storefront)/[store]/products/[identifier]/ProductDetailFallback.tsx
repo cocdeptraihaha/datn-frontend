@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
 import { ProductReviews } from "@/components/storefront/ProductReviews";
+import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
 
 interface Variant {
   id: number;
@@ -57,6 +58,8 @@ export default function ProductDetailFallback({
   const cartQuery = useCartQuery();
   const addToCartMutation = useAddCartItemMutation();
   const startBuyNow = useBuyNowCheckout();
+  const { suspended, openForSales } = useStorefrontSuspension();
+  const cartBlocked = suspended || !openForSales;
 
   const product: ProductDetail | null = unwrapData<ProductDetail>(productQuery.data) ?? null;
   const loading = productQuery.isLoading;
@@ -205,6 +208,10 @@ export default function ProductDetailFallback({
   };
 
   const handleAddToCart = (buyNow = false) => {
+    if (cartBlocked) {
+      toast.error("Cửa hàng đang tạm dừng nhận đơn.");
+      return;
+    }
     if (!selectedVariant || !product) {
       alert("Vui lòng chọn biến thể sản phẩm");
       return;
@@ -439,7 +446,7 @@ export default function ProductDetailFallback({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     onClick={() => handleAddToCart(false)}
-                    disabled={!inStock || addingToCart}
+                    disabled={!inStock || addingToCart || cartBlocked}
                     className="w-full py-4 px-6 bg-tenant-primary/10 text-tenant-primary font-bold rounded-2xl hover:bg-tenant-primary/20 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {addingToCart ? (
@@ -452,7 +459,7 @@ export default function ProductDetailFallback({
 
                   <button
                     onClick={() => handleAddToCart(true)}
-                    disabled={!inStock || addingToCart}
+                    disabled={!inStock || addingToCart || cartBlocked}
                     className="w-full py-4 px-6 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-tenant-primary/25 flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     {addingToCart ? (

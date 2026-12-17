@@ -8,14 +8,19 @@ import {
   useProductQuery,
 } from '@/lib/queries';
 
-const { pushMock, mutateAsyncMock, buyNowMock } = vi.hoisted(() => ({
+const { pushMock, mutateAsyncMock, buyNowMock, tenantInfoMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   mutateAsyncMock: vi.fn(async () => undefined),
   buyNowMock: vi.fn(),
+  tenantInfoMock: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
+}));
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 vi.mock('@/components/storefront/StoreHeader', () => ({ default: () => null }));
@@ -27,6 +32,7 @@ vi.mock('@/lib/queries', () => ({
   useCartQuery: vi.fn(),
   useAddCartItemMutation: vi.fn(),
   useBuyNowCheckout: vi.fn(),
+  useTenantInfoQuery: (enabled?: boolean) => tenantInfoMock(enabled),
 }));
 
 type Variant = {
@@ -92,6 +98,10 @@ const byRole = (name: string) => screen.getByRole('button', { name });
 describe('ProductDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    tenantInfoMock.mockReset();
+    tenantInfoMock.mockReturnValue({
+      data: { data: { status: 'active', open_for_sales: true, notice: null } },
+    });
   });
 
   afterEach(() => {
@@ -137,5 +147,25 @@ describe('ProductDetailPage', () => {
     fireEvent.click(byRole('Thêm vào giỏ'));
     expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
     expect(mutateAsyncMock).toHaveBeenCalledWith(expect.objectContaining({ variant_id: 13 }));
+  });
+
+  it('không thêm vào giỏ hoặc mua ngay khi cửa hàng tạm dừng', async () => {
+    tenantInfoMock.mockReturnValue({
+      data: { data: { status: 'suspended', open_for_sales: false, notice: null } },
+    });
+
+    await renderPage(variants);
+    const addButton = await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+    const buyButton = screen.getByRole('button', { name: 'Mua ngay' });
+
+    expect(addButton).toHaveProperty('disabled', true);
+    expect(buyButton).toHaveProperty('disabled', true);
+
+    fireEvent.click(addButton);
+    fireEvent.click(buyButton);
+
+    expect(mutateAsyncMock).not.toHaveBeenCalled();
+    expect(buyNowMock).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
   });
 });

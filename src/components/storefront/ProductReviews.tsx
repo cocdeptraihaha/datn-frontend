@@ -34,22 +34,24 @@ export function ProductReviews({
   limit = 50,
   showSummary = true,
   showForm = true,
+  enabled = true,
 }: {
   productId: string | number;
   limit?: number;
   showSummary?: boolean;
   showForm?: boolean;
+  enabled?: boolean;
 }) {
   const { openLogin } = useOptionalCustomerLogin();
   const queryClient = useQueryClient();
-  const reviewsQuery = useProductReviewsQuery(productId);
+  const reviewsQuery = useProductReviewsQuery(productId, enabled);
   const allReviews: Review[] = unwrapList<Review>(reviewsQuery.data);
   const reviews = Number.isFinite(Number(limit))
     ? allReviews.slice(0, Math.max(0, Number(limit)))
     : allReviews;
   const averageRating: number = (unwrapMeta(reviewsQuery.data).average_rating as number) ?? 0;
   const totalReviews: number = (unwrapMeta(reviewsQuery.data).total_reviews as number) ?? 0;
-  const loading = reviewsQuery.isPending;
+  const loading = enabled && reviewsQuery.isPending;
 
   const [submitting, setSubmitting] = useState(false);
   const [formOpen, setFormOpen] = useState(false);

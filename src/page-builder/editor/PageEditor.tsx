@@ -1,7 +1,7 @@
 "use client";
 
 import "@puckeditor/core/puck.css";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Puck, type Config, type Data } from "@puckeditor/core";
@@ -9,30 +9,52 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  History,
+  LayoutTemplate,
   Loader2,
+  Monitor,
   RefreshCw,
   Rocket,
   Save,
+  Smartphone,
+  Tablet,
 } from "lucide-react";
 import { toast } from "sonner";
+import api from "@/lib/api";
+import { unwrapList } from "@/lib/apiEnvelope";
 import { puckConfig } from "@/page-builder/config/puck.config";
 import { EditorUnpublishedChanges } from "@/page-builder/editor/UnpublishedChanges";
+import TemplatePicker, { type TemplatePickerTarget } from "@/page-builder/editor/TemplatePicker";
+import VersionHistory from "@/page-builder/editor/VersionHistory";
+import { ProductLayoutProvider } from "@/page-builder/product/product-context";
+import { CollectionLayoutProvider } from "@/page-builder/product/collection-context";
 import { getStorefrontThemeStyle, parseStorefrontTheme, type StorefrontTheme } from "@/page-builder/theme";
 import {
   formatSitePageIssueLocation,
   validateSitePageDraftData,
   type SitePageIssue,
 } from "@/page-builder/site-page-schema";
-import type { SitePageChange, SitePageData, SitePageRecord } from "@/page-builder/types";
+import type {
+  SitePageChange,
+  SitePageData,
+  SitePageRecord,
+  SitePageVersion,
+} from "@/page-builder/types";
+import { parseLayoutSlug, type LayoutSlugInfo } from "@/page-builder/layout-slugs";
 import {
+  createSitePage,
   fetchSitePage,
+  fetchSitePageVersions,
   isConflictError,
   publishSitePage,
+  restoreSitePageVersion,
   saveSitePageDraft,
   type SitePageSummary,
 } from "@/page-builder/services/site-pages";
 
 type SaveState = "loading" | "saved" | "dirty" | "saving" | "error" | "conflict" | "invalid";
+
+type PreviewDevice = "desktop" | "tablet" | "mobile";
 
 const SAVE_DEBOUNCE_MS = 1000;
 
@@ -49,15 +71,64 @@ const stateLabel: Record<SaveState, string> = {
 const MAX_VISIBLE_ISSUES = 5;
 const formatIssue = (issue: SitePageIssue) =>
   `${formatSitePageIssueLocation(issue.path)}: ${issue.message}`;
+
+const deviceWidth: Record<PreviewDevice, string> = {
+  desktop: "100%",
+  tablet: "768px",
+  mobile: "390px",
+};
+
+const deviceOptions: Array<{ value: PreviewDevice; label: string; icon: typeof Monitor }> = [
+  { value: "desktop", label: "Máy tính", icon: Monitor },
+  { value: "tablet", label: "Máy tính bảng", icon: Tablet },
+  { value: "mobile", label: "Điện thoại", icon: Smartphone },
+];
+
+const layoutTitle = (info: LayoutSlugInfo): string => {
+  if (info.kind === "product-shop") {
+    return "Bố cục sản phẩm cửa hàng";
+  }
+  if (info.kind === "product-category") {
+    return `Bố cục sản phẩm theo danh mục #${info.categoryId ?? ""}`;
+  }
+  if (info.kind === "product-product") {
+    return `Bố cục sản phẩm #${info.productId ?? ""}`;
+  }
+  return "Bố cục bộ sưu tập";
+};
+
+type PreviewProductOption = { id: number; name: string; categoryId?: number | null };
+type PreviewCategoryOption = { id: number; name: string; slug: string };
+
 export default function PageEditor({ slug }: { slug: string }) {
   const router = useRouter();
+  const layoutInfo = useMemo(() => parseLayoutSlug(slug), [slug]);
   const [page, setPage] = useState<SitePageRecord | null>(null);
   const [changes, setChanges] = useState<SitePageChange[]>([]);
   const [previewTheme, setPreviewTheme] = useState<StorefrontTheme | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("loading");
   const [publishing, setPublishing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [missingLayout, setMissingLayout] = useState<LayoutSlugInfo | null>(null);
+  const [creatingLayout, setCreatingLayout] = useState(false);
   const [validationIssues, setValidationIssues] = useState<SitePageIssue[]>([]);
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [versions, setVersions] = useState<SitePageVersion[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState<string | null>(null);
+  const [restoringVersion, setRestoringVersion] = useState<number | null>(null);
+  const [editorRevision, setEditorRevision] = useState(0);
+  const [previewProducts, setPreviewProducts] = useState<PreviewProductOption[]>([]);
+  const [previewCategories, setPreviewCategories] = useState<PreviewCategoryOption[]>([]);
+  const [previewProductId, setPreviewProductId] = useState(
+    layoutInfo?.productId ? String(layoutInfo.productId) : "",
+  );
+  const [previewCategoryId, setPreviewCategoryId] = useState(
+    layoutInfo?.categoryId ? String(layoutInfo.categoryId) : "",
+  );
+  const [previewCollectionSlug, setPreviewCollectionSlug] = useState("all");
 
   const dataRef = useRef<SitePageData | null>(null);
   const versionRef = useRef(0);
@@ -141,6 +212,7 @@ export default function PageEditor({ slug }: { slug: string }) {
     },
     [applyValidation, collectIssues, updateSaveState],
   );
+
   const flushDraft = useCallback(async () => {
     if (!dataRef.current || saveStateRef.current === "conflict") {
       return;
@@ -212,26 +284,117 @@ export default function PageEditor({ slug }: { slug: string }) {
   useEffect(() => {
     flushRef.current = flushDraft;
   }, [flushDraft]);
+
   useEffect(() => {
     let active = true;
     clearTimer();
 
     fetchSitePage(slug)
       .then((nextPage) => {
-        if (active) hydrate(nextPage);
-      })
-      .catch(() => {
-        if (active) {
-          setLoadError("Không tải được trang. Kiểm tra quyền truy cập hoặc thử lại.");
-          updateSaveState("error");
+        if (!active) {
+          return;
         }
+        setMissingLayout(null);
+        setLoadError(null);
+        hydrate(nextPage);
+      })
+      .catch((error: unknown) => {
+        if (!active) {
+          return;
+        }
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status === 404 && layoutInfo) {
+          setMissingLayout(layoutInfo);
+          setPage(null);
+          updateSaveState("loading");
+          return;
+        }
+        setLoadError("Không tải được trang. Kiểm tra quyền truy cập hoặc thử lại.");
+        updateSaveState("error");
       });
 
     return () => {
       active = false;
       clearTimer();
     };
-  }, [clearTimer, hydrate, slug, updateSaveState]);
+  }, [clearTimer, hydrate, layoutInfo, slug, updateSaveState]);
+
+  useEffect(() => {
+    if (!layoutInfo) {
+      return;
+    }
+
+    let active = true;
+    const params = { per_page: 100 };
+    void Promise.all([
+      api.get("/admin/products", { params: { ...params, is_active: 1 } }),
+      api.get("/admin/categories", { params }),
+    ])
+      .then(([productRes, categoryRes]) => {
+        if (!active) {
+          return;
+        }
+        const products = unwrapList<{
+          id: number;
+          name: string;
+          category_id?: number | null;
+          category?: { id?: number } | null;
+        }>(productRes.data).map((row) => ({
+          id: row.id,
+          name: row.name,
+          categoryId: row.category_id ?? row.category?.id ?? null,
+        }));
+        const categories = unwrapList<{ id: number; name: string; slug: string }>(
+          categoryRes.data,
+        ).map((row) => ({ id: row.id, name: row.name, slug: row.slug }));
+
+        setPreviewProducts(products);
+        setPreviewCategories(categories);
+        setPreviewProductId((current) => {
+          if (current) {
+            return current;
+          }
+          if (layoutInfo.productId) {
+            return String(layoutInfo.productId);
+          }
+          if (layoutInfo.categoryId) {
+            const matching = products.find((item) => item.categoryId === layoutInfo.categoryId);
+            if (matching) {
+              return String(matching.id);
+            }
+          }
+          return products[0] ? String(products[0].id) : "";
+        });
+        setPreviewCategoryId((current) => {
+          if (current) {
+            return current;
+          }
+          return layoutInfo.categoryId ? String(layoutInfo.categoryId) : "";
+        });
+      })
+      .catch((error) => {
+        console.error("[page-editor] cannot load layout preview options", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [layoutInfo]);
+
+  const handlePreviewCategoryChange = useCallback(
+    (value: string) => {
+      setPreviewCategoryId(value);
+      if (!value) {
+        return;
+      }
+      const categoryId = Number(value);
+      const matching = previewProducts.find((item) => item.categoryId === categoryId);
+      if (matching) {
+        setPreviewProductId(String(matching.id));
+      }
+    },
+    [previewProducts],
+  );
 
   const handleChange = useCallback(
     (nextData: SitePageData) => {
@@ -268,6 +431,53 @@ export default function PageEditor({ slug }: { slug: string }) {
     [applyValidation, clearTimer, collectIssues, updateSaveState],
   );
 
+  const applyTemplateData = useCallback(
+    (nextData: SitePageData) => {
+      const currentTitle = page?.title || dataRef.current?.root?.props?.title;
+      const next: SitePageData = {
+        ...nextData,
+        root: {
+          ...nextData.root,
+          props: {
+            ...(nextData.root?.props ?? {}),
+            ...(currentTitle === undefined ? {} : { title: currentTitle }),
+          },
+        },
+      };
+      dataRef.current = next;
+      setPage((current) =>
+        current
+          ? {
+              ...current,
+              draft_data: next,
+            }
+          : current,
+      );
+      setPreviewTheme(
+        parseStorefrontTheme((next.root as unknown as { props?: { theme?: unknown } })?.props?.theme),
+      );
+      setEditorRevision((value) => value + 1);
+
+      const issues = collectIssues(next);
+      applyValidation(issues);
+      if (saveStateRef.current === "conflict") {
+        return;
+      }
+      if (issues.length > 0) {
+        clearTimer();
+        updateSaveState("invalid");
+        return;
+      }
+      updateSaveState("dirty");
+      clearTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        void flushRef.current();
+      }, SAVE_DEBOUNCE_MS);
+    },
+    [applyValidation, clearTimer, collectIssues, page?.title, updateSaveState],
+  );
+
   const handleManualSave = useCallback(() => {
     clearTimer();
     void flushRef.current();
@@ -300,6 +510,11 @@ export default function PageEditor({ slug }: { slug: string }) {
       setChanges([]);
       applyValidation([]);
       updateSaveState("saved");
+      if (historyOpen) {
+        void fetchSitePageVersions(slug)
+          .then((list) => setVersions(list))
+          .catch((error) => console.error("[page-editor] cannot refresh versions", error));
+      }
       toast.success("Đã xuất bản trang.");
       router.refresh();
     } catch (error) {
@@ -312,18 +527,135 @@ export default function PageEditor({ slug }: { slug: string }) {
     } finally {
       setPublishing(false);
     }
-  }, [applyValidation, gateBeforeWrite, publishing, router, slug, updateSaveState]);
+  }, [applyValidation, gateBeforeWrite, historyOpen, publishing, router, slug, updateSaveState]);
 
   const handleReload = useCallback(async () => {
     clearTimer();
     updateSaveState("loading");
     try {
-      hydrate(await fetchSitePage(slug));
-    } catch {
+      const nextPage = await fetchSitePage(slug);
+      setMissingLayout(null);
+      setLoadError(null);
+      hydrate(nextPage);
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      if (status === 404 && layoutInfo) {
+        setMissingLayout(layoutInfo);
+        return;
+      }
       setLoadError("Không tải lại được trang.");
       updateSaveState("error");
     }
-  }, [clearTimer, hydrate, slug, updateSaveState]);
+  }, [clearTimer, hydrate, layoutInfo, slug, updateSaveState]);
+
+  const handleCreateLayout = useCallback(async () => {
+    if (!layoutInfo || creatingLayout) {
+      return;
+    }
+    setCreatingLayout(true);
+    try {
+      await createSitePage({
+        slug,
+        title: layoutTitle(layoutInfo),
+        page_type: layoutInfo.pageType,
+      });
+      const nextPage = await fetchSitePage(slug);
+      setMissingLayout(null);
+      setLoadError(null);
+      hydrate(nextPage);
+      toast.success("Đã tạo bố cục.");
+    } catch (error) {
+      console.error("[page-editor] cannot create layout", error);
+      toast.error("Không tạo được bố cục. Thử lại sau.");
+    } finally {
+      setCreatingLayout(false);
+    }
+  }, [creatingLayout, hydrate, layoutInfo, slug]);
+
+  const refreshVersions = useCallback(async () => {
+    setVersionsLoading(true);
+    setVersionsError(null);
+    try {
+      const list = await fetchSitePageVersions(slug);
+      setVersions(Array.isArray(list) ? list : []);
+    } catch (error) {
+      console.error("[page-editor] cannot load versions", error);
+      setVersionsError("Không tải được lịch sử xuất bản.");
+    } finally {
+      setVersionsLoading(false);
+    }
+  }, [slug]);
+
+  const handleToggleHistory = useCallback(() => {
+    setHistoryOpen((open) => {
+      const next = !open;
+      if (next) {
+        void refreshVersions();
+      }
+      return next;
+    });
+  }, [refreshVersions]);
+
+  const handleRestoreVersion = useCallback(
+    async (version: number) => {
+      if (restoringVersion !== null || savingRef.current || saveStateRef.current === "conflict") {
+        return;
+      }
+      clearTimer();
+      setRestoringVersion(version);
+      try {
+        const restored = await restoreSitePageVersion(slug, version, versionRef.current);
+        const nextPage =
+          restored && restored.draft_data ? restored : await fetchSitePage(slug);
+        hydrate(nextPage);
+        applyValidation(collectIssues(nextPage.draft_data));
+        toast.success(`Đã khôi phục bản #${version} vào bản nháp. Xuất bản để áp dụng.`);
+        void refreshVersions();
+      } catch (error) {
+        if (isConflictError(error)) {
+          updateSaveState("conflict");
+          toast.error("Bản nháp đã thay đổi ở phiên khác. Hãy tải lại trước khi khôi phục.");
+        } else {
+          console.error("[page-editor] cannot restore version", error);
+          toast.error("Không khôi phục được bản xuất bản. Thử lại sau.");
+        }
+      } finally {
+        setRestoringVersion(null);
+      }
+    },
+    [
+      applyValidation,
+      clearTimer,
+      collectIssues,
+      hydrate,
+      refreshVersions,
+      restoringVersion,
+      slug,
+      updateSaveState,
+    ],
+  );
+
+  if (missingLayout) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
+        <h1 className="text-lg font-semibold text-slate-900">{layoutTitle(missingLayout)}</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          Bố cục chưa được tạo cho trang <span className="font-mono">{slug}</span>. Tạo bản nháp trống để bắt đầu
+          thiết kế.
+        </p>
+        <button
+          type="button"
+          onClick={handleCreateLayout}
+          disabled={creatingLayout}
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {creatingLayout ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Tạo bố cục
+        </button>
+      </div>
+    );
+  }
+
   if (loadError) {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
@@ -359,6 +691,14 @@ export default function PageEditor({ slug }: { slug: string }) {
       </>
     ),
   };
+  const templateTarget: TemplatePickerTarget =
+    layoutInfo?.pageType === "product"
+      ? "product"
+      : layoutInfo?.pageType === "collection"
+        ? "collection"
+        : "home";
+  const previewIdentifier = previewProductId || undefined;
+  const previewCategoryNumber = previewCategoryId ? Number(previewCategoryId) : null;
 
   return (
     <div className="space-y-4">
@@ -421,6 +761,145 @@ export default function PageEditor({ slug }: { slug: string }) {
           </button>
         </div>
       </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <div role="group" aria-label="Kích thước xem trước" className="flex items-center gap-1">
+          {deviceOptions.map((option) => {
+            const Icon = option.icon;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={device === option.value}
+                title={option.label}
+                onClick={() => setDevice(option.value)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  device === option.value
+                    ? "bg-emerald-600 text-white"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden />
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {layoutInfo ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+              <span>Sản phẩm</span>
+              <select
+                aria-label="Xem trước sản phẩm"
+                value={previewProductId}
+                onChange={(event) => setPreviewProductId(event.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700"
+              >
+                <option value="">Chọn sản phẩm</option>
+                {previewProducts
+                  .filter(
+                    (productItem) =>
+                      !previewCategoryId ||
+                      productItem.categoryId === Number(previewCategoryId) ||
+                      String(productItem.id) === previewProductId,
+                  )
+                  .map((productItem) => (
+                    <option key={productItem.id} value={productItem.id}>
+                      {productItem.name}
+                    </option>
+                  ))}
+                {previewProductId &&
+                !previewProducts.some((item) => String(item.id) === previewProductId) ? (
+                  <option value={previewProductId}>Sản phẩm #{previewProductId}</option>
+                ) : null}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+              <span>Danh mục</span>
+              <select
+                aria-label="Xem trước danh mục"
+                value={previewCategoryId}
+                onChange={(event) => handlePreviewCategoryChange(event.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700"
+              >
+                <option value="">Tất cả</option>
+                {previewCategories.map((categoryItem) => (
+                  <option key={categoryItem.id} value={categoryItem.id}>
+                    {categoryItem.name}
+                  </option>
+                ))}
+                {previewCategoryId &&
+                !previewCategories.some((item) => String(item.id) === previewCategoryId) ? (
+                  <option value={previewCategoryId}>Danh mục #{previewCategoryId}</option>
+                ) : null}
+              </select>
+            </label>
+            {layoutInfo.kind === "collection" ? (
+              <label className="flex items-center gap-1.5 text-xs text-slate-500">
+                <span>Bộ sưu tập</span>
+                <select
+                  aria-label="Xem trước bộ sưu tập"
+                  value={previewCollectionSlug}
+                  onChange={(event) => setPreviewCollectionSlug(event.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700"
+                >
+                  <option value="all">Tất cả sản phẩm</option>
+                  {previewCategories.map((categoryItem) => (
+                    <option key={categoryItem.id} value={categoryItem.slug}>
+                      {categoryItem.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTemplateOpen((open) => !open)}
+            aria-expanded={templateOpen}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <LayoutTemplate className="h-3.5 w-3.5" />
+            Mẫu bố cục
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleHistory}
+            aria-expanded={historyOpen}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <History className="h-3.5 w-3.5" />
+            Lịch sử xuất bản
+          </button>
+        </div>
+      </div>
+
+      {templateOpen ? (
+        <TemplatePicker
+          target={templateTarget}
+          currentData={page.draft_data}
+          onApply={applyTemplateData}
+          onClose={() => setTemplateOpen(false)}
+        />
+      ) : null}
+
+      {historyOpen ? (
+        <VersionHistory
+          versions={versions}
+          loading={versionsLoading}
+          error={versionsError}
+          publishedVersion={page.published_version}
+          restoringVersion={restoringVersion}
+          onRestore={handleRestoreVersion}
+          onRefresh={() => void refreshVersions()}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
+
       {saveState === "conflict" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span>Trang đã bị thay đổi ở tab/thiết bị khác. Tải lại để lấy bản mới nhất trước khi tiếp tục.</span>
@@ -462,20 +941,40 @@ export default function PageEditor({ slug }: { slug: string }) {
           ? "Chỉ nội dung đã xuất bản mới hiển thị trên storefront. Dấu ! đánh dấu thay đổi chưa xuất bản."
           : "Trang chưa từng xuất bản. Nội dung bên dưới sẽ được đưa lên storefront ở lần xuất bản đầu tiên."}
       </p>
+
       <div
-        className="h-[calc(100vh-15rem)] min-h-[640px] overflow-hidden rounded-xl border border-slate-200 bg-white"
+        className="flex h-[calc(100vh-19rem)] min-h-[640px] justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-100/70 p-2"
         style={themeStyle}
       >
-        <Puck
-          config={puckConfig as unknown as Config}
-          data={page.draft_data as unknown as Data}
-          onChange={(next) => handleChange(next as unknown as SitePageData)}
-          iframe={{ enabled: false }}
-          height="100%"
-          headerTitle={page.title}
-          metadata={{ pageSlug: slug }}
-          overrides={editorOverrides}
-        />
+        <div
+          data-testid="puck-preview-frame"
+          data-preview-device={device}
+          className="h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+          style={{ width: deviceWidth[device], maxWidth: "100%" }}
+        >
+          <ProductLayoutProvider
+            identifier={previewIdentifier}
+            categoryId={previewCategoryNumber}
+            mode="editor"
+          >
+            <CollectionLayoutProvider
+              collectionSlug={previewCollectionSlug}
+              isAdminPreview
+            >
+              <Puck
+                key={editorRevision}
+                config={puckConfig as unknown as Config}
+                data={page.draft_data as unknown as Data}
+                onChange={(next) => handleChange(next as unknown as SitePageData)}
+                iframe={{ enabled: false }}
+                height="100%"
+                headerTitle={page.title}
+                metadata={{ pageSlug: slug, pageType: page.page_type }}
+                overrides={editorOverrides}
+              />
+            </CollectionLayoutProvider>
+          </ProductLayoutProvider>
+        </div>
       </div>
     </div>
   );

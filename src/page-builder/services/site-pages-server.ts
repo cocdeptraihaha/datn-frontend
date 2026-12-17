@@ -4,6 +4,8 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import type { PublicSitePage } from "@/page-builder/types";
 
+export { isUsableLayoutPage } from "@/page-builder/layout-page";
+
 type ApiTarget = {
   baseUrl: string;
   tenantHost?: string;
@@ -68,6 +70,25 @@ function requestJson(url: string, tenantHost: string): Promise<JsonResponse> {
   });
 }
 
+async function fetchPublicJson<T>(
+  target: ApiTarget,
+  path: string,
+): Promise<T | null> {
+  const url = `${target.baseUrl}${path}`;
+  const response = target.tenantHost
+    ? await requestJson(url, target.tenantHost)
+    : await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } }).then(
+        async (result) => ({ status: result.status, body: await result.text() }),
+      );
+
+  if (response.status < 200 || response.status >= 300) {
+    return null;
+  }
+
+  const payload = JSON.parse(response.body) as { data?: T };
+  return payload.data ?? null;
+}
+
 // `cache` deduplicates the page + metadata fetch within one server request.
 export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSitePage | null> => {
   try {
@@ -76,22 +97,35 @@ export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSi
       return null;
     }
 
-    const url = `${target.baseUrl}/site-pages/${encodeURIComponent(slug)}`;
-    const response = target.tenantHost
-      ? await requestJson(url, target.tenantHost)
-      : await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } }).then(
-          async (result) => ({ status: result.status, body: await result.text() }),
-        );
-
-    if (response.status < 200 || response.status >= 300) {
-      return null;
-    }
-
-    const payload = JSON.parse(response.body) as { data?: PublicSitePage };
-
-    return payload.data ?? null;
+    return await fetchPublicJson<PublicSitePage>(
+      target,
+      `/site-pages/${encodeURIComponent(slug)}`,
+    );
   } catch {
     // A missing/unreachable tenant API must not break the storefront shell.
     return null;
   }
 });
+
+/**
+ * Published product layout for a product identifier (id or slug), with the
+ * backend resolving product > category > shop > null. The tenant is resolved
+ * from the request host, exactly like the public product endpoint.
+ */
+export const getPublishedProductLayout = cache(
+  async (identifier: string): Promise<PublicSitePage | null> => {
+    try {
+      const target = await tenantApiTarget();
+      if (!target) {
+        return null;
+      }
+
+      return await fetchPublicJson<PublicSitePage>(
+        target,
+        `/product-layout/${encodeURIComponent(identifier)}`,
+      );
+    } catch {
+      return null;
+    }
+  },
+);

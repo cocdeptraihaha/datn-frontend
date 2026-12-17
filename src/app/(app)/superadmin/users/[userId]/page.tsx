@@ -9,6 +9,7 @@ import {
   Lock,
   MailCheck,
   MonitorSmartphone,
+  Pencil,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/superadmin/api";
 import { PERMISSIONS, ROLE_LABELS, superadminEndpoint } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import UserAccountModal from "@/components/superadmin/UserAccountModal";
 import {
   AccessDeniedBlock,
   ApiUnavailableBlock,
@@ -127,6 +129,7 @@ function UserDetailContent({ params }: { params: Promise<{ userId: string }> }) 
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.usersView);
   const canManage = access.can(PERMISSIONS.usersManage);
+  const canManageAccounts = access.role === "super_admin" && canManage;
   const canSessions = access.can(PERMISSIONS.usersSessionsManage);
   const canRoles = access.can(PERMISSIONS.rolesManage);
 
@@ -158,6 +161,7 @@ function UserDetailContent({ params }: { params: Promise<{ userId: string }> }) 
   const [roleReason, setRoleReason] = useState("");
   const [roleBusy, setRoleBusy] = useState(false);
   const [roleError, setRoleError] = useState<string | null>(null);
+  const [accountEditOpen, setAccountEditOpen] = useState(false);
 
   if (!canView) {
     return (
@@ -324,6 +328,12 @@ function UserDetailContent({ params }: { params: Promise<{ userId: string }> }) 
               <RefreshCw className={cn("h-4 w-4", detailQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
               Làm mới
             </button>
+            {user && canManageAccounts ? (
+              <button type="button" onClick={() => setAccountEditOpen(true)} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+                Sửa tài khoản
+              </button>
+            ) : null}
             {user && canManage ? (
               <>
                 {!user.email_verified_at ? (
@@ -654,6 +664,16 @@ function UserDetailContent({ params }: { params: Promise<{ userId: string }> }) 
             </div>
           </div>
         </Modal>
+      ) : null}
+
+      {user && accountEditOpen ? (
+        <UserAccountModal
+          key={`edit-${user.id}`}
+          mode="edit"
+          user={user}
+          onClose={() => setAccountEditOpen(false)}
+          onSaved={() => void detailQuery.refetch()}
+        />
       ) : null}
     </div>
   );

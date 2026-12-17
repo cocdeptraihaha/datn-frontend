@@ -6,6 +6,8 @@ import {
   Building2,
   Calendar,
   Mail,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -19,6 +21,7 @@ import {
 } from "@/lib/superadmin/api";
 import { PERMISSIONS, ROLE_OPTIONS, superadminEndpoint } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import UserAccountModal from "@/components/superadmin/UserAccountModal";
 import {
   AccessDeniedBlock,
   ConfirmDialog,
@@ -27,6 +30,7 @@ import {
   LoadingBlock,
   PageHeader,
   Panel,
+  SA_BTN,
   SA_BTN_SECONDARY,
   SA_FOCUS,
   SA_INPUT,
@@ -63,6 +67,12 @@ export default function SuperAdminUsersPage() {
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.usersView);
   const canManage = access.can(PERMISSIONS.usersManage);
+  const isSuperAdmin = access.role === "super_admin";
+  const canManageAccounts = isSuperAdmin && canManage;
+
+  const [accountModal, setAccountModal] = useState<
+    { mode: "create" } | { mode: "edit"; user: UserItem } | null
+  >(null);
 
   const [search, setSearch] = useState("");
   const [filterSuperAdmin, setFilterSuperAdmin] = useState("");
@@ -139,15 +149,26 @@ export default function SuperAdminUsersPage() {
         title="Tài khoản"
         description="Tài khoản trung tâm trên toàn nền tảng, xác minh email, quyền nền tảng và membership theo cửa hàng. Quyền cửa hàng không cộng vào quyền nền tảng."
         actions={
-          <button
-            type="button"
-            onClick={() => void usersQuery.refetch()}
-            disabled={usersQuery.isFetching}
-            className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
-          >
-            <RefreshCw className={cn("h-4 w-4", usersQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
-            Làm mới
-          </button>
+          <>
+            {canManageAccounts ? (
+              <button
+                type="button"
+                onClick={() => setAccountModal({ mode: "create" })}
+                className={cn(SA_BTN, SA_FOCUS)}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" /> Tạo tài khoản
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void usersQuery.refetch()}
+              disabled={usersQuery.isFetching}
+              className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
+            >
+              <RefreshCw className={cn("h-4 w-4", usersQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
+              Làm mới
+            </button>
+          </>
         }
       />
 
@@ -326,6 +347,15 @@ export default function SuperAdminUsersPage() {
                       </td>
                       <td className={cn(SA_TD, "text-right")}>
                         <div className="flex flex-wrap justify-end gap-1.5">
+                          {canManageAccounts ? (
+                            <button
+                              type="button"
+                              onClick={() => setAccountModal({ mode: "edit", user })}
+                              className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Sửa
+                            </button>
+                          ) : null}
                           <Link
                             href={`/superadmin/users/${user.id}`}
                             className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
@@ -378,6 +408,16 @@ export default function SuperAdminUsersPage() {
             Không thể tự thu hồi quyền của chính mình hoặc làm mất quản trị viên cuối cùng. Backend sẽ từ chối nếu vi phạm.
           </p>
         </ConfirmDialog>
+      ) : null}
+
+      {accountModal ? (
+        <UserAccountModal
+          key={accountModal.mode === "edit" ? `edit-${accountModal.user.id}` : "create"}
+          mode={accountModal.mode}
+          user={accountModal.mode === "edit" ? accountModal.user : null}
+          onClose={() => setAccountModal(null)}
+          onSaved={() => void usersQuery.refetch()}
+        />
       ) : null}
     </div>
   );

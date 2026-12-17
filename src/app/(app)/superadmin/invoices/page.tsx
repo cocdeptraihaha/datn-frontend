@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Download,
   FileText,
   Loader2,
   Plus,
@@ -20,6 +21,7 @@ import {
   describeMutationError,
   firstFieldError,
   getApiFieldErrors,
+  getApiStatus,
   isApiUnavailable,
   useSuperAdminList,
 } from "@/lib/superadmin/api";
@@ -173,6 +175,7 @@ function InvoicesContent({ tenantId }: { tenantId: string | null }) {
 
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const [pdfBusyId, setPdfBusyId] = useState<number | null>(null);
 
   const list = useSuperAdminList<InvoiceRow>(
     "invoices",
@@ -180,6 +183,39 @@ function InvoicesContent({ tenantId }: { tenantId: string | null }) {
     canView,
   );
   const rows = list.rows;
+
+  const downloadInvoicePdf = useCallback(
+    async (row: InvoiceRow) => {
+      if (pdfBusyId !== null) return;
+      setPdfBusyId(row.id);
+      try {
+        const response = await api.get(`${superadminEndpoint("invoices", row.id)}/pdf`, {
+          responseType: "blob",
+        });
+        const data = response.data;
+        const blob =
+          data instanceof Blob
+            ? data
+            : new Blob([data as BlobPart], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${row.invoice_number?.trim() || `invoice-${row.id}`}.pdf`;
+        link.rel = "noopener";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (error: unknown) {
+        const message = describeMutationError(error, "Không tải được PDF hóa đơn.");
+        toast.error(message);
+        console.error("[superadmin/invoices] pdf download error", getApiStatus(error) ?? "unknown");
+      } finally {
+        setPdfBusyId(null);
+      }
+    },
+    [pdfBusyId],
+  );
 
   const [refundTarget, setRefundTarget] = useState<InvoiceRow | null>(null);
   const [refundAmount, setRefundAmount] = useState("");
@@ -355,6 +391,20 @@ function InvoicesContent({ tenantId }: { tenantId: string | null }) {
         <div className="flex flex-wrap justify-end gap-1.5">
           <button
             type="button"
+            onClick={() => void downloadInvoicePdf(row)}
+            disabled={pdfBusyId === row.id}
+            aria-label={`Tải PDF hóa đơn ${row.invoice_number || `#${row.id}`}`}
+            className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
+          >
+            {pdfBusyId === row.id ? (
+              <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            PDF
+          </button>
+          <button
+            type="button"
             onClick={() => setReconcileTarget(row)}
             className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
           >
@@ -403,7 +453,7 @@ function InvoicesContent({ tenantId }: { tenantId: string | null }) {
       ),
     });
     return base;
-  }, [canManage]);
+  }, [canManage, downloadInvoicePdf, pdfBusyId]);
 
   if (!canView) {
     return (

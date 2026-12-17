@@ -10,6 +10,7 @@ import { useCustomerAuth } from "./CustomerAuthProvider";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 import HeaderSearch from "./HeaderSearch";
 import StorefrontBanners from "./StorefrontBanners";
+import StorefrontSuspensionBanner from "./StorefrontSuspensionBanner";
 import { useStorefrontTheme } from "./StorefrontThemeProvider";
 
 interface StoreHeaderProps {
@@ -50,7 +51,9 @@ export default function StoreHeader({
   // Pages that render the header on their own (product, cart, checkout) do not
   // know the tenant name; the shared tenant query resolves it once per stale
   // window and reuses the same cache entry as the page chrome.
-  const infoQuery = useTenantInfoQuery(!tenantName);
+  // The shared tenant query also carries `status`/`open_for_sales`/`notice`
+  // so the suspension banner is visible on every storefront page.
+  const infoQuery = useTenantInfoQuery();
   const info = unwrapData<{ name?: string; store_name?: string }>(infoQuery.data);
   const resolvedName: string = info?.name || info?.store_name || "";
 
@@ -60,6 +63,7 @@ export default function StoreHeader({
     <>
       <StorefrontBanners placement="above-header" banners={banners} shop={shop} />
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-tenant-surface/85 backdrop-blur-xl">
+        <StorefrontSuspensionBanner />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
           <Link

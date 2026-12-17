@@ -12,11 +12,14 @@ import {
   useRemoveCartItemMutation,
   useUpdateCartItemMutation,
 } from "@/lib/queries";
+import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
 
 export default function CartPage() {
   const cartQuery = useCartQuery();
   const updateMutation = useUpdateCartItemMutation();
   const removeMutation = useRemoveCartItemMutation();
+  const { openForSales, suspended } = useStorefrontSuspension();
+  const cartBlocked = !openForSales || suspended;
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
@@ -24,6 +27,10 @@ export default function CartPage() {
 
   const updateQuantity = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
+    if (cartBlocked) {
+      alert("Cửa hàng đang tạm dừng nhận đơn.");
+      return;
+    }
     setUpdatingId(itemId);
     try {
       await updateMutation.mutateAsync({ itemId, quantity: newQty });
@@ -35,11 +42,19 @@ export default function CartPage() {
   };
 
   const removeItem = async (itemId: number) => {
+    if (cartBlocked) {
+      alert("Cửa hàng đang tạm dừng nhận đơn.");
+      return;
+    }
     setUpdatingId(itemId);
     try {
       await removeMutation.mutateAsync(itemId);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Remove item error", err);
+      alert(
+        (err as { response?: { data?: { message?: string } } }).response?.data?.message ||
+          "Không thể xóa sản phẩm khỏi giỏ hàng",
+      );
     } finally {
       setUpdatingId(null);
     }
@@ -142,7 +157,7 @@ export default function CartPage() {
                         <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden bg-white">
                           <button
                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                            disabled={item.quantity <= 1 || isUpdating}
+                            disabled={item.quantity <= 1 || isUpdating || cartBlocked}
                             className="p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-30"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -152,7 +167,7 @@ export default function CartPage() {
                           </span>
                           <button
                             onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                            disabled={isUpdating}
+                            disabled={isUpdating || cartBlocked}
                             className="p-2 text-gray-500 hover:bg-gray-100"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -161,7 +176,7 @@ export default function CartPage() {
 
                         <button
                           onClick={() => removeItem(item.id)}
-                          disabled={isUpdating}
+                          disabled={isUpdating || cartBlocked}
                           className="text-xs font-medium text-gray-400 hover:text-rose-600 flex items-center gap-1 transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -197,13 +212,28 @@ export default function CartPage() {
                 </div>
               </div>
 
-              <Link
-                href="/checkout"
-                className="w-full py-4 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-tenant-primary/25 flex items-center justify-center gap-2"
-              >
-                Tiến hành thanh toán
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              {cartBlocked ? (
+                <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Cửa hàng đang tạm dừng nhận đơn; chưa thể thanh toán.
+                </p>
+              ) : null}
+
+              {cartBlocked ? (
+                <span
+                  aria-disabled="true"
+                  className="w-full py-4 bg-slate-200 text-slate-500 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-not-allowed"
+                >
+                  Tạm dừng nhận đơn
+                </span>
+              ) : (
+                <Link
+                  href="/checkout"
+                  className="w-full py-4 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-tenant-primary/25 flex items-center justify-center gap-2"
+                >
+                  Tiến hành thanh toán
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
             </div>
           </div>
         )}

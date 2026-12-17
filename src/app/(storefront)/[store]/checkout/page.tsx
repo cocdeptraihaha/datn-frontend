@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ShoppingBag, ShieldCheck, Banknote, Loader2, Landmark } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
+import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
 import AddressFields from "@/components/address/AddressFields";
 import { CartItemData } from "@/components/storefront/CartDrawer";
 import api from "@/lib/api";
@@ -52,6 +53,9 @@ function CheckoutContent() {
   const cartQuery = useCartQuery(true, buySession ?? undefined);
   const checkoutMutation = useCheckoutMutation();
   const quoteMutation = useCheckoutQuoteMutation();
+  const { openForSales, suspended, notice } = useStorefrontSuspension();
+  const salesBlocked = !openForSales || suspended;
+  const suspensionMessage = notice?.message?.trim() || "Cửa hàng đang tạm dừng nhận đơn.";
 
   const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = cartQuery.isLoading;
@@ -114,7 +118,7 @@ function CheckoutContent() {
   const cartReady = !loading && !syncing && items.length > 0;
 
   useEffect(() => {
-    if (!cartReady) return;
+    if (!cartReady || salesBlocked) return;
 
     let cancelled = false;
     const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
@@ -144,9 +148,16 @@ function CheckoutContent() {
     };
     // Re-quote when the cart, coupon, or session changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartReady, couponCode, buySession]);
+  }, [cartReady, couponCode, buySession, salesBlocked]);
+
+  const activeQuote = salesBlocked ? null : quote;
+  const activeQuoteError = salesBlocked ? suspensionMessage : quoteError;
 
   const placeOrder = async (activeQuote: CheckoutQuote, values: CheckoutSubmitValues) => {
+    if (salesBlocked) {
+      setFormError(suspensionMessage);
+      return;
+    }
     const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
 
     try {
@@ -223,6 +234,11 @@ function CheckoutContent() {
         return;
       }
 
+      if (data?.code === "tenant_suspended") {
+        setFormError(data.message || suspensionMessage);
+        return;
+      }
+
       // Laravel 422: map nested keys back onto the fields and keep entered values.
       if (data?.errors) {
         const mapped = mapCheckoutValidationErrors(data.errors);
@@ -262,6 +278,10 @@ function CheckoutContent() {
   };
 
   const onValidSubmit = async (values: CheckoutFormValues) => {
+    if (salesBlocked) {
+      setFormError(suspensionMessage);
+      return;
+    }
     // Wait for the buy-now cart to exist on the server (Enter can submit the
     // form even while the button below is disabled).
     if (syncing || submitting) return;
@@ -280,7 +300,7 @@ function CheckoutContent() {
 
     // A quote must already be on screen: submitting never triggers a fresh
     // fetch and then silently places an order at a price the shopper never saw.
-    if (!quote) {
+    if (!activeQuote) {
       setFormError("Đang tải giá đơn hàng. Vui lòng đợi giá hiển thị rồi xác nhận.");
       return;
     }
@@ -288,7 +308,7 @@ function CheckoutContent() {
     // Leading zeros are preserved by the normalized digits the server stores.
     const normalizedPhone = normalizePhone(values.phone);
 
-    await placeOrder(quote, {
+    await placeOrder(activeQuote, {
       name: values.name.trim(),
       phone: normalizedPhone ?? values.phone.trim(),
       email: values.email.trim() ? values.email.trim() : null,
@@ -297,6 +317,11 @@ function CheckoutContent() {
   };
 
   const refreshQuote = async () => {
+    if (salesBlocked) {
+      setQuote(null);
+      setQuoteError(suspensionMessage);
+      return;
+    }
     const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
 
     try {
@@ -308,7 +333,16 @@ function CheckoutContent() {
       setQuoteError(null);
     } catch (err: unknown) {
       const data = readApiError(err);
-      setQuoteError(data.message || "Không thể tính giá. Vui lòng kiểm tra mã giảm giá.");
+      const response = (err as {
+        response?: { status?: number; data?: { code?: string; message?: string } };
+      })?.response;
+      const blocked =
+        response?.status === 423 || response?.data?.code === "tenant_suspended";
+      setQuoteError(
+        blocked
+          ? response?.data?.message || suspensionMessage
+          : data.message || "Không thể tính giá. Vui lòng kiểm tra mã giảm giá.",
+      );
       setQuote(null);
     }
   };
@@ -346,6 +380,19 @@ function CheckoutContent() {
           <span>/</span>
           <span className="text-tenant-foreground font-medium">Thanh toán</span>
         </div>
+
+        {salesBlocked ? (
+          <div
+            role="alert"
+            data-testid="checkout-suspended"
+            className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          >
+            <p className="font-semibold">{suspensionMessage}</p>
+            <p className="mt-1 text-xs text-amber-900">
+              Thao tác thanh toán đang tạm khóa; giỏ hàng của bạn vẫn được giữ nguyên.
+            </p>
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Shipping and Payment Info */}
@@ -565,15 +612,15 @@ function CheckoutContent() {
                 <div className="flex justify-between text-gray-600 pt-4">
                   <span>Tạm tính</span>
                   <span className="font-semibold text-tenant-foreground">
-                    {formatVnd(quote?.subtotal_dong ?? Math.round(subtotal))}
+                    {formatVnd(activeQuote?.subtotal_dong ?? Math.round(subtotal))}
                   </span>
                 </div>
 
-                {quote && quote.discount_dong > 0 && (
+                {activeQuote && activeQuote.discount_dong > 0 && (
                   <div className="flex justify-between text-gray-600 pt-3">
-                    <span>Giảm giá {quote.discount ? `(${quote.discount.code})` : ""}</span>
+                    <span>Giảm giá {activeQuote.discount ? `(${activeQuote.discount.code})` : ""}</span>
                     <span className="font-semibold text-emerald-600">
-                      −{formatVnd(quote.discount_dong)}
+                      −{formatVnd(activeQuote.discount_dong)}
                     </span>
                   </div>
                 )}
@@ -581,25 +628,25 @@ function CheckoutContent() {
                 <div className="flex justify-between text-gray-600 pt-3">
                   <span>Vận chuyển</span>
                   <span className="text-emerald-600 font-semibold">
-                    {quote ? (quote.shipping_dong === 0 ? "Miễn phí" : formatVnd(quote.shipping_dong)) : "Miễn phí"}
+                    {activeQuote ? (activeQuote.shipping_dong === 0 ? "Miễn phí" : formatVnd(activeQuote.shipping_dong)) : "Miễn phí"}
                   </span>
                 </div>
 
                 <div className="flex justify-between text-base font-bold text-tenant-foreground pt-4">
                   <span>Tổng thanh toán</span>
                   <span className="text-2xl text-tenant-primary">
-                    {formatVnd(quote?.grand_total_dong ?? Math.round(total))}
+                    {formatVnd(activeQuote?.grand_total_dong ?? Math.round(total))}
                   </span>
                 </div>
 
-                {quote && (
+                {activeQuote && (
                   <p className="text-[11px] text-gray-400 pt-1" data-testid="checkout-seller">
-                    Người bán: <strong className="text-gray-600">{quote.seller.name}</strong>
-                    {" · "}Chính sách vận chuyển: {quote.shipping_policy.label}
+                    Người bán: <strong className="text-gray-600">{activeQuote.seller.name}</strong>
+                    {" · "}Chính sách vận chuyển: {activeQuote.shipping_policy.label}
                     {" · "}Thuế:{" "}
-                    {quote.tax_profile.status === "unconfigured"
+                    {activeQuote.tax_profile.status === "unconfigured"
                       ? "chưa cấu hình"
-                      : quote.tax_profile.status}
+                      : activeQuote.tax_profile.status}
                   </p>
                 )}
               </div>
@@ -621,15 +668,15 @@ function CheckoutContent() {
                   <button
                     type="button"
                     onClick={() => void refreshQuote()}
-                    disabled={quoteMutation.isPending || syncing}
+                    disabled={quoteMutation.isPending || syncing || salesBlocked}
                     className="px-4 py-2 text-xs font-semibold rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
                     Áp dụng
                   </button>
                 </div>
-                {quoteError && (
+                {activeQuoteError && (
                   <p role="alert" className="text-xs text-rose-600">
-                    {quoteError}
+                    {activeQuoteError}
                   </p>
                 )}
                 {repriceNotice && (
@@ -647,10 +694,12 @@ function CheckoutContent() {
 
               <button
                 type="submit"
-                disabled={submitting || syncing || !quote}
+                disabled={submitting || syncing || !activeQuote}
                 className="w-full py-4 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:opacity-90 transition-opacity shadow-lg flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {submitting || syncing || !quote ? (
+                {salesBlocked ? (
+                  "Cửa hàng tạm dừng nhận đơn"
+                ) : submitting || syncing || !activeQuote ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>
@@ -660,14 +709,14 @@ function CheckoutContent() {
                 )}
               </button>
 
-              {!quote && !quoteError && (
+              {!activeQuote && !activeQuoteError && (
                 <p role="status" className="text-[11px] text-center text-gray-400">
                   Đang tải giá chính thức từ cửa hàng…
                 </p>
               )}
-              {quoteError && (
+              {activeQuoteError && (
                 <p role="alert" className="text-[11px] text-center text-rose-600">
-                  {quoteError}
+                  {activeQuoteError}
                 </p>
               )}
 

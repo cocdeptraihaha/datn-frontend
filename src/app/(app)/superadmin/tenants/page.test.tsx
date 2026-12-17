@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
-import { QueryWrapper } from "@/test-utils";
+import { QueryWrapper, createSuperAdminAccess } from "@/test-utils";
+import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
 import SuperAdminTenantsPage from "./page";
 
 vi.mock("@/lib/api", () => ({
@@ -10,6 +11,9 @@ vi.mock("@/lib/api", () => ({
 }));
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
+}));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 const plans = [
@@ -30,7 +34,13 @@ const tenants = [
 
 afterEach(cleanup);
 
-const renderPage = () => render(<SuperAdminTenantsPage />, { wrapper: QueryWrapper });
+const renderPage = (access = createSuperAdminAccess()) =>
+  render(
+    <SuperAdminAccessProvider initialAccess={access}>
+      <SuperAdminTenantsPage />
+    </SuperAdminAccessProvider>,
+    { wrapper: QueryWrapper },
+  );
 
 const openAssign = async () => {
   await screen.findByRole("button", { name: "Gán Gói" });
@@ -64,6 +74,7 @@ describe("tenant subscription assignment", () => {
     expect(api.post).toHaveBeenCalledWith("/superadmin/tenants/shop-a/subscription", {
       plan_id: 2,
       status: "active",
+      idempotency_key: expect.any(String),
     });
   });
 
@@ -79,5 +90,59 @@ describe("tenant subscription assignment", () => {
 
     expect(await screen.findByText("Gói không tồn tại.")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBe(dialog);
+  });
+
+  it("hides write actions for a read-only operator but keeps detail links", async () => {
+    renderPage(createSuperAdminAccess({ permissions: ["tenants.view"] }));
+
+    expect(await screen.findByRole("link", { name: "Chi tiết" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Gán Gói" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Khóa Store" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tạo cửa hàng" })).toBeNull();
+  });
+
+  it("requires a reason before locking and sends it with the status", async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { data: {} } });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Khóa Store/ }));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tạm khóa" }));
+    expect(await within(dialog).findByText("Vui lòng nhập lý do tạm khóa cửa hàng.")).toBeTruthy();
+    expect(api.put).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText(/Lý do/), {
+      target: { value: "Quá hạn thanh toán" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tạm khóa" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(api.put).toHaveBeenCalledWith("/superadmin/tenants/shop-a/status", {
+      status: "suspended",
+      reason: "Quá hạn thanh toán",
+    });
+  });
+
+  it("creates a manual tenant with the expected contract payload", async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Tạo cửa hàng" }));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.change(within(dialog).getByLabelText(/Tên cửa hàng/), { target: { value: "Shop C" } });
+    fireEvent.change(within(dialog).getByLabelText(/Email chủ sở hữu/), { target: { value: "owner@example.com" } });
+    fireEvent.change(within(dialog).getByLabelText(/Slug cửa hàng/), { target: { value: "shop-c" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo cửa hàng" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith("/superadmin/tenants", {
+      store_name: "Shop C",
+      slug: "shop-c",
+      owner_email: "owner@example.com",
+      plan_id: undefined,
+      idempotency_key: expect.any(String),
+    });
   });
 });

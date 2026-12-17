@@ -1,25 +1,18 @@
 "use client";
 
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ModalOverlay } from "@/components/ui/ModalOverlay";
-import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
-  adminRows,
-  useSuperadminInvalidate,
-  useSuperadminListQuery,
-} from "@/lib/queries";
-import {
   Building2,
-  Search,
   Filter,
+  Plus,
   RefreshCw,
-  CreditCard,
-  ExternalLink,
+  Search,
   ShieldAlert,
   CheckCircle2,
-  X,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -29,27 +22,65 @@ import {
   subscriptionAssignSchema,
   type SubscriptionAssignFormValues,
 } from "@/lib/subscription-form-schema";
+import {
+  buildTenantCreatePayload,
+  createEmptyTenantForm,
+  mapTenantCreateErrors,
+  validateTenantCreate,
+  type TenantCreateValues,
+} from "@/lib/superadmin/tenant-form-schema";
+import {
+  describeMutationError,
+  firstFieldError,
+  getApiFieldErrors,
+  useSuperAdminList,
+} from "@/lib/superadmin/api";
+import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { newIdempotencyKey } from "@/lib/superadmin/idempotency";
+import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import {
+  AccessDeniedBlock,
+  ConfirmDialog,
+  EmptyBlock,
+  ErrorBlock,
+  FieldError,
+  LoadingBlock,
+  Modal,
+  PageHeader,
+  Panel,
+  SA_BTN,
+  SA_BTN_SECONDARY,
+  SA_FOCUS,
+  SA_INPUT,
+  SA_LABEL,
+  SA_MUTED,
+  SA_PANEL,
+  SA_SELECT,
+  SA_TD,
+  SA_TH,
+  SaPagination,
+  StatusBadge,
+  TableShell,
+} from "@/components/superadmin/ui";
+import StorefrontLink from "@/components/superadmin/StorefrontLink";
+import { cn } from "@/lib/utils";
 
 interface TenantItem {
   id: string;
   store_name?: string | null;
   data?: { store_name?: string | null } | null;
-  status: "active" | "suspended";
+  status: "active" | "suspended" | string;
   created_at: string;
-  domains: Array<{ id: number; domain: string }>;
-  users: Array<{ id: number; name: string; email: string }>;
+  domains?: Array<{ id: number; domain: string }> | null;
+  users?: Array<{ id: number; name: string; email: string; pivot?: { role?: string | null } | null }> | null;
   active_subscription?: {
     id: number;
     plan_id: number;
     status: string;
     starts_at: string;
     ends_at: string;
-    plan?: {
-      id: number;
-      name: string;
-      price: number;
-    };
-  };
+    plan?: { id: number; name: string; price: number };
+  } | null;
 }
 
 interface PlanItem {
@@ -58,13 +89,55 @@ interface PlanItem {
   price: number;
 }
 
-export default function SuperAdminTenantsPage() {
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+const PER_PAGE = 15;
+const FOCUS = SA_FOCUS;
 
-  // Modal State for Subscription Assignment
-  const [selectedTenant, setSelectedTenant] = useState<TenantItem | null>(null);
+const tenantLabel = (tenant: TenantItem) =>
+  tenant.store_name?.trim() || tenant.data?.store_name?.trim() || tenant.domains?.[0]?.domain?.trim() || tenant.id;
+
+const ownerOf = (tenant: TenantItem) =>
+  tenant.users?.find((user) => (user.pivot?.role ?? "owner") === "owner") ?? tenant.users?.[0] ?? null;
+
+function TenantsContent({ initialStatus, initialSubscription }: { initialStatus: string; initialSubscription: string }) {
+  const access = useSuperAdminAccess();
+  const canView = access.can(PERMISSIONS.tenantsView);
+  const canManage = access.can(PERMISSIONS.tenantsManage);
+  const canCreate = access.can(PERMISSIONS.tenantsCreate);
+
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState(initialStatus);
+  const [subscriptionFilter, setSubscriptionFilter] = useState(initialSubscription);
+  const [page, setPage] = useState(1);
+
+  const [assignTenant, setAssignTenant] = useState<TenantItem | null>(null);
+  const [assignKey, setAssignKey] = useState("");
   const [isSubmittingSub, setIsSubmittingSub] = useState(false);
+
+  const [statusTarget, setStatusTarget] = useState<{ tenant: TenantItem; nextStatus: "active" | "suspended" } | null>(null);
+  const [statusReason, setStatusReason] = useState("");
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createValues, setCreateValues] = useState<TenantCreateValues>(createEmptyTenantForm());
+  const [createKey, setCreateKey] = useState("");
+  const [createErrors, setCreateErrors] = useState<Partial<Record<keyof TenantCreateValues, string>>>({});
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createApiError, setCreateApiError] = useState<string | null>(null);
+
+  const params = useMemo(() => {
+    const next: Record<string, string | number> = { page, per_page: PER_PAGE };
+    if (search.trim()) next.search = search.trim();
+    if (statusFilter) next.status = statusFilter;
+    if (subscriptionFilter) next.subscription_status = subscriptionFilter;
+    return next;
+  }, [page, search, statusFilter, subscriptionFilter]);
+
+  const tenantsQuery = useSuperAdminList<TenantItem>("tenants", params, canView);
+  const plansQuery = useSuperAdminList<PlanItem>("plans", undefined, canView);
+  const tenants = tenantsQuery.rows;
+  const plans = plansQuery.rows;
+  const loading = tenantsQuery.isLoading;
 
   const {
     register,
@@ -78,324 +151,560 @@ export default function SuperAdminTenantsPage() {
     mode: "onTouched",
   });
 
-  const params: Record<string, string> = {};
-  if (search) params.search = search;
-  if (statusFilter) params.status = statusFilter;
-
-  const tenantsQuery = useSuperadminListQuery("tenants", params);
-  const plansQuery = useSuperadminListQuery("plans");
-  const invalidateSuperadmin = useSuperadminInvalidate();
-  const tenants = adminRows<TenantItem>(tenantsQuery.data);
-  const plans = adminRows<PlanItem>(plansQuery.data);
-  const loading = tenantsQuery.isLoading;
-
   useEffect(() => {
     if (!tenantsQuery.isError) return;
-    toast.error(
-      (tenantsQuery.error as { response?: { data?: { message?: string } } }).response?.data
-        ?.message || "Không thể tải danh sách Tenants",
-    );
+    console.error("[superadmin/tenants] list error", tenantsQuery.error);
   }, [tenantsQuery.isError, tenantsQuery.error]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  if (!canView) {
+    return (
+      <div className="space-y-4">
+        <PageHeader eyebrow="Quản lý nền tảng" title="Cửa hàng (Tenants)" />
+        <AccessDeniedBlock message="Bạn không có quyền xem danh sách cửa hàng (tenants.view)." />
+      </div>
+    );
+  }
+
+  const refreshAll = () => {
     void tenantsQuery.refetch();
+    void plansQuery.refetch();
   };
 
-  const handleToggleStatus = async (tenant: TenantItem) => {
-    const nextStatus = tenant.status === "active" ? "suspended" : "active";
-    const confirmMsg =
-      nextStatus === "suspended"
-        ? `Bạn có chắc chắn muốn TẠM KHÓA cửa hàng "${tenant.id}" không?`
-        : `Bạn có muốn MỞ KHÓA cửa hàng "${tenant.id}" hoạt động trở lại?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
-    try {
-      await api.put(`/superadmin/tenants/${tenant.id}/status`, {
-        status: nextStatus,
-      });
-      toast.success(`Đã cập nhật trạng thái tenant thành "${nextStatus}"`);
-      invalidateSuperadmin("tenants");
-    } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Cập nhật trạng thái thất bại");
-    }
+  const openAssignModal = (tenant: TenantItem) => {
+    setAssignTenant(tenant);
+    setAssignKey(newIdempotencyKey("sub"));
+    const initialPlan = tenant.active_subscription?.plan_id ?? plans[0]?.id ?? "";
+    reset({ planId: initialPlan ? String(initialPlan) : "" });
   };
 
   const handleAssignSubscription = async (values: SubscriptionAssignFormValues) => {
-    if (!selectedTenant) return;
-
+    if (!assignTenant || isSubmittingSub) return;
     setIsSubmittingSub(true);
     try {
-      await api.post(
-        `/superadmin/tenants/${selectedTenant.id}/subscription`,
-        buildSubscriptionAssignPayload(values),
-      );
-
-      toast.success("Đã gán gói cước cho tenant thành công!");
-      setSelectedTenant(null);
-      invalidateSuperadmin("tenants");
+      await api.post(superadminEndpoint("tenants", assignTenant.id) + "/subscription", {
+        ...buildSubscriptionAssignPayload(values),
+        idempotency_key: assignKey || undefined,
+      });
+      toast.success("Đã gán gói cước cho cửa hàng thành công.");
+      setAssignTenant(null);
+      setAssignKey("");
+      void tenantsQuery.refetch();
     } catch (error: unknown) {
-      // Keep the modal open so the admin can retry the rejected selection.
-      const data = (error as {
-        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
-      }).response?.data;
-      const planMessage = data?.errors?.plan_id;
-      if (planMessage) {
-        setError("planId", {
-          type: "server",
-          message: Array.isArray(planMessage) ? planMessage[0] : planMessage,
-        });
-      }
-      toast.error(data?.message || "Gán gói cước thất bại");
+      const data = getApiFieldErrors(error);
+      const planMessage = firstFieldError(data, "plan_id");
+      if (planMessage) setError("planId", { type: "server", message: planMessage });
+      toast.error(describeMutationError(error, "Gán gói cước thất bại."));
     } finally {
       setIsSubmittingSub(false);
     }
   };
 
-  const openAssignModal = (tenant: TenantItem) => {
-    setSelectedTenant(tenant);
-    const initialPlan = tenant.active_subscription?.plan_id ?? plans[0]?.id ?? "";
-    reset({ planId: initialPlan ? String(initialPlan) : "" });
+  const openStatusDialog = (tenant: TenantItem) => {
+    setStatusTarget({ tenant, nextStatus: tenant.status === "active" ? "suspended" : "active" });
+    setStatusReason("");
+    setStatusError(null);
   };
 
+  const handleConfirmStatus = async () => {
+    if (!statusTarget || statusBusy) return;
+    if (statusTarget.nextStatus === "suspended" && !statusReason.trim()) {
+      setStatusError("Vui lòng nhập lý do tạm khóa cửa hàng.");
+      return;
+    }
+    setStatusBusy(true);
+    setStatusError(null);
+    try {
+      await api.put(superadminEndpoint("tenants", statusTarget.tenant.id) + "/status", {
+        status: statusTarget.nextStatus,
+        reason: statusReason.trim() || undefined,
+      });
+      toast.success(
+        statusTarget.nextStatus === "suspended"
+          ? "Đã tạm khóa cửa hàng."
+          : "Đã khôi phục cửa hàng.",
+      );
+      setStatusTarget(null);
+      void tenantsQuery.refetch();
+    } catch (error: unknown) {
+      const message = describeMutationError(error, "Cập nhật trạng thái thất bại.");
+      setStatusError(message);
+      toast.error(message);
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
+  const openCreate = () => {
+    setCreateValues(createEmptyTenantForm());
+    setCreateKey(newIdempotencyKey("tenant"));
+    setCreateErrors({});
+    setCreateApiError(null);
+    setCreateOpen(true);
+  };
+
+  const updateCreateField = <K extends keyof TenantCreateValues>(key: K, value: TenantCreateValues[K]) => {
+    setCreateValues((prev) => ({ ...prev, [key]: value }));
+    setCreateErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  const handleCreate = async () => {
+    if (createBusy) return;
+    const validation = validateTenantCreate(createValues);
+    if (Object.keys(validation).length > 0) {
+      setCreateErrors(validation);
+      return;
+    }
+    setCreateBusy(true);
+    setCreateApiError(null);
+    try {
+      await api.post(superadminEndpoint("tenants"), buildTenantCreatePayload(createValues, createKey));
+      toast.success("Đã tạo cửa hàng.");
+      setCreateOpen(false);
+      setCreateKey("");
+      setPage(1);
+      void tenantsQuery.refetch();
+    } catch (error: unknown) {
+      const mapped = mapTenantCreateErrors(getApiFieldErrors(error));
+      if (Object.keys(mapped).length > 0) setCreateErrors(mapped);
+      const message = describeMutationError(error, "Tạo cửa hàng thất bại.");
+      setCreateApiError(message);
+      toast.error(message);
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  const filteredPlans = plans.length > 0;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Building2 className="h-7 w-7 text-rose-600" />
-            Quản Lý Cửa Hàng (Tenants)
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Danh sách toàn bộ các merchant stores, tên miền, chủ sở hữu và gói cước SaaS.
-          </p>
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Quản lý nền tảng"
+        title="Cửa hàng (Tenants)"
+        description="Danh sách cửa hàng đã cấp cho chủ sở hữu, tên miền, gói dịch vụ và trạng thái vận hành. Tenant dự phòng trong pool không xuất hiện tại đây."
+        actions={
+          <>
+            {canCreate ? (
+              <button type="button" onClick={openCreate} className={cn(SA_BTN, FOCUS)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tạo cửa hàng
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={refreshAll}
+              disabled={tenantsQuery.isFetching}
+              className={cn(SA_BTN_SECONDARY, FOCUS)}
+            >
+              <RefreshCw className={cn("h-4 w-4", tenantsQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
+              Làm mới
+            </button>
+          </>
+        }
+      />
 
-        <button
-          onClick={() => void tenantsQuery.refetch()}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-rose-600" : ""}`} />
-          Làm mới
-        </button>
-      </div>
-
-      {/* Filter & Search Toolbar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
-        <form onSubmit={handleSearchSubmit} className="w-full md:w-96 relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Tìm theo Tenant ID, Domain, Email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-          />
-        </form>
-
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-            <Filter className="h-4 w-4" />
-            Lọc trạng thái:
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+      <Panel title="Tìm kiếm & lọc" description="Lọc theo mã, tên miền, chủ sở hữu, trạng thái cửa hàng và trạng thái đăng ký.">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPage(1);
+              void tenantsQuery.refetch();
+            }}
+            className="relative md:col-span-2"
           >
-            <option value="">Tất cả trạng thái</option>
-            <option value="active">Đang hoạt động</option>
-            <option value="suspended">Tạm khóa (Suspended)</option>
-          </select>
+            <label htmlFor="tenant-search" className="sr-only">
+              Tìm cửa hàng
+            </label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
+            <input
+              id="tenant-search"
+              type="search"
+              placeholder="Tìm theo mã, tên miền, email chủ sở hữu…"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_INPUT, "pl-9", FOCUS)}
+            />
+          </form>
+          <div>
+            <label htmlFor="tenant-status-filter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
+              Trạng thái cửa hàng
+            </label>
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 shrink-0 text-[var(--sa-muted)]" aria-hidden="true" />
+              <select
+                id="tenant-status-filter"
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value);
+                  setPage(1);
+                }}
+                className={cn(SA_SELECT, FOCUS)}
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động</option>
+                <option value="suspended">Tạm khóa</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="tenant-sub-filter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
+              Trạng thái đăng ký
+            </label>
+            <select
+              id="tenant-sub-filter"
+              value={subscriptionFilter}
+              onChange={(event) => {
+                setSubscriptionFilter(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_SELECT, FOCUS)}
+            >
+              <option value="">Tất cả đăng ký</option>
+              <option value="trialing">Dùng thử</option>
+              <option value="expired">Hết hạn</option>
+              <option value="active">Đang hiệu lực</option>
+              <option value="none">Chưa gán gói</option>
+            </select>
+          </div>
         </div>
-      </div>
+      </Panel>
 
-      {/* Tenants Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <RefreshCw className="h-8 w-8 animate-spin text-rose-600" />
-            <p className="text-sm font-medium text-slate-500">Đang tải danh sách Tenant...</p>
-          </div>
-        ) : tenants.length === 0 ? (
-          <div className="py-16 text-center text-slate-500 space-y-2">
-            <Building2 className="h-10 w-10 text-slate-300 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700">Không tìm thấy cửa hàng nào</p>
-            <p className="text-xs text-slate-400">Thử tìm kiếm với từ khóa khác hoặc bỏ bộ lọc</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider">
+      {loading ? (
+        <LoadingBlock label="Đang tải danh sách cửa hàng…" />
+      ) : tenantsQuery.isError ? (
+        <ErrorBlock
+          error={tenantsQuery.error}
+          title="Không tải được danh sách cửa hàng"
+          onRetry={() => void tenantsQuery.refetch()}
+          retrying={tenantsQuery.isFetching}
+        />
+      ) : tenants.length === 0 ? (
+        <EmptyBlock>
+          <Building2 className="h-8 w-8 text-[var(--sa-muted)]" aria-hidden="true" />
+          <p>Không tìm thấy cửa hàng nào.</p>
+          <p className="text-xs">Thử từ khóa khác hoặc xóa bộ lọc.</p>
+        </EmptyBlock>
+      ) : (
+        <div className={cn(SA_PANEL, "overflow-hidden")}>
+          <TableShell label="Danh sách cửa hàng">
+            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+              <thead className="bg-[var(--sa-panel-raised)]">
                 <tr>
-                  <th className="py-3.5 px-6">Cửa hàng</th>
-                  <th className="py-3.5 px-6">Subdomain / URL</th>
-                  <th className="py-3.5 px-6">Chủ sở hữu</th>
-                  <th className="py-3.5 px-6">Gói SaaS</th>
-                  <th className="py-3.5 px-6">Trạng thái</th>
-                  <th className="py-3.5 px-6 text-right">Thao tác</th>
+                  <th scope="col" className={SA_TH}>Cửa hàng</th>
+                  <th scope="col" className={SA_TH}>Tên miền</th>
+                  <th scope="col" className={SA_TH}>Chủ sở hữu</th>
+                  <th scope="col" className={SA_TH}>Gói SaaS</th>
+                  <th scope="col" className={SA_TH}>Trạng thái cửa hàng</th>
+                  <th scope="col" className={cn(SA_TH, "text-right")}>Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {tenants.map((t) => {
-                  const domain = t.domains?.[0]?.domain || `${t.id}.localhost`;
-                  const owner = t.users?.[0];
-                  const subPlan = t.active_subscription?.plan;
-                  const storeName = t.store_name?.trim() || t.data?.store_name?.trim();
-                  const label = storeName || t.domains?.[0]?.domain?.trim() || t.id;
-
+              <tbody>
+                {tenants.map((tenant) => {
+                  const domain = tenant.domains?.[0]?.domain;
+                  const owner = ownerOf(tenant);
+                  const label = tenantLabel(tenant);
+                  const plan = tenant.active_subscription?.plan;
                   return (
-                    <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-4 px-6">
+                    <tr key={tenant.id} className="border-b border-[var(--sa-border)] last:border-0">
+                      <td className={SA_TD}>
                         <Link
-                          href={`/superadmin/tenants/${encodeURIComponent(t.id)}`}
+                          href={`/superadmin/tenants/${encodeURIComponent(tenant.id)}`}
                           title={label}
-                          className="inline-block min-h-11 max-w-[220px] truncate rounded py-3 font-medium leading-5 text-[var(--sa-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sa-accent)]"
+                          className={cn("block max-w-[240px] truncate font-medium text-[var(--sa-accent)] hover:underline", FOCUS)}
                         >
                           {label}
                         </Link>
-                      </td>
-                      <td className="py-4 px-6">
-                        <a
-                          href={`http://${domain}:3000`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-indigo-600 hover:text-indigo-800 hover:underline"
-                        >
-                          {domain}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </td>
-                      <td className="py-4 px-6">
-                        {owner ? (
-                          <div>
-                            <div className="font-semibold text-slate-800 text-xs">{owner.name}</div>
-                            <div className="text-slate-500 text-xs">{owner.email}</div>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400">Chưa liên kết</span>
-                        )}
-                      </td>
-                      <td className="py-4 px-6">
-                        {subPlan ? (
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold">
-                            <CreditCard className="h-3.5 w-3.5" />
-                            {subPlan.name}
-                          </div>
-                        ) : (
-                          <span className="text-xs font-medium text-slate-400">Chưa gán gói</span>
-                        )}
-                      </td>
-                      <td className="py-4 px-6">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                            t.status === "active"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : "bg-rose-50 text-rose-700 border border-rose-200"
-                          }`}
-                        >
-                          {t.status === "active" ? (
-                            <>
-                              <CheckCircle2 className="h-3 w-3" /> Hoạt động
-                            </>
-                          ) : (
-                            <>
-                              <ShieldAlert className="h-3 w-3" /> Tạm khóa
-                            </>
-                          )}
+                        <span className={cn("mt-0.5 block text-xs", SA_MUTED)}>
+                          Tạo: {tenant.created_at ? new Date(tenant.created_at).toLocaleDateString("vi-VN") : "—"}
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-right space-x-2">
-                        <button
-                          onClick={() => openAssignModal(t)}
-                          className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
-                        >
-                          Gán Gói
-                        </button>
-                        <button
-                          onClick={() => handleToggleStatus(t)}
-                          className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                            t.status === "active"
-                              ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                              : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
-                          }`}
-                        >
-                          {t.status === "active" ? "Khóa Store" : "Mở Khóa"}
-                        </button>
+                      <td className={cn(SA_TD, SA_MUTED)}>
+                        {domain ? (
+                          <StorefrontLink domain={domain} />
+                        ) : (
+                          <span className="text-xs">Chưa gắn domain</span>
+                        )}
+                      </td>
+                      <td className={SA_TD}>
+                        {owner ? (
+                          <div>
+                            <div className="text-xs font-semibold">{owner.name || "Chưa đặt tên"}</div>
+                            <div className={cn("text-xs", SA_MUTED)}>{owner.email}</div>
+                          </div>
+                        ) : (
+                          <span className={cn("text-xs", SA_MUTED)}>Chưa liên kết</span>
+                        )}
+                      </td>
+                      <td className={SA_TD}>
+                        {plan ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-2.5 py-1 text-xs font-semibold">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--sa-accent)]" aria-hidden="true" />
+                            {plan.name}
+                          </span>
+                        ) : (
+                          <span className={cn("text-xs", SA_MUTED)}>Chưa gán gói</span>
+                        )}
+                        {tenant.active_subscription?.status ? (
+                          <div className={cn("mt-1 text-xs", SA_MUTED)}>
+                            Đăng ký: {tenant.active_subscription.status}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className={SA_TD}>
+                        <StatusBadge status={tenant.status} />
+                      </td>
+                      <td className={cn(SA_TD, "text-right")}>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Link
+                            href={`/superadmin/tenants/${encodeURIComponent(tenant.id)}`}
+                            className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", FOCUS)}
+                          >
+                            Chi tiết
+                          </Link>
+                          {canManage ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openAssignModal(tenant)}
+                                className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", FOCUS)}
+                              >
+                                Gán Gói
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openStatusDialog(tenant)}
+                                className={cn(
+                                  tenant.status === "active" ? SA_BTN_SECONDARY : SA_BTN_SECONDARY,
+                                  "min-h-9 border-[color:var(--sa-border)] px-2.5 text-xs",
+                                  FOCUS,
+                                )}
+                              >
+                                {tenant.status === "active" ? (
+                                  <>
+                                    <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Khóa Store
+                                  </>
+                                ) : (
+                                  "Mở Khóa"
+                                )}
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </TableShell>
+          {tenantsQuery.pageInfo ? (
+            <SaPagination
+              page={tenantsQuery.pageInfo.page}
+              lastPage={tenantsQuery.pageInfo.lastPage}
+              perPage={tenantsQuery.pageInfo.perPage}
+              total={tenantsQuery.pageInfo.total}
+              itemLabel="cửa hàng"
+              busy={tenantsQuery.isFetching}
+              onPageChange={setPage}
+            />
+          ) : null}
+        </div>
+      )}
+
+      {assignTenant ? (
+        <Modal
+          title="Gán Gói Cước SaaS"
+          description={`Cập nhật gói cước dịch vụ cho cửa hàng ${tenantLabel(assignTenant)}.`}
+          onClose={() => setAssignTenant(null)}
+        >
+          <form onSubmit={handleSubmit(handleAssignSubscription)} noValidate className="space-y-4">
+            <div>
+              <label htmlFor="assign-plan" className={SA_LABEL}>
+                Chọn Gói Dịch Vụ
+              </label>
+              <select
+                id="assign-plan"
+                aria-invalid={errors.planId ? true : undefined}
+                aria-describedby={errors.planId ? "assign-plan-error" : undefined}
+                {...register("planId")}
+                className={cn(SA_SELECT, "mt-1.5", FOCUS)}
+              >
+                <option value="">-- Chọn gói --</option>
+                {plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name} ({Number(plan.price).toLocaleString("vi-VN")} đ)
+                  </option>
+                ))}
+              </select>
+              <FormFieldError id="assign-plan-error" message={errors.planId?.message} />
+            </div>
+            {!filteredPlans ? (
+              <p className={cn("text-xs", SA_MUTED)}>
+                Chưa có gói dịch vụ nào trong API. Tạo gói trước khi gán.
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAssignTenant(null)} className={cn(SA_BTN_SECONDARY, FOCUS)}>
+                Hủy
+              </button>
+              <button type="submit" disabled={isSubmittingSub} className={cn(SA_BTN, FOCUS)}>
+                {isSubmittingSub ? "Đang lưu…" : "Xác nhận gán gói"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {statusTarget ? (
+        <ConfirmDialog
+          title={statusTarget.nextStatus === "suspended" ? "Tạm khóa cửa hàng" : "Khôi phục cửa hàng"}
+          description={`Cửa hàng: ${tenantLabel(statusTarget.tenant)} (${statusTarget.tenant.id})`}
+          confirmLabel={statusTarget.nextStatus === "suspended" ? "Tạm khóa" : "Khôi phục"}
+          tone={statusTarget.nextStatus === "suspended" ? "danger" : "primary"}
+          busy={statusBusy}
+          error={statusError}
+          onCancel={() => setStatusTarget(null)}
+          onConfirm={() => void handleConfirmStatus()}
+        >
+          <p className={cn("text-sm", SA_MUTED)}>
+            {statusTarget.nextStatus === "suspended"
+              ? "Cửa hàng sẽ ngừng bán, chặn ghi từ merchant và hiển thị lý do cho chủ cửa hàng. Dữ liệu và lịch sử được giữ nguyên."
+              : "Cửa hàng hoạt động trở lại và giữ nguyên dữ liệu hiện có."}
+          </p>
+          <div>
+            <label htmlFor="tenant-status-reason" className={SA_LABEL}>
+              Lý do {statusTarget.nextStatus === "suspended" ? "(bắt buộc)" : "(không bắt buộc)"}
+            </label>
+            <textarea
+              id="tenant-status-reason"
+              value={statusReason}
+              onChange={(event) => setStatusReason(event.target.value)}
+              rows={3}
+              className={cn(SA_INPUT, "mt-1.5 h-auto py-2", FOCUS)}
+              placeholder="Ví dụ: vi phạm điều khoản, quá hạn thanh toán…"
+            />
           </div>
-        )}
-      </div>
+        </ConfirmDialog>
+      ) : null}
 
-      {/* Modal Assign Subscription */}
-      {selectedTenant && (
-        <ModalOverlay onClose={() => setSelectedTenant(null)} className="bg-slate-900/60 backdrop-blur-sm">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="assign-plan-title"
-            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150"
+      {createOpen ? (
+        <Modal
+          title="Tạo cửa hàng thủ công"
+          description="Cấp shop cho chủ đã chọn qua luồng cấp shop chung. Backend tự ưu tiên tenant dự phòng trong pool và fallback tạo mới khi pool rỗng."
+          onClose={() => setCreateOpen(false)}
+          wide
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleCreate();
+            }}
+            noValidate
+            className="space-y-4"
           >
-            <button
-              onClick={() => setSelectedTenant(null)}
-              className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <h3 id="assign-plan-title" className="text-lg font-bold text-slate-900 mb-1">Gán Gói Cước SaaS</h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Cập nhật gói cước dịch vụ cho cửa hàng <strong className="text-slate-800">{selectedTenant.id}</strong>.
-            </p>
-
-            <form onSubmit={handleSubmit(handleAssignSubscription)} noValidate className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="assign-plan" className="block text-xs font-bold uppercase text-slate-600 mb-1.5">
-                  Chọn Gói Dịch Vụ
-                </label>
+                <label htmlFor="create-store-name" className={SA_LABEL}>Tên cửa hàng *</label>
+                <input
+                  id="create-store-name"
+                  type="text"
+                  value={createValues.storeName}
+                  onChange={(event) => updateCreateField("storeName", event.target.value)}
+                  aria-invalid={createErrors.storeName ? true : undefined}
+                  aria-describedby={createErrors.storeName ? "create-store-name-error" : undefined}
+                  className={cn(SA_INPUT, "mt-1.5", FOCUS)}
+                />
+                <FieldError id="create-store-name-error" message={createErrors.storeName} />
+              </div>
+              <div>
+                <label htmlFor="create-owner-email" className={SA_LABEL}>Email chủ sở hữu *</label>
+                <input
+                  id="create-owner-email"
+                  type="email"
+                  value={createValues.ownerEmail}
+                  onChange={(event) => updateCreateField("ownerEmail", event.target.value)}
+                  aria-invalid={createErrors.ownerEmail ? true : undefined}
+                  aria-describedby={createErrors.ownerEmail ? "create-owner-email-error" : undefined}
+                  className={cn(SA_INPUT, "mt-1.5", FOCUS)}
+                />
+                <FieldError id="create-owner-email-error" message={createErrors.ownerEmail} />
+              </div>
+              <div>
+                <label htmlFor="create-plan" className={SA_LABEL}>Gói dịch vụ ban đầu</label>
                 <select
-                  id="assign-plan"
-                  aria-invalid={errors.planId ? true : undefined}
-                  aria-describedby={errors.planId ? "assign-plan-error" : undefined}
-                  {...register("planId")}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                  id="create-plan"
+                  value={createValues.planId}
+                  onChange={(event) => updateCreateField("planId", event.target.value)}
+                  aria-invalid={createErrors.planId ? true : undefined}
+                  className={cn(SA_SELECT, "mt-1.5", FOCUS)}
                 >
-                  <option value="">-- Chọn gói --</option>
-                  {plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({Number(p.price).toLocaleString("vi-VN")} đ)
+                  <option value="">Chưa gán gói</option>
+                  {plans.map((plan) => (
+                    <option key={plan.id} value={String(plan.id)}>
+                      {plan.name}
                     </option>
                   ))}
                 </select>
-                <FormFieldError id="assign-plan-error" message={errors.planId?.message} />
+                <FieldError id="create-plan-error" message={createErrors.planId} />
               </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedTenant(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingSub}
-                  className="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors shadow-sm disabled:opacity-50"
-                >
-                  {isSubmittingSub ? "Đang lưu..." : "Xác nhận gán gói"}
-                </button>
+              <div>
+                <label htmlFor="create-slug" className={SA_LABEL}>Slug cửa hàng *</label>
+                <input
+                  id="create-slug"
+                  type="text"
+                  value={createValues.slug}
+                  onChange={(event) => updateCreateField("slug", event.target.value)}
+                  aria-invalid={createErrors.slug ? true : undefined}
+                  aria-describedby={createErrors.slug ? "create-slug-error" : undefined}
+                  className={cn(SA_INPUT, "mt-1.5", FOCUS)}
+                  placeholder="ten-cua-hang"
+                />
+                <FieldError id="create-slug-error" message={createErrors.slug} />
               </div>
-            </form>
-          </div>
-        </ModalOverlay>
-      )}
+            </div>
+            {createApiError ? <FieldError id="create-api-error" message={createApiError} /> : null}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCreateOpen(false)} className={cn(SA_BTN_SECONDARY, FOCUS)}>
+                Hủy
+              </button>
+              <button type="submit" disabled={createBusy} className={cn(SA_BTN, FOCUS)}>
+                {createBusy ? "Đang tạo…" : "Tạo cửa hàng"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
     </div>
+  );
+}
+
+function TenantsFallback() {
+  return (
+    <div className="space-y-4">
+      <PageHeader eyebrow="Quản lý nền tảng" title="Cửa hàng (Tenants)" />
+      <LoadingBlock label="Đang tải bộ lọc…" />
+    </div>
+  );
+}
+
+function TenantsSearchParams() {
+  const searchParams = useSearchParams();
+  return (
+    <TenantsContent
+      initialStatus={searchParams.get("status")?.trim() || ""}
+      initialSubscription={searchParams.get("subscription")?.trim() || ""}
+    />
+  );
+}
+
+export default function SuperAdminTenantsPage() {
+  return (
+    <Suspense fallback={<TenantsFallback />}>
+      <TenantsSearchParams />
+    </Suspense>
   );
 }

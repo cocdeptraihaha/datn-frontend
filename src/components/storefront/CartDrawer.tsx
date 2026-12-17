@@ -11,6 +11,7 @@ import {
   useRemoveCartItemMutation,
   useUpdateCartItemMutation,
 } from "@/lib/queries";
+import { useStorefrontSuspension } from "./useStorefrontSuspension";
 
 export interface CartItemData {
   id: number;
@@ -42,6 +43,8 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const cartQuery = useCartQuery(isOpen);
   const updateMutation = useUpdateCartItemMutation();
   const removeMutation = useRemoveCartItemMutation();
+  const { openForSales, suspended } = useStorefrontSuspension();
+  const cartBlocked = !openForSales || suspended;
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
@@ -49,6 +52,10 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
   const updateQuantity = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
+    if (cartBlocked) {
+      toast.error("Cửa hàng đang tạm dừng nhận đơn.");
+      return;
+    }
     setUpdatingId(itemId);
     try {
       await updateMutation.mutateAsync({ itemId, quantity: newQty });
@@ -64,6 +71,10 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   };
 
   const removeItem = async (itemId: number) => {
+    if (cartBlocked) {
+      toast.error("Cửa hàng đang tạm dừng nhận đơn.");
+      return;
+    }
     setUpdatingId(itemId);
     try {
       await removeMutation.mutateAsync(itemId);
@@ -170,7 +181,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                           <div className="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                              disabled={item.quantity <= 1 || isPending}
+                              disabled={item.quantity <= 1 || isPending || cartBlocked}
                               className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
                               aria-label="Giảm số lượng"
                             >
@@ -181,7 +192,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                             </span>
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                              disabled={isPending}
+                              disabled={isPending || cartBlocked}
                               className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
                               aria-label="Tăng số lượng"
                             >
@@ -198,7 +209,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
                         <button
                           onClick={() => removeItem(item.id)}
-                          disabled={isPending}
+                          disabled={isPending || cartBlocked}
                           className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                           title="Xóa khỏi giỏ"
                         >
@@ -225,6 +236,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 Phí vận chuyển và voucher sẽ được tính khi thanh toán.
               </p>
 
+              {cartBlocked ? (
+                <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Cửa hàng đang tạm dừng nhận đơn; chưa thể thanh toán.
+                </p>
+              ) : null}
               <div className="grid grid-cols-2 gap-3">
                 <Link
                   href="/cart"
@@ -233,14 +249,24 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 >
                   Xem giỏ hàng
                 </Link>
-                <Link
-                  href="/checkout"
-                  onClick={onClose}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-tenant-primary-foreground shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
-                >
-                  Thanh toán
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                {cartBlocked ? (
+                  <span
+                    aria-disabled="true"
+                    className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-slate-200 py-3 text-center text-sm font-semibold text-slate-500"
+                  >
+                    Thanh toán
+                    <ArrowRight className="h-4 w-4" />
+                  </span>
+                ) : (
+                  <Link
+                    href="/checkout"
+                    onClick={onClose}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-tenant-primary-foreground shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+                  >
+                    Thanh toán
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
               </div>
             </div>
           )}

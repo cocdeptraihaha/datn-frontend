@@ -229,6 +229,7 @@ export default function PageEditor({ slug }: { slug: string }) {
           : { ...nextPage, draft_data: normalizedData };
 
       setPage(normalizedPage);
+      setEditorRevision((value) => value + 1);
       setChanges(nextPage.unpublished_changes ?? []);
       setPreviewTheme(
         parseStorefrontTheme(

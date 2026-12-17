@@ -11,7 +11,7 @@ import {
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
-const { puckData, puckOnChange, apiGet } = vi.hoisted(() => ({
+const { puckData, puckOnChange, puckMounts, apiGet } = vi.hoisted(() => ({
   puckData: {
     current: null as unknown as {
       content: Array<{ type: string }>;
@@ -19,29 +19,36 @@ const { puckData, puckOnChange, apiGet } = vi.hoisted(() => ({
     },
   },
   puckOnChange: { current: null as unknown as ((data: unknown) => void) | null },
+  puckMounts: { current: 0 },
   apiGet: vi.fn(),
 }));
 
-vi.mock("@puckeditor/core", () => ({
-  Puck: ({
-    data,
-    overrides,
-    onChange,
-  }: {
-    data: { content: Array<{ type: string }>; root: { props: { title?: string } } };
-    overrides?: { headerActions?: (props: { children: React.ReactNode }) => React.ReactNode };
-    onChange?: (data: unknown) => void;
-  }) => {
-    puckData.current = data;
-    puckOnChange.current = onChange ?? null;
-    return (
-      <div data-testid="puck">
-        {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
-      </div>
-    );
-  },
-  usePuck: () => ({ appState: { data: puckData.current }, dispatch: vi.fn() }),
-}));
+vi.mock("@puckeditor/core", async () => {
+  const React = await import("react");
+  return {
+    Puck: ({
+      data,
+      overrides,
+      onChange,
+    }: {
+      data: { content: Array<{ type: string }>; root: { props: { title?: string } } };
+      overrides?: { headerActions?: (props: { children: React.ReactNode }) => React.ReactNode };
+      onChange?: (data: unknown) => void;
+    }) => {
+      React.useEffect(() => {
+        puckMounts.current += 1;
+      }, []);
+      puckData.current = data;
+      puckOnChange.current = onChange ?? null;
+      return (
+        <div data-testid="puck">
+          {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
+        </div>
+      );
+    },
+    usePuck: () => ({ appState: { data: puckData.current }, dispatch: vi.fn() }),
+  };
+});
 
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -97,6 +104,7 @@ describe("PageEditor layout features", () => {
     restoreVersion.mockReset();
     createPage.mockReset();
     puckOnChange.current = null;
+    puckMounts.current = 0;
     apiGet.mockReset();
     apiGet.mockImplementation(async (url: string) => {
       if (url === "/admin/products") {
@@ -207,6 +215,7 @@ describe("PageEditor layout features", () => {
     );
 
     await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    const mountsBeforeRestore = puckMounts.current;
     fireEvent.click(screen.getByRole("button", { name: /Lịch sử xuất bản/ }));
 
     expect(await screen.findByText("Bản xuất bản #3")).toBeTruthy();
@@ -216,6 +225,7 @@ describe("PageEditor layout features", () => {
     expect(await screen.findByRole("heading", { name: "Bố cục đã khôi phục" })).toBeTruthy();
     expect(puckData.current.content[0].type).toBe("ProductPrice");
     expect(puckData.current.root.props.title).toBe("Bố cục đã khôi phục");
+    expect(puckMounts.current).toBe(mountsBeforeRestore + 1);
 
     fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
     await waitFor(() =>

@@ -11,8 +11,14 @@ import {
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
-const { puckData, apiGet } = vi.hoisted(() => ({
-  puckData: { current: null as unknown as { content: Array<{ type: string }> } },
+const { puckData, puckOnChange, apiGet } = vi.hoisted(() => ({
+  puckData: {
+    current: null as unknown as {
+      content: Array<{ type: string }>;
+      root: { props: { title?: string } };
+    },
+  },
+  puckOnChange: { current: null as unknown as ((data: unknown) => void) | null },
   apiGet: vi.fn(),
 }));
 
@@ -20,11 +26,14 @@ vi.mock("@puckeditor/core", () => ({
   Puck: ({
     data,
     overrides,
+    onChange,
   }: {
-    data: { content: Array<{ type: string }> };
+    data: { content: Array<{ type: string }>; root: { props: { title?: string } } };
     overrides?: { headerActions?: (props: { children: React.ReactNode }) => React.ReactNode };
+    onChange?: (data: unknown) => void;
   }) => {
     puckData.current = data;
+    puckOnChange.current = onChange ?? null;
     return (
       <div data-testid="puck">
         {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
@@ -87,6 +96,7 @@ describe("PageEditor layout features", () => {
     fetchVersions.mockReset();
     restoreVersion.mockReset();
     createPage.mockReset();
+    puckOnChange.current = null;
     apiGet.mockReset();
     apiGet.mockImplementation(async (url: string) => {
       if (url === "/admin/products") {
@@ -184,10 +194,11 @@ describe("PageEditor layout features", () => {
       draft_version: 5,
       draft_data: {
         content: [{ type: "ProductPrice", props: { id: "price-restored" } }],
-        root: { props: { title: "Bố cục đã khôi phục" } },
+        root: { props: {} },
       },
     };
     restoreVersion.mockResolvedValue(restored);
+    saveDraft.mockResolvedValue({ ...restored, draft_version: 6 });
 
     render(
       <QueryWrapper>
@@ -204,6 +215,95 @@ describe("PageEditor layout features", () => {
     await waitFor(() => expect(restoreVersion).toHaveBeenCalledWith("product-layout", 3, 4));
     expect(await screen.findByRole("heading", { name: "Bố cục đã khôi phục" })).toBeTruthy();
     expect(puckData.current.content[0].type).toBe("ProductPrice");
+    expect(puckData.current.root.props.title).toBe("Bố cục đã khôi phục");
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+    await waitFor(() =>
+      expect(saveDraft).toHaveBeenCalledWith(
+        "product-layout",
+        {
+          content: [{ type: "ProductPrice", props: { id: "price-restored" } }],
+          root: { props: { title: "Bố cục đã khôi phục" } },
+        },
+        5,
+        "Bố cục đã khôi phục",
+      ),
+    );
+  });
+
+  it("injects the saved page title when root title is blank on hydration", async () => {
+    const customPage = {
+      ...basePage,
+      slug: "uu-dai-puck",
+      title: "Ưu đãi Puck",
+      page_type: "content",
+      draft_data: { content: [], root: { props: {} } },
+      draft_version: 2,
+    };
+    fetchPage.mockResolvedValue(customPage);
+    saveDraft.mockResolvedValue({
+      ...customPage,
+      draft_version: 3,
+      draft_data: { content: [], root: { props: { title: "Ưu đãi Puck" } } },
+    });
+
+    render(
+      <QueryWrapper>
+        <PageEditor slug="uu-dai-puck" />
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Ưu đãi Puck" })).toBeTruthy();
+    expect(puckData.current.root.props.title).toBe("Ưu đãi Puck");
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+    await waitFor(() =>
+      expect(saveDraft).toHaveBeenCalledWith(
+        "uu-dai-puck",
+        { content: [], root: { props: { title: "Ưu đãi Puck" } } },
+        2,
+        "Ưu đãi Puck",
+      ),
+    );
+  });
+
+  it("retains explicit title edits after hydration", async () => {
+    const customPage = {
+      ...basePage,
+      slug: "uu-dai-puck",
+      title: "Ưu đãi Puck",
+      page_type: "content",
+      draft_data: { content: [], root: { props: {} } },
+      draft_version: 2,
+    };
+    fetchPage.mockResolvedValue(customPage);
+    saveDraft.mockResolvedValue({
+      ...customPage,
+      draft_version: 3,
+      draft_data: { content: [], root: { props: { title: "Tiêu đề tùy chỉnh" } } },
+    });
+
+    render(
+      <QueryWrapper>
+        <PageEditor slug="uu-dai-puck" />
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Ưu đãi Puck" });
+    puckOnChange.current?.({
+      content: [],
+      root: { props: { ...puckData.current.root.props, title: "Tiêu đề tùy chỉnh" } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+
+    await waitFor(() =>
+      expect(saveDraft).toHaveBeenCalledWith(
+        "uu-dai-puck",
+        { content: [], root: { props: { title: "Tiêu đề tùy chỉnh" } } },
+        2,
+        "Tiêu đề tùy chỉnh",
+      ),
+    );
   });
 
   it("previews shop/category/product layouts using real admin product data", async () => {
@@ -251,18 +351,20 @@ describe("PageEditor layout features", () => {
     await waitFor(() => expect(apiGet).toHaveBeenCalledWith("/admin/products/10"));
   });
 
-  it("creates a missing reserved layout as an empty draft", async () => {
+  it("creates a missing reserved layout and injects the new page title into Puck", async () => {
     fetchPage
       .mockRejectedValueOnce({ response: { status: 404 } })
       .mockResolvedValueOnce({
         ...basePage,
         slug: "product-layout-category-4",
+        title: "Ưu đãi Puck",
         page_type: "product",
         draft_data: { content: [], root: { props: {} } },
       });
     createPage.mockResolvedValue({
       ...basePage,
       slug: "product-layout-category-4",
+      title: "Ưu đãi Puck",
       draft_data: { content: [], root: { props: {} } },
     });
 
@@ -283,5 +385,7 @@ describe("PageEditor layout features", () => {
       }),
     );
     await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("heading", { name: "Ưu đãi Puck" })).toBeTruthy();
+    expect(puckData.current.root.props.title).toBe("Ưu đãi Puck");
   });
 });

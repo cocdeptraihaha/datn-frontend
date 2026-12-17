@@ -71,15 +71,15 @@ export default function TemplatePicker({
   return (
     <section
       aria-label="Chọn mẫu bố cục"
-      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-4 text-[var(--app-card-foreground)] shadow-sm"
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <LayoutTemplate className="h-4 w-4 text-emerald-600" />
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
+            <LayoutTemplate className="h-4 w-4 shrink-0 text-[var(--app-primary)]" />
             Chọn mẫu bố cục
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
             Mẫu sẽ thay thế nội dung bản nháp hiện tại. Bạn vẫn có thể chỉnh sửa trước khi lưu.
           </p>
         </div>
@@ -87,14 +87,14 @@ export default function TemplatePicker({
           type="button"
           onClick={onClose}
           aria-label="Đóng chọn mẫu"
-          className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50"
+          className="shrink-0 rounded-lg border border-[var(--app-border)] p-1.5 text-[var(--app-muted-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)]"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {presets.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-500">
+        <p className="mt-3 rounded-lg border border-dashed border-[var(--app-border)] bg-[var(--app-muted)] px-3 py-4 text-sm text-[var(--app-muted-foreground)]">
           Chưa có mẫu bố cục khả dụng.
         </p>
       ) : (
@@ -112,18 +112,26 @@ export default function TemplatePicker({
                   setConfirming(false);
                 }}
                 aria-pressed={active}
-                className={`rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                className={`rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)] disabled:cursor-not-allowed disabled:opacity-50 ${
                   active
-                    ? "border-emerald-400 bg-emerald-50/60 ring-2 ring-emerald-100"
-                    : "border-slate-200 bg-white hover:border-slate-300"
+                    ? "border-[var(--app-primary)] bg-[var(--app-accent)] text-[var(--app-accent-foreground)] ring-2 ring-[var(--app-primary)]"
+                    : "border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:border-[var(--app-primary)]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-slate-900">{preset.name}</span>
-                  {active ? <Check className="h-4 w-4 text-emerald-600" /> : null}
+                  <span className="min-w-0 break-words text-sm font-semibold">{preset.name}</span>
+                  {active ? <Check className="h-4 w-4 shrink-0 text-[var(--app-primary)]" /> : null}
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{preset.description}</p>
-                <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                <p
+                  className={`mt-1 text-xs ${
+                    active
+                      ? "text-[var(--app-accent-foreground)]"
+                      : "text-[var(--app-muted-foreground)]"
+                  }`}
+                >
+                  {preset.description}
+                </p>
+                <span className="mt-2 inline-flex rounded-full bg-[var(--app-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--app-muted-foreground)]">
                   {preset.industry}
                 </span>
               </button>
@@ -136,20 +144,20 @@ export default function TemplatePicker({
         {selected ? (
           confirming ? (
             <>
-              <span className="text-xs font-medium text-amber-700">
+              <span className="min-w-0 break-words text-xs font-medium text-[var(--app-warning)]">
                 Thay thế toàn bộ nội dung bản nháp bằng mẫu “{selected.name}”?
               </span>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="shrink-0 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)]"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={apply}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                className="shrink-0 rounded-lg bg-[var(--app-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)]"
               >
                 Áp dụng mẫu
               </button>
@@ -158,7 +166,7 @@ export default function TemplatePicker({
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="shrink-0 rounded-lg bg-[var(--app-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)]"
             >
               Dùng mẫu này
             </button>

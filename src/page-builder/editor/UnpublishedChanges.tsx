@@ -176,15 +176,15 @@ export default function UnpublishedChanges({
     <details className="relative">
       <summary
         aria-label={`Có ${changes.length} thay đổi chưa xuất bản`}
-        className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden"
+        className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--app-warning)] transition-colors hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)] [&::-webkit-details-marker]:hidden"
       >
         <AlertCircle className="h-3.5 w-3.5" aria-hidden />
         <span aria-hidden>!</span>
       </summary>
 
-      <div className="absolute right-0 z-50 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-        <p className="text-sm font-semibold text-slate-900">Thay đổi chưa xuất bản</p>
-        <p className="mt-0.5 text-xs text-slate-500">
+      <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--app-border)] bg-[var(--app-popover)] p-3 text-[var(--app-popover-foreground)] shadow-xl">
+        <p className="text-sm font-semibold text-[var(--app-popover-foreground)]">Thay đổi chưa xuất bản</p>
+        <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
           Bấm vào thay đổi còn tồn tại để chọn block tương ứng trong trình soạn thảo.
         </p>
         <ul className="mt-2 max-h-80 space-y-1 overflow-y-auto" role="list">
@@ -193,10 +193,10 @@ export default function UnpublishedChanges({
 
             const body = (
               <>
-                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                <span className="shrink-0 rounded bg-[var(--app-accent)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--app-accent-foreground)]">
                   {kindLabels[change.kind]}
                 </span>
-                <span className="min-w-0 flex-1 text-left text-xs text-slate-700">
+                <span className="min-w-0 flex-1 text-left text-xs">
                   {describeChange(change)}
                 </span>
               </>
@@ -208,15 +208,15 @@ export default function UnpublishedChanges({
                   <button
                     type="button"
                     onClick={() => onSelect(selector)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--app-popover-foreground)] transition-colors hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
                   >
                     {body}
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 opacity-70">
+                  <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[var(--app-muted-foreground)]">
                     {body}
                     {change.block_id ? (
-                      <span className="shrink-0 text-[10px] text-slate-400">
+                      <span className="shrink-0 text-[10px] text-[var(--app-muted-foreground)]">
                         {change.kind === "removed" ? "đã xóa" : "không còn"}
                       </span>
                     ) : null}

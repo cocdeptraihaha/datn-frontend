@@ -49,17 +49,17 @@ export default function GridSpansField({ value, onChange, readOnly }: GridSpansF
   };
   return (
     <div className="space-y-2">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-[var(--app-muted-foreground)]">
         Độ rộng mỗi cột trên lưới 12 phần. Để trống để dùng tỉ lệ mặc định của preset.
       </p>
-      <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1.5 text-[11px] text-slate-500">
+      <div className="grid grid-cols-[auto_repeat(3,minmax(0,1fr))] items-center gap-1.5 text-[11px] text-[var(--app-muted-foreground)]">
         <span />
         <span>Mobile</span>
         <span>Tablet</span>
         <span>Desktop</span>
         {slotNames.map((name, index) => (
           <div key={name} className="contents">
-            <span className="whitespace-nowrap font-medium text-slate-600">Cột {index + 1}</span>
+            <span className="whitespace-nowrap font-medium text-[var(--app-card-foreground)]">Cột {index + 1}</span>
             {breakpoints.map((breakpoint) => (
               <input
                 key={breakpoint}
@@ -70,7 +70,7 @@ export default function GridSpansField({ value, onChange, readOnly }: GridSpansF
                 value={current[name]?.[breakpoint] ?? ""}
                 onChange={(event) => update(name, breakpoint, event.target.value)}
                 aria-label={`Cột ${index + 1} ${breakpoint}`}
-                className="w-full rounded-md border border-slate-300 px-1.5 py-1 text-center text-xs text-slate-800 outline-none focus:border-slate-400 focus-visible:ring-2 focus-visible:ring-slate-300"
+                className="w-full rounded-md border border-[var(--app-input)] bg-[var(--app-card)] px-1.5 py-1 text-center text-xs text-[var(--app-card-foreground)] outline-none placeholder:text-[var(--app-muted-foreground)] focus:border-[var(--app-primary)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:bg-[var(--app-muted)] disabled:text-[var(--app-muted-foreground)]"
               />
             ))}
           </div>

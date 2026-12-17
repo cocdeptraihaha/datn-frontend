@@ -1,0 +1,318 @@
+/* Puck editor chrome theme.
+ *
+ * Scoped to the merchant editor wrapper and to Puck's portaled surfaces
+ * (#puck-portal-root, overlay portals, Radix popper content). Public storefront
+ * pages never render `.puck-editor-surface`, and the preview iframe lives in a
+ * separate document with its own `.storefront-layout` / `.app-light` scope.
+ * Every color is derived from the shared `--app-*` tokens (light and dark).
+ */
+
+html .puck-editor-surface,
+html:has(.puck-editor-surface) #puck-portal-root,
+html:has(.puck-editor-surface) [data-puck-overlay-portal],
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] {
+  --puck-color-white: var(--app-card);
+  --puck-color-black: var(--app-card-foreground);
+  --puck-color-grey-01: var(--app-card-foreground);
+  --puck-color-grey-03: var(--app-card-foreground);
+  --puck-color-grey-04: var(--app-muted-foreground);
+  --puck-color-grey-05: var(--app-muted-foreground);
+  --puck-color-grey-06: var(--app-muted-foreground);
+  --puck-color-grey-07: var(--app-muted-foreground);
+  --puck-color-grey-08: var(--app-border);
+  --puck-color-grey-09: var(--app-border);
+  --puck-color-grey-10: var(--app-border);
+  --puck-color-grey-11: var(--app-muted);
+  --puck-color-grey-12: var(--app-canvas);
+
+  --puck-color-azure-02: var(--app-primary-hover);
+  --puck-color-azure-03: var(--app-primary-hover);
+  --puck-color-azure-04: var(--app-primary);
+  --puck-color-azure-05: var(--app-primary);
+  --puck-color-azure-06: var(--app-primary);
+  --puck-color-azure-07: var(--app-primary);
+  --puck-color-azure-08: var(--app-primary);
+  --puck-color-azure-09: color-mix(in srgb, var(--app-primary) 35%, transparent);
+  --puck-color-azure-10: var(--app-accent);
+  --puck-color-azure-11: var(--app-accent);
+  --puck-color-azure-12: var(--app-accent);
+  --puck-color-rose-07: color-mix(in srgb, var(--app-warning) 35%, transparent);
+
+  --puck-color-surface: var(--app-card);
+  --puck-color-surface-muted: var(--app-muted);
+  --puck-color-surface-subtle: var(--app-canvas);
+  /* Inverse surface pairs with --puck-color-text-inverse (primary foreground),
+     never with the white-light / navy-dark sidebar surface. */
+  --puck-color-surface-inverse: var(--app-card-foreground);
+  --puck-color-border: var(--app-border);
+  --puck-color-border-hover: var(--app-primary);
+  --puck-color-border-muted: var(--app-border);
+  --puck-color-border-inverse: color-mix(in srgb, var(--puck-color-text-inverse) 55%, transparent);
+  --puck-color-text: var(--app-card-foreground);
+  --puck-color-text-primary: var(--app-card-foreground);
+  --puck-color-text-secondary: var(--app-card-foreground);
+  --puck-color-text-muted: var(--app-muted-foreground);
+  --puck-color-text-subtle: var(--app-muted-foreground);
+  --puck-color-text-inverse: var(--app-primary-foreground);
+  --puck-color-text-disabled: var(--app-muted-foreground);
+  --puck-color-interactive: var(--app-primary);
+  --puck-color-interactive-hover: var(--app-primary-hover);
+  --puck-color-interactive-active: var(--app-primary-hover);
+  --puck-color-interactive-subtle: var(--app-accent);
+  --puck-color-interactive-soft: var(--app-accent);
+  --puck-color-interactive-soft-hover: var(--app-accent);
+  --puck-color-interactive-neutral-hover: var(--app-accent);
+  /* Inverse-surface hover/active icons and borders: accent clears 4.5:1 against
+     --app-card-foreground in both modes. */
+  --puck-color-interactive-inverse-hover: var(--app-accent);
+  --puck-color-interactive-inverse-active: var(--app-accent);
+  --puck-color-focus-ring: var(--app-focus);
+  --puck-color-selection-bg: color-mix(in srgb, var(--app-primary) 14%, transparent);
+  --puck-color-selection-border: var(--app-primary);
+  --puck-color-line-placeholder: var(--app-primary);
+  --puck-color-highlight: color-mix(in srgb, var(--app-warning) 35%, transparent);
+  --puck-color-bg-disabled: var(--app-muted);
+  --puck-color-overlay-backdrop: var(--app-overlay);
+
+  --puck-canvas-color-bg: var(--app-canvas);
+  --puck-canvas-color-text: var(--app-card-foreground);
+  --puck-canvas-preview-color-bg: var(--app-card);
+  --puck-header-color-bg: var(--app-card);
+  --puck-header-color-text: var(--app-card-foreground);
+  --puck-sidebar-left-color-bg: var(--app-card);
+  --puck-sidebar-right-color-bg: var(--app-card);
+  --puck-pluginbar-color-bg: var(--app-card);
+  --puck-pluginbar-color-text: var(--app-muted-foreground);
+  --puck-pluginbar-color-text-hover: var(--app-primary);
+  --puck-pluginbar-color-text-selected: var(--app-primary);
+  --puck-pluginbar-color-bg-hover: var(--app-accent);
+
+  --puck-actionbar-color-bg: var(--app-sidebar);
+  --puck-actionbar-color-text: var(--app-sidebar-foreground);
+  --puck-actionbar-color-separator: color-mix(in srgb, var(--app-sidebar-foreground) 25%, transparent);
+  --puck-actionbar-color-action-hover: var(--app-sidebar-foreground);
+  --puck-actionbar-color-action-active: var(--app-sidebar-foreground);
+  --puck-actionbar-color-action-disabled: var(--app-sidebar-foreground);
+  --puck-opacity-text-inverse: 1;
+
+  --puck-button-primary-color-bg: var(--app-primary);
+  --puck-button-primary-color-bg-hover: var(--app-primary-hover);
+  --puck-button-primary-color-bg-active: var(--app-primary-hover);
+  --puck-button-primary-color-bg-disabled: var(--app-muted);
+  --puck-button-primary-color-border: var(--app-primary);
+  --puck-button-primary-color-text: var(--app-primary-foreground);
+  --puck-button-primary-color-text-disabled: var(--app-muted-foreground);
+  --puck-button-secondary-color-bg: var(--app-card);
+  --puck-button-secondary-color-bg-hover: var(--app-accent);
+  --puck-button-secondary-color-bg-active: var(--app-accent);
+  --puck-button-secondary-color-bg-disabled: var(--app-muted);
+  --puck-button-secondary-color-border: var(--app-border);
+  --puck-button-secondary-color-text: var(--app-card-foreground);
+  --puck-button-secondary-color-text-disabled: var(--app-muted-foreground);
+
+  --puck-iconbutton-color-bg-hover: var(--app-accent);
+  --puck-iconbutton-color-bg-active: var(--app-accent);
+  --puck-iconbutton-color-icon: var(--app-card-foreground);
+  --puck-iconbutton-color-icon-hover: var(--app-accent-foreground);
+  --puck-iconbutton-color-icon-active: var(--app-accent-foreground);
+  --puck-iconbutton-color-icon-disabled: var(--app-muted-foreground);
+
+  --puck-field-color-bg: var(--app-card);
+  --puck-field-color-surface: var(--app-card);
+  --puck-field-color-bg-hover: var(--app-accent);
+  --puck-field-color-bg-active: var(--app-accent);
+  --puck-field-color-bg-disabled: var(--app-muted);
+  --puck-field-color-text: var(--app-card-foreground);
+  --puck-field-color-text-hover: var(--app-accent-foreground);
+  --puck-field-color-text-active: var(--app-accent-foreground);
+  --puck-field-color-text-disabled: var(--app-muted-foreground);
+  --puck-field-color-border: var(--app-input);
+  --puck-field-color-border-hover: var(--app-primary);
+  --puck-field-color-border-focus: var(--app-focus);
+  --puck-field-color-border-disabled: var(--app-border);
+  --puck-field-color-border-dragging: var(--app-primary);
+  --puck-field-label-color-text: var(--app-card-foreground);
+  --puck-field-label-color-icon: var(--app-muted-foreground);
+  --puck-field-external-detach-color-bg: var(--app-muted);
+  --puck-field-external-detach-color-text: var(--app-muted-foreground);
+  --puck-field-array-add-color-icon: var(--app-primary);
+  --puck-field-richtext-menu-color-bg: var(--app-muted);
+
+  --puck-fieldtabs-color-bg: var(--app-muted);
+  --puck-fieldtabs-color-bg-hover: var(--app-accent);
+  --puck-fieldtabs-color-bg-selected: var(--app-accent);
+  --puck-fieldtabs-color-text: var(--app-muted-foreground);
+  --puck-fieldtabs-color-text-hover: var(--app-accent-foreground);
+  --puck-fieldtabs-color-text-selected: var(--app-accent-foreground);
+
+  --puck-drawer-category-color-text: var(--app-muted-foreground);
+  --puck-drawer-category-color-text-hover: var(--app-accent-foreground);
+  --puck-drawer-category-color-bg-hover: var(--app-accent);
+  --puck-drawer-category-color-bg-active: var(--app-accent);
+  --puck-drawer-item-color-bg: var(--app-card);
+  --puck-drawer-item-color-bg-hover: var(--app-accent);
+  --puck-drawer-item-color-border: var(--app-border);
+  --puck-drawer-item-color-text: var(--app-card-foreground);
+  --puck-drawer-item-color-text-hover: var(--app-accent-foreground);
+
+  --puck-outline-color-text: var(--app-card-foreground);
+  --puck-outline-zone-color-text: var(--app-muted-foreground);
+  --puck-outline-color-icon: var(--app-muted-foreground);
+  --puck-outline-color-text-helper: var(--app-muted-foreground);
+  --puck-outline-color-text-hover: var(--app-primary);
+  --puck-outline-color-border-hover: var(--app-border);
+  --puck-outline-color-bg-hover: var(--app-accent);
+  --puck-outline-color-bg-selected: var(--app-accent);
+  --puck-outline-color-border-selected: var(--app-primary);
+  --puck-outline-color-drop-indicator: var(--app-primary);
+
+  --puck-slot-color-bg: color-mix(in srgb, var(--app-primary) 10%, transparent);
+  --puck-slot-color-border: var(--app-primary);
+  --puck-slot-component-color-overlay: color-mix(in srgb, var(--app-primary) 12%, transparent);
+  --puck-slot-component-color-overlay-border: var(--app-primary);
+  --puck-slot-component-color-border-selected: var(--app-primary);
+  --puck-slot-component-color-border-dragging: var(--app-primary);
+  --puck-slot-component-color-placeholder: var(--app-primary);
+}
+
+/* Base chrome surfaces */
+html .puck-editor-surface {
+  background-color: var(--app-canvas);
+  color: var(--app-card-foreground);
+}
+
+html:has(.puck-editor-surface) #puck-portal-root,
+html:has(.puck-editor-surface) [data-puck-overlay-portal],
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] {
+  color: var(--app-popover-foreground);
+}
+
+/* The inline rich-text menu renders inside the action bar (sidebar surface)
+   but its built-in rule hardcodes --puck-color-text-inverse, which belongs to
+   the inverse surface. Bind it to the action bar's explicit text/separator
+   pair. Installed class names are CSS-module-hashed, so match their stable
+   semantic prefix (`RichTextMenu--inline`, `RichTextMenu-group`). */
+html .puck-editor-surface [class*="RichTextMenu--inline"] [class*="RichTextMenu-group"],
+html:has(.puck-editor-surface) #puck-portal-root [class*="RichTextMenu--inline"] [class*="RichTextMenu-group"] {
+  color: var(--puck-actionbar-color-text);
+}
+
+html .puck-editor-surface [class*="RichTextMenu--inline"] [class*="RichTextMenu-group"] + [class*="RichTextMenu-group"],
+html:has(.puck-editor-surface) #puck-portal-root [class*="RichTextMenu--inline"] [class*="RichTextMenu-group"] + [class*="RichTextMenu-group"] {
+  border-left-color: var(--puck-actionbar-color-separator);
+}
+
+html .puck-editor-surface #puck-canvas-root {
+  background-color: var(--puck-canvas-preview-color-bg);
+  border-color: var(--app-border);
+  color: var(--app-card-foreground);
+}
+
+/* Native form controls inside Puck chrome and portaled dialogs. The preview
+   subtree is excluded so nothing leaks even if the iframe is disabled. */
+html .puck-editor-surface :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])):not([data-puck-preview] *),
+html:has(.puck-editor-surface) #puck-portal-root :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])),
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])) {
+  background-color: var(--app-card);
+  border-color: var(--app-input);
+  color: var(--app-card-foreground);
+  caret-color: var(--app-primary);
+}
+
+html .puck-editor-surface :is(textarea, input):not([data-puck-preview] *)::placeholder,
+html:has(.puck-editor-surface) #puck-portal-root :is(textarea, input)::placeholder,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] :is(textarea, input)::placeholder {
+  color: var(--app-muted-foreground);
+  opacity: 1;
+}
+
+html .puck-editor-surface select:not([data-puck-preview] *) option,
+html:has(.puck-editor-surface) #puck-portal-root select option,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] select option {
+  background-color: var(--app-card);
+  color: var(--app-card-foreground);
+}
+
+html .puck-editor-surface :is(input[type="checkbox"], input[type="radio"]):not([data-puck-preview] *),
+html:has(.puck-editor-surface) #puck-portal-root :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--app-primary);
+}
+
+/* Focus visibility for Puck controls */
+html .puck-editor-surface :focus-visible:not([data-puck-preview] *),
+html:has(.puck-editor-surface) #puck-portal-root :focus-visible,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] :focus-visible {
+  outline-color: var(--app-focus);
+}
+
+/* Text selection in editor chrome (not the preview document) */
+html .puck-editor-surface *:not([data-puck-preview] *)::selection,
+html:has(.puck-editor-surface) #puck-portal-root *::selection {
+  background: color-mix(in srgb, var(--app-primary) 22%, transparent);
+  color: var(--app-card-foreground);
+}
+
+/* Scrollbars */
+html .puck-editor-surface,
+html .puck-editor-surface *:not([data-puck-preview] *),
+html:has(.puck-editor-surface) #puck-portal-root,
+html:has(.puck-editor-surface) #puck-portal-root *,
+html:has(.puck-editor-surface) [data-puck-overlay-portal],
+html:has(.puck-editor-surface) [data-puck-overlay-portal] *,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper],
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-muted-foreground) var(--app-muted);
+}
+
+html .puck-editor-surface::-webkit-scrollbar,
+html .puck-editor-surface *:not([data-puck-preview] *)::-webkit-scrollbar,
+html:has(.puck-editor-surface) #puck-portal-root::-webkit-scrollbar,
+html:has(.puck-editor-surface) #puck-portal-root *::-webkit-scrollbar,
+html:has(.puck-editor-surface) [data-puck-overlay-portal]::-webkit-scrollbar,
+html:has(.puck-editor-surface) [data-puck-overlay-portal] *::-webkit-scrollbar,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper]::-webkit-scrollbar,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html .puck-editor-surface::-webkit-scrollbar-track,
+html .puck-editor-surface *:not([data-puck-preview] *)::-webkit-scrollbar-track,
+html:has(.puck-editor-surface) #puck-portal-root::-webkit-scrollbar-track,
+html:has(.puck-editor-surface) #puck-portal-root *::-webkit-scrollbar-track,
+html:has(.puck-editor-surface) [data-puck-overlay-portal]::-webkit-scrollbar-track,
+html:has(.puck-editor-surface) [data-puck-overlay-portal] *::-webkit-scrollbar-track,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper]::-webkit-scrollbar-track,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] *::-webkit-scrollbar-track {
+  background: var(--app-muted);
+}
+
+html .puck-editor-surface::-webkit-scrollbar-thumb,
+html .puck-editor-surface *:not([data-puck-preview] *)::-webkit-scrollbar-thumb,
+html:has(.puck-editor-surface) #puck-portal-root::-webkit-scrollbar-thumb,
+html:has(.puck-editor-surface) #puck-portal-root *::-webkit-scrollbar-thumb,
+html:has(.puck-editor-surface) [data-puck-overlay-portal]::-webkit-scrollbar-thumb,
+html:has(.puck-editor-surface) [data-puck-overlay-portal] *::-webkit-scrollbar-thumb,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper]::-webkit-scrollbar-thumb,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] *::-webkit-scrollbar-thumb {
+  background: var(--app-muted-foreground);
+  border: 2px solid var(--app-muted);
+  border-radius: 9999px;
+}
+
+html .puck-editor-surface::-webkit-scrollbar-thumb:hover,
+html .puck-editor-surface *:not([data-puck-preview] *)::-webkit-scrollbar-thumb:hover,
+html:has(.puck-editor-surface) #puck-portal-root::-webkit-scrollbar-thumb:hover,
+html:has(.puck-editor-surface) #puck-portal-root *::-webkit-scrollbar-thumb:hover,
+html:has(.puck-editor-surface) [data-puck-overlay-portal]::-webkit-scrollbar-thumb:hover,
+html:has(.puck-editor-surface) [data-puck-overlay-portal] *::-webkit-scrollbar-thumb:hover,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper]::-webkit-scrollbar-thumb:hover,
+html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] *::-webkit-scrollbar-thumb:hover {
+  background: var(--app-primary);
+}
+
+html .puck-editor-surface::-webkit-scrollbar-corner,
+html:has(.puck-editor-surface) #puck-portal-root::-webkit-scrollbar-corner {
+  background: var(--app-muted);
+}

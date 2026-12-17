@@ -124,12 +124,12 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
   };
   const previewUrl = value?.media?.url;
   const buttonClass =
-    "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-300">
+        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)]">
           {previewUrl ? (
             <Image src={previewUrl} alt={value?.alt || "Icon"} fill unoptimized sizes="56px" className="object-contain p-1" />
           ) : (
@@ -165,7 +165,7 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
         </div>
       </div>
       {previewUrl ? (
-        <label className="block text-xs text-slate-600">
+        <label className="block text-xs text-[var(--app-card-foreground)]">
           Mô tả ảnh (alt)
           <input
             type="text"
@@ -173,29 +173,29 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
             onChange={(event) => updateAlt(event.target.value)}
             disabled={readOnly}
             placeholder="Mô tả ngắn cho ảnh icon"
-            className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-slate-400 focus-visible:ring-2 focus-visible:ring-slate-300"
+            className="mt-1 w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-2.5 py-1.5 text-xs text-[var(--app-card-foreground)] outline-none placeholder:text-[var(--app-muted-foreground)] focus:border-[var(--app-primary)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:bg-[var(--app-muted)] disabled:text-[var(--app-muted-foreground)]"
           />
         </label>
       ) : (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-[var(--app-muted-foreground)]">
           Đang dùng biểu tượng mặc định. Tải ảnh hoặc chọn từ thư viện để thay thế.
         </p>
       )}
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-700">
+        <p role="alert" className="rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-2.5 py-1.5 text-xs text-[var(--app-danger)]">
           {error}
         </p>
       ) : null}
 
       {libraryOpen ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-2">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] p-2">
           {loadingLibrary ? (
-            <div className="flex items-center justify-center py-6 text-slate-400">
+            <div className="flex items-center justify-center py-6 text-[var(--app-muted-foreground)]">
               <Loader2 className="h-4 w-4 animate-spin" />
             </div>
           ) : (library ?? []).length === 0 ? (
-            <p className="py-4 text-center text-xs text-slate-500">Thư viện chưa có ảnh phù hợp.</p>
+            <p className="py-4 text-center text-xs text-[var(--app-muted-foreground)]">Thư viện chưa có ảnh phù hợp.</p>
           ) : (
             <div className="grid max-h-56 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6">
               {(library ?? []).map((row) => (
@@ -206,7 +206,7 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
                     onChange(toMediaValue(row, value?.alt));
                     setLibraryOpen(false);
                   }}
-                  className="group relative aspect-square overflow-hidden rounded-lg border border-slate-200 bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  className="group relative aspect-square overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
                   title={row.alt_text || row.path || `Media #${row.id}`}
                 >
                   <Image src={row.url} alt={row.alt_text || ""} fill unoptimized sizes="64px" className="object-contain p-1.5" />

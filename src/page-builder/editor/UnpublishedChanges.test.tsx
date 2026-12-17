@@ -58,8 +58,14 @@ describe("UnpublishedChanges", () => {
     render(<UnpublishedChanges changes={changes} data={data} onSelect={onSelect} />);
 
     // Only ! is visible; the count stays in the accessible name.
-    expect(screen.getByLabelText("Có 3 thay đổi chưa xuất bản")).toBeTruthy();
+    const summary = screen.getByLabelText("Có 3 thay đổi chưa xuất bản");
+    expect(summary).toBeTruthy();
+    expect(summary.className).toContain("--app-warning");
+    expect(summary.className).toContain("--app-focus");
     expect(screen.queryByText("3 thay đổi")).toBeNull();
+    expect(screen.getByText("Thay đổi chưa xuất bản").parentElement?.className).toContain(
+      "--app-popover",
+    );
 
     expect(screen.getByText(/Lưới bố cục › Cột 2 › Thẻ icon · Ảnh icon/)).toBeTruthy();
     expect(screen.getByText(/Trang · Màu thương hiệu/)).toBeTruthy();

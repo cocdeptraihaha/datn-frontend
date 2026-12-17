@@ -43,7 +43,8 @@ describe("AdminSidebar role access", () => {
       return Promise.reject(new Error(`Unexpected request: ${path}`));
     });
 
-    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
+    const { container } = render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
+    expect(container.querySelector("aside")?.className).toContain("app-chrome-dark");
 
     // While loading, every section renders; wait until permissions have applied.
     await waitFor(() => expect(screen.queryByText("Tổng quan")).toBeNull());

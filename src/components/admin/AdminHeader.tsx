@@ -91,9 +91,9 @@ export default function AdminHeader() {
     role === "owner" ? "Owner" : role === "admin" ? "Admin" : role ? "Staff" : "Merchant Admin";
 
   return (
-    <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-3 border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-xl sm:px-6">
+    <header className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center gap-3 border-b border-slate-200/80 bg-card/85 px-4 backdrop-blur-xl sm:px-6">
       <form onSubmit={handleSearchSubmit} className="relative w-full max-w-md">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
         <input
           ref={searchRef}
           value={query}
@@ -105,7 +105,7 @@ export default function AdminHeader() {
           onBlur={() => window.setTimeout(() => setSearchOpen(false), 120)}
           placeholder="Tìm kiếm nhanh…"
           aria-label="Tìm kiếm nhanh trong khu quản trị"
-          className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-10 pr-20 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
+          className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/80 pl-10 pr-20 text-sm text-slate-900 transition-colors placeholder:text-slate-500 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
         />
         {query ? (
           <button
@@ -114,13 +114,13 @@ export default function AdminHeader() {
               setQuery("");
               searchRef.current?.focus();
             }}
-            className="absolute right-14 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-600"
+            className="absolute right-14 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 hover:text-slate-700"
             aria-label="Xóa tìm kiếm"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         ) : null}
-        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 sm:block">
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:block">
           ⌘K
         </kbd>
 
@@ -173,7 +173,7 @@ export default function AdminHeader() {
             ) : (
               <>
                 <span className="max-w-[140px] truncate">{tenantName || "Local Store"}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
               </>
             )}
           </Link>

@@ -378,7 +378,7 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.name ? "product-name-error" : undefined}
                 {...register("name")}
                 placeholder="Ví dụ: Áo Phông Nam Cotton Cao Cấp"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
               />
               <FormFieldError id="product-name-error" message={errors.name?.message} />
             </div>
@@ -390,7 +390,7 @@ export default function AdminNewProductPage() {
               <select
                 id="product-category"
                 {...register("category_id")}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
               >
                 <option value="">Chọn danh mục...</option>
                 {categories.map((c) => (
@@ -412,7 +412,7 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.brand ? "product-brand-error" : undefined}
                 {...register("brand")}
                 placeholder="Ví dụ: Coolmate, Apple, Asus..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
               />
               <FormFieldError id="product-brand-error" message={errors.brand?.message} />
             </div>
@@ -430,7 +430,7 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.base_price ? "product-base-price-error" : undefined}
                 {...register("base_price", { setValueAs: nullableNumberInput })}
                 placeholder="250000"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 font-semibold"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500 font-semibold"
               />
               <FormFieldError id="product-base-price-error" message={errors.base_price?.message} />
             </div>
@@ -446,7 +446,7 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.slug ? "product-slug-error" : undefined}
                 {...register("slug")}
                 placeholder="Tự sinh nếu để trống"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
               />
               <FormFieldError id="product-slug-error" message={errors.slug?.message} />
             </div>
@@ -460,7 +460,7 @@ export default function AdminNewProductPage() {
                 rows={3}
                 {...register("description")}
                 placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900"
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
               />
             </div>
           </div>
@@ -497,14 +497,14 @@ export default function AdminNewProductPage() {
                   aria-label={`Mã thông số ${idx + 1}`}
                   placeholder="Mã thuộc tính (VD: material, cpu, origin)"
                   {...register(`specs.${idx}.key`)}
-                  className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
+                  className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-500"
                 />
                 <input
                   type="text"
                   aria-label={`Giá trị thông số ${idx + 1}`}
                   placeholder="Giá trị (VD: 100% Cotton, Intel i7, Việt Nam)"
                   {...register(`specs.${idx}.value`)}
-                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900"
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-500"
                 />
                 <button
                   type="button"
@@ -599,7 +599,7 @@ export default function AdminNewProductPage() {
                         aria-invalid={errors.variants?.[idx]?.sku ? true : undefined}
                         aria-describedby={errors.variants?.[idx]?.sku ? `variant-${idx}-sku-error` : undefined}
                         {...register(`variants.${idx}.sku`)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 font-mono"
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 placeholder:text-slate-500 font-mono"
                       />
                       <FormFieldError id={`variant-${idx}-sku-error`} message={errors.variants?.[idx]?.sku?.message} />
                     </div>
@@ -615,7 +615,7 @@ export default function AdminNewProductPage() {
                         aria-invalid={errors.variants?.[idx]?.price ? true : undefined}
                         aria-describedby={errors.variants?.[idx]?.price ? `variant-${idx}-price-error` : undefined}
                         {...register(`variants.${idx}.price`, { setValueAs: nullableNumberInput })}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 placeholder:text-slate-500"
                       />
                       <FormFieldError id={`variant-${idx}-price-error`} message={errors.variants?.[idx]?.price?.message} />
                     </div>
@@ -630,7 +630,7 @@ export default function AdminNewProductPage() {
                         aria-invalid={errors.variants?.[idx]?.stock_quantity ? true : undefined}
                         aria-describedby={errors.variants?.[idx]?.stock_quantity ? `variant-${idx}-stock-error` : undefined}
                         {...register(`variants.${idx}.stock_quantity`, { setValueAs: nullableNumberInput })}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900"
+                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 placeholder:text-slate-500"
                       />
                       <FormFieldError id={`variant-${idx}-stock-error`} message={errors.variants?.[idx]?.stock_quantity?.message} />
                     </div>
@@ -650,7 +650,7 @@ export default function AdminNewProductPage() {
                             </span>
                             <select
                               aria-label={`${attr.name} cho biến thể ${idx + 1}`}
-                              className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-900"
+                              className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-900 placeholder:text-slate-500"
                               value={variant.attribute_value_ids.find((id) => attr.values.some((v) => v.id === id)) ?? ""}
                               onChange={(e) => {
                                 const valId = Number(e.target.value);

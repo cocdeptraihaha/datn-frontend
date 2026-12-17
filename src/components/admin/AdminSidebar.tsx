@@ -36,7 +36,7 @@ export default function AdminSidebar() {
     .filter((group) => group.items.length > 0);
 
   return (
-    <aside className="flex w-[76px] shrink-0 flex-col border-r border-white/[0.06] bg-admin-sidebar lg:w-[264px]">
+    <aside className="app-chrome-dark flex w-[76px] shrink-0 flex-col border-r border-white/[0.06] bg-admin-sidebar lg:w-[264px]">
       <div className="flex h-[68px] shrink-0 items-center gap-3 border-b border-white/[0.06] px-4 lg:px-5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_6px_18px_-6px_rgba(16,185,129,0.8)]">
           <Store className="h-[18px] w-[18px]" />
@@ -45,7 +45,7 @@ export default function AdminSidebar() {
           <p className="truncate text-[15px] font-semibold tracking-tight text-white">
             Tenantify
           </p>
-          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-500">
+          <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-400">
             Merchant portal
           </p>
         </div>
@@ -54,7 +54,7 @@ export default function AdminSidebar() {
       <nav className="flex-1 overflow-y-auto px-3 py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {groups.map((group) => (
           <div key={group.label} className="mb-5 last:mb-0">
-            <p className="mb-2 hidden px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 lg:block">
+            <p className="mb-2 hidden px-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 lg:block">
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -117,7 +117,7 @@ export default function AdminSidebar() {
             <p className="truncate text-xs font-semibold text-slate-100">
               {tenantName || "Cửa hàng"}
             </p>
-            <p className="truncate text-[11px] text-slate-500">Merchant Admin</p>
+            <p className="truncate text-[11px] text-slate-400">Merchant Admin</p>
           </div>
         </div>
       </div>

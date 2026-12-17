@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { storefrontThemeDefaults } from "@/lib/storefront-theme";
 import { isHexColorValue as isHexColor } from "@/page-builder/site-page-schema";
 import {
+  contrastRatio,
   themeContrastWarnings,
   themeKeyLabels,
   themeKeys,
@@ -13,6 +14,16 @@ import {
 } from "@/page-builder/theme";
 
 type PaletteKey = (typeof themeKeys)[number];
+
+export const readableInkFor = (background: string): "#000000" | "#ffffff" => {
+  if (!isHexColor(background)) {
+    return "#000000";
+  }
+
+  return contrastRatio(background, "#000000") >= contrastRatio(background, "#ffffff")
+    ? "#000000"
+    : "#ffffff";
+};
 
 function ColorRow({
   label,
@@ -31,6 +42,9 @@ function ColorRow({
 }) {
   const [text, setText] = useState(color ?? "");
   const [invalid, setInvalid] = useState(false);
+  const pickerId = useId();
+  const swatchColor = color ?? fallback;
+  const ink = readableInkFor(swatchColor);
 
   const commit = (next: string) => {
     const valid: boolean = isHexColor(next);
@@ -56,22 +70,31 @@ function ColorRow({
     }
   };
   return (
-    <div className="space-y-1">
-      <span className="text-xs font-medium text-slate-600">{label}</span>
-      <div className="flex items-center gap-1.5">
-        <input
-          type="color"
-          aria-label={`Chọn ${label}`}
-          value={color ?? fallback}
-          disabled={disabled}
-          onChange={(event) => {
-            const next = event.target.value.toUpperCase();
-            setText(next);
-            setInvalid(false);
-            onChange(next);
-          }}
-          className="h-8 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
-        />
+    <div className="min-w-0 space-y-1.5">
+      <input
+        id={pickerId}
+        type="color"
+        aria-label={`Chọn ${label}`}
+        value={swatchColor}
+        disabled={disabled}
+        onChange={(event) => {
+          const next = event.target.value.toUpperCase();
+          setText(next);
+          setInvalid(false);
+          onChange(next);
+        }}
+        className="peer sr-only"
+      />
+      <label
+        htmlFor={pickerId}
+        className={`flex min-h-12 w-full items-center rounded-xl border border-[var(--app-border)] px-3.5 py-2.5 text-sm font-semibold shadow-sm transition-shadow peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--app-focus)] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--app-card)] ${
+          disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+        }`}
+        style={{ backgroundColor: swatchColor, color: ink }}
+      >
+        <span className="min-w-0 break-words">{label}</span>
+      </label>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <input
           type="text"
           value={text}
@@ -81,8 +104,10 @@ function ColorRow({
           aria-invalid={invalid}
           onChange={(event) => handleText(event.target.value)}
           onBlur={() => commit(text)}
-          className={`w-24 rounded-lg border px-2 py-1.5 font-mono text-xs uppercase text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-slate-300 ${
-            invalid ? "border-red-400 focus:border-red-500" : "border-slate-300 focus:border-slate-400"
+          className={`w-full min-w-0 rounded-lg border bg-[var(--app-card)] px-2.5 py-1.5 font-mono text-xs uppercase text-[var(--app-card-foreground)] outline-none placeholder:text-[var(--app-muted-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] ${
+            invalid
+              ? "border-[var(--app-danger)] focus:border-[var(--app-danger)]"
+              : "border-[var(--app-input)] focus:border-[var(--app-focus)]"
           }`}
         />
         <button
@@ -91,13 +116,13 @@ function ColorRow({
           disabled={disabled || !color}
           title={`Đặt lại ${label}`}
           aria-label={`Đặt lại ${label}`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-muted-foreground)] transition-colors hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <RotateCcw className="h-3.5 w-3.5" />
+          <RotateCcw className="h-4 w-4" />
         </button>
       </div>
       {invalid ? (
-        <p role="alert" className="text-[10px] text-red-600">
+        <p role="alert" className="text-[10px] text-[var(--app-danger)]">
           Mã màu phải có dạng #RRGGBB.
         </p>
       ) : null}
@@ -132,12 +157,12 @@ export default function ThemeField({ value, onChange, readOnly }: ThemeFieldProp
   };
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-slate-500">
+    <div className="min-w-0 space-y-3">
+      <p className="text-xs text-[var(--app-muted-foreground)]">
         Bảng màu áp dụng cho toàn bộ storefront của shop. Bỏ trống một màu để dùng mặc định.
       </p>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {themeKeys.map((key) => (
           <ColorRow
             key={`${key}-${resetToken}`}
@@ -156,7 +181,7 @@ export default function ThemeField({ value, onChange, readOnly }: ThemeFieldProp
             <span
               key={key}
               title={themeKeyLabels[key]}
-              className="h-5 w-5 rounded-full border border-slate-200"
+              className="h-5 w-5 rounded-full border border-[var(--app-border)]"
               style={{ backgroundColor: current[key] ?? storefrontThemeDefaults[key] }}
             />
           ))}
@@ -168,7 +193,7 @@ export default function ThemeField({ value, onChange, readOnly }: ThemeFieldProp
             setResetToken((token) => token + 1);
           }}
           disabled={readOnly || Object.keys(current).length === 0}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Khôi phục mặc định
@@ -176,7 +201,10 @@ export default function ThemeField({ value, onChange, readOnly }: ThemeFieldProp
       </div>
 
       {warnings.length > 0 ? (
-        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 py-2 text-xs text-[var(--app-warning)]"
+        >
           <p className="flex items-center gap-1.5 font-semibold">
             <AlertTriangle className="h-3.5 w-3.5" />
             Cặp màu thiếu tương phản

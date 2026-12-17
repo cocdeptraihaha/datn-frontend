@@ -6,6 +6,8 @@ import {
   Globe,
   Image as ImageIcon,
   LayoutDashboard,
+  LifeBuoy,
+  Megaphone,
   Palette,
   Package,
   Receipt,
@@ -29,6 +31,8 @@ export type AdminNavItem = {
   description: string;
   ownerOnly?: boolean;
   ownerOfAnyStore?: boolean;
+  /** Hiển thị cho mọi thành viên admin (backend không chặn theo permission). */
+  public?: boolean;
   /** Match the path exactly instead of by prefix (used for parent routes). */
   exact?: boolean;
 };
@@ -180,15 +184,35 @@ export const adminNavGroups: AdminNavGroup[] = [
     ],
   },
   {
+    label: "Hỗ trợ",
+    items: [
+      {
+        name: "Yêu cầu hỗ trợ",
+        href: "/admin/support-tickets",
+        icon: LifeBuoy,
+        permission: "orders.view",
+        description: "Gửi và theo dõi ticket tới đội ngũ nền tảng",
+      },
+      {
+        name: "Thông báo nền tảng",
+        href: "/admin/announcements",
+        icon: Megaphone,
+        permission: "",
+        public: true,
+        description: "Thông báo đã phát từ Super Admin",
+      },
+    ],
+  },
+  {
     label: "Hệ thống",
     items: [
       {
-        name: "Gói cước",
+        name: "Gói cước & thanh toán",
         href: "/admin/subscription",
         icon: Receipt,
         permission: "dashboard.view",
         ownerOnly: true,
-        description: "Xem gói cước và thời hạn",
+        description: "Gói hiệu lực, hóa đơn sandbox và đối soát của cửa hàng",
       },
       {
         name: "Thanh toán",

@@ -7,6 +7,10 @@ import api, {
   isPlatformHost,
   isTenantHost,
 } from "./api";
+import {
+  clearStorefrontSuspension,
+  getStorefrontSuspensionNotice,
+} from "./storefront-suspension";
 
 const originalLocation = window.location;
 
@@ -180,5 +184,74 @@ describe("expired admin session", () => {
     await expect(api.get(request, { adapter: unauthorized })).rejects.toMatchObject({ response: { status: 401 } });
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem("access_token")).toBe("fixture-only");
+  });
+});
+
+describe("merchant admin tenant pinning", () => {
+  afterEach(() => {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem(TENANT_ID_KEY);
+  });
+
+  const captureAdapter = async (captured: { headers?: Record<string, unknown> }): Promise<AxiosAdapter> =>
+    async (config) => {
+      captured.headers = config.headers as unknown as Record<string, unknown>;
+      return { status: 200, statusText: "OK", data: { data: {} }, headers: {}, config };
+    };
+
+  it("pins the remembered tenant on merchant admin requests without any cross-origin support header", async () => {
+    localStorage.setItem(TENANT_ID_KEY, "shop-a");
+    localStorage.setItem("access_token", "merchant-token");
+    window.history.replaceState({}, "", "/admin?support_session=42&support_tenant=shop-a");
+    const captured: { headers?: Record<string, unknown> } = {};
+
+    await api.get("/admin/access-context", { adapter: await captureAdapter(captured) });
+
+    expect(captured.headers?.["X-Tenant-Id"]).toBe("shop-a");
+    expect(captured.headers?.["X-Support-Session"]).toBeUndefined();
+  });
+
+  it("does not attach tenant pinning outside merchant admin routes", async () => {
+    localStorage.setItem(TENANT_ID_KEY, "shop-a");
+    const captured: { headers?: Record<string, unknown> } = {};
+
+    await api.get("/auth/me", { adapter: await captureAdapter(captured) });
+
+    expect(captured.headers?.["X-Tenant-Id"]).toBeUndefined();
+  });
+});
+
+describe("storefront suspension 423 handling", () => {
+  afterEach(() => {
+    clearStorefrontSuspension();
+    vi.restoreAllMocks();
+  });
+
+  it("publishes a suspension notice when a storefront write returns 423", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const suspendedAdapter: AxiosAdapter = async (config) => {
+      const response = {
+        status: 423,
+        statusText: "Locked",
+        data: {
+          message: "Cửa hàng đang tạm dừng nhận đơn. Bảo trì.",
+          code: "tenant_suspended",
+          reason: "Bảo trì",
+          support_email: "support@example.test",
+        },
+        headers: {},
+        config,
+      };
+      throw new AxiosError("Locked", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    };
+
+    await expect(api.post("/cart/items", {}, { adapter: suspendedAdapter })).rejects.toMatchObject({
+      response: { status: 423 },
+    });
+    expect(getStorefrontSuspensionNotice()).toMatchObject({
+      code: "tenant_suspended",
+      reason: "Bảo trì",
+      support_email: "support@example.test",
+    });
   });
 });

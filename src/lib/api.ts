@@ -1,5 +1,6 @@
 import axios, { isCancel } from "axios";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
+import { notifyStorefrontSuspensionFromError } from "@/lib/storefront-suspension";
 
 // Lỗi HTTP chỉ hiện toast, vẫn cần log đầy đủ để debug.
 const logRequestError = (source: string, error: unknown) => {
@@ -146,6 +147,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    notifyStorefrontSuspensionFromError(error);
     const pathname = typeof window === "undefined" ? "" : window.location.pathname;
     const isMerchantAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
     const isSuperAdminPage = isPlatformHost() && (pathname === "/superadmin" || pathname.startsWith("/superadmin/"));

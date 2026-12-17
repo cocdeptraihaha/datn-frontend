@@ -33,6 +33,11 @@ type AdminAccessContextValue = {
   tenantName: string | null;
   domain: string | null;
   stores: AdminStoreOption[];
+  tenantStatus: string | null;
+  suspendedAt: string | null;
+  suspensionReason: string | null;
+  supportEmail: string | null;
+  canWrite: boolean;
   loading: boolean;
   refresh: () => Promise<RefreshAccessResult>;
   can: (permission: string) => boolean;
@@ -47,6 +52,11 @@ type AccessContextResponse = {
   role?: TenantRole;
   permissions?: string[];
   stores?: AdminStoreOption[];
+  tenant_status?: string | null;
+  suspended_at?: string | null;
+  suspension_reason?: string | null;
+  support_email?: string | null;
+  can_write?: boolean;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -103,6 +113,11 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const tenantName = data?.name ?? null;
   const domain = data?.domain ?? null;
   const stores = useMemo(() => (Array.isArray(data?.stores) ? data.stores : []), [data]);
+  const tenantStatus = data?.tenant_status ?? null;
+  const suspendedAt = data?.suspended_at ?? null;
+  const suspensionReason = data?.suspension_reason ?? null;
+  const supportEmail = data?.support_email ?? null;
+  const canWrite = data?.can_write !== false;
 
   const recoveredStaleTenant = useRef(false);
   const switchLockRef = useRef(false);
@@ -206,8 +221,42 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const loading = query.isPending || query.isFetching;
 
   const value = useMemo(
-    () => ({ tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can, switchingStoreId, switchStore }),
-    [tenantId, role, permissions, tenantName, domain, stores, loading, refresh, can, switchingStoreId, switchStore],
+    () => ({
+      tenantId,
+      role,
+      permissions,
+      tenantName,
+      domain,
+      stores,
+      tenantStatus,
+      suspendedAt,
+      suspensionReason,
+      supportEmail,
+      canWrite,
+      loading,
+      refresh,
+      can,
+      switchingStoreId,
+      switchStore,
+    }),
+    [
+      tenantId,
+      role,
+      permissions,
+      tenantName,
+      domain,
+      stores,
+      tenantStatus,
+      suspendedAt,
+      suspensionReason,
+      supportEmail,
+      canWrite,
+      loading,
+      refresh,
+      can,
+      switchingStoreId,
+      switchStore,
+    ],
   );
 
   return <AdminAccessContext.Provider value={value}>{children}</AdminAccessContext.Provider>;

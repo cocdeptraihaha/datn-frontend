@@ -25,10 +25,12 @@ export default function AdminSidebar() {
   const groups = adminNavGroups
     .map((group) => ({
       ...group,
-      items: group.items.filter(
-        (item) => item.ownerOfAnyStore
-          ? !loading && ownsAnyStore
-          : (!item.ownerOnly || (!loading && role === "owner")) && (loading || can(item.permission)),
+      items: group.items.filter((item) =>
+        item.public
+          ? true
+          : item.ownerOfAnyStore
+            ? !loading && ownsAnyStore
+            : (!item.ownerOnly || (!loading && role === "owner")) && (loading || can(item.permission)),
       ),
     }))
     .filter((group) => group.items.length > 0);

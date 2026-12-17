@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminStoreGate from "@/components/admin/AdminStoreGate";
+import AdminAccessBanners from "@/components/admin/AdminAccessBanners";
 import { AdminAccessProvider } from "@/components/admin/AdminAccessProvider";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function AdminLayout({
           <AdminSidebar />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <AdminHeader />
+            <AdminAccessBanners />
             <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 md:py-6">
               <div className="mx-auto w-full max-w-[1440px] space-y-6">
                 {children}

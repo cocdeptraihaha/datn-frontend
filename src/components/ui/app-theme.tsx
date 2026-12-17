@@ -146,7 +146,7 @@ export function AppThemeToggle({ className }: { className?: string }) {
       aria-label={label}
       title={label}
       className={cn(
-        "relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-card-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500",
+        "relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-card-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 [html:has(.admin-shell)_&]:focus-visible:ring-[var(--app-focus)]",
         className,
       )}
     >

@@ -44,7 +44,10 @@ describe("AdminSidebar role access", () => {
     });
 
     const { container } = render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
-    expect(container.querySelector("aside")?.className).toContain("app-chrome-dark");
+    const aside = container.querySelector("aside");
+    expect(aside?.className).toContain("bg-[var(--app-sidebar)]");
+    expect(aside?.className).toContain("text-[var(--app-sidebar-foreground)]");
+    expect(aside?.className).not.toContain("app-chrome-dark");
 
     // While loading, every section renders; wait until permissions have applied.
     await waitFor(() => expect(screen.queryByText("Tổng quan")).toBeNull());
@@ -53,6 +56,11 @@ describe("AdminSidebar role access", () => {
     expect(screen.getByText("Thiết kế trang")).toBeTruthy();
     expect(screen.queryByText("Nhân viên")).toBeNull();
     expect(screen.queryByText("Tổng quan")).toBeNull();
+
+    const hardcoded = /(?:^|\s)(?:bg|text|border|ring)-(?:white|black|slate|gray|emerald|rose|amber)\b/;
+    for (const element of container.querySelectorAll("[class]")) {
+      expect(element.getAttribute("class"), element.outerHTML).not.toMatch(hardcoded);
+    }
   });
 
   it("shows staff management navigation to an owner", async () => {

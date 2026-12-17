@@ -17,7 +17,7 @@ export default function AdminLayout({
 }) {
   return (
     <AdminStoreGate>
-      <div className="admin-shell flex h-screen overflow-hidden font-sans">
+      <div className="admin-shell flex h-screen overflow-hidden bg-[var(--app-canvas)] font-sans text-[var(--app-card-foreground)]">
         <AdminAccessProvider>
           <AdminSidebar />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

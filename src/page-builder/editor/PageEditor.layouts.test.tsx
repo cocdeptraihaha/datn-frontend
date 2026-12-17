@@ -11,42 +11,105 @@ import {
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
-const { puckData, puckOnChange, puckMounts, apiGet } = vi.hoisted(() => ({
+const { puckData, puckOnChange, puckMounts, puckProps, apiGet } = vi.hoisted(() => ({
   puckData: {
     current: null as unknown as {
-      content: Array<{ type: string }>;
-      root: { props: { title?: string } };
+      content: Array<{ type: string; props?: Record<string, unknown> }>;
+      root: { props: { title?: string; theme?: Record<string, string> } };
     },
   },
   puckOnChange: { current: null as unknown as ((data: unknown) => void) | null },
   puckMounts: { current: 0 },
+  puckProps: {
+    current: null as unknown as {
+      iframe?: { enabled?: boolean; syncHostStyles?: boolean };
+      viewports?: Array<{ width: number | string }>;
+      ui?: { viewports?: { current?: { width?: number | string }; controlsVisible?: boolean } };
+    },
+  },
   apiGet: vi.fn(),
 }));
 
 vi.mock("@puckeditor/core", async () => {
   const React = await import("react");
-  return {
-    Puck: ({
-      data,
-      overrides,
-      onChange,
-    }: {
-      data: { content: Array<{ type: string }>; root: { props: { title?: string } } };
-      overrides?: { headerActions?: (props: { children: React.ReactNode }) => React.ReactNode };
-      onChange?: (data: unknown) => void;
-    }) => {
-      React.useEffect(() => {
-        puckMounts.current += 1;
-      }, []);
-      puckData.current = data;
-      puckOnChange.current = onChange ?? null;
-      return (
-        <div data-testid="puck">
+  const MockPuckContext = React.createContext<{
+    dispatch: (action: unknown) => void;
+    appState: { data: unknown };
+  }>({
+    dispatch: () => {},
+    appState: { data: null as unknown },
+  });
+
+  const MockPuck = ({
+    data,
+    overrides,
+    onChange,
+    iframe,
+    viewports,
+    ui,
+  }: {
+    data: {
+      content: Array<{ type: string; props?: Record<string, unknown> }>;
+      root: { props: { title?: string; theme?: Record<string, string> } };
+    };
+    overrides?: {
+      headerActions?: (props: { children: React.ReactNode }) => React.ReactNode;
+      iframe?: React.ComponentType<{ children: React.ReactNode }>;
+    };
+    onChange?: (data: unknown) => void;
+    iframe?: { enabled?: boolean; syncHostStyles?: boolean };
+    viewports?: Array<{ width: number | string }>;
+    ui?: { viewports?: { current?: { width?: number | string }; controlsVisible?: boolean } };
+  }) => {
+    const initialWidth = ui?.viewports?.current?.width ?? 1280;
+    const [internalData, setInternalData] = React.useState(data);
+    const [viewportWidth, setViewportWidth] = React.useState<number | string>(initialWidth);
+
+    React.useEffect(() => {
+      puckMounts.current += 1;
+    }, []);
+
+    const dispatch = React.useCallback((action: unknown) => {
+      const next = action as {
+        type?: string;
+        ui?: { viewports?: { current?: { width?: number | string } } };
+      };
+      if (next?.type === "setUi" && next.ui?.viewports?.current?.width !== undefined) {
+        setViewportWidth(next.ui.viewports.current.width);
+      }
+    }, []);
+
+    puckData.current = internalData;
+    puckProps.current = { iframe, viewports, ui };
+    puckOnChange.current = (next: unknown) => {
+      setInternalData(next as typeof data);
+      onChange?.(next);
+    };
+
+    const Frame = overrides?.iframe;
+    return (
+      <MockPuckContext.Provider value={{ dispatch, appState: { data: internalData } }}>
+        <div
+          data-testid="puck"
+          data-iframe-enabled={String(Boolean(iframe?.enabled))}
+          data-viewport-width={String(viewportWidth)}
+        >
           {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
+          <div data-testid="puck-iframe-document" data-viewport-width={String(viewportWidth)}>
+            {Frame ? (
+              <Frame>
+                <div data-testid="puck-iframe-inner" />
+              </Frame>
+            ) : null}
+          </div>
         </div>
-      );
-    },
-    usePuck: () => ({ appState: { data: puckData.current }, dispatch: vi.fn() }),
+      </MockPuckContext.Provider>
+    );
+  };
+
+  return {
+    Puck: MockPuck,
+    usePuck: () => React.useContext(MockPuckContext),
   };
 });
 
@@ -160,7 +223,9 @@ describe("PageEditor layout features", () => {
     const frame = screen.getByTestId("puck-preview-frame");
     expect(frame.getAttribute("data-preview-device")).toBe("desktop");
     expect(frame.className).toContain("puck-editor-surface");
-    expect(frame.className).toContain("app-light");
+    expect(frame.className).not.toContain("app-light");
+    expect(screen.getByTestId("puck-iframe-content").className).toContain("storefront-layout");
+    expect(screen.getByTestId("puck-iframe-content").className).toContain("app-light");
 
     fireEvent.click(screen.getByRole("button", { name: "Điện thoại" }));
     expect(screen.getByTestId("puck-preview-frame").getAttribute("data-preview-device")).toBe(
@@ -184,6 +249,99 @@ describe("PageEditor layout features", () => {
         "product-layout",
         expect.objectContaining({
           content: expect.arrayContaining([expect.objectContaining({ type: "ProductDescription" })]),
+        }),
+        4,
+        "Bố cục sản phẩm cửa hàng",
+      ),
+    );
+  });
+
+  it("switches native iframe viewports without remounting, keeps edits and syncs merchant theme", async () => {
+    fetchPage.mockResolvedValue(basePage);
+    saveDraft.mockResolvedValue({ ...basePage, draft_version: 5 });
+
+    render(
+      <QueryWrapper>
+        <PageEditor slug="product-layout" />
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    const mountsBefore = puckMounts.current;
+
+    expect(puckProps.current.iframe).toMatchObject({ enabled: true, syncHostStyles: true });
+    expect(puckProps.current.viewports?.map((viewport) => viewport.width)).toEqual([
+      390, 768, 1280,
+    ]);
+    expect(puckProps.current.ui?.viewports?.controlsVisible).toBe(false);
+    expect(screen.getByTestId("puck").getAttribute("data-iframe-enabled")).toBe("true");
+    expect(screen.getByTestId("puck-iframe-document").getAttribute("data-viewport-width")).toBe(
+      "1280",
+    );
+
+    puckOnChange.current?.({
+      ...puckData.current,
+      content: [
+        { type: "RichTextSection", props: { id: "edit-kept", title: "Giữ nháp", content: "Nội dung" } },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Điện thoại" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("puck-iframe-document").getAttribute("data-viewport-width")).toBe(
+        "390",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Máy tính bảng" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("puck-iframe-document").getAttribute("data-viewport-width")).toBe(
+        "768",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Máy tính" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("puck-iframe-document").getAttribute("data-viewport-width")).toBe(
+        "1280",
+      ),
+    );
+
+    expect(puckMounts.current).toBe(mountsBefore);
+    expect(puckData.current.content[0].props?.id).toBe("edit-kept");
+
+    puckOnChange.current?.({
+      ...puckData.current,
+      root: {
+        props: {
+          ...puckData.current.root.props,
+          theme: {
+            primary: "#047857",
+            accent: "#b45309",
+            background: "#fefce8",
+            surface: "#ffffff",
+            foreground: "#0f172a",
+          },
+        },
+      },
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("puck-iframe-content").style.getPropertyValue("--tenant-primary"),
+      ).toBe("#047857"),
+    );
+    expect(screen.getByTestId("puck-preview-frame").getAttribute("style")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+    await waitFor(() =>
+      expect(saveDraft).toHaveBeenCalledWith(
+        "product-layout",
+        expect.objectContaining({
+          content: [
+            expect.objectContaining({
+              type: "RichTextSection",
+              props: expect.objectContaining({ id: "edit-kept" }),
+            }),
+          ],
         }),
         4,
         "Bố cục sản phẩm cửa hàng",

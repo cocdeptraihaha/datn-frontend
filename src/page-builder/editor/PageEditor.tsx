@@ -1,10 +1,11 @@
 "use client";
 
 import "@puckeditor/core/puck.css";
+import "./puck-theme.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Puck, type Config, type Data } from "@puckeditor/core";
+import { Puck, type Config, type Data, type PuckAction } from "@puckeditor/core";
 import {
   AlertCircle,
   ArrowLeft,
@@ -26,6 +27,14 @@ import { puckConfig } from "@/page-builder/config/puck.config";
 import { EditorUnpublishedChanges } from "@/page-builder/editor/UnpublishedChanges";
 import TemplatePicker, { type TemplatePickerTarget } from "@/page-builder/editor/TemplatePicker";
 import VersionHistory from "@/page-builder/editor/VersionHistory";
+import {
+  EDITOR_IFRAME_CONFIG,
+  EDITOR_INITIAL_UI,
+  EDITOR_VIEWPORTS,
+  EditorPreviewIframe,
+  PreviewThemeProvider,
+  ViewportDispatchBridge,
+} from "@/page-builder/editor/editor-preview-frame";
 import { ProductLayoutProvider } from "@/page-builder/product/product-context";
 import { CollectionLayoutProvider } from "@/page-builder/product/collection-context";
 import { getStorefrontThemeStyle, parseStorefrontTheme, type StorefrontTheme } from "@/page-builder/theme";
@@ -101,11 +110,23 @@ const normalizeDraftTitle = (data: SitePageData, pageTitle: string): SitePageDat
   } as SitePageData;
 };
 
-const deviceWidth: Record<PreviewDevice, string> = {
-  desktop: "100%",
-  tablet: "768px",
-  mobile: "390px",
+const VIEWPORT_WIDTH: Record<PreviewDevice, 390 | 768 | 1280> = {
+  mobile: 390,
+  tablet: 768,
+  desktop: 1280,
 };
+
+const makeViewportAction = (width: 390 | 768 | 1280): PuckAction => ({
+  type: "setUi",
+  recordHistory: false,
+  ui: {
+    viewports: {
+      current: { width, height: "auto" },
+      controlsVisible: false,
+      options: EDITOR_VIEWPORTS,
+    },
+  },
+});
 
 const deviceOptions: Array<{ value: PreviewDevice; label: string; icon: typeof Monitor }> = [
   { value: "desktop", label: "Máy tính", icon: Monitor },
@@ -166,6 +187,8 @@ export default function PageEditor({ slug }: { slug: string }) {
   const savingRef = useRef(false);
   const pendingRef = useRef<SitePageData | null>(null);
   const flushRef = useRef<() => Promise<void>>(async () => {});
+  const dispatchRef = useRef<((action: PuckAction) => void) | null>(null);
+  const deviceRef = useRef<PreviewDevice>("desktop");
 
   const updateSaveState = useCallback((next: SaveState) => {
     saveStateRef.current = next;
@@ -519,6 +542,19 @@ export default function PageEditor({ slug }: { slug: string }) {
     void flushRef.current();
   }, [clearTimer]);
 
+  const handleViewportReady = useCallback((dispatch: ((action: PuckAction) => void) | null) => {
+    dispatchRef.current = dispatch;
+    if (dispatch) {
+      dispatch(makeViewportAction(VIEWPORT_WIDTH[deviceRef.current]));
+    }
+  }, []);
+
+  const handleDeviceChange = useCallback((next: PreviewDevice) => {
+    deviceRef.current = next;
+    setDevice(next);
+    dispatchRef.current?.(makeViewportAction(VIEWPORT_WIDTH[next]));
+  }, []);
+
   const handlePublish = useCallback(async () => {
     if (publishing || savingRef.current || saveStateRef.current !== "saved") {
       return;
@@ -671,11 +707,25 @@ export default function PageEditor({ slug }: { slug: string }) {
     ],
   );
 
+  const editorOverrides = useMemo(
+    () => ({
+      headerActions: ({ children }: { children: ReactNode }) => (
+        <>
+          {children}
+          <EditorUnpublishedChanges changes={changes} />
+          <ViewportDispatchBridge onReady={handleViewportReady} />
+        </>
+      ),
+      iframe: EditorPreviewIframe,
+    }),
+    [changes, handleViewportReady],
+  );
+
   if (missingLayout) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-        <h1 className="text-lg font-semibold text-slate-900">{layoutTitle(missingLayout)}</h1>
-        <p className="mt-2 text-sm text-slate-500">
+      <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-8 text-center text-[var(--app-card-foreground)]">
+        <h1 className="text-lg font-semibold text-[var(--app-card-foreground)]">{layoutTitle(missingLayout)}</h1>
+        <p className="mt-2 text-sm text-[var(--app-muted-foreground)]">
           Bố cục chưa được tạo cho trang <span className="font-mono">{slug}</span>. Tạo bản nháp trống để bắt đầu
           thiết kế.
         </p>
@@ -683,7 +733,7 @@ export default function PageEditor({ slug }: { slug: string }) {
           type="button"
           onClick={handleCreateLayout}
           disabled={creatingLayout}
-          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:opacity-50"
         >
           {creatingLayout ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           Tạo bố cục
@@ -694,12 +744,12 @@ export default function PageEditor({ slug }: { slug: string }) {
 
   if (loadError) {
     return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+      <div className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-6 text-sm text-[var(--app-danger)]">
         <p>{loadError}</p>
         <button
           type="button"
           onClick={handleReload}
-          className="mt-3 inline-flex items-center gap-2 rounded-lg border border-red-300 px-3 py-2 font-medium hover:bg-red-100"
+          className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-card)] px-3 py-2 font-medium text-[var(--app-danger)] hover:bg-[var(--app-danger-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
         >
           <RefreshCw className="h-4 w-4" />
           Thử lại
@@ -710,7 +760,7 @@ export default function PageEditor({ slug }: { slug: string }) {
 
   if (!page) {
     return (
-      <div className="flex items-center justify-center py-24 text-slate-500">
+      <div className="flex items-center justify-center py-24 text-[var(--app-muted-foreground)]">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         Đang tải trang...
       </div>
@@ -719,14 +769,6 @@ export default function PageEditor({ slug }: { slug: string }) {
 
   const canPublish = saveState === "saved" && !publishing;
   const themeStyle = getStorefrontThemeStyle(previewTheme);
-  const editorOverrides = {
-    headerActions: ({ children }: { children: ReactNode }) => (
-      <>
-        {children}
-        <EditorUnpublishedChanges changes={changes} />
-      </>
-    ),
-  };
   const templateTarget: TemplatePickerTarget =
     layoutInfo?.pageType === "product"
       ? "product"
@@ -737,19 +779,19 @@ export default function PageEditor({ slug }: { slug: string }) {
   const previewCategoryNumber = previewCategoryId ? Number(previewCategoryId) : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 text-[var(--app-card-foreground)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/online-store/pages"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
           >
             <ArrowLeft className="h-4 w-4" />
             Danh sách trang
           </Link>
           <div>
-            <h1 className="text-xl font-semibold text-slate-900">{page.title}</h1>
-            <p className="text-xs text-slate-500">
+            <h1 className="text-xl font-semibold text-[var(--app-card-foreground)]">{page.title}</h1>
+            <p className="text-xs text-[var(--app-muted-foreground)]">
               {page.slug} · {page.published_version ? "Đã xuất bản" : "Chưa xuất bản"}
             </p>
           </div>
@@ -758,12 +800,12 @@ export default function PageEditor({ slug }: { slug: string }) {
           <span
             role="status"
             aria-live="polite"
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
               saveState === "error" || saveState === "conflict" || saveState === "invalid"
-                ? "bg-red-50 text-red-700"
+                ? "border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger)]"
                 : saveState === "saved"
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-amber-50 text-amber-700"
+                  ? "border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success)]"
+                  : "border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning)]"
             }`}
           >
             {saveState === "saving" ? (
@@ -780,7 +822,7 @@ export default function PageEditor({ slug }: { slug: string }) {
             type="button"
             onClick={handleManualSave}
             disabled={saveState === "saving" || saveState === "conflict"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             Lưu nháp
@@ -790,7 +832,7 @@ export default function PageEditor({ slug }: { slug: string }) {
             type="button"
             onClick={handlePublish}
             disabled={!canPublish}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-sm font-medium text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
             Xuất bản
@@ -798,7 +840,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2">
         <div role="group" aria-label="Kích thước xem trước" className="flex items-center gap-1">
           {deviceOptions.map((option) => {
             const Icon = option.icon;
@@ -808,11 +850,11 @@ export default function PageEditor({ slug }: { slug: string }) {
                 type="button"
                 aria-pressed={device === option.value}
                 title={option.label}
-                onClick={() => setDevice(option.value)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                onClick={() => handleDeviceChange(option.value)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] ${
                   device === option.value
-                    ? "bg-emerald-600 text-white"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    ? "bg-[var(--app-primary)] text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)]"
+                    : "border border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-muted-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)]"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden />
@@ -824,13 +866,13 @@ export default function PageEditor({ slug }: { slug: string }) {
 
         {layoutInfo ? (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+            <label className="flex items-center gap-1.5 text-xs text-[var(--app-muted-foreground)]">
               <span>Sản phẩm</span>
               <select
                 aria-label="Xem trước sản phẩm"
                 value={previewProductId}
                 onChange={(event) => setPreviewProductId(event.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700"
+                className="rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-2 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               >
                 <option value="">Chọn sản phẩm</option>
                 {previewProducts
@@ -851,13 +893,13 @@ export default function PageEditor({ slug }: { slug: string }) {
                 ) : null}
               </select>
             </label>
-            <label className="flex items-center gap-1.5 text-xs text-slate-500">
+            <label className="flex items-center gap-1.5 text-xs text-[var(--app-muted-foreground)]">
               <span>Danh mục</span>
               <select
                 aria-label="Xem trước danh mục"
                 value={previewCategoryId}
                 onChange={(event) => handlePreviewCategoryChange(event.target.value)}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700"
+                className="rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-2 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               >
                 <option value="">Tất cả</option>
                 {previewCategories.map((categoryItem) => (
@@ -872,13 +914,13 @@ export default function PageEditor({ slug }: { slug: string }) {
               </select>
             </label>
             {layoutInfo.kind === "collection" ? (
-              <label className="flex items-center gap-1.5 text-xs text-slate-500">
+              <label className="flex items-center gap-1.5 text-xs text-[var(--app-muted-foreground)]">
                 <span>Bộ sưu tập</span>
                 <select
                   aria-label="Xem trước bộ sưu tập"
                   value={previewCollectionSlug}
                   onChange={(event) => setPreviewCollectionSlug(event.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700"
+                  className="rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-2 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
                 >
                   <option value="all">Tất cả sản phẩm</option>
                   {previewCategories.map((categoryItem) => (
@@ -897,7 +939,7 @@ export default function PageEditor({ slug }: { slug: string }) {
             type="button"
             onClick={() => setTemplateOpen((open) => !open)}
             aria-expanded={templateOpen}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
           >
             <LayoutTemplate className="h-3.5 w-3.5" />
             Mẫu bố cục
@@ -906,7 +948,7 @@ export default function PageEditor({ slug }: { slug: string }) {
             type="button"
             onClick={handleToggleHistory}
             aria-expanded={historyOpen}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
           >
             <History className="h-3.5 w-3.5" />
             Lịch sử xuất bản
@@ -937,12 +979,12 @@ export default function PageEditor({ slug }: { slug: string }) {
       ) : null}
 
       {saveState === "conflict" ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-sm text-[var(--app-warning)]">
           <span>Trang đã bị thay đổi ở tab/thiết bị khác. Tải lại để lấy bản mới nhất trước khi tiếp tục.</span>
           <button
             type="button"
             onClick={handleReload}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium hover:bg-amber-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-card)] px-3 py-1.5 font-medium text-[var(--app-warning)] hover:bg-[var(--app-warning-bg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
           >
             <RefreshCw className="h-4 w-4" />
             Tải lại
@@ -954,7 +996,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         <div
           role="alert"
           aria-live="polite"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-4 py-3 text-sm text-[var(--app-danger)]"
         >
           <p className="font-semibold">
             Bản nháp chưa hợp lệ, cần sửa trước khi lưu hoặc xuất bản.
@@ -972,44 +1014,44 @@ export default function PageEditor({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-[var(--app-muted-foreground)]">
         {page.published_version
           ? "Chỉ nội dung đã xuất bản mới hiển thị trên storefront. Dấu ! đánh dấu thay đổi chưa xuất bản."
           : "Trang chưa từng xuất bản. Nội dung bên dưới sẽ được đưa lên storefront ở lần xuất bản đầu tiên."}
       </p>
 
-      <div
-        className="flex h-[calc(100vh-19rem)] min-h-[640px] justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-100/70 p-2"
-        style={themeStyle}
-      >
+      <div className="flex h-[calc(100vh-19rem)] min-h-[640px] justify-center overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-canvas)] p-2">
         <div
           data-testid="puck-preview-frame"
           data-preview-device={device}
-          className="puck-editor-surface app-light h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
-          style={{ width: deviceWidth[device], maxWidth: "100%" }}
+          className="puck-editor-surface h-full w-full overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-card-foreground)] shadow-sm"
         >
-          <ProductLayoutProvider
-            identifier={previewIdentifier}
-            categoryId={previewCategoryNumber}
-            mode="editor"
-          >
-            <CollectionLayoutProvider
-              collectionSlug={previewCollectionSlug}
-              isAdminPreview
+          <PreviewThemeProvider style={themeStyle}>
+            <ProductLayoutProvider
+              identifier={previewIdentifier}
+              categoryId={previewCategoryNumber}
+              mode="editor"
             >
-              <Puck
-                key={editorRevision}
-                config={puckConfig as unknown as Config}
-                data={page.draft_data as unknown as Data}
-                onChange={(next) => handleChange(next as unknown as SitePageData)}
-                iframe={{ enabled: false }}
-                height="100%"
-                headerTitle={page.title}
-                metadata={{ pageSlug: slug, pageType: page.page_type }}
-                overrides={editorOverrides}
-              />
-            </CollectionLayoutProvider>
-          </ProductLayoutProvider>
+              <CollectionLayoutProvider
+                collectionSlug={previewCollectionSlug}
+                isAdminPreview
+              >
+                <Puck
+                  key={editorRevision}
+                  config={puckConfig as unknown as Config}
+                  data={page.draft_data as unknown as Data}
+                  onChange={(next) => handleChange(next as unknown as SitePageData)}
+                  iframe={EDITOR_IFRAME_CONFIG}
+                  viewports={EDITOR_VIEWPORTS}
+                  ui={EDITOR_INITIAL_UI}
+                  height="100%"
+                  headerTitle={page.title}
+                  metadata={{ pageSlug: slug, pageType: page.page_type }}
+                  overrides={editorOverrides}
+                />
+              </CollectionLayoutProvider>
+            </ProductLayoutProvider>
+          </PreviewThemeProvider>
         </div>
       </div>
     </div>

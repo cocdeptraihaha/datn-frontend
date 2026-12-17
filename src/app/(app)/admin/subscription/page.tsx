@@ -76,24 +76,24 @@ const statusBadgeClass = (status?: string | null): string => {
   switch ((status || "").toLowerCase()) {
     case "paid":
     case "active":
-      return "bg-emerald-50 text-emerald-700 ring-emerald-600/20";
+      return "bg-[var(--app-accent)] text-[var(--app-accent-foreground)] ring-[var(--app-focus)]";
     case "pending":
     case "trialing":
-      return "bg-sky-50 text-sky-700 ring-sky-600/20";
+      return "bg-[var(--app-info-bg)] text-[var(--app-info)] ring-[var(--app-info-border)]";
     case "failed":
     case "expired":
     case "past_due":
-      return "bg-rose-50 text-rose-700 ring-rose-600/20";
+      return "bg-[var(--app-danger-bg)] text-[var(--app-danger)] ring-[var(--app-danger-border)]";
     default:
-      return "bg-slate-100 text-slate-700 ring-slate-500/20";
+      return "bg-[var(--app-muted)] text-[var(--app-card-foreground)] ring-[var(--app-border)]";
   }
 };
 
 const buttonSecondary =
-  "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 text-xs font-medium text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 const buttonPrimary =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 text-sm font-semibold text-[var(--app-primary-foreground)] shadow-sm transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 function SubscriptionBillingPanel({
   tenantId,
@@ -224,14 +224,14 @@ function SubscriptionBillingPanel({
   return (
     <div className="space-y-6">
       <div className="admin-card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex min-w-0 items-center gap-2 text-sm text-slate-700">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+        <div className="flex min-w-0 items-center gap-2 text-sm text-[var(--app-card-foreground)]">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--app-accent-foreground)]" aria-hidden="true" />
           <span>
             Cửa hàng đang chọn:{" "}
-            <strong className="font-semibold text-slate-900">
+            <strong className="font-semibold text-[var(--app-card-foreground)]">
               {tenantName?.trim() || tenantId}
             </strong>{" "}
-            <span className="font-mono text-xs text-slate-500">({tenantId})</span>
+            <span className="font-mono text-xs text-[var(--app-muted-foreground)]">({tenantId})</span>
           </span>
         </div>
         <button
@@ -261,10 +261,10 @@ function SubscriptionBillingPanel({
       <section aria-labelledby="shop-plan-heading" className="admin-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="shop-plan-heading" className="text-base font-semibold text-slate-900">
+            <h2 id="shop-plan-heading" className="text-base font-semibold text-[var(--app-card-foreground)]">
               Gói cước hiện tại của cửa hàng
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
               Gói hiệu lực theo đúng cửa hàng đang chọn, không dùng chung với cửa hàng khác.
             </p>
           </div>
@@ -281,12 +281,12 @@ function SubscriptionBillingPanel({
         </div>
 
         {subscriptionQuery.isPending ? (
-          <p role="status" className="mt-4 text-sm text-slate-600">
+          <p role="status" className="mt-4 text-sm text-[var(--app-muted-foreground)]">
             Đang tải gói cước của cửa hàng…
           </p>
         ) : subscriptionQuery.isError ? (
           <div className="mt-4 space-y-3">
-            <p role="alert" className="text-sm text-rose-700">
+            <p role="alert" className="text-sm text-[var(--app-danger)]">
               Không thể tải gói cước của cửa hàng.
             </p>
             <button
@@ -298,30 +298,30 @@ function SubscriptionBillingPanel({
             </button>
           </div>
         ) : !currentSubscription || currentStatus === "none" ? (
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-sm text-[var(--app-muted-foreground)]">
             Cửa hàng này chưa có gói cước hiệu lực. Bạn có thể tạo hóa đơn theo gói bên dưới để nền tảng ghi nhận thanh toán sandbox.
           </p>
         ) : (
           <dl className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Gói</dt>
-              <dd className="mt-1 text-sm font-semibold text-slate-900">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Gói</dt>
+              <dd className="mt-1 text-sm font-semibold text-[var(--app-card-foreground)]">
                 {currentPlan?.name?.trim() || "Chưa có tên gói"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Phí định kỳ</dt>
-              <dd className="mt-1 text-sm text-slate-900">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Phí định kỳ</dt>
+              <dd className="mt-1 text-sm text-[var(--app-card-foreground)]">
                 {currentPlan
                   ? `${formatBillingMoney(currentPlan.price)} / ${intervalLabel(currentPlan.interval)}`
                   : "—"}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">
                 {currentStatus === "trialing" ? "Kết thúc dùng thử" : "Ngày đến hạn"}
               </dt>
-              <dd className="mt-1 text-sm text-slate-900">
+              <dd className="mt-1 text-sm text-[var(--app-card-foreground)]">
                 {formatBillingDateTime(
                   currentStatus === "trialing"
                     ? (currentSubscription.trial_ends_at ?? currentSubscription.ends_at)
@@ -330,8 +330,8 @@ function SubscriptionBillingPanel({
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Bắt đầu</dt>
-              <dd className="mt-1 text-sm text-slate-900">
+              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Bắt đầu</dt>
+              <dd className="mt-1 text-sm text-[var(--app-card-foreground)]">
                 {formatBillingDateTime(currentSubscription.starts_at)}
               </dd>
             </div>
@@ -341,14 +341,14 @@ function SubscriptionBillingPanel({
 
       <section aria-labelledby="create-invoice-heading" className="admin-card p-6">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--app-accent)] text-[var(--app-accent-foreground)]">
             <CreditCard className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 id="create-invoice-heading" className="text-base font-semibold text-slate-900">
+            <h2 id="create-invoice-heading" className="text-base font-semibold text-[var(--app-card-foreground)]">
               Tạo hóa đơn sandbox theo gói
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
               Chọn gói cước; số tiền do backend tính theo giá gói. Không nhập số tiền thủ công và không gọi cổng thanh toán thật.
             </p>
           </div>
@@ -357,18 +357,18 @@ function SubscriptionBillingPanel({
         {!canCreateInvoice ? (
           <p
             role="status"
-            className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            className="mt-4 rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-sm text-[var(--app-warning)]"
           >
             Cửa hàng đang tạm dừng hoặc phiên hiện tại không có quyền ghi, nên chưa thể tạo hóa đơn mới.
           </p>
         ) : (
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
-              <label htmlFor="merchant-invoice-plan" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <label htmlFor="merchant-invoice-plan" className="text-xs font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)]">
                 Gói cước
               </label>
               {plansQuery.isError ? (
-                <p role="alert" className="mt-1.5 text-xs text-rose-700">
+                <p role="alert" className="mt-1.5 text-xs text-[var(--app-danger)]">
                   Không tải được danh sách gói.{" "}
                   <button
                     type="button"
@@ -387,7 +387,7 @@ function SubscriptionBillingPanel({
                     setCreateError(null);
                   }}
                   disabled={plansQuery.isPending || plans.length === 0}
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 text-sm text-[var(--app-card-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
                 >
                   <option value="">
                     {plansQuery.isPending
@@ -425,7 +425,7 @@ function SubscriptionBillingPanel({
           </div>
         )}
         {createError ? (
-          <p role="alert" className="mt-3 text-sm text-rose-700">
+          <p role="alert" className="mt-3 text-sm text-[var(--app-danger)]">
             {createError}
           </p>
         ) : null}
@@ -440,11 +440,11 @@ function SubscriptionBillingPanel({
             <div>
               <h2
                 id="merchant-invoice-detail-heading"
-                className="text-base font-semibold text-slate-900"
+                className="text-base font-semibold text-[var(--app-card-foreground)]"
               >
                 Chi tiết hóa đơn &amp; đối soát
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
                 Hóa đơn của cửa hàng {tenantName?.trim() || tenantId}. Làm mới để cập nhật trạng thái thanh toán sandbox.
               </p>
             </div>
@@ -472,19 +472,19 @@ function SubscriptionBillingPanel({
           </div>
 
           {detailQuery.isPending ? (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-[var(--app-muted-foreground)]">
               Đang tải chi tiết hóa đơn…
             </p>
           ) : detailQuery.isError ? (
-            <p role="alert" className="text-sm text-rose-700">
+            <p role="alert" className="text-sm text-[var(--app-danger)]">
               {readApiError(detailQuery.error, "Không thể tải chi tiết hóa đơn.").message}
             </p>
           ) : !detail ? (
-            <p className="text-sm text-slate-600">Không tìm thấy hóa đơn.</p>
+            <p className="text-sm text-[var(--app-muted-foreground)]">Không tìm thấy hóa đơn.</p>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="break-all font-mono text-sm font-semibold text-slate-900">
+                <h3 className="break-all font-mono text-sm font-semibold text-[var(--app-card-foreground)]">
                   {detail.invoice_number || `#${detail.id}`}
                 </h3>
                 <span
@@ -495,7 +495,7 @@ function SubscriptionBillingPanel({
                 >
                   {MERCHANT_INVOICE_STATUS[detail.status || ""] ?? detail.status ?? "—"}
                 </span>
-                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                <span className="inline-flex items-center rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--app-warning)]">
                   {(detail.environment || "sandbox") === "sandbox"
                     ? "Mô phỏng (sandbox)"
                     : detail.environment}
@@ -504,41 +504,41 @@ function SubscriptionBillingPanel({
 
               <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Gói</dt>
-                  <dd className="mt-0.5 font-medium text-slate-900">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Gói</dt>
+                  <dd className="mt-0.5 font-medium text-[var(--app-card-foreground)]">
                     {detail.plan?.name?.trim() || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Số tiền</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Số tiền</dt>
+                  <dd className="mt-0.5 font-semibold tabular-nums text-[var(--app-card-foreground)]">
                     {formatBillingMoney(detail.amount)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Hạn thanh toán</dt>
-                  <dd className="mt-0.5 text-slate-900">{formatBillingDateTime(detail.expires_at)}</dd>
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Hạn thanh toán</dt>
+                  <dd className="mt-0.5 text-[var(--app-card-foreground)]">{formatBillingDateTime(detail.expires_at)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Đã thanh toán lúc</dt>
-                  <dd className="mt-0.5 text-slate-900">{formatBillingDateTime(detail.paid_at)}</dd>
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Đã thanh toán lúc</dt>
+                  <dd className="mt-0.5 text-[var(--app-card-foreground)]">{formatBillingDateTime(detail.paid_at)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Kỳ thanh toán</dt>
-                  <dd className="mt-0.5 text-slate-900">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Kỳ thanh toán</dt>
+                  <dd className="mt-0.5 text-[var(--app-card-foreground)]">
                     {formatBillingDate(detail.billing_start)} – {formatBillingDate(detail.billing_end)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Giảm giá</dt>
-                  <dd className="mt-0.5 text-slate-900">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Giảm giá</dt>
+                  <dd className="mt-0.5 text-[var(--app-card-foreground)]">
                     {formatBillingMoney(detail.discount_amount)}
                     {detail.coupon_code ? ` (${detail.coupon_code})` : ""}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Đã hoàn</dt>
-                  <dd className="mt-0.5 text-slate-900">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Đã hoàn</dt>
+                  <dd className="mt-0.5 text-[var(--app-card-foreground)]">
                     {formatBillingMoney(detail.refunded_amount)}
                   </dd>
                 </div>
@@ -550,12 +550,12 @@ function SubscriptionBillingPanel({
                 ) : detail.payment_instructions_available === false ? (
                   <p
                     role="status"
-                    className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                    className="rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-sm text-[var(--app-warning)]"
                   >
                     Backend chưa cấu hình tài khoản ngân hàng sandbox cho VietQR nên chưa có hướng dẫn thanh toán. Hệ thống không hiển thị mã giả.
                   </p>
                 ) : (
-                  <p role="status" className="text-sm text-slate-600">
+                  <p role="status" className="text-sm text-[var(--app-muted-foreground)]">
                     Chưa có hướng dẫn thanh toán cho hóa đơn này. Bấm “Làm mới hóa đơn” để kiểm tra lại.
                   </p>
                 )
@@ -568,7 +568,7 @@ function SubscriptionBillingPanel({
                   refreshing={detailQuery.isFetching}
                 />
               ) : (
-                <p className="rounded-xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-600">
+                <p className="rounded-xl border border-dashed border-[var(--app-border)] px-4 py-3 text-sm text-[var(--app-muted-foreground)]">
                   Chưa có dữ liệu đối soát cho hóa đơn này.
                 </p>
               )}
@@ -580,16 +580,16 @@ function SubscriptionBillingPanel({
       <section aria-labelledby="merchant-invoices-heading" className="admin-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 id="merchant-invoices-heading" className="text-base font-semibold text-slate-900">
+            <h2 id="merchant-invoices-heading" className="text-base font-semibold text-[var(--app-card-foreground)]">
               Hóa đơn gói cước của cửa hàng
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
               Chỉ hiển thị hóa đơn thuộc cửa hàng đang chọn. Mọi hóa đơn đều là sandbox.
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <div>
-              <label htmlFor="merchant-invoice-status" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <label htmlFor="merchant-invoice-status" className="text-xs font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)]">
                 Trạng thái
               </label>
               <select
@@ -599,7 +599,7 @@ function SubscriptionBillingPanel({
                   setStatusFilter(event.target.value);
                   setPage(1);
                 }}
-                className="mt-1.5 min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="mt-1.5 min-h-[40px] rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 text-sm text-[var(--app-card-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               >
                 {INVOICE_STATUS_OPTIONS.map((option) => (
                   <option key={option.value || "all"} value={option.value}>
@@ -626,7 +626,7 @@ function SubscriptionBillingPanel({
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+              <tr className="border-b border-[var(--app-border)] text-xs uppercase tracking-wide text-[var(--app-muted-foreground)]">
                 <th scope="col" className="px-3 py-2 font-semibold">Hóa đơn</th>
                 <th scope="col" className="px-3 py-2 font-semibold">Gói</th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">Số tiền</th>
@@ -638,37 +638,37 @@ function SubscriptionBillingPanel({
             <tbody>
               {invoicesQuery.isPending ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500" role="status">
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-[var(--app-muted-foreground)]" role="status">
                     Đang tải hóa đơn của cửa hàng…
                   </td>
                 </tr>
               ) : invoicesQuery.isError ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-rose-700">
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-[var(--app-danger)]">
                     {readApiError(invoicesQuery.error, "Không thể tải hóa đơn.").message}
                   </td>
                 </tr>
               ) : invoices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-3 py-8 text-center text-sm text-[var(--app-muted-foreground)]">
                     Cửa hàng chưa có hóa đơn nào phù hợp.
                   </td>
                 </tr>
               ) : (
                 invoices.map((invoice) => (
-                  <tr key={invoice.id} className="border-b border-slate-100 last:border-0">
+                  <tr key={invoice.id} className="border-b border-[var(--app-border)] last:border-0">
                     <td className="px-3 py-3 align-top">
-                      <p className="break-all font-mono text-xs font-semibold text-slate-900">
+                      <p className="break-all font-mono text-xs font-semibold text-[var(--app-card-foreground)]">
                         {invoice.invoice_number || `#${invoice.id}`}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
                         {invoice.tenant?.name || tenantName || tenantId}
                       </p>
                     </td>
-                    <td className="px-3 py-3 align-top text-sm text-slate-800">
+                    <td className="px-3 py-3 align-top text-sm text-[var(--app-card-foreground)]">
                       {invoice.plan?.name?.trim() || "—"}
                     </td>
-                    <td className="px-3 py-3 text-right align-top font-semibold tabular-nums text-slate-900">
+                    <td className="px-3 py-3 text-right align-top font-semibold tabular-nums text-[var(--app-card-foreground)]">
                       {formatBillingMoney(invoice.amount)}
                     </td>
                     <td className="px-3 py-3 align-top">
@@ -681,7 +681,7 @@ function SubscriptionBillingPanel({
                         {MERCHANT_INVOICE_STATUS[invoice.status || ""] ?? invoice.status ?? "—"}
                       </span>
                     </td>
-                    <td className="px-3 py-3 align-top text-xs text-slate-600">
+                    <td className="px-3 py-3 align-top text-xs text-[var(--app-muted-foreground)]">
                       <p>Hạn: {formatBillingDateTime(invoice.expires_at)}</p>
                       {invoice.paid_at ? <p>Trả: {formatBillingDateTime(invoice.paid_at)}</p> : null}
                       <p>Kỳ: {formatBillingDate(invoice.billing_start)} – {formatBillingDate(invoice.billing_end)}</p>
@@ -703,7 +703,7 @@ function SubscriptionBillingPanel({
         </div>
 
         {!invoicesQuery.isPending && !invoicesQuery.isError ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--app-muted-foreground)]">
             <span>
               {pageInfo.total.toLocaleString("vi-VN")} hóa đơn · Trang {pageInfo.page}/{pageInfo.lastPage}
             </span>
@@ -743,29 +743,29 @@ export default function SubscriptionPage() {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold text-slate-900">Gói cước &amp; thanh toán cửa hàng</h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <h1 className="text-2xl font-semibold text-[var(--app-card-foreground)]">Gói cước &amp; thanh toán cửa hàng</h1>
+        <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
           Theo dõi gói hiệu lực của cửa hàng, hóa đơn sandbox và đối soát thanh toán. Dữ liệu được tách theo từng cửa hàng.
         </p>
       </header>
 
       {loading ? (
         <div className="admin-card p-6" role="status" aria-live="polite">
-          <p className="text-sm text-slate-600">Đang kiểm tra quyền truy cập…</p>
+          <p className="text-sm text-[var(--app-muted-foreground)]">Đang kiểm tra quyền truy cập…</p>
         </div>
       ) : !isOwner ? (
         <div className="admin-card p-6">
-          <p className="text-sm text-slate-700">Chỉ chủ cửa hàng có thể xem gói cước và thanh toán của cửa hàng.</p>
+          <p className="text-sm text-[var(--app-card-foreground)]">Chỉ chủ cửa hàng có thể xem gói cước và thanh toán của cửa hàng.</p>
         </div>
       ) : !token ? (
         <div className="admin-card p-6">
-          <p className="text-sm text-rose-700">
+          <p className="text-sm text-[var(--app-danger)]">
             Không thể xác thực phiên đăng nhập. Vui lòng đăng nhập lại.
           </p>
         </div>
       ) : !tenantId ? (
         <div className="admin-card p-6">
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-[var(--app-card-foreground)]">
             Chưa xác định được cửa hàng đang chọn. Hãy chọn cửa hàng trước khi xem gói cước.
           </p>
         </div>

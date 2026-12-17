@@ -294,13 +294,13 @@ export default function AdminNewProductPage() {
       <div className="flex items-center gap-4">
         <Link
           href="/admin/products"
-          className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+          className="p-2 text-[var(--app-muted-foreground)] hover:text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] rounded-lg transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Thêm sản phẩm mới</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Thêm sản phẩm mới</h1>
+          <p className="text-sm text-[var(--app-muted-foreground)] mt-0.5">
             Khai báo thông tin, thông số kỹ thuật và các biến thể SKU.
           </p>
         </div>
@@ -309,9 +309,9 @@ export default function AdminNewProductPage() {
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
         {/* 1. Thông tin chung */}
         <div className="admin-card p-6 space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Package className="h-5 w-5 text-emerald-600" />
-            <h2 className="text-base font-semibold text-slate-900">
+          <div className="flex items-center gap-2 border-b border-[var(--app-border)] pb-3">
+            <Package className="h-5 w-5 text-[var(--app-accent-foreground)]" />
+            <h2 className="text-base font-semibold text-[var(--app-card-foreground)]">
               Thông tin chung
             </h2>
           </div>
@@ -321,19 +321,19 @@ export default function AdminNewProductPage() {
               {images.map((image, index) => (
                 <div
                   key={image.preview}
-                  className="relative h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 group"
+                  className="relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)] group"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={image.preview} alt={`Ảnh ${index + 1}`} className="h-full w-full object-cover" />
                   {index === 0 ? (
-                    <span className="absolute bottom-1 left-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="absolute bottom-1 left-1 rounded bg-[var(--app-primary)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--app-primary-foreground)]">
                       Ảnh chính
                     </span>
                   ) : null}
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute top-1 right-1 rounded-md bg-white/90 p-1 text-slate-600 shadow-sm hover:text-rose-600"
+                    className="absolute top-1 right-1 rounded-md bg-[var(--app-card)] p-1 text-[var(--app-muted-foreground)] shadow-sm hover:text-[var(--app-danger)]"
                     title="Bỏ ảnh"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -345,14 +345,14 @@ export default function AdminNewProductPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-emerald-400 hover:text-emerald-600"
+                  className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--app-input)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)] hover:border-[var(--app-focus)] hover:text-[var(--app-accent-foreground)]"
                 >
                   <UploadCloud className="h-5 w-5" />
                   <span className="text-xs">Chọn ảnh</span>
                 </button>
               ) : null}
             </div>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-[var(--app-muted-foreground)]">
               JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh, tối đa {MAX_PRODUCT_IMAGES} ảnh. Ảnh đầu tiên là ảnh chính.
             </p>
             <input
@@ -367,7 +367,7 @@ export default function AdminNewProductPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label htmlFor="product-name" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-name" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                 Tên sản phẩm *
               </label>
               <input
@@ -378,19 +378,19 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.name ? "product-name-error" : undefined}
                 {...register("name")}
                 placeholder="Ví dụ: Áo Phông Nam Cotton Cao Cấp"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
+                className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
               />
               <FormFieldError id="product-name-error" message={errors.name?.message} />
             </div>
 
             <div>
-              <label htmlFor="product-category" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-category" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                 Danh mục
               </label>
               <select
                 id="product-category"
                 {...register("category_id")}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
+                className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
               >
                 <option value="">Chọn danh mục...</option>
                 {categories.map((c) => (
@@ -402,7 +402,7 @@ export default function AdminNewProductPage() {
             </div>
 
             <div>
-              <label htmlFor="product-brand" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-brand" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                 Thương hiệu (Brand)
               </label>
               <input
@@ -412,13 +412,13 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.brand ? "product-brand-error" : undefined}
                 {...register("brand")}
                 placeholder="Ví dụ: Coolmate, Apple, Asus..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
+                className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
               />
               <FormFieldError id="product-brand-error" message={errors.brand?.message} />
             </div>
 
             <div>
-              <label htmlFor="product-base-price" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-base-price" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                 Giá niêm yết cơ bản (VND) *
               </label>
               <input
@@ -430,13 +430,13 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.base_price ? "product-base-price-error" : undefined}
                 {...register("base_price", { setValueAs: nullableNumberInput })}
                 placeholder="250000"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500 font-semibold"
+                className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] font-semibold"
               />
               <FormFieldError id="product-base-price-error" message={errors.base_price?.message} />
             </div>
 
             <div>
-              <label htmlFor="product-slug" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-slug" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                 Đường dẫn (Slug)
               </label>
               <input
@@ -446,13 +446,13 @@ export default function AdminNewProductPage() {
                 aria-describedby={errors.slug ? "product-slug-error" : undefined}
                 {...register("slug")}
                 placeholder="Tự sinh nếu để trống"
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
+                className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
               />
               <FormFieldError id="product-slug-error" message={errors.slug?.message} />
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="product-description" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+              <label htmlFor="product-description" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                 Mô tả chi tiết
               </label>
               <textarea
@@ -460,7 +460,7 @@ export default function AdminNewProductPage() {
                 rows={3}
                 {...register("description")}
                 placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 bg-white text-slate-900 placeholder:text-slate-500"
+                className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
               />
             </div>
           </div>
@@ -468,17 +468,17 @@ export default function AdminNewProductPage() {
 
         {/* 2. Thông số kỹ thuật động (Specs JSON) */}
         <div className="admin-card p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-emerald-600" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <Sparkles className="h-5 w-5 text-[var(--app-accent-foreground)]" />
+              <h2 className="text-base font-semibold text-[var(--app-card-foreground)]">
                 Thông số sản phẩm
               </h2>
             </div>
             <button
               type="button"
               onClick={handleAddSpec}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)]"
             >
               <Plus className="h-3.5 w-3.5" /> Thêm thông số
             </button>
@@ -497,19 +497,19 @@ export default function AdminNewProductPage() {
                   aria-label={`Mã thông số ${idx + 1}`}
                   placeholder="Mã thuộc tính (VD: material, cpu, origin)"
                   {...register(`specs.${idx}.key`)}
-                  className="w-1/3 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-500"
+                  className="w-1/3 px-3 py-1.5 text-xs border border-[var(--app-input)] rounded-lg bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
                 />
                 <input
                   type="text"
                   aria-label={`Giá trị thông số ${idx + 1}`}
                   placeholder="Giá trị (VD: 100% Cotton, Intel i7, Việt Nam)"
                   {...register(`specs.${idx}.value`)}
-                  className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-500"
+                  className="flex-1 px-3 py-1.5 text-xs border border-[var(--app-input)] rounded-lg bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
                 />
                 <button
                   type="button"
                   onClick={() => removeSpec(idx)}
-                  className="p-1.5 text-slate-400 hover:text-red-600"
+                  className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)]"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -521,19 +521,19 @@ export default function AdminNewProductPage() {
 
         {/* 3. Quản lý biến thể SKU */}
         <div className="admin-card p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <div className="flex items-center gap-2">
-              <Layers className="h-5 w-5 text-emerald-600" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <Layers className="h-5 w-5 text-[var(--app-accent-foreground)]" />
+              <h2 className="text-base font-semibold text-[var(--app-card-foreground)]">
                 Biến thể sản phẩm (SKU Variants)
               </h2>
             </div>
-            <label htmlFor="product-has-variants" className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+            <label htmlFor="product-has-variants" className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[var(--app-card-foreground)]">
               <input
                 id="product-has-variants"
                 type="checkbox"
                 {...register("hasVariants")}
-                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                className="rounded border-[var(--app-input)] text-[var(--app-accent-foreground)] focus:ring-[var(--app-focus)]"
               />
               Sản phẩm có nhiều phiên bản (Size, Màu, Dung lượng)
             </label>
@@ -542,13 +542,13 @@ export default function AdminNewProductPage() {
           {hasVariants ? (
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <span className="text-xs text-slate-500">
+                <span className="text-xs text-[var(--app-muted-foreground)]">
                   Tạo danh sách các SKU cụ thể kèm giá và tồn kho:
                 </span>
                 <button
                   type="button"
                   onClick={handleAddVariant}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-emerald-50 text-emerald-700 rounded-md hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-[var(--app-accent)] text-[var(--app-accent-foreground)] rounded-md hover:brightness-95"
                 >
                   <Plus className="h-3.5 w-3.5" /> Thêm biến thể SKU
                 </button>
@@ -561,17 +561,17 @@ export default function AdminNewProductPage() {
                 return (
                 <div
                   key={field.id}
-                  className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3"
+                  className="p-4 bg-[var(--app-muted)] rounded-lg border border-[var(--app-border)] space-y-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-slate-700">
+                    <span className="text-xs font-bold uppercase text-[var(--app-card-foreground)]">
                       Biến thể #{idx + 1}
                     </span>
                     <button
                       type="button"
                       aria-label={`Xóa biến thể ${idx + 1}`}
                       onClick={() => handleRemoveVariant(idx)}
-                      className="text-slate-400 hover:text-red-600"
+                      className="text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -589,7 +589,7 @@ export default function AdminNewProductPage() {
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label htmlFor={`variant-${idx}-sku`} className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label htmlFor={`variant-${idx}-sku`} className="block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1">
                         Mã SKU *
                       </label>
                       <input
@@ -599,12 +599,12 @@ export default function AdminNewProductPage() {
                         aria-invalid={errors.variants?.[idx]?.sku ? true : undefined}
                         aria-describedby={errors.variants?.[idx]?.sku ? `variant-${idx}-sku-error` : undefined}
                         {...register(`variants.${idx}.sku`)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 placeholder:text-slate-500 font-mono"
+                        className="w-full px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] font-mono"
                       />
                       <FormFieldError id={`variant-${idx}-sku-error`} message={errors.variants?.[idx]?.sku?.message} />
                     </div>
                     <div>
-                      <label htmlFor={`variant-${idx}-price`} className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label htmlFor={`variant-${idx}-price`} className="block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1">
                         Giá bán (VND) *
                       </label>
                       <input
@@ -615,12 +615,12 @@ export default function AdminNewProductPage() {
                         aria-invalid={errors.variants?.[idx]?.price ? true : undefined}
                         aria-describedby={errors.variants?.[idx]?.price ? `variant-${idx}-price-error` : undefined}
                         {...register(`variants.${idx}.price`, { setValueAs: nullableNumberInput })}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 placeholder:text-slate-500"
+                        className="w-full px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
                       />
                       <FormFieldError id={`variant-${idx}-price-error`} message={errors.variants?.[idx]?.price?.message} />
                     </div>
                     <div>
-                      <label htmlFor={`variant-${idx}-stock`} className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label htmlFor={`variant-${idx}-stock`} className="block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1">
                         Tồn kho ban đầu
                       </label>
                       <input
@@ -630,7 +630,7 @@ export default function AdminNewProductPage() {
                         aria-invalid={errors.variants?.[idx]?.stock_quantity ? true : undefined}
                         aria-describedby={errors.variants?.[idx]?.stock_quantity ? `variant-${idx}-stock-error` : undefined}
                         {...register(`variants.${idx}.stock_quantity`, { setValueAs: nullableNumberInput })}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 placeholder:text-slate-500"
+                        className="w-full px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
                       />
                       <FormFieldError id={`variant-${idx}-stock-error`} message={errors.variants?.[idx]?.stock_quantity?.message} />
                     </div>
@@ -639,18 +639,18 @@ export default function AdminNewProductPage() {
                   {/* Attributes selection for this variant */}
                   {attributes.length > 0 && (
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      <label className="block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1">
                         Chọn giá trị thuộc tính tương ứng:
                       </label>
                       <div className="flex flex-wrap gap-2">
                         {attributes.map((attr) => (
                           <div key={attr.id} className="flex items-center gap-1">
-                            <span className="text-xs text-slate-500 font-medium">
+                            <span className="text-xs text-[var(--app-muted-foreground)] font-medium">
                               {attr.name}:
                             </span>
                             <select
                               aria-label={`${attr.name} cho biến thể ${idx + 1}`}
-                              className="text-xs border border-slate-300 rounded px-2 py-1 bg-white text-slate-900 placeholder:text-slate-500"
+                              className="text-xs border border-[var(--app-input)] rounded px-2 py-1 bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]"
                               value={variant.attribute_value_ids.find((id) => attr.values.some((v) => v.id === id)) ?? ""}
                               onChange={(e) => {
                                 const valId = Number(e.target.value);
@@ -680,7 +680,7 @@ export default function AdminNewProductPage() {
               )})}
             </div>
           ) : (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--app-muted-foreground)]">
               Sản phẩm đơn giản sẽ tự động tạo một biến thể chuẩn theo giá cơ bản.
             </p>
           )}
@@ -690,14 +690,14 @@ export default function AdminNewProductPage() {
         <div className="flex justify-end gap-3">
           <Link
             href="/admin/products"
-            className="px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+            className="px-5 py-2.5 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] rounded-lg transition-colors"
           >
             Hủy bỏ
           </Link>
           <button
             type="submit"
             disabled={submitting}
-            className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
+            className="px-6 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Lưu sản phẩm

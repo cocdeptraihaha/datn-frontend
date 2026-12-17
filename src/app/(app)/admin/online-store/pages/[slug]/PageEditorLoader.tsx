@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 const PageEditor = dynamic(() => import("@/page-builder/editor/PageEditor"), {
   ssr: false,
   loading: () => (
-    <div className="flex items-center justify-center py-16 text-sm text-slate-500">
+    <div className="flex items-center justify-center py-16 text-sm text-[var(--app-muted-foreground)]">
       Đang tải trình soạn thảo...
     </div>
   ),

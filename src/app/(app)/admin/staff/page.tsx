@@ -79,7 +79,7 @@ function GroupPicker({
           <label
             key={group.key}
             className={`cursor-pointer rounded-xl border p-4 transition-colors ${
-              checked ? "border-emerald-500 bg-emerald-50/60" : "border-slate-200 bg-white"
+              checked ? "border-[var(--app-focus)] bg-[var(--app-accent)]" : "border-[var(--app-border)] bg-[var(--app-card)]"
             } ${disabled ? "opacity-60" : ""}`}
           >
             <div className="flex items-start gap-2">
@@ -92,9 +92,9 @@ function GroupPicker({
                 className="mt-1"
               />
               <div>
-                <p className="text-sm font-semibold text-slate-900">{group.label}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{group.summary}</p>
-                <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
+                <p className="text-sm font-semibold text-[var(--app-card-foreground)]">{group.label}</p>
+                <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">{group.summary}</p>
+                <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-[var(--app-muted-foreground)]">
                   {group.actions.map((action) => (
                     <li key={action}>{action}</li>
                   ))}
@@ -322,25 +322,25 @@ export default function StaffPage() {
   };
 
   if (accessLoading || (canManage && loading)) {
-    return <p className="text-sm text-slate-500">Đang tải...</p>;
+    return <p className="text-sm text-[var(--app-muted-foreground)]">Đang tải...</p>;
   }
 
   if (!canManage) {
-    return <p className="text-sm text-slate-600">Bạn không có quyền quản lý nhân viên.</p>;
+    return <p className="text-sm text-[var(--app-muted-foreground)]">Bạn không có quyền quản lý nhân viên.</p>;
   }
 
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Quản lý nhân viên</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Quản lý nhân viên</h1>
+        <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
           Mời nhân viên qua email, giao nhóm quyền cụ thể và quản lý quyền truy cập cửa hàng.
         </p>
       </header>
 
-      <form onSubmit={submitInvite(sendInvitation)} noValidate className="space-y-4 rounded-xl border bg-white p-5">
+      <form onSubmit={submitInvite(sendInvitation)} noValidate className="space-y-4 rounded-xl border bg-[var(--app-card)] p-5">
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="text-sm font-medium text-slate-700">
+          <div className="text-sm font-medium text-[var(--app-card-foreground)]">
             <label htmlFor="staff-name">Họ tên</label>
             <input
               id="staff-name"
@@ -353,7 +353,7 @@ export default function StaffPage() {
             />
             <FormFieldError id="staff-name-error" message={inviteErrors.name?.message} />
           </div>
-          <div className="text-sm font-medium text-slate-700">
+          <div className="text-sm font-medium text-[var(--app-card-foreground)]">
             <label htmlFor="staff-email">Email nhận lời mời</label>
             <input
               id="staff-email"
@@ -369,8 +369,8 @@ export default function StaffPage() {
         </div>
 
         <div>
-          <p className="text-sm font-medium text-slate-700">Nhóm quyền được giao</p>
-          <p className="mb-3 mt-0.5 text-xs text-slate-500">
+          <p className="text-sm font-medium text-[var(--app-card-foreground)]">Nhóm quyền được giao</p>
+          <p className="mb-3 mt-0.5 text-xs text-[var(--app-muted-foreground)]">
             Chọn một hoặc nhiều nhóm. Nhân viên chỉ nhận đúng các hành động liệt kê bên dưới.
           </p>
           <GroupPicker
@@ -388,16 +388,16 @@ export default function StaffPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="rounded-md bg-[var(--app-primary)] px-4 py-2 text-sm font-medium text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
         >
           {submitting ? "Đang gửi..." : "Gửi lời mời"}
         </button>
       </form>
 
-      <div className="overflow-hidden rounded-xl border bg-white">
-        <div className="border-b px-5 py-4 font-medium text-slate-900">Thành viên cửa hàng</div>
+      <div className="overflow-hidden rounded-xl border bg-[var(--app-card)]">
+        <div className="border-b px-5 py-4 font-medium text-[var(--app-card-foreground)]">Thành viên cửa hàng</div>
         {staff.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-500">Chưa có thành viên.</p>
+          <p className="px-5 py-8 text-center text-sm text-[var(--app-muted-foreground)]">Chưa có thành viên.</p>
         ) : (
           <ul className="divide-y">
             {staff.map((member) => {
@@ -408,9 +408,9 @@ export default function StaffPage() {
                 <li key={member.id} aria-busy={isStaffPending(member.id)} className="space-y-3 px-5 py-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="font-medium text-slate-900">{member.user.name}</p>
-                      <p className="text-sm text-slate-500">{member.user.email}</p>
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="font-medium text-[var(--app-card-foreground)]">{member.user.name}</p>
+                      <p className="text-sm text-[var(--app-muted-foreground)]">{member.user.email}</p>
+                      <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
                         {member.role !== "staff"
                           ? "Toàn quyền cửa hàng"
                           : member.permissions === null && !isStaffPending(member.id)
@@ -421,14 +421,14 @@ export default function StaffPage() {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                      <span className="rounded-full bg-[var(--app-muted)] px-3 py-1 text-xs font-medium text-[var(--app-card-foreground)]">
                         {member.role}
                       </span>
                       {member.role === "staff" && !editing && (
                         <button
                           onClick={() => startEditing(member)}
                           disabled={savingEdit || isStaffPending(member.id)}
-                          className="text-sm text-emerald-700 hover:text-emerald-800"
+                          className="text-sm text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)]"
                         >
                           Chỉnh sửa quyền
                         </button>
@@ -437,7 +437,7 @@ export default function StaffPage() {
                         <button
                           onClick={() => removeStaff(member)}
                           disabled={isStaffPending(member.id)}
-                          className="text-sm text-red-600 hover:text-red-700"
+                          className="text-sm text-[var(--app-danger)] hover:text-[var(--app-danger)]"
                         >
                           Gỡ khỏi cửa hàng
                         </button>
@@ -446,7 +446,7 @@ export default function StaffPage() {
                   </div>
 
                   {member.role === "staff" && editing && (
-                    <div className="space-y-3 rounded-lg border border-slate-200 p-3">
+                    <div className="space-y-3 rounded-lg border border-[var(--app-border)] p-3">
                       <GroupPicker
                         selected={permissionGroups}
                         onToggle={(key) =>
@@ -470,7 +470,7 @@ export default function StaffPage() {
                             )()
                           }
                           disabled={savingEdit}
-                          className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="rounded-md bg-[var(--app-primary)] px-3 py-1.5 text-sm font-medium text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
                         >
                           {savingEdit ? "Đang lưu..." : "Lưu quyền"}
                         </button>
@@ -478,7 +478,7 @@ export default function StaffPage() {
                           type="button"
                           onClick={() => setEditingId(null)}
                           disabled={savingEdit}
-                          className="rounded-md border px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          className="rounded-md border px-3 py-1.5 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
                         >
                           Huỷ
                         </button>
@@ -492,10 +492,10 @@ export default function StaffPage() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-white">
-        <div className="border-b px-5 py-4 font-medium text-slate-900">Lời mời đang chờ</div>
+      <div className="overflow-hidden rounded-xl border bg-[var(--app-card)]">
+        <div className="border-b px-5 py-4 font-medium text-[var(--app-card-foreground)]">Lời mời đang chờ</div>
         {invitations.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-slate-500">Không có lời mời đang chờ.</p>
+          <p className="px-5 py-8 text-center text-sm text-[var(--app-muted-foreground)]">Không có lời mời đang chờ.</p>
         ) : (
           <ul className="divide-y">
             {invitations.map((invitation) => {
@@ -506,12 +506,12 @@ export default function StaffPage() {
               return (
                 <li key={invitation.id} aria-busy={busy} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
                   <div>
-                    <p className="font-medium text-slate-900">{invitation.email}</p>
-                    <p className="text-sm text-slate-500">{invitation.name}</p>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="font-medium text-[var(--app-card-foreground)]">{invitation.email}</p>
+                    <p className="text-sm text-[var(--app-muted-foreground)]">{invitation.name}</p>
+                    <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
                       {groups.length > 0 ? groups.map(groupLabel).join(", ") : "Chưa gán quyền"}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
                       {isInvitationPending(invitation.id) ? "Đang gửi..." : sentAt ? `Đã gửi lúc ${sentAt}` : "Chưa gửi được email"}
                     </p>
                   </div>
@@ -519,8 +519,8 @@ export default function StaffPage() {
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-medium ${
                         invitation.status === "expired"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-sky-100 text-sky-800"
+                          ? "bg-[var(--app-warning-bg)] text-[var(--app-warning)]"
+                          : "bg-[var(--app-info-bg)] text-[var(--app-info)]"
                       }`}
                     >
                       {statusLabel[invitation.status]}
@@ -528,14 +528,14 @@ export default function StaffPage() {
                     <button
                       onClick={() => resendInvitation(invitation)}
                       disabled={busy}
-                      className="text-sm text-emerald-700 hover:text-emerald-800 disabled:opacity-50"
+                      className="text-sm text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)] disabled:opacity-50"
                     >
                       Gửi lại
                     </button>
                     <button
                       onClick={() => revokeInvitation(invitation)}
                       disabled={busy}
-                      className="text-sm text-red-600 hover:text-red-700 disabled:opacity-50"
+                      className="text-sm text-[var(--app-danger)] hover:text-[var(--app-danger)] disabled:opacity-50"
                     >
                       Thu hồi
                     </button>

@@ -171,69 +171,69 @@ export default function LocationsPage() {
     <div className="space-y-5">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Kho hàng</h1>
-          <p className="text-sm text-slate-500 mt-1">Quản lý địa điểm kho và điểm bán.</p>
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Kho hàng</h1>
+          <p className="text-sm text-[var(--app-muted-foreground)] mt-1">Quản lý địa điểm kho và điểm bán.</p>
         </div>
         <button
           onClick={openModal}
           disabled={isSubmitting}
-          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
+          className="flex items-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-medium text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)]"
         >
           <Plus size={18} />
           <span>Thêm kho</span>
         </button>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50">
-                <th className="p-4 font-semibold text-slate-600">Mã</th>
-                <th className="p-4 font-semibold text-slate-600">Tên</th>
-                <th className="p-4 font-semibold text-slate-600">Trạng thái</th>
-                <th className="p-4 font-semibold text-slate-600">Ngày tạo</th>
+              <tr className="border-b border-[var(--app-border)] bg-[var(--app-muted)]">
+                <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">Mã</th>
+                <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">Tên</th>
+                <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">Trạng thái</th>
+                <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">Ngày tạo</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-[var(--app-border)]">
               {loading && locations.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-slate-500">
+                  <td colSpan={4} className="p-8 text-center text-[var(--app-muted-foreground)]">
                     <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                   </td>
                 </tr>
               ) : locationsQuery.isError ? (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-red-500">
+                  <td colSpan={4} className="p-8 text-center text-[var(--app-danger)]">
                     Không thể tải danh sách kho hàng
                   </td>
                 </tr>
               ) : locations.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-slate-500">
+                  <td colSpan={4} className="p-8 text-center text-[var(--app-muted-foreground)]">
                     <div className="flex flex-col items-center justify-center">
-                      <MapPin className="mb-2 h-12 w-12 text-slate-300" />
+                      <MapPin className="mb-2 h-12 w-12 text-[var(--app-muted-foreground)]" />
                       <p>Chưa có kho hàng nào.</p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 locations.map((location) => (
-                  <tr key={location.id} aria-busy={isPending(location.id)} className="transition-colors hover:bg-slate-50">
-                    <td className="p-4 font-medium text-slate-900">{location.code}</td>
-                    <td className="p-4 text-slate-700">{location.name}</td>
+                  <tr key={location.id} aria-busy={isPending(location.id)} className="transition-colors hover:bg-[var(--app-muted)]">
+                    <td className="p-4 font-medium text-[var(--app-card-foreground)]">{location.code}</td>
+                    <td className="p-4 text-[var(--app-card-foreground)]">{location.name}</td>
                     <td className="p-4">
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           location.is_active !== false
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-red-50 text-red-700"
+                            ? "bg-[var(--app-accent)] text-[var(--app-accent-foreground)]"
+                            : "bg-[var(--app-danger-bg)] text-[var(--app-danger)]"
                         }`}
                       >
                         {location.is_active !== false ? "Hoạt động" : "Ngừng"}
                       </span>
                     </td>
-                    <td className="p-4 text-slate-500">
+                    <td className="p-4 text-[var(--app-muted-foreground)]">
                       {location.created_at
                         ? new Date(location.created_at).toLocaleDateString("vi-VN")
                         : "—"}
@@ -247,13 +247,13 @@ export default function LocationsPage() {
       </div>
 
       {isModalOpen && (
-        <ModalOverlay onClose={() => setIsModalOpen(false)} className="bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 p-6">
-              <h2 className="text-xl font-bold text-slate-900">Thêm kho hàng</h2>
+        <ModalOverlay onClose={() => setIsModalOpen(false)} className="bg-[var(--app-overlay)] backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-xl bg-[var(--app-popover)] text-[var(--app-popover-foreground)] shadow-xl">
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] p-6">
+              <h2 className="text-xl font-bold text-[var(--app-card-foreground)]">Thêm kho hàng</h2>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-500 hover:text-slate-700"
+                className="text-[var(--app-muted-foreground)] hover:text-[var(--app-card-foreground)]"
               >
                 <X size={20} />
               </button>
@@ -262,7 +262,7 @@ export default function LocationsPage() {
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="p-6">
               <div className="space-y-4">
                 <div>
-                  <label htmlFor="location-code" className="mb-1 block text-sm font-medium text-slate-700">
+                  <label htmlFor="location-code" className="mb-1 block text-sm font-medium text-[var(--app-card-foreground)]">
                     Mã kho
                   </label>
                   <input
@@ -272,14 +272,14 @@ export default function LocationsPage() {
                     aria-invalid={errors.code ? true : undefined}
                     aria-describedby={errors.code ? "location-code-error" : undefined}
                     {...register("code")}
-                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-lg border border-[var(--app-input)] px-4 py-2 text-[var(--app-card-foreground)] outline-none transition-colors focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)]"
                     placeholder="VD: WH01"
                   />
                   <FormFieldError id="location-code-error" message={errors.code?.message} />
                 </div>
 
                 <div>
-                  <label htmlFor="location-name" className="mb-1 block text-sm font-medium text-slate-700">
+                  <label htmlFor="location-name" className="mb-1 block text-sm font-medium text-[var(--app-card-foreground)]">
                     Tên kho
                   </label>
                   <input
@@ -289,7 +289,7 @@ export default function LocationsPage() {
                     aria-invalid={errors.name ? true : undefined}
                     aria-describedby={errors.name ? "location-name-error" : undefined}
                     {...register("name")}
-                    className="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-lg border border-[var(--app-input)] px-4 py-2 text-[var(--app-card-foreground)] outline-none transition-colors focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)]"
                     placeholder="VD: Kho chính"
                   />
                   <FormFieldError id="location-name-error" message={errors.name?.message} />
@@ -302,8 +302,8 @@ export default function LocationsPage() {
                   required
                   showStreet
                   streetPlaceholder="Số nhà, tên đường (không bắt buộc)"
-                  inputClassName="w-full rounded-lg border border-slate-300 px-4 py-2 text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500"
-                  labelClassName="mb-1 block text-sm font-medium text-slate-700"
+                  inputClassName="w-full rounded-lg border border-[var(--app-input)] px-4 py-2 text-[var(--app-card-foreground)] outline-none transition-colors focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)]"
+                  labelClassName="mb-1 block text-sm font-medium text-[var(--app-card-foreground)]"
                   errors={{
                     street: errors.street?.message,
                     province: errors.province_code?.message,
@@ -316,14 +316,14 @@ export default function LocationsPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-lg px-4 py-2 text-slate-700 transition-colors hover:bg-slate-100"
+                  className="rounded-lg px-4 py-2 text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-muted)]"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-lg bg-[var(--app-primary)] px-4 py-2 text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSubmitting ? "Đang lưu..." : "Lưu kho"}
                 </button>

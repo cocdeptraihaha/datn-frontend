@@ -42,7 +42,7 @@ const matchesOrder = (order: OrderItem, params: ListParams) =>
 
 export default function AdminOrdersPage() {
   return (
-    <Suspense fallback={<p role="status" className="text-sm text-slate-500">Đang tải đơn hàng…</p>}>
+    <Suspense fallback={<p role="status" className="text-sm text-[var(--app-muted-foreground)]">Đang tải đơn hàng…</p>}>
       <OrderTenantScope />
     </Suspense>
   );
@@ -219,42 +219,42 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <ShoppingBag className="h-7 w-7 text-emerald-600" />
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)] flex items-center gap-2.5">
+            <ShoppingBag className="h-7 w-7 text-[var(--app-accent-foreground)]" />
             Quản Lý Đơn Hàng
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-[var(--app-muted-foreground)] mt-1">
             Theo dõi đơn hàng, thanh toán và giao hàng trên ba trạng thái độc lập.
           </p>
         </div>
 
         <button
           onClick={() => void ordersQuery.refetch()}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
+          className="flex items-center gap-2 px-4 py-2 bg-[var(--app-card)] border border-[var(--app-border)] hover:bg-[var(--app-muted)] rounded-xl text-sm font-semibold text-[var(--app-card-foreground)] transition-colors shadow-sm self-start sm:self-auto"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-emerald-600" : ""}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-[var(--app-accent-foreground)]" : ""}`} />
           Làm mới
         </button>
       </div>
 
       {linkedOrderError ? (
-        <div role="alert" className="admin-card flex flex-wrap items-center gap-3 p-4 text-sm text-slate-700">
+        <div role="alert" className="admin-card flex flex-wrap items-center gap-3 p-4 text-sm text-[var(--app-card-foreground)]">
           <span>{linkedOrderError}</span>
           {linkedOrderQuery.isError ? (
-            <button type="button" onClick={() => void linkedOrderQuery.refetch()} className="min-h-11 rounded-lg px-2 font-semibold text-emerald-700 focus-visible:ring-2 focus-visible:ring-emerald-500">
+            <button type="button" onClick={() => void linkedOrderQuery.refetch()} className="min-h-11 rounded-lg px-2 font-semibold text-[var(--app-accent-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]">
               Thử lại
             </button>
           ) : null}
-          <button type="button" onClick={closeOrder} className="min-h-11 rounded-lg px-2 font-semibold focus-visible:ring-2 focus-visible:ring-emerald-500">
+          <button type="button" onClick={closeOrder} className="min-h-11 rounded-lg px-2 font-semibold focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]">
             Đóng thông báo
           </button>
         </div>
       ) : rawOrderId !== null && (accessLoading || linkedOrderQuery.isPending) ? (
-        <p role="status" className="text-sm text-slate-500">Đang tải chi tiết đơn hàng…</p>
+        <p role="status" className="text-sm text-[var(--app-muted-foreground)]">Đang tải chi tiết đơn hàng…</p>
       ) : null}
 
       {/* Tabs: order lifecycle */}
-      <div className="flex border-b border-slate-200 gap-2 overflow-x-auto">
+      <div className="flex border-b border-[var(--app-border)] gap-2 overflow-x-auto">
         {ORDER_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -264,16 +264,16 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
             }}
             className={`pb-3 px-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors flex items-center gap-2 ${
               activeTab === tab.id
-                ? "border-emerald-600 text-emerald-600"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "border-[var(--app-focus)] text-[var(--app-accent-foreground)]"
+                : "border-transparent text-[var(--app-muted-foreground)] hover:text-[var(--app-card-foreground)]"
             }`}
           >
             <span>{tab.name}</span>
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-bold ${
                 activeTab === tab.id
-                  ? "bg-emerald-50 text-emerald-600"
-                  : "bg-slate-100 text-slate-500"
+                  ? "bg-[var(--app-accent)] text-[var(--app-accent-foreground)]"
+                  : "bg-[var(--app-muted)] text-[var(--app-muted-foreground)]"
               }`}
             >
               {statusCounts[tab.id] ?? 0}
@@ -285,7 +285,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
       {/* Filters: search + payment status + shipping status */}
       <div className="admin-card p-4 flex flex-col lg:flex-row lg:items-center gap-3">
         <form onSubmit={handleSearchSubmit} className="w-full lg:max-w-md relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="h-4 w-4 text-[var(--app-muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             placeholder="Tìm theo mã đơn, người nhận, SĐT..."
@@ -294,12 +294,12 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
               setSearch(e.target.value);
               resetPage();
             }}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+            className="w-full pl-9 pr-4 py-2 bg-[var(--app-muted)] border border-[var(--app-border)] rounded-lg text-sm text-[var(--app-card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)]"
           />
         </form>
 
         <div className="flex flex-col sm:flex-row gap-3 lg:ml-auto">
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--app-muted-foreground)]">
             Thanh toán
             <select
               value={financialFilter}
@@ -307,7 +307,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
                 setFinancialFilter(e.target.value);
                 resetPage();
               }}
-              className="px-3 py-2 text-sm font-normal border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              className="px-3 py-2 text-sm font-normal border border-[var(--app-border)] rounded-lg bg-[var(--app-card)] text-[var(--app-card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)]"
             >
               <option value="">Tất cả</option>
               {Object.entries(FINANCIAL_STATUS).map(([value, meta]) => (
@@ -318,7 +318,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
             </select>
           </label>
 
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+          <label className="flex items-center gap-2 text-xs font-semibold text-[var(--app-muted-foreground)]">
             Giao hàng
             <select
               value={fulfillmentFilter}
@@ -326,7 +326,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
                 setFulfillmentFilter(e.target.value);
                 resetPage();
               }}
-              className="px-3 py-2 text-sm font-normal border border-slate-200 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+              className="px-3 py-2 text-sm font-normal border border-[var(--app-border)] rounded-lg bg-[var(--app-card)] text-[var(--app-card-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)]"
             >
               <option value="">Tất cả</option>
               {Object.entries(FULFILLMENT_STATUS).map(([value, meta]) => (
@@ -346,7 +346,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
                 setFulfillmentFilter("");
                 resetPage();
               }}
-              className="px-3 py-2 text-sm font-semibold text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
+              className="px-3 py-2 text-sm font-semibold text-[var(--app-muted-foreground)] border border-[var(--app-border)] rounded-lg hover:bg-[var(--app-muted)] transition-colors"
             >
               Xóa lọc
             </button>
@@ -358,14 +358,14 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
       <div className="admin-card overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <RefreshCw className="h-8 w-8 animate-spin text-emerald-600" />
-            <p className="text-sm font-medium text-slate-500">Đang nạp danh sách đơn hàng...</p>
+            <RefreshCw className="h-8 w-8 animate-spin text-[var(--app-accent-foreground)]" />
+            <p className="text-sm font-medium text-[var(--app-muted-foreground)]">Đang nạp danh sách đơn hàng...</p>
           </div>
         ) : orders.length === 0 ? (
-          <div className="py-16 text-center text-slate-500 space-y-2">
-            <ShoppingBag className="h-10 w-10 text-slate-300 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700">Không có đơn hàng nào</p>
-            <p className="text-xs text-slate-400">
+          <div className="py-16 text-center text-[var(--app-muted-foreground)] space-y-2">
+            <ShoppingBag className="h-10 w-10 text-[var(--app-muted-foreground)] mx-auto" />
+            <p className="text-sm font-semibold text-[var(--app-card-foreground)]">Không có đơn hàng nào</p>
+            <p className="text-xs text-[var(--app-muted-foreground)]">
               {hasFilters
                 ? "Thử bỏ bớt bộ lọc để xem thêm đơn."
                 : "Đơn hàng mới tạo từ Storefront sẽ xuất hiện tại đây."}
@@ -374,7 +374,7 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider">
+              <thead className="bg-[var(--app-muted)] border-b border-[var(--app-border)] text-[var(--app-muted-foreground)] text-xs font-bold uppercase tracking-wider">
                 <tr>
                   <th className="py-3.5 px-6">Mã đơn</th>
                   <th className="py-3.5 px-6">Khách hàng</th>
@@ -385,20 +385,20 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
                   <th className="py-3.5 px-6 text-right">Chi tiết</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--app-border)]">
                 {orders.map((order) => (
-                  <tr key={order.id} aria-busy={isPending(order.id)} className="hover:bg-slate-50/80 transition-colors">
+                  <tr key={order.id} aria-busy={isPending(order.id)} className="hover:bg-[var(--app-muted)] transition-colors">
                     <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900">{order.order_number}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="font-bold text-[var(--app-card-foreground)]">{order.order_number}</div>
+                      <div className="text-[11px] text-[var(--app-muted-foreground)]">
                         {new Date(order.created_at).toLocaleString("vi-VN")}
                       </div>
                     </td>
                     <td className="py-4 px-6">
-                      <div className="font-semibold text-slate-800 text-xs">
+                      <div className="font-semibold text-[var(--app-card-foreground)] text-xs">
                         {order.customer_name}
                       </div>
-                      <div className="text-slate-500 text-xs">{order.customer_phone}</div>
+                      <div className="text-[var(--app-muted-foreground)] text-xs">{order.customer_phone}</div>
                     </td>
                     <td className="py-4 px-6">
                       <div className="flex flex-col items-start gap-1">
@@ -412,13 +412,13 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
                     <td className="py-4 px-6">
                       <OrderStatusBadge status={order.status} />
                     </td>
-                    <td className="py-4 px-6 font-bold text-slate-900">
+                    <td className="py-4 px-6 font-bold text-[var(--app-card-foreground)]">
                       {formatMoney(order.grand_total)}
                     </td>
                     <td className="py-4 px-6 text-right">
                       <button
                         onClick={() => { setSelectedOrder(order); removeOrderId(); }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-600 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--app-muted)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] text-[var(--app-card-foreground)] text-xs font-semibold rounded-lg transition-colors"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         Xem &amp; Xử lý

@@ -14,7 +14,7 @@ type ConnectionStatus = {
 };
 
 const endpoint = "/admin/payments/sepay-bank-hub";
-const buttonClass = "rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50";
+const buttonClass = "rounded-lg border border-[var(--app-border)] px-4 py-2 text-sm font-semibold text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] disabled:opacity-50";
 
 function BankHubConnection({ tenantId }: { tenantId: string }) {
   const [hostedLink, setHostedLink] = useState<string | null>(null);
@@ -76,19 +76,19 @@ function BankHubConnection({ tenantId }: { tenantId: string }) {
 
   return (
     <SectionCard title="SePay Bank Hub sandbox" description="Quản lý tài khoản mẫu MBBank hoặc ACB. Checkout của shop hỗ trợ COD. Shop đã liên kết tài khoản nhận tiền hợp lệ có thể bật thanh toán QR qua SePay.">
-      {status.isPending && <p className="text-sm text-slate-600">Đang kiểm tra kết nối…</p>}
-      {error && <p role="alert" className="mb-4 text-sm text-red-700">{errorMessage ?? "Không thể kết nối SePay. Vui lòng thử lại."}</p>}
-      {status.data?.enabled === false && <p className="text-sm text-slate-600">SePay Bank Hub sandbox chưa được cấu hình trên máy chủ.</p>}
+      {status.isPending && <p className="text-sm text-[var(--app-muted-foreground)]">Đang kiểm tra kết nối…</p>}
+      {error && <p role="alert" className="mb-4 text-sm text-[var(--app-danger)]">{errorMessage ?? "Không thể kết nối SePay. Vui lòng thử lại."}</p>}
+      {status.data?.enabled === false && <p className="text-sm text-[var(--app-muted-foreground)]">SePay Bank Hub sandbox chưa được cấu hình trên máy chủ.</p>}
       {account && (
-        <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+        <div className="mb-4 rounded-xl bg-[var(--app-accent)] px-4 py-3 text-sm text-[var(--app-accent-foreground)]">
           <p className="font-semibold">Đã liên kết {account.bank_name} •••• {account.last_four}</p>
           <p>{account.account_holder}</p>
         </div>
       )}
-      {notice && !account && <p role="status" className="mb-4 text-sm text-slate-600">{notice}</p>}
+      {notice && !account && <p role="status" className="mb-4 text-sm text-[var(--app-muted-foreground)]">{notice}</p>}
       {hostedLink && !account && (
         <div className="mb-4 space-y-3">
-          <iframe ref={iframeRef} src={hostedLink} title="Liên kết tài khoản SePay Bank Hub sandbox" referrerPolicy="no-referrer" className="h-[580px] w-full rounded-xl border border-slate-200" />
+          <iframe ref={iframeRef} src={hostedLink} title="Liên kết tài khoản SePay Bank Hub sandbox" referrerPolicy="no-referrer" className="h-[580px] w-full rounded-xl border border-[var(--app-border)]" />
           <button
             type="button"
             className={buttonClass}
@@ -101,7 +101,7 @@ function BankHubConnection({ tenantId }: { tenantId: string }) {
       )}
       <div className="flex flex-wrap items-center gap-3">
         {status.data?.enabled && !account && !hostedLink && (
-          <button type="button" className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50" disabled={link.isPending} onClick={() => link.mutate()}>
+          <button type="button" className="rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50" disabled={link.isPending} onClick={() => link.mutate()}>
             {link.isPending ? "Đang tạo phiên liên kết…" : "Kết nối tài khoản ngân hàng"}
           </button>
         )}
@@ -122,7 +122,7 @@ export default function PaymentsPage() {
     <>
       <PageHeader title="Thanh toán" />
       {role === "owner" && tenantId ? <BankHubConnection key={tenantId} tenantId={tenantId} /> : (
-        <p className="text-sm text-slate-600">{loading ? "Đang tải cửa hàng…" : "Chỉ chủ cửa hàng có quyền kết nối tài khoản ngân hàng."}</p>
+        <p className="text-sm text-[var(--app-muted-foreground)]">{loading ? "Đang tải cửa hàng…" : "Chỉ chủ cửa hàng có quyền kết nối tài khoản ngân hàng."}</p>
       )}
     </>
   );

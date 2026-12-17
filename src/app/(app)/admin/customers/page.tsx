@@ -85,8 +85,8 @@ export default function CustomersPage() {
           icon={Users}
           hint="Toàn bộ hồ sơ khách"
           spark={customers.map((customer) => customer.orders_count)}
-          sparkColor="#8b5cf6"
-          iconClassName="bg-violet-50 text-violet-600"
+          sparkColor="var(--app-info)"
+          iconClassName="bg-[var(--app-info-bg)] text-[var(--app-info)]"
         />
         <StatCard
           label="Khách đã mua"
@@ -101,8 +101,8 @@ export default function CustomersPage() {
           icon={Wallet}
           hint="Từ đơn chưa bị hủy"
           spark={customers.map((customer) => customer.total_spent)}
-          sparkColor="#0ea5e9"
-          iconClassName="bg-sky-50 text-sky-600"
+          sparkColor="var(--app-info)"
+          iconClassName="bg-[var(--app-info-bg)] text-[var(--app-info)]"
         />
       </div>
 
@@ -174,11 +174,11 @@ export default function CustomersPage() {
                 customers.map((customer) => (
                   <tr
                     key={customer.id}
-                    className="transition-colors hover:bg-slate-50/70"
+                    className="transition-colors hover:bg-[var(--app-muted)]"
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 font-medium text-emerald-700">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--app-accent)] font-medium text-[var(--app-accent-foreground)]">
                           {customer.name.charAt(0)}
                         </div>
                         <div>

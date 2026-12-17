@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-canvas)]";
 
 type TicketMessage = {
   id?: string | number;
@@ -92,8 +92,8 @@ export default function AdminSupportTicketDetailPage({ params }: { params: Promi
   if (!loading && !can("orders.view")) {
     return (
       <section className="space-y-4">
-        <h1 className="text-2xl font-semibold text-slate-900">Chi tiết yêu cầu hỗ trợ</h1>
-        <p role="alert" className="admin-card p-4 text-sm text-slate-700">
+        <h1 className="text-2xl font-semibold text-[var(--app-card-foreground)]">Chi tiết yêu cầu hỗ trợ</h1>
+        <p role="alert" className="admin-card p-4 text-sm text-[var(--app-card-foreground)]">
           Bạn không có quyền xem yêu cầu hỗ trợ (orders.view).
         </p>
       </section>
@@ -102,17 +102,17 @@ export default function AdminSupportTicketDetailPage({ params }: { params: Promi
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-4">
-      <Link href="/admin/support-tickets" className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 ${FOCUS}`}>
+      <Link href="/admin/support-tickets" className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--app-muted-foreground)] hover:text-[var(--app-card-foreground)] ${FOCUS}`}>
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Danh sách yêu cầu
       </Link>
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
+          <h1 className="text-2xl font-semibold text-[var(--app-card-foreground)]">
             {ticket?.subject?.trim() || (query.isPending ? "Đang tải yêu cầu…" : "Chi tiết yêu cầu hỗ trợ")}
           </h1>
           {ticket ? (
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
               Trạng thái: {ticket.status || "open"} · Ưu tiên: {ticket.priority || "normal"}
               {ticket.category ? ` · ${ticket.category}` : ""} · Tạo: {dateTime(ticket.created_at)}
             </p>
@@ -122,44 +122,44 @@ export default function AdminSupportTicketDetailPage({ params }: { params: Promi
           type="button"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
-          className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 ${FOCUS}`}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-4 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] ${FOCUS}`}
         >
           <RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} aria-hidden="true" /> Làm mới
         </button>
       </header>
 
       {query.isPending ? (
-        <p role="status" className="admin-card p-4 text-sm text-slate-500">Đang tải chi tiết yêu cầu…</p>
+        <p role="status" className="admin-card p-4 text-sm text-[var(--app-muted-foreground)]">Đang tải chi tiết yêu cầu…</p>
       ) : query.isError ? (
-        <div role="alert" className="admin-card space-y-2 p-4 text-sm text-slate-700">
+        <div role="alert" className="admin-card space-y-2 p-4 text-sm text-[var(--app-card-foreground)]">
           <p>Không tải được yêu cầu hỗ trợ này.</p>
-          <button type="button" onClick={() => void query.refetch()} className={`inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-emerald-700 ${FOCUS}`}>
+          <button type="button" onClick={() => void query.refetch()} className={`inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-[var(--app-accent-foreground)] ${FOCUS}`}>
             Thử lại
           </button>
         </div>
       ) : !ticket ? (
-        <p className="admin-card p-4 text-sm text-slate-500">Không có dữ liệu yêu cầu.</p>
+        <p className="admin-card p-4 text-sm text-[var(--app-muted-foreground)]">Không có dữ liệu yêu cầu.</p>
       ) : (
         <>
           <div className="admin-card space-y-2 p-4 sm:p-5" aria-label="Trao đổi yêu cầu hỗ trợ">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Trao đổi
+            <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--app-card-foreground)]">
+              <MessageSquare className="h-4 w-4 text-[var(--app-accent-foreground)]" aria-hidden="true" /> Trao đổi
             </h2>
             {(ticket.messages ?? []).length === 0 ? (
-              <p className="text-sm text-slate-500">Chưa có trao đổi nào.</p>
+              <p className="text-sm text-[var(--app-muted-foreground)]">Chưa có trao đổi nào.</p>
             ) : (
               <ul className="space-y-2">
                 {(ticket.messages ?? []).map((message, index) => (
-                  <li key={message.id ?? index} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="font-semibold text-slate-700">
+                  <li key={message.id ?? index} className="rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)] p-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--app-muted-foreground)]">
+                      <span className="font-semibold text-[var(--app-card-foreground)]">
                         {message.author_type === "platform"
                           ? `Nền tảng${message.author_id ? ` #${message.author_id}` : ""}`
                           : `Cửa hàng${message.author_id ? ` #${message.author_id}` : ""}`}
                       </span>
                       <span>{dateTime(message.created_at)}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words leading-6 text-slate-800">{message.body || "—"}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words leading-6 text-[var(--app-card-foreground)]">{message.body || "—"}</p>
                   </li>
                 ))}
               </ul>
@@ -174,7 +174,7 @@ export default function AdminSupportTicketDetailPage({ params }: { params: Promi
             noValidate
             className="admin-card space-y-3 p-4 sm:p-5"
           >
-            <label htmlFor="merchant-reply" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <label htmlFor="merchant-reply" className="text-xs font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)]">
               Phản hồi thêm
             </label>
             <textarea
@@ -185,16 +185,16 @@ export default function AdminSupportTicketDetailPage({ params }: { params: Promi
                 setReplyError(null);
               }}
               rows={3}
-              className={`min-h-11 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 ${FOCUS}`}
+              className={`min-h-11 w-full rounded-lg border border-[var(--app-border)] px-3 py-2 text-sm text-[var(--app-card-foreground)] ${FOCUS}`}
             />
             {replyError ? (
-              <p role="alert" className="text-xs text-rose-600">{replyError}</p>
+              <p role="alert" className="text-xs text-[var(--app-danger)]">{replyError}</p>
             ) : null}
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={replyBusy}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 ${FOCUS}`}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-60 ${FOCUS}`}
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
                 {replyBusy ? "Đang gửi…" : "Gửi phản hồi"}

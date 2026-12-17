@@ -136,8 +136,8 @@ export default function AdminDashboardPage() {
       icon: Wallet,
       href: "/admin/orders",
       spark: revenueSpark,
-      sparkColor: "#16a34a",
-      iconClassName: "bg-emerald-50 text-emerald-600",
+      sparkColor: "var(--app-primary)",
+      iconClassName: "bg-[var(--app-accent)] text-[var(--app-accent-foreground)]",
       hint: "Giá trị hàng (trừ giảm giá), tính khi đã giao",
     },
     {
@@ -145,7 +145,7 @@ export default function AdminDashboardPage() {
       value: formatMoney(measures?.real_receipt_dong ?? 0),
       icon: Receipt,
       href: "/admin/orders",
-      iconClassName: "bg-sky-50 text-sky-600",
+      iconClassName: "bg-[var(--app-info-bg)] text-[var(--app-info)]",
       hint: "COD đã đối soát + chuyển khoản đã xác nhận (không gồm sandbox)",
     },
     {
@@ -153,7 +153,7 @@ export default function AdminDashboardPage() {
       value: formatMoney(measures?.cod_pending_remittance_dong ?? 0),
       icon: Truck,
       href: "/admin/orders?financial_status=pending",
-      iconClassName: "bg-amber-50 text-amber-600",
+      iconClassName: "bg-[var(--app-warning-bg)] text-[var(--app-warning)]",
       hint: "Khách đã trả, shop chưa ghi nhận remittance",
     },
     {
@@ -162,8 +162,8 @@ export default function AdminDashboardPage() {
       icon: ShoppingBag,
       href: "/admin/orders?status=confirmed",
       spark: orderSpark,
-      sparkColor: "#0ea5e9",
-      iconClassName: "bg-violet-50 text-violet-600",
+      sparkColor: "var(--app-info)",
+      iconClassName: "bg-[var(--app-info-bg)] text-[var(--app-info)]",
       hint: "Đơn xác nhận trong 30 ngày, chưa hủy",
     },
   ];
@@ -176,8 +176,8 @@ export default function AdminDashboardPage() {
       icon: UserRound,
       href: "/admin/customers",
       spark: customerSpark,
-      sparkColor: "#8b5cf6",
-      iconClassName: "bg-violet-50 text-violet-600",
+      sparkColor: "var(--app-info)",
+      iconClassName: "bg-[var(--app-info-bg)] text-[var(--app-info)]",
     },
     {
       label: "Sắp hết hàng",
@@ -185,7 +185,7 @@ export default function AdminDashboardPage() {
       icon: AlertTriangle,
       href: "/admin/inventory",
       hint: "Tồn khả dụng ≤ 10",
-      iconClassName: "bg-amber-50 text-amber-600",
+      iconClassName: "bg-[var(--app-warning-bg)] text-[var(--app-warning)]",
     },
   ];
 
@@ -209,7 +209,7 @@ export default function AdminDashboardPage() {
   if (loading) {
     return (
       <div className="space-y-5">
-        <div className="h-16 w-full max-w-xl animate-pulse rounded-xl bg-slate-200/60" />
+        <div className="h-16 w-full max-w-xl animate-pulse rounded-xl bg-[var(--app-border)]" />
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((key) => (
             <div key={key} className="admin-card h-[148px] animate-pulse" />
@@ -234,13 +234,13 @@ export default function AdminDashboardPage() {
         description="Doanh thu hàng đã bàn giao, tiền thực thu và COD chờ đối soát trong 30 ngày gần đây."
         actions={
           <>
-            <span className="hidden items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 sm:inline-flex">
-              <CalendarRange className="h-4 w-4 text-slate-400" />
+            <span className="hidden items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs font-medium text-[var(--app-muted-foreground)] sm:inline-flex">
+              <CalendarRange className="h-4 w-4 text-[var(--app-muted-foreground)]" />
               30 ngày gần đây
             </span>
             <Link
               href="/admin/orders"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-emerald-200 hover:text-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs font-semibold text-[var(--app-card-foreground)] transition-colors hover:border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)] hover:text-[var(--app-accent-foreground)]"
             >
               Quản lý đơn
               <ArrowRight className="h-3.5 w-3.5" />
@@ -261,26 +261,26 @@ export default function AdminDashboardPage() {
         ))}
         <AdminCard>
           <div className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <Banknote className="h-4 w-4 text-slate-400" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
+              <Banknote className="h-4 w-4 text-[var(--app-muted-foreground)]" />
               Đã chuyển khoản (thật)
             </div>
-            <p className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
+            <p className="text-2xl font-semibold tabular-nums tracking-tight text-[var(--app-card-foreground)]">
               {formatMoney(measures?.bank_received_dong ?? 0)}
             </p>
-            <p className="text-xs text-slate-500">Chỉ giao dịch ngân hàng đã xác thực, không gồm sandbox.</p>
+            <p className="text-xs text-[var(--app-muted-foreground)]">Chỉ giao dịch ngân hàng đã xác thực, không gồm sandbox.</p>
           </div>
         </AdminCard>
         <AdminCard>
           <div className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <FlaskConical className="h-4 w-4 text-slate-400" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
+              <FlaskConical className="h-4 w-4 text-[var(--app-muted-foreground)]" />
               Sandbox (không tính thật)
             </div>
-            <p className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
+            <p className="text-2xl font-semibold tabular-nums tracking-tight text-[var(--app-card-foreground)]">
               {formatMoney(measures?.sandbox_received_dong ?? 0)}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--app-muted-foreground)]">
               {Number(measures?.sandbox_orders ?? 0).toLocaleString("vi-VN")} đơn QR sandbox, tách khỏi tiền thực thu.
             </p>
           </div>
@@ -289,61 +289,61 @@ export default function AdminDashboardPage() {
 
       <section className="grid gap-5 sm:grid-cols-2">
         <AdminCard>
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
             <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <TriangleAlert className="h-4 w-4 text-amber-500" />
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
+                <TriangleAlert className="h-4 w-4 text-[var(--app-warning)]" />
                 Đối soát thanh toán cần xử lý
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
                 Giao dịch trùng/muộn/lệch tiền hoặc sai tài khoản đang chờ.
               </p>
             </div>
             <Link
               href="/admin/payments/reconciliations"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)]"
             >
               Xem chi tiết
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           <div className="p-5">
-            <p className="text-3xl font-semibold tabular-nums tracking-tight text-slate-900">
+            <p className="text-3xl font-semibold tabular-nums tracking-tight text-[var(--app-card-foreground)]">
               {Number(measures?.open_reconciliations ?? 0).toLocaleString("vi-VN")}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
               Ngoại lệ đang mở. Đối soát không tự đổi trạng thái đơn hay tự hoàn tất đơn.
             </p>
           </div>
         </AdminCard>
 
         <AdminCard>
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <History className="h-4 w-4 text-slate-400" />
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
+              <History className="h-4 w-4 text-[var(--app-muted-foreground)]" />
               Dữ liệu lịch sử chưa đầy đủ
             </h2>
           </div>
           <div className="p-5">
             {hasIncompleteHistory ? (
-              <ul className="space-y-2 text-xs text-slate-600">
+              <ul className="space-y-2 text-xs text-[var(--app-muted-foreground)]">
                 <li>
-                  <strong className="text-slate-900">
+                  <strong className="text-[var(--app-card-foreground)]">
                     {Number(measures?.legacy_unmeasured_orders ?? 0).toLocaleString("vi-VN")}
                   </strong>{" "}
                   đơn cũ không có mốc xác nhận/bàn giao — không đưa vào doanh thu bàn giao.
                 </li>
                 <li>
-                  <strong className="text-slate-900">
+                  <strong className="text-[var(--app-card-foreground)]">
                     {Number(measures?.undated_delivered_orders ?? 0).toLocaleString("vi-VN")}
                   </strong>{" "}
                   đơn đã giao nhưng thiếu mốc bàn giao — đo chưa đầy đủ.
                 </li>
               </ul>
             ) : (
-              <p className="text-xs text-slate-500">Không có đơn lịch sử thiếu mốc trong cửa hàng.</p>
+              <p className="text-xs text-[var(--app-muted-foreground)]">Không có đơn lịch sử thiếu mốc trong cửa hàng.</p>
             )}
-            <p className="mt-3 text-[11px] text-slate-400">
+            <p className="mt-3 text-[11px] text-[var(--app-muted-foreground)]">
               Thuế: {measures?.tax_status === "unconfigured" ? "chưa cấu hình hồ sơ thuế" : measures?.tax_status}
             </p>
           </div>
@@ -358,16 +358,16 @@ export default function AdminDashboardPage() {
 
       <section className="grid gap-5 xl:grid-cols-3">
         <AdminCard className="xl:col-span-2">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Đơn hàng gần đây</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">Đơn hàng gần đây</h2>
+              <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
                 Những đơn mới nhất của cửa hàng
               </p>
             </div>
             <Link
               href="/admin/orders"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)]"
             >
               Xem tất cả
               <ArrowRight className="h-3.5 w-3.5" />
@@ -383,8 +383,8 @@ export default function AdminDashboardPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="text-[11px] uppercase tracking-wide text-slate-400">
-                  <tr className="border-b border-slate-100">
+                <thead className="text-[11px] uppercase tracking-wide text-[var(--app-muted-foreground)]">
+                  <tr className="border-b border-[var(--app-border)]">
                     <th className="px-5 py-3 font-medium">Mã đơn</th>
                     <th className="px-5 py-3 font-medium">Khách hàng</th>
                     <th className="px-5 py-3 font-medium">Thanh toán</th>
@@ -393,30 +393,30 @@ export default function AdminDashboardPage() {
                     <th className="px-5 py-3 text-right font-medium">Ngày</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--app-border)]">
                   {(data?.recent_orders ?? []).map((order) => (
-                    <tr key={order.id} className="transition-colors hover:bg-slate-50/70">
-                      <td className="px-5 py-3 font-medium text-slate-900">
+                    <tr key={order.id} className="transition-colors hover:bg-[var(--app-muted)]">
+                      <td className="px-5 py-3 font-medium text-[var(--app-card-foreground)]">
                         <Link
                           href={`/admin/orders/${order.id}`}
-                          className="hover:text-emerald-700"
+                          className="hover:text-[var(--app-accent-foreground)]"
                         >
                           {order.order_number}
                         </Link>
                       </td>
-                      <td className="px-5 py-3 text-slate-600">{order.customer_name}</td>
+                      <td className="px-5 py-3 text-[var(--app-muted-foreground)]">{order.customer_name}</td>
                       <td className="px-5 py-3">
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
+                        <span className="rounded-md bg-[var(--app-muted)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--app-muted-foreground)]">
                           {order.payment_method}
                         </span>
                       </td>
                       <td className="px-5 py-3">
                         <StatusPill status={order.status} />
                       </td>
-                      <td className="px-5 py-3 text-right font-semibold text-slate-900">
+                      <td className="px-5 py-3 text-right font-semibold text-[var(--app-card-foreground)]">
                         {formatMoney(order.grand_total)}
                       </td>
-                      <td className="px-5 py-3 text-right text-xs text-slate-500">
+                      <td className="px-5 py-3 text-right text-xs text-[var(--app-muted-foreground)]">
                         {formatDate(order.created_at)}
                       </td>
                     </tr>

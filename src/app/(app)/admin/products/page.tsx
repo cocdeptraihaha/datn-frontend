@@ -66,14 +66,14 @@ export default function AdminProductsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Sản phẩm & Biến thể</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Sản phẩm & Biến thể</h1>
+          <p className="text-sm text-[var(--app-muted-foreground)] mt-1">
             Quản lý danh mục hàng hóa, giá bán, SKU và lượng hàng trong kho.
           </p>
         </div>
         <Link
           href="/admin/products/new"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] text-[var(--app-primary-foreground)] text-sm font-semibold rounded-lg shadow-sm transition-colors"
         >
           <Plus className="h-4 w-4" />
           Thêm sản phẩm
@@ -82,9 +82,9 @@ export default function AdminProductsPage() {
 
       <div className="admin-card overflow-hidden">
         {/* Filters */}
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div className="p-4 border-b border-[var(--app-border)] flex flex-col sm:flex-row gap-3 items-center justify-between">
           <div className="relative w-full sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--app-muted-foreground)]" />
             <input
               type="text"
               placeholder="Tìm theo tên sản phẩm, thương hiệu, mã SKU..."
@@ -93,7 +93,7 @@ export default function AdminProductsPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
+              className="w-full pl-9 pr-4 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
             />
           </div>
 
@@ -104,7 +104,7 @@ export default function AdminProductsPage() {
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
+              className="px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
             >
               <option value="">Tất cả danh mục</option>
               {categories.map((c) => (
@@ -119,20 +119,20 @@ export default function AdminProductsPage() {
         {/* Table */}
         {loading && products.length === 0 ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
+            <Loader2 className="h-8 w-8 text-[var(--app-accent-foreground)] animate-spin" />
           </div>
         ) : products.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <Package className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-600 font-medium">Chưa có sản phẩm nào</p>
-            <p className="text-xs text-slate-400 mt-1">
+            <Package className="h-12 w-12 text-[var(--app-muted-foreground)] mx-auto mb-3" />
+            <p className="text-[var(--app-muted-foreground)] font-medium">Chưa có sản phẩm nào</p>
+            <p className="text-xs text-[var(--app-muted-foreground)] mt-1">
               Bấm &quot;Thêm sản phẩm&quot; để tạo sản phẩm đầu tiên cho shop.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+            <table className="w-full text-left text-sm text-[var(--app-muted-foreground)]">
+              <thead className="bg-[var(--app-muted)] text-xs uppercase text-[var(--app-muted-foreground)] font-semibold border-b border-[var(--app-border)]">
                 <tr>
                   <th className="px-6 py-3">Sản phẩm</th>
                   <th className="px-6 py-3">Danh mục / Thương hiệu</th>
@@ -142,12 +142,12 @@ export default function AdminProductsPage() {
                   <th className="px-6 py-3 text-right">Hành động</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-[var(--app-border)]">
                 {products.map((prod) => (
-                  <tr key={prod.id} aria-busy={isPending(prod.id)} className="hover:bg-slate-50/60 transition-colors">
+                  <tr key={prod.id} aria-busy={isPending(prod.id)} className="hover:bg-[var(--app-muted)] transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden relative">
+                        <div className="h-10 w-10 rounded-lg bg-[var(--app-muted)] border border-[var(--app-border)] flex items-center justify-center shrink-0 overflow-hidden relative">
                           {prod.thumbnail?.media?.url ? (
                             <Image
                               src={prod.thumbnail.media.url}
@@ -157,14 +157,14 @@ export default function AdminProductsPage() {
                               className="object-cover"
                             />
                           ) : (
-                            <Package className="h-5 w-5 text-slate-400" />
+                            <Package className="h-5 w-5 text-[var(--app-muted-foreground)]" />
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-900 leading-tight">
+                          <div className="font-semibold text-[var(--app-card-foreground)] leading-tight">
                             {prod.name}
                           </div>
-                          <div className="text-xs text-slate-400 font-mono mt-0.5">
+                          <div className="text-xs text-[var(--app-muted-foreground)] font-mono mt-0.5">
                             {prod.slug}
                           </div>
                         </div>
@@ -174,39 +174,39 @@ export default function AdminProductsPage() {
                     <td className="px-6 py-4">
                       <div className="space-y-1">
                         {prod.category && (
-                          <span className="inline-block px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-xs">
+                          <span className="inline-block px-2 py-0.5 bg-[var(--app-muted)] text-[var(--app-card-foreground)] rounded text-xs">
                             {prod.category.name}
                           </span>
                         )}
                         {prod.brand && (
-                          <div className="text-xs text-slate-500 font-medium">
+                          <div className="text-xs text-[var(--app-muted-foreground)] font-medium">
                             Thương hiệu: {prod.brand}
                           </div>
                         )}
                       </div>
                     </td>
 
-                    <td className="px-6 py-4 font-semibold text-slate-900">
+                    <td className="px-6 py-4 font-semibold text-[var(--app-card-foreground)]">
                       {formatPrice(prod.base_price)}
                     </td>
 
                     <td className="px-6 py-4">
                       <div className="space-y-1">
-                        <div className="text-xs font-semibold text-slate-700">
+                        <div className="text-xs font-semibold text-[var(--app-card-foreground)]">
                           {prod.variants?.length || 0} biến thể
                         </div>
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {prod.variants?.slice(0, 3).map((v) => (
                             <span
                               key={v.id}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded text-[11px] font-mono"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-[var(--app-accent)] border border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)] text-[var(--app-accent-foreground)] rounded text-[11px] font-mono"
                               title={`Tồn kho: ${v.stock_quantity}`}
                             >
                               {v.sku} ({v.stock_quantity})
                             </span>
                           ))}
                           {(prod.variants?.length || 0) > 3 && (
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[11px] text-[var(--app-muted-foreground)]">
                               +{(prod.variants?.length || 0) - 3} nữa
                             </span>
                           )}
@@ -216,11 +216,11 @@ export default function AdminProductsPage() {
 
                     <td className="px-6 py-4">
                       {prod.is_active ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-accent)] text-[var(--app-accent-foreground)] border border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)]">
                           <CheckCircle2 className="h-3 w-3" /> Đang bán
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-muted)] text-[var(--app-muted-foreground)]">
                           <XCircle className="h-3 w-3" /> Ẩn
                         </span>
                       )}
@@ -231,7 +231,7 @@ export default function AdminProductsPage() {
                         {!isPending(prod.id) && (
                           <Link
                             href={`/admin/products/${prod.id}`}
-                            className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors"
+                            className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-accent-foreground)] hover:bg-[var(--app-accent)] rounded-md transition-colors"
                             title="Chỉnh sửa sản phẩm"
                           >
                             <Pencil className="h-4 w-4" />
@@ -240,7 +240,7 @@ export default function AdminProductsPage() {
                         <button
                           onClick={() => handleDelete(prod.id)}
                           disabled={isPending(prod.id)}
-                          className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                          className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)] hover:bg-[var(--app-danger-bg)] rounded-md transition-colors"
                           title="Xóa sản phẩm"
                         >
                           <Trash2 className="h-4 w-4" />

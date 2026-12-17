@@ -262,7 +262,7 @@ export default function DiscountsPage() {
                     <label htmlFor="discount-type" className="text-sm font-medium">Loại giảm giá</label>
                     <select
                       id="discount-type"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2"
                       {...register("type")}
                     >
                       <option value="percentage">Phần trăm (%)</option>
@@ -410,7 +410,7 @@ export default function DiscountsPage() {
                     {discount.code}
                   </TableCell>
                   <TableCell>{getTypeLabel(discount.type)}</TableCell>
-                  <TableCell className="font-semibold text-primary">
+                  <TableCell className="font-semibold text-[var(--app-accent-foreground)]">
                     {getDiscountValueDisplay(discount.type, discount.value)}
                   </TableCell>
                   <TableCell>

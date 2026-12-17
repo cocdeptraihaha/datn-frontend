@@ -209,7 +209,7 @@ export default function OnlineStorePagesPage() {
 
   if (accessLoading || (hasAccess && loading)) {
     return (
-      <div className="flex items-center justify-center py-24 text-slate-500">
+      <div className="flex items-center justify-center py-24 text-[var(--app-muted-foreground)]">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
         Đang tải danh sách trang...
       </div>
@@ -218,7 +218,7 @@ export default function OnlineStorePagesPage() {
 
   if (!hasAccess) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+      <div className="rounded-xl border border-dashed border-[var(--app-input)] bg-[var(--app-card)] p-10 text-center text-sm text-[var(--app-muted-foreground)]">
         Bạn không có quyền thiết kế trang cửa hàng.
       </div>
     );
@@ -235,12 +235,12 @@ export default function OnlineStorePagesPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-sm font-medium text-emerald-600">
+          <div className="flex items-center gap-2 text-sm font-medium text-[var(--app-accent-foreground)]">
             <Palette className="h-4 w-4" />
             Thiết kế cửa hàng
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Trang nội dung</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--app-card-foreground)]">Trang nội dung</h1>
+          <p className="mt-2 text-sm text-[var(--app-muted-foreground)]">
             Chỉnh bố cục trang chủ, giới thiệu, liên hệ, chính sách, trang sản phẩm và bộ sưu tập. Thay đổi được
             lưu nháp; chỉ nội dung đã xuất bản mới hiển thị trên storefront.
           </p>
@@ -251,7 +251,7 @@ export default function OnlineStorePagesPage() {
             setCreateOpen((open) => !open);
             setCreatedSlug(null);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)]"
         >
           <Plus className="h-4 w-4" />
           Tạo trang mới
@@ -259,42 +259,42 @@ export default function OnlineStorePagesPage() {
       </header>
 
       {error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-4 py-3 text-sm text-[var(--app-danger)]">{error}</div>
       ) : null}
 
       {createOpen ? (
-        <section aria-label="Tạo trang nội dung mới" className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">Trang nội dung mới</h2>
-          <p className="mt-1 text-xs text-slate-500">
+        <section aria-label="Tạo trang nội dung mới" className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-5">
+          <h2 className="text-base font-semibold text-[var(--app-card-foreground)]">Trang nội dung mới</h2>
+          <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
             Trang mới bắt đầu với bản nháp trống và có thể mở trong trình soạn thảo Puck.
           </p>
           <form onSubmit={handleCreateCustomPage} className="mt-4 grid gap-3 sm:grid-cols-3" noValidate>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-[var(--app-muted-foreground)]">
               Đường dẫn (slug)
               <input
                 type="text"
                 value={customSlug}
                 onChange={(event) => setCustomSlug(event.target.value)}
                 placeholder="vi-du-gioi-thieu"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+                className="mt-1 w-full rounded-lg border border-[var(--app-input)] px-3 py-2 text-sm text-[var(--app-card-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               />
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-[var(--app-muted-foreground)]">
               Tiêu đề
               <input
                 type="text"
                 value={customTitle}
                 onChange={(event) => setCustomTitle(event.target.value)}
                 placeholder="Giới thiệu cửa hàng"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+                className="mt-1 w-full rounded-lg border border-[var(--app-input)] px-3 py-2 text-sm text-[var(--app-card-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               />
             </label>
-            <label className="text-xs font-medium text-slate-600">
+            <label className="text-xs font-medium text-[var(--app-muted-foreground)]">
               Loại trang
               <select
                 value={customType}
                 onChange={(event) => setCustomType(event.target.value as "content" | "policy")}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
+                className="mt-1 w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               >
                 <option value="content">Nội dung</option>
                 <option value="policy">Chính sách</option>
@@ -304,7 +304,7 @@ export default function OnlineStorePagesPage() {
               <button
                 type="submit"
                 disabled={creatingCustom}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
               >
                 {creatingCustom ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Tạo trang
@@ -312,19 +312,19 @@ export default function OnlineStorePagesPage() {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
               >
                 Hủy
               </button>
             </div>
           </form>
           {createError ? (
-            <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <p role="alert" className="mt-3 rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs text-[var(--app-danger)]">
               {createError}
             </p>
           ) : null}
           {createdSlug ? (
-            <p className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <p className="mt-3 flex items-center gap-2 rounded-lg border border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)] bg-[var(--app-accent)] px-3 py-2 text-xs text-[var(--app-accent-foreground)]">
               Đã tạo trang <span className="font-mono">/{createdSlug}</span>.
               <Link
                 href={`/admin/online-store/pages/${createdSlug}`}
@@ -339,10 +339,10 @@ export default function OnlineStorePagesPage() {
 
       <section aria-label="Bố cục sản phẩm và bộ sưu tập" className="space-y-4">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-emerald-600" />
-          <h2 className="text-lg font-semibold text-slate-900">Bố cục sản phẩm &amp; bộ sưu tập</h2>
+          <Sparkles className="h-4 w-4 text-[var(--app-accent-foreground)]" />
+          <h2 className="text-lg font-semibold text-[var(--app-card-foreground)]">Bố cục sản phẩm &amp; bộ sưu tập</h2>
         </div>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-[var(--app-muted-foreground)]">
           Bố cục sản phẩm dùng chung, theo danh mục hoặc theo từng sản phẩm. Trang bộ sưu tập dùng cho mọi danh
           mục trừ khi có cấu hình riêng.
         </p>
@@ -373,7 +373,7 @@ export default function OnlineStorePagesPage() {
             type="button"
             onClick={() => void openLayoutPicker("category")}
             aria-expanded={layoutPicker === "category"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
           >
             <FolderTree className="h-4 w-4" />
             Tạo bố cục theo danh mục
@@ -382,7 +382,7 @@ export default function OnlineStorePagesPage() {
             type="button"
             onClick={() => void openLayoutPicker("product")}
             aria-expanded={layoutPicker === "product"}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
           >
             <Package className="h-4 w-4" />
             Tạo bố cục theo sản phẩm
@@ -390,16 +390,16 @@ export default function OnlineStorePagesPage() {
         </div>
 
         {layoutPicker ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-4">
             <div className="flex flex-wrap items-end gap-3">
-              <label className="text-xs font-medium text-slate-600">
+              <label className="text-xs font-medium text-[var(--app-muted-foreground)]">
                 Chọn {pickerLabel}
                 <select
                   aria-label={`Chọn ${pickerLabel}`}
                   value={selectedOptionId}
                   onChange={(event) => setSelectedOptionId(event.target.value)}
                   disabled={layoutOptionsLoading}
-                  className="mt-1 block min-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  className="mt-1 block min-w-56 rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)]"
                 >
                   <option value="">-- Chọn --</option>
                   {layoutOptions.map((option) => (
@@ -413,7 +413,7 @@ export default function OnlineStorePagesPage() {
                 type="button"
                 onClick={() => void createPickedLayout()}
                 disabled={!selectedOptionId || creatingLayoutSlug !== null}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
               >
                 {creatingLayoutSlug ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Tạo bố cục
@@ -421,12 +421,12 @@ export default function OnlineStorePagesPage() {
               <button
                 type="button"
                 onClick={() => setLayoutPicker(null)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
               >
                 Hủy
               </button>
               {layoutOptionsLoading ? (
-                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                <span className="flex items-center gap-1.5 text-xs text-[var(--app-muted-foreground)]">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Đang tải...
                 </span>
@@ -449,14 +449,14 @@ export default function OnlineStorePagesPage() {
                 <Link
                   key={layoutPage.slug}
                   href={`/admin/online-store/pages/${layoutPage.slug}`}
-                  className="group rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-300 hover:shadow-sm"
+                  className="group rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-4 transition-colors hover:border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)] hover:shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-semibold text-slate-900">{layoutPage.title}</h3>
-                    <ArrowRight className="h-4 w-4 text-slate-300 group-hover:text-emerald-500" />
+                    <h3 className="font-semibold text-[var(--app-card-foreground)]">{layoutPage.title}</h3>
+                    <ArrowRight className="h-4 w-4 text-[var(--app-muted-foreground)] group-hover:text-[var(--app-accent-foreground)]" />
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">{label}</p>
-                  <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                  <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">{label}</p>
+                  <span className="mt-2 inline-flex rounded-full bg-[var(--app-muted)] px-2 py-0.5 text-[11px] text-[var(--app-muted-foreground)]">
                     {layoutPage.slug}
                   </span>
                 </Link>
@@ -471,21 +471,21 @@ export default function OnlineStorePagesPage() {
           <Link
             key={page.slug}
             href={`/admin/online-store/pages/${page.slug}`}
-            className="group rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-emerald-300 hover:shadow-sm"
+            className="group rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-5 transition-colors hover:border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)] hover:shadow-sm"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-600">
+                <div className="rounded-lg bg-[var(--app-accent)] p-2.5 text-[var(--app-accent-foreground)]">
                   <FileText className="h-5 w-5" />
                 </div>
                 <div>
-                  <h2 className="font-semibold text-slate-900">{page.title}</h2>
-                  <p className="text-xs text-slate-500">
+                  <h2 className="font-semibold text-[var(--app-card-foreground)]">{page.title}</h2>
+                  <p className="text-xs text-[var(--app-muted-foreground)]">
                     {page.slug} · {typeLabels[page.page_type] ?? page.page_type}
                   </p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-slate-300 transition-colors group-hover:text-emerald-500" />
+              <ArrowRight className="h-4 w-4 text-[var(--app-muted-foreground)] transition-colors group-hover:text-[var(--app-accent-foreground)]" />
             </div>
 
             <div className="mt-4 flex items-center gap-2 text-xs">
@@ -493,19 +493,19 @@ export default function OnlineStorePagesPage() {
                 <span
                   title="Có thay đổi chưa xuất bản"
                   aria-label="Có thay đổi chưa xuất bản"
-                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-amber-100 px-2 text-sm font-bold text-amber-700"
+                  className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--app-warning-bg)] px-2 text-sm font-bold text-[var(--app-warning)]"
                 >
                   !
                 </span>
               ) : (
                 <>
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">Nháp</span>
+                  <span className="rounded-full bg-[var(--app-muted)] px-2 py-1 text-[var(--app-muted-foreground)]">Nháp</span>
                   {page.published_version ? (
-                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">
+                    <span className="rounded-full bg-[var(--app-accent)] px-2 py-1 text-[var(--app-accent-foreground)]">
                       Đã xuất bản
                     </span>
                   ) : (
-                    <span className="rounded-full bg-amber-50 px-2 py-1 text-amber-700">Chưa xuất bản</span>
+                    <span className="rounded-full bg-[var(--app-warning-bg)] px-2 py-1 text-[var(--app-warning)]">Chưa xuất bản</span>
                   )}
                 </>
               )}
@@ -515,7 +515,7 @@ export default function OnlineStorePagesPage() {
       </div>
 
       {combinedPages.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-xl border border-dashed border-[var(--app-input)] bg-[var(--app-card)] p-10 text-center text-sm text-[var(--app-muted-foreground)]">
           Chưa có trang nào. Hãy tạo trang mới hoặc chạy seeder trang mặc định cho cửa hàng.
         </div>
       ) : null}
@@ -539,20 +539,20 @@ function LayoutCard({
   const href = page ? `/admin/online-store/pages/${page.slug}` : null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5">
+    <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-slate-900">{title}</h3>
-          <p className="mt-1 text-xs text-slate-500">{description}</p>
+          <h3 className="font-semibold text-[var(--app-card-foreground)]">{title}</h3>
+          <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">{description}</p>
         </div>
         {page ? (
           <span
             className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${
               page.has_unpublished_changes
-                ? "bg-amber-50 text-amber-700"
+                ? "bg-[var(--app-warning-bg)] text-[var(--app-warning)]"
                 : page.published_version
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-amber-50 text-amber-700"
+                  ? "bg-[var(--app-accent)] text-[var(--app-accent-foreground)]"
+                  : "bg-[var(--app-warning-bg)] text-[var(--app-warning)]"
             }`}
           >
             {page.has_unpublished_changes
@@ -567,7 +567,7 @@ function LayoutCard({
         {href ? (
           <Link
             href={href}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
           >
             Mở trình chỉnh sửa
             <ArrowRight className="h-4 w-4" />
@@ -577,7 +577,7 @@ function LayoutCard({
             type="button"
             onClick={onCreate}
             disabled={creating}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
           >
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Tạo bố cục

@@ -25,7 +25,7 @@ export default function MerchantStoresListPage() {
     <section className="min-w-0 space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="text-2xl font-semibold">Quản lý cửa hàng</h1>
-        <Link className="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2" href="/auth/create-store">
+        <Link className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2" href="/auth/create-store">
           Tạo cửa hàng
         </Link>
       </div>
@@ -78,7 +78,7 @@ function StoreList({ tenantId, memberships, refresh }: {
   if (status === "error") return (
     <div className="admin-card space-y-3 p-6">
       <p>Không tải được danh sách cửa hàng.</p>
-      <button type="button" className="rounded-lg border px-4 py-2 focus-visible:ring-2 focus-visible:ring-emerald-500" onClick={() => { setStatus("loading"); setReloadKey((k) => k + 1); }}>Thử lại</button>
+      <button type="button" className="rounded-lg border px-4 py-2 focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]" onClick={() => { setStatus("loading"); setReloadKey((k) => k + 1); }}>Thử lại</button>
     </div>
   );
   if (stores.length === 0) return <p className="admin-card p-6">Chưa có cửa hàng nào.</p>;
@@ -97,7 +97,7 @@ function StoreList({ tenantId, memberships, refresh }: {
                 <p className="text-sm text-muted-foreground">{store.domain ?? "Chưa có tên miền"}</p>
               </div>
               {store.id === tenantId ? (
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 [html[data-app-theme=dark]_&]:bg-emerald-950 [html[data-app-theme=dark]_&]:text-emerald-200">
+                <span className="rounded-full bg-[var(--app-accent)] px-2.5 py-1 text-xs font-medium text-[var(--app-accent-foreground)]">
                   Đang quản lý
                 </span>
               ) : null}

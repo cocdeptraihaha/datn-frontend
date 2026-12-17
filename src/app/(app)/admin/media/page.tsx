@@ -189,8 +189,8 @@ export default function AdminMediaPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Thư viện Media</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Thư viện Media</h1>
+          <p className="text-sm text-[var(--app-muted-foreground)] mt-1">
             Quản lý toàn bộ hình ảnh sản phẩm, banner và tệp đính kèm của cửa hàng.
           </p>
         </div>
@@ -205,7 +205,7 @@ export default function AdminMediaPage() {
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] text-[var(--app-primary-foreground)] text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
           >
             {uploading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -220,13 +220,13 @@ export default function AdminMediaPage() {
       <div className="admin-card p-6">
         {loading && mediaList.length === 0 ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
+            <Loader2 className="h-8 w-8 text-[var(--app-accent-foreground)] animate-spin" />
           </div>
         ) : mediaList.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <ImageIcon className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-600 font-medium">Thư viện media trống</p>
-            <p className="text-xs text-slate-400 mt-1">
+            <ImageIcon className="h-12 w-12 text-[var(--app-muted-foreground)] mx-auto mb-3" />
+            <p className="text-[var(--app-muted-foreground)] font-medium">Thư viện media trống</p>
+            <p className="text-xs text-[var(--app-muted-foreground)] mt-1">
               Bấm &quot;Tải lên tệp mới&quot; để thêm ảnh đầu tiên vào kho lưu trữ.
             </p>
           </div>
@@ -236,11 +236,11 @@ export default function AdminMediaPage() {
               <div
                 key={media.id}
                 aria-busy={isPending(media.id)}
-                className="group relative rounded-lg border border-slate-200 bg-slate-50 overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow"
+                className="group relative rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)] overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow"
               >
-                <div className="aspect-square w-full overflow-hidden bg-slate-100 flex items-center justify-center relative">
+                <div className="aspect-square w-full overflow-hidden bg-[var(--app-muted)] flex items-center justify-center relative">
                   {!media.url ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-label="Đang tải lên" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[var(--app-muted-foreground)]" aria-label="Đang tải lên" />
                   ) : media.mime_type?.startsWith("image") ? (
                     <Image
                       src={media.url}
@@ -250,16 +250,16 @@ export default function AdminMediaPage() {
                       className="object-cover group-hover:scale-105 transition-transform"
                     />
                   ) : media.mime_type?.startsWith("video") ? (
-                    <Film className="h-8 w-8 text-slate-400" />
+                    <Film className="h-8 w-8 text-[var(--app-muted-foreground)]" />
                   ) : (
-                    <File className="h-8 w-8 text-slate-400" />
+                    <File className="h-8 w-8 text-[var(--app-muted-foreground)]" />
                   )}
 
                   <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => openRename(media)}
                       disabled={isPending(media.id)}
-                      className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm"
+                      className="p-1.5 rounded-md bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:text-[var(--app-accent-foreground)] shadow-sm"
                       title="Đổi tên ảnh"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -267,7 +267,7 @@ export default function AdminMediaPage() {
                     <button
                       onClick={() => handleDelete(media)}
                       disabled={isPending(media.id)}
-                      className="p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-rose-600 shadow-sm"
+                      className="p-1.5 rounded-md bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:text-[var(--app-danger)] shadow-sm"
                       title="Xóa ảnh"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -278,22 +278,22 @@ export default function AdminMediaPage() {
                   <button
                     onClick={() => copyUrl(media.url, media.id)}
                     disabled={isPending(media.id)}
-                    className="absolute top-2 right-2 p-1.5 rounded-md bg-white/90 text-slate-700 hover:text-emerald-600 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-2 right-2 p-1.5 rounded-md bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:text-[var(--app-accent-foreground)] shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
                     title="Sao chép URL"
                   >
                     {copiedId === media.id ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-[var(--app-accent-foreground)]" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
                   </button>
                 </div>
 
-                <div className="p-2 text-[11px] bg-white border-t border-slate-100">
-                  <div className="font-medium text-slate-800 truncate" title={media.alt_text}>
+                <div className="p-2 text-[11px] bg-[var(--app-card)] border-t border-[var(--app-border)]">
+                  <div className="font-medium text-[var(--app-card-foreground)] truncate" title={media.alt_text}>
                     {media.alt_text || "Không có tên"}
                   </div>
-                  <div className="text-slate-400 mt-0.5">
+                  <div className="text-[var(--app-muted-foreground)] mt-0.5">
                     {formatFileSize(media.size_bytes)}
                   </div>
                 </div>

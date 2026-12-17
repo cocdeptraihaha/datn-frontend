@@ -26,10 +26,10 @@ export default function OnlineStorePage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">
             Cửa hàng trực tuyến
           </h1>
-          <p className="mt-2 text-base text-slate-600">
+          <p className="mt-2 text-base text-[var(--app-muted-foreground)]">
             Xem trước giao diện cửa hàng mà khách hàng nhìn thấy.
           </p>
         </div>
@@ -38,7 +38,7 @@ export default function OnlineStorePage() {
             href={storefrontUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2"
           >
             Xem trước cửa hàng
             <ExternalLink className="h-4 w-4" />
@@ -46,35 +46,35 @@ export default function OnlineStorePage() {
         )}
       </header>
 
-      <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
+      <section className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)]">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--app-border)] px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50">
-              <Globe className="h-5 w-5 text-emerald-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--app-accent)]">
+              <Globe className="h-5 w-5 text-[var(--app-accent-foreground)]" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-slate-900">
+              <p className="text-sm font-semibold text-[var(--app-card-foreground)]">
                 Giao diện mặc định
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[var(--app-muted-foreground)]">
                 {storeName}
                 {storefrontUrl ? ` · ${storefrontUrl}` : ""}
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--app-accent)] px-2.5 py-1 text-xs font-medium text-[var(--app-accent-foreground)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--app-primary)]" />
             Đang hoạt động
           </span>
         </div>
 
         <div className="p-4 sm:p-6">
           {loading ? (
-            <div className="flex h-[520px] items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            <div className="flex h-[520px] items-center justify-center rounded-lg border border-dashed border-[var(--app-border)] bg-[var(--app-muted)]">
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--app-muted-foreground)]" />
             </div>
           ) : storefrontUrl ? (
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <div className="overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-card)]">
               <iframe
                 key={previewKey}
                 src={storefrontUrl}
@@ -83,8 +83,8 @@ export default function OnlineStorePage() {
               />
             </div>
           ) : (
-            <div className="flex h-[320px] flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-slate-500">
-              <Globe className="h-8 w-8 text-slate-300" />
+            <div className="flex h-[320px] flex-col items-center justify-center rounded-lg border border-dashed border-[var(--app-border)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)]">
+              <Globe className="h-8 w-8 text-[var(--app-muted-foreground)]" />
               <p className="mt-3 text-sm">
                 Chưa xác định được địa chỉ cửa hàng.
               </p>
@@ -96,7 +96,7 @@ export default function OnlineStorePage() {
               <button
                 type="button"
                 onClick={() => setPreviewKey((key) => key + 1)}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--app-input)] px-4 py-2 text-sm font-medium text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2"
               >
                 <RefreshCw className="h-4 w-4" />
                 Tải lại bản xem trước
@@ -105,7 +105,7 @@ export default function OnlineStorePage() {
                 href={storefrontUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 text-sm font-medium text-emerald-600 hover:text-emerald-700"
+                className="inline-flex items-center gap-2 text-sm font-medium text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)]"
               >
                 Mở trong tab mới
                 <ExternalLink className="h-4 w-4" />

@@ -50,11 +50,11 @@ export default function AdminReviewsPage() {
   return (
     <div className="space-y-5">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Quản lý Đánh giá</h1>
+        <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Quản lý Đánh giá</h1>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="border border-gray-200 rounded-lg px-4 py-2 text-sm"
+          className="border border-[var(--app-border)] rounded-lg px-4 py-2 text-sm"
         >
           <option value="">Tất cả trạng thái</option>
           <option value="pending">Chờ duyệt</option>
@@ -65,7 +65,7 @@ export default function AdminReviewsPage() {
 
       <div className="admin-card overflow-hidden">
         <table className="w-full text-left text-sm">
-          <thead className="bg-gray-50 border-b border-gray-100 text-gray-600">
+          <thead className="bg-[var(--app-muted)] border-b border-[var(--app-border)] text-[var(--app-muted-foreground)]">
             <tr>
               <th className="px-4 py-3 font-semibold">Sản phẩm</th>
               <th className="px-4 py-3 font-semibold">Khách hàng</th>
@@ -75,18 +75,18 @@ export default function AdminReviewsPage() {
               <th className="px-4 py-3 font-semibold text-right">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-[var(--app-border)]">
             {reviews.map((review) => (
-              <tr key={review.id} aria-busy={isPending(review.id)} className="hover:bg-gray-50">
+              <tr key={review.id} aria-busy={isPending(review.id)} className="hover:bg-[var(--app-muted)]">
                 <td className="px-4 py-3 font-medium">{review.product.name}</td>
                 <td className="px-4 py-3">{review.customer?.name}</td>
                 <td className="px-4 py-3">
-                  <div className="flex items-center gap-1 text-yellow-500 mb-1">
+                  <div className="flex items-center gap-1 text-[var(--app-warning)] mb-1">
                     {Array.from({ length: 5 }).map((_, i) => (
-                      <Star key={i} className={`w-4 h-4 ${i < review.rating ? "fill-current" : "text-gray-200"}`} />
+                      <Star key={i} className={`w-4 h-4 ${i < review.rating ? "fill-current" : "text-[var(--app-muted-foreground)]"}`} />
                     ))}
                   </div>
-                  <p className="text-gray-600 line-clamp-2">{review.comment}</p>
+                  <p className="text-[var(--app-muted-foreground)] line-clamp-2">{review.comment}</p>
                   {review.images && review.images.length > 0 ? (
                     <div className="mt-2 flex gap-1">
                       {review.images.map((image) =>
@@ -96,7 +96,7 @@ export default function AdminReviewsPage() {
                             key={image.id}
                             src={image.media.url}
                             alt="Ảnh đánh giá"
-                            className="h-12 w-12 rounded-md border border-gray-200 object-cover"
+                            className="h-12 w-12 rounded-md border border-[var(--app-border)] object-cover"
                           />
                         ) : null,
                       )}
@@ -105,14 +105,14 @@ export default function AdminReviewsPage() {
                 </td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                    review.status === "approved" ? "bg-green-100 text-green-700" :
-                    review.status === "rejected" ? "bg-red-100 text-red-700" :
-                    "bg-yellow-100 text-yellow-700"
+                    review.status === "approved" ? "bg-[var(--app-success-bg)] text-[var(--app-success)]" :
+                    review.status === "rejected" ? "bg-[var(--app-danger-bg)] text-[var(--app-danger)]" :
+                    "bg-[var(--app-warning-bg)] text-[var(--app-warning)]"
                   }`}>
                     {review.status === "approved" ? "Đã duyệt" : review.status === "rejected" ? "Từ chối" : "Chờ duyệt"}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-gray-500">
+                <td className="px-4 py-3 text-[var(--app-muted-foreground)]">
                   {new Date(review.created_at).toLocaleDateString("vi-VN")}
                 </td>
                 <td className="px-4 py-3 text-right">
@@ -121,14 +121,14 @@ export default function AdminReviewsPage() {
                       <button
                         onClick={() => updateStatus(review.id, "approved")}
                       disabled={isPending(review.id)}
-                        className="text-xs font-semibold px-3 py-1 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg"
+                        className="text-xs font-semibold px-3 py-1 bg-[var(--app-success-bg)] text-[var(--app-success)] hover:brightness-95 rounded-lg"
                       >
                         Duyệt
                       </button>
                       <button
                         onClick={() => updateStatus(review.id, "rejected")}
                       disabled={isPending(review.id)}
-                        className="text-xs font-semibold px-3 py-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg"
+                        className="text-xs font-semibold px-3 py-1 bg-[var(--app-danger-bg)] text-[var(--app-danger)] hover:brightness-95 rounded-lg"
                       >
                         Từ chối
                       </button>
@@ -138,7 +138,7 @@ export default function AdminReviewsPage() {
                     <button
                       onClick={() => updateStatus(review.id, "pending")}
                       disabled={isPending(review.id)}
-                      className="text-xs font-semibold px-3 py-1 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg"
+                      className="text-xs font-semibold px-3 py-1 bg-[var(--app-muted)] text-[var(--app-muted-foreground)] hover:bg-[var(--app-border)] rounded-lg"
                     >
                       Bỏ duyệt
                     </button>
@@ -148,7 +148,7 @@ export default function AdminReviewsPage() {
             ))}
             {reviews.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-[var(--app-muted-foreground)]">
                   Không có đánh giá nào.
                 </td>
               </tr>

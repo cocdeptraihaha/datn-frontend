@@ -18,7 +18,7 @@ const roleMeta = (role: string): RoleMeta => {
     return {
       label: "Chủ cửa hàng",
       icon: Store,
-      accent: "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
+      accent: "bg-[var(--app-accent)] text-[var(--app-accent-foreground)] ring-1 ring-inset ring-[var(--app-focus)]",
     };
   }
 
@@ -26,14 +26,14 @@ const roleMeta = (role: string): RoleMeta => {
     return {
       label: "Quản trị viên",
       icon: ShieldCheck,
-      accent: "bg-emerald-500/15 text-emerald-300 ring-1 ring-inset ring-emerald-400/30",
+      accent: "bg-[var(--app-accent)] text-[var(--app-accent-foreground)] ring-1 ring-inset ring-[var(--app-focus)]",
     };
   }
 
   return {
     label: "Nhân viên",
     icon: ShoppingBag,
-    accent: "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-400/30",
+    accent: "bg-[var(--app-warning-bg)] text-[var(--app-warning)] ring-1 ring-inset ring-[var(--app-warning-border)]",
   };
 };
 
@@ -72,7 +72,7 @@ function StoreCard({
       onClick={onSelect}
       disabled={disabled}
       aria-busy={pending}
-      className="group flex flex-col gap-6 rounded-2xl border border-white/10 bg-[#0b0c10] p-6 text-left shadow-xl shadow-slate-900/10 transition hover:-translate-y-0.5 hover:border-emerald-400/60 hover:bg-[#111218] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
+      className="group flex flex-col gap-6 rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] p-6 text-left text-[var(--app-card-foreground)] shadow-xl transition hover:-translate-y-0.5 hover:border-[var(--app-focus)] hover:bg-[var(--app-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-canvas)] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
     >
       <div className="flex items-start gap-4">
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${meta.accent}`}>
@@ -80,30 +80,30 @@ function StoreCard({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate text-lg font-semibold text-white">{store.name}</span>
+            <span className="truncate text-lg font-semibold text-[var(--app-card-foreground)]">{store.name}</span>
             {current ? (
-              <span className="shrink-0 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-200">
+              <span className="shrink-0 rounded-full bg-[var(--app-accent)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--app-accent-foreground)]">
                 Đang chọn
               </span>
             ) : null}
           </span>
-          <span className="mt-1 block truncate text-xs text-slate-400">
+          <span className="mt-1 block truncate text-xs text-[var(--app-muted-foreground)]">
             {store.domain ?? "Chưa có tên miền"}
           </span>
         </span>
       </div>
 
-      <div className="mt-auto space-y-3 border-t border-dashed border-white/10 pt-4">
+      <div className="mt-auto space-y-3 border-t border-dashed border-[var(--app-border)] pt-4">
         <div className="flex items-end justify-between gap-4">
           <span className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--app-muted-foreground)]">
               Vai trò
             </span>
-            <span className="mt-1 block truncate text-sm font-semibold text-slate-100">
+            <span className="mt-1 block truncate text-sm font-semibold text-[var(--app-card-foreground)]">
               {meta.label}
             </span>
           </span>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-900 transition group-hover:bg-emerald-400 group-hover:text-white">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--app-muted)] text-[var(--app-card-foreground)] transition group-hover:bg-[var(--app-primary)] group-hover:text-[var(--app-primary-foreground)]">
             {pending ? (
               <Loader2 className="h-5 w-5 animate-spin" />
             ) : (
@@ -117,7 +117,7 @@ function StoreCard({
             {chips.map((chip) => (
               <span
                 key={chip}
-                className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-slate-300 ring-1 ring-inset ring-white/10"
+                className="rounded-full bg-[var(--app-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--app-muted-foreground)] ring-1 ring-inset ring-[var(--app-border)]"
               >
                 {chip}
               </span>
@@ -142,16 +142,16 @@ export default function SelectStorePage() {
     <div className="mx-auto max-w-6xl space-y-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">
             Chọn cửa hàng
           </h1>
-          <p className="mt-2 max-w-2xl text-base text-slate-600">
+          <p className="mt-2 max-w-2xl text-base text-[var(--app-muted-foreground)]">
             Chọn cửa hàng bạn muốn quản lý. Mọi thao tác sau đó sẽ áp dụng cho cửa hàng này.
           </p>
         </div>
         <Link
           href="/admin"
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-4 py-2.5 text-sm font-medium text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-muted)]"
         >
           <ArrowLeft className="h-4 w-4" />
           Tổng quan
@@ -160,21 +160,21 @@ export default function SelectStorePage() {
 
       {loading ? (
         <div aria-live="polite" className="flex flex-col items-center justify-center gap-3 py-24 text-center">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
-          {pendingId ? <p className="text-sm text-slate-500">Đang chuyển cửa hàng…</p> : null}
+          <Loader2 className="h-6 w-6 animate-spin text-[var(--app-card-foreground)]" />
+          {pendingId ? <p className="text-sm text-[var(--app-muted-foreground)]">Đang chuyển cửa hàng…</p> : null}
         </div>
       ) : stores.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-20 text-center">
-          <Boxes className="h-12 w-12 text-slate-300" />
-          <h2 className="mt-4 text-xl font-semibold text-slate-900">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--app-input)] bg-[var(--app-card)] px-6 py-20 text-center">
+          <Boxes className="h-12 w-12 text-[var(--app-muted-foreground)]" />
+          <h2 className="mt-4 text-xl font-semibold text-[var(--app-card-foreground)]">
             Chưa có cửa hàng
           </h2>
-          <p className="mt-2 max-w-md text-sm text-slate-500">
+          <p className="mt-2 max-w-md text-sm text-[var(--app-muted-foreground)]">
             Tạo cửa hàng đầu tiên để bắt đầu thêm sản phẩm và bán hàng.
           </p>
           <Link
             href="/subscription"
-            className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
+            className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-5 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)]"
           >
             Tạo cửa hàng
             <ArrowRight className="h-4 w-4" />

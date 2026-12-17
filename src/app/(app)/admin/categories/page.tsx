@@ -229,15 +229,15 @@ export default function AdminCategoriesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Danh mục sản phẩm</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">Danh mục sản phẩm</h1>
+          <p className="text-sm text-[var(--app-muted-foreground)] mt-1">
             Quản lý cấu trúc phân cấp danh mục ngành hàng.
           </p>
         </div>
         <button
           onClick={() => handleOpenModal()}
           disabled={submitting}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] text-[var(--app-primary-foreground)] text-sm font-semibold rounded-lg shadow-sm transition-colors"
         >
           <Plus className="h-4 w-4" />
           Thêm danh mục
@@ -245,41 +245,41 @@ export default function AdminCategoriesPage() {
       </div>
 
       <div className="admin-card overflow-hidden">
-        <div className="p-4 border-b border-slate-200">
+        <div className="p-4 border-b border-[var(--app-border)]">
           <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--app-muted-foreground)]" />
             <input
               type="text"
               placeholder="Tìm kiếm danh mục..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
+              className="w-full pl-9 pr-4 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
             />
           </div>
         </div>
 
         {loading && visibleRows.length === 0 ? (
           <div className="flex items-center justify-center py-16">
-            <Loader2 className="h-8 w-8 text-emerald-600 animate-spin" />
+            <Loader2 className="h-8 w-8 text-[var(--app-accent-foreground)] animate-spin" />
           </div>
         ) : visibleRows.length === 0 && categories.length > 0 ? (
           <div className="text-center py-16 px-4">
-            <FolderTree className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-600 font-medium">Không tìm thấy danh mục phù hợp</p>
-            <p className="text-xs text-slate-400 mt-1">Thử từ khóa khác hoặc xóa ô tìm kiếm.</p>
+            <FolderTree className="h-12 w-12 text-[var(--app-muted-foreground)] mx-auto mb-3" />
+            <p className="text-[var(--app-muted-foreground)] font-medium">Không tìm thấy danh mục phù hợp</p>
+            <p className="text-xs text-[var(--app-muted-foreground)] mt-1">Thử từ khóa khác hoặc xóa ô tìm kiếm.</p>
           </div>
         ) : visibleRows.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <FolderTree className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-600 font-medium">Chưa có danh mục nào</p>
-            <p className="text-xs text-slate-400 mt-1">
+            <FolderTree className="h-12 w-12 text-[var(--app-muted-foreground)] mx-auto mb-3" />
+            <p className="text-[var(--app-muted-foreground)] font-medium">Chưa có danh mục nào</p>
+            <p className="text-xs text-[var(--app-muted-foreground)] mt-1">
               Bắt đầu tạo danh mục đầu tiên cho cửa hàng của bạn.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+            <table className="w-full text-left text-sm text-[var(--app-muted-foreground)]">
+              <thead className="bg-[var(--app-muted)] text-xs uppercase text-[var(--app-muted-foreground)] font-semibold border-b border-[var(--app-border)]">
                 <tr>
                   <th className="px-6 py-3">Tên danh mục</th>
                   <th className="px-6 py-3">Đường dẫn (Slug)</th>
@@ -287,12 +287,12 @@ export default function AdminCategoriesPage() {
                   <th className="px-6 py-3 text-right">Hành động</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-[var(--app-border)]">
                 {visibleRows.map(({ category: cat, depth, hasChildren, expanded }) => {
                   const parent = cat.parent ?? (cat.parent_id != null ? categoryById.get(cat.parent_id) : undefined);
                   return (
-                  <tr key={cat.id} aria-busy={isPending(cat.id)} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-6 py-4 font-semibold text-slate-900">
+                  <tr key={cat.id} aria-busy={isPending(cat.id)} className="hover:bg-[var(--app-muted)] transition-colors">
+                    <td className="px-6 py-4 font-semibold text-[var(--app-card-foreground)]">
                       <div className="flex items-center gap-2" style={{ paddingInlineStart: `${Math.min(depth, 6) * 1.25}rem` }}>
                         {hasChildren ? (
                           <button
@@ -301,34 +301,34 @@ export default function AdminCategoriesPage() {
                             disabled={search.trim().length > 0}
                             aria-expanded={expanded}
                             aria-label={`${expanded ? "Thu gọn" : "Mở"} danh mục ${cat.name}`}
-                            className="relative inline-flex size-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-50 before:absolute before:-inset-1.5"
+                            className="relative inline-flex size-8 items-center justify-center rounded text-[var(--app-muted-foreground)] hover:bg-[var(--app-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:opacity-50 before:absolute before:-inset-1.5"
                           >
                             {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                           </button>
                         ) : (
                           <span className="w-8 shrink-0" aria-hidden="true" />
                         )}
-                        <FolderTree className="h-4 w-4 text-emerald-500 shrink-0" />
+                        <FolderTree className="h-4 w-4 text-[var(--app-accent-foreground)] shrink-0" />
                         {cat.name}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-slate-500 font-mono text-xs">
+                    <td className="px-6 py-4 text-[var(--app-muted-foreground)] font-mono text-xs">
                       {cat.slug}
                     </td>
                     <td className="px-6 py-4">
                       {parent ? (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-muted)] text-[var(--app-card-foreground)]">
                           {parent.name}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-400">Danh mục gốc</span>
+                        <span className="text-xs text-[var(--app-muted-foreground)]">Danh mục gốc</span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
                         onClick={() => handleOpenModal(cat)}
                         disabled={submitting || isPending(cat.id)}
-                        className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded-md transition-colors"
+                        className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-accent-foreground)] hover:bg-[var(--app-muted)] rounded-md transition-colors"
                         title="Chỉnh sửa"
                       >
                         <Edit2 className="h-4 w-4" />
@@ -336,7 +336,7 @@ export default function AdminCategoriesPage() {
                       <button
                         onClick={() => handleDelete(cat)}
                         disabled={submitting || isPending(cat.id)}
-                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                        className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)] hover:bg-[var(--app-danger-bg)] rounded-md transition-colors"
                         title="Xóa"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -352,15 +352,15 @@ export default function AdminCategoriesPage() {
       </div>
 
       {modalOpen && (
-        <ModalOverlay onClose={() => setModalOpen(false)} className="bg-slate-900/50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">
+        <ModalOverlay onClose={() => setModalOpen(false)} className="bg-[var(--app-overlay)]">
+          <div className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h2 className="text-lg font-bold text-[var(--app-card-foreground)]">
               {editingId ? "Cập nhật danh mục" : "Thêm danh mục mới"}
             </h2>
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div>
-                <label htmlFor="category-name" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="category-name" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                   Tên danh mục *
                 </label>
                 <input
@@ -371,13 +371,13 @@ export default function AdminCategoriesPage() {
                   aria-describedby={errors.name ? "category-name-error" : undefined}
                   {...register("name")}
                   placeholder="Ví dụ: Áo Nam, Giày Thể Thao..."
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
                 />
                 <FormFieldError id="category-name-error" message={errors.name?.message} />
               </div>
 
               <div>
-                <label htmlFor="category-slug" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="category-slug" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                   Đường dẫn (Slug)
                 </label>
                 <input
@@ -387,13 +387,13 @@ export default function AdminCategoriesPage() {
                   aria-describedby={errors.slug ? "category-slug-error" : undefined}
                   {...register("slug")}
                   placeholder="Tự động tạo nếu để trống"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
                 />
                 <FormFieldError id="category-slug-error" message={errors.slug?.message} />
               </div>
 
               <div>
-                <label htmlFor="category-parent" className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                <label htmlFor="category-parent" className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                   Danh mục cha (Tùy chọn)
                 </label>
                 <select
@@ -401,7 +401,7 @@ export default function AdminCategoriesPage() {
                   aria-invalid={errors.parent_id ? true : undefined}
                   aria-describedby={errors.parent_id ? "category-parent-error" : undefined}
                   {...register("parent_id")}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 bg-white text-slate-900"
+                  className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
                 >
                   <option value="">Không có (Danh mục gốc)</option>
                   {allCategories
@@ -417,20 +417,20 @@ export default function AdminCategoriesPage() {
 
               {!parentId ? (
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                  <label className="block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1">
                     Ảnh danh mục
                   </label>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)]">
                       {imagePreview ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={imagePreview} alt="Ảnh danh mục" className="h-full w-full object-cover" />
                       ) : (
-                        <FolderTree className="h-7 w-7 text-slate-300" />
+                        <FolderTree className="h-7 w-7 text-[var(--app-muted-foreground)]" />
                       )}
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--app-input)] px-3 py-1.5 text-xs font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]">
                         <UploadCloud className="h-3.5 w-3.5" />
                         Chọn ảnh
                         <input
@@ -444,7 +444,7 @@ export default function AdminCategoriesPage() {
                         <button
                           type="button"
                           onClick={handleRemoveImage}
-                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600"
+                          className="inline-flex items-center gap-1 text-xs text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)]"
                         >
                           <X className="h-3.5 w-3.5" />
                           Bỏ ảnh
@@ -459,14 +459,14 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] rounded-lg transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-medium text-[var(--app-primary-foreground)] bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {editingId ? "Lưu thay đổi" : "Tạo danh mục"}

@@ -43,8 +43,8 @@ const SOURCE_LABEL: Record<string, string> = {
 
 const issueTone = (issue: string) =>
   issue === "overpaid" || issue === "duplicate"
-    ? "bg-amber-50 text-amber-700"
-    : "bg-rose-50 text-rose-700";
+    ? "bg-[var(--app-warning-bg)] text-[var(--app-warning)]"
+    : "bg-[var(--app-danger-bg)] text-[var(--app-danger)]";
 
 export default function AdminReconciliationsPage() {
   const { can, loading: accessLoading, tenantId } = useAdminAccess();
@@ -102,9 +102,9 @@ function ReconciliationTenantScope({ tenantId }: { tenantId: string }) {
         actions={
           <button
             onClick={() => void query.refetch()}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+            className="flex items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-4 py-2 text-sm font-semibold text-[var(--app-card-foreground)] shadow-sm transition-colors hover:bg-[var(--app-muted)]"
           >
-            <RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin text-emerald-600" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${query.isFetching ? "animate-spin text-[var(--app-accent-foreground)]" : ""}`} />
             Làm mới
           </button>
         }
@@ -117,22 +117,22 @@ function ReconciliationTenantScope({ tenantId }: { tenantId: string }) {
         }
       >
         {query.isLoading ? (
-          <p role="status" className="p-5 text-sm text-slate-500">
+          <p role="status" className="p-5 text-sm text-[var(--app-muted-foreground)]">
             Đang tải…
           </p>
         ) : query.isError ? (
           // Never render an empty list on error: "no exceptions" would be a lie
           // when the request failed (network, 403, etc.).
-          <div role="alert" className="p-5 text-sm text-rose-700">
+          <div role="alert" className="p-5 text-sm text-[var(--app-danger)]">
             <p className="font-semibold">Không tải được danh sách đối soát.</p>
-            <p className="mt-1 text-rose-600">
+            <p className="mt-1 text-[var(--app-danger)]">
               {(query.error as { response?: { data?: { message?: string } } })?.response?.data?.message ??
                 "Lỗi kết nối hoặc bạn không có quyền xem dữ liệu này."}
             </p>
             <button
               type="button"
               onClick={() => void query.refetch()}
-              className="mt-3 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              className="mt-3 rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-card)] px-3 py-1.5 text-xs font-semibold text-[var(--app-danger)] hover:bg-[var(--app-danger-bg)]"
             >
               Thử lại
             </button>
@@ -146,7 +146,7 @@ function ReconciliationTenantScope({ tenantId }: { tenantId: string }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-[var(--app-border)] bg-[var(--app-muted)] text-[11px] uppercase tracking-wide text-[var(--app-muted-foreground)]">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Loại</th>
                   <th className="px-5 py-3 font-semibold">Đơn</th>
@@ -158,35 +158,35 @@ function ReconciliationTenantScope({ tenantId }: { tenantId: string }) {
                   <th className="px-5 py-3 text-right font-semibold">Thời điểm</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[var(--app-border)]">
                 {rows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70">
+                  <tr key={row.id} className="hover:bg-[var(--app-muted)]">
                     <td className="px-5 py-3">
                       <span className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold ${issueTone(row.issue)}`}>
                         {ISSUE_LABEL[row.issue] ?? row.issue}
                       </span>
                     </td>
-                    <td className="px-5 py-3 font-medium text-slate-900">
+                    <td className="px-5 py-3 font-medium text-[var(--app-card-foreground)]">
                       {row.order_number ?? (row.order_id ? `#${row.order_id}` : "—")}
                     </td>
-                    <td className="px-5 py-3 text-slate-600">{SOURCE_LABEL[row.source] ?? row.source}</td>
-                    <td className="px-5 py-3 text-right tabular-nums text-slate-700">
+                    <td className="px-5 py-3 text-[var(--app-muted-foreground)]">{SOURCE_LABEL[row.source] ?? row.source}</td>
+                    <td className="px-5 py-3 text-right tabular-nums text-[var(--app-card-foreground)]">
                       {row.expected_dong === null ? "—" : formatMoney(row.expected_dong)}
                     </td>
-                    <td className="px-5 py-3 text-right tabular-nums font-semibold text-slate-900">
+                    <td className="px-5 py-3 text-right tabular-nums font-semibold text-[var(--app-card-foreground)]">
                       {row.received_dong === null ? "—" : formatMoney(row.received_dong)}
                     </td>
-                    <td className="px-5 py-3 text-slate-600">
+                    <td className="px-5 py-3 text-[var(--app-muted-foreground)]">
                       {row.account_matches_shop === false
                         ? `Không khớp${row.received_account_last4 ? ` (…${row.received_account_last4})` : ""}`
                         : row.account_matches_shop === true
                           ? "Khớp"
                           : "—"}
                     </td>
-                    <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                    <td className="px-5 py-3 font-mono text-xs text-[var(--app-muted-foreground)]">
                       {row.transaction_id ?? row.transfer_code ?? "—"}
                     </td>
-                    <td className="px-5 py-3 text-right text-xs text-slate-500">
+                    <td className="px-5 py-3 text-right text-xs text-[var(--app-muted-foreground)]">
                       {new Date(row.created_at).toLocaleString("vi-VN")}
                     </td>
                   </tr>

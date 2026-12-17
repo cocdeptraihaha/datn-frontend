@@ -157,28 +157,28 @@ export default function OrderDetailPage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'completed':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800"><CheckCircle2 className="w-3 h-3 mr-1" /> Completed</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-success-bg)] text-[var(--app-success)]"><CheckCircle2 className="w-3 h-3 mr-1" /> Completed</span>;
       case 'cancelled':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800"><XCircle className="w-3 h-3 mr-1" /> Cancelled</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-danger-bg)] text-[var(--app-danger)]"><XCircle className="w-3 h-3 mr-1" /> Cancelled</span>;
       case 'confirmed':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"><Package className="w-3 h-3 mr-1" /> Confirmed</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-info-bg)] text-[var(--app-info)]"><Package className="w-3 h-3 mr-1" /> Confirmed</span>;
       case 'closed':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800"><CheckCircle2 className="w-3 h-3 mr-1" /> Closed</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-muted)] text-[var(--app-card-foreground)]"><CheckCircle2 className="w-3 h-3 mr-1" /> Closed</span>;
       case 'open':
       default:
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800"><Clock className="w-3 h-3 mr-1" /> Open</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-warning-bg)] text-[var(--app-warning)]"><Clock className="w-3 h-3 mr-1" /> Open</span>;
     }
   };
 
   const getFinancialStatusBadge = (status: string) => {
     switch (status) {
       case 'paid':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Paid</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-success-bg)] text-[var(--app-success)]">Paid</span>;
       case 'refunded':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Refunded</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-danger-bg)] text-[var(--app-danger)]">Refunded</span>;
       case 'pending':
       default:
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Pending</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-warning-bg)] text-[var(--app-warning)]">Pending</span>;
     }
   };
 
@@ -187,14 +187,14 @@ export default function OrderDetailPage() {
       case 'shipped':
       case 'fulfilled':
       case 'delivered':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 capitalize">{status}</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-info-bg)] text-[var(--app-info)] capitalize">{status}</span>;
       case 'returned':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">Returned</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-muted)] text-[var(--app-card-foreground)]">Returned</span>;
       case 'refused':
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Refused</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-danger-bg)] text-[var(--app-danger)]">Refused</span>;
       case 'unfulfilled':
       default:
-        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Unfulfilled</span>;
+        return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--app-warning-bg)] text-[var(--app-warning)]">Unfulfilled</span>;
     }
   };
 
@@ -202,8 +202,8 @@ export default function OrderDetailPage() {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
   };
 
-  if (loading) return <div className="p-8 flex justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div></div>;
-  if (error) return <div className="p-8 text-red-500">{error}</div>;
+  if (loading) return <div className="p-8 flex justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--app-focus)]"></div></div>;
+  if (error) return <div className="p-8 text-[var(--app-danger)]">{error}</div>;
   if (!order) return <div className="p-8">Order not found</div>;
 
   return (
@@ -214,25 +214,25 @@ export default function OrderDetailPage() {
         <div className="flex items-center gap-4">
           <button
             onClick={() => router.push('/admin/orders')}
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+            className="p-2 hover:bg-[var(--app-muted)] rounded-full transition-colors"
           >
-            <ArrowLeft className="w-5 h-5 text-gray-500" />
+            <ArrowLeft className="w-5 h-5 text-[var(--app-muted-foreground)]" />
           </button>
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">
+              <h1 className="text-[26px] font-semibold tracking-tight text-[var(--app-card-foreground)]">
                 Order #{typedOrder.order_number as string || identifier}
               </h1>
             </div>
             <div className="flex items-center gap-3 mt-2">
-              <span className="text-sm font-medium text-gray-500">Status:</span>
+              <span className="text-sm font-medium text-[var(--app-muted-foreground)]">Status:</span>
               {getStatusBadge(typedOrder.status as string)}
-              <span className="text-sm font-medium text-gray-500 ml-2">Payment:</span>
+              <span className="text-sm font-medium text-[var(--app-muted-foreground)] ml-2">Payment:</span>
               {getFinancialStatusBadge(typedOrder.financial_status as string)}
-              <span className="text-sm font-medium text-gray-500 ml-2">Fulfillment:</span>
+              <span className="text-sm font-medium text-[var(--app-muted-foreground)] ml-2">Fulfillment:</span>
               {getFulfillmentStatusBadge(typedOrder.fulfillment_status as string)}
             </div>
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-sm text-[var(--app-muted-foreground)] mt-1">
               Placed on {new Date(typedOrder.created_at as string).toLocaleString()}
             </p>
           </div>
@@ -244,7 +244,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('confirm') && (
             <button
               onClick={() => updateStatus({ status: 'confirmed' })}
-              className="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm font-medium hover:bg-emerald-700 transition-colors"
+              className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
             >
               Confirm Order
             </button>
@@ -252,7 +252,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('complete') && (
             <button
               onClick={() => updateStatus({ status: 'completed' })}
-              className="px-4 py-2 bg-green-600 text-white rounded-md text-sm font-medium hover:bg-green-700 transition-colors"
+              className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
             >
               Mark Completed
             </button>
@@ -260,7 +260,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('cancel') && (
             <button
               onClick={() => updateStatus({ status: 'cancelled' })}
-              className="px-4 py-2 bg-white border border-red-200 text-red-600 rounded-md text-sm font-medium hover:bg-red-50 transition-colors"
+              className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-danger-border)] text-[var(--app-danger)] rounded-md text-sm font-medium hover:bg-[var(--app-danger-bg)] transition-colors"
             >
               Cancel Order
             </button>
@@ -268,7 +268,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('dispatch') && (
             <button
               onClick={() => updateStatus({ fulfillment_status: 'fulfilled' })}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+              className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
             >
               Bắt đầu giao hàng
             </button>
@@ -276,7 +276,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('mark_delivered') && (
             <button
               onClick={() => updateStatus({ fulfillment_status: 'delivered' })}
-              className="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm font-medium hover:bg-emerald-700 transition-colors"
+              className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
             >
               Xác nhận đã giao
             </button>
@@ -284,7 +284,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('record_cod_collection') && (
             <button
               onClick={() => setCodDialog('collection')}
-              className="px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-md text-sm font-medium hover:bg-slate-50 transition-colors"
+              className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-input)] text-[var(--app-card-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-muted)] transition-colors"
             >
               Đã thu tiền từ khách
             </button>
@@ -292,7 +292,7 @@ export default function OrderDetailPage() {
           {allowedActions.includes('record_cod_remittance') && (
             <button
               onClick={() => setCodDialog('remittance')}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors"
+              className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
             >
               Shop đã nhận tiền
             </button>
@@ -300,7 +300,7 @@ export default function OrderDetailPage() {
           {['unfulfilled', 'shipped'].includes(typedOrder.fulfillment_status as string) && typedOrder.status === 'confirmed' && (
             <button
               onClick={handleRefused}
-              className="px-4 py-2 bg-orange-600 text-white rounded-md text-sm font-medium hover:bg-orange-700 transition-colors"
+              className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-danger-border)] text-[var(--app-danger)] rounded-md text-sm font-medium hover:bg-[var(--app-danger-bg)] transition-colors"
             >
               Report Refused (Báo Bom Hàng)
             </button>
@@ -310,7 +310,7 @@ export default function OrderDetailPage() {
               <button
                 type="button"
                 onClick={() => rmaInputRef.current?.click()}
-                className="px-4 py-2 bg-white border border-purple-200 text-purple-600 rounded-md text-sm font-medium hover:bg-purple-50 transition-colors inline-flex items-center gap-1.5"
+                className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-info-border)] text-[var(--app-info)] rounded-md text-sm font-medium hover:bg-[var(--app-info-bg)] transition-colors inline-flex items-center gap-1.5"
               >
                 <UploadCloud className="w-4 h-4" />
                 Ảnh minh chứng ({rmaFiles.length})
@@ -325,7 +325,7 @@ export default function OrderDetailPage() {
               />
               <button
                 onClick={handleRMA}
-                className="px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-medium hover:bg-purple-700 transition-colors"
+                className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
               >
                 Return to Inventory (RMA)
               </button>
@@ -337,13 +337,13 @@ export default function OrderDetailPage() {
       {rmaFiles.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {rmaFiles.map((image, index) => (
-            <div key={image.preview} className="relative h-16 w-16 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+            <div key={image.preview} className="relative h-16 w-16 overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image.preview} alt={`Ảnh minh chứng ${index + 1}`} className="h-full w-full object-cover" />
               <button
                 type="button"
                 onClick={() => removeRmaFile(index)}
-                className="absolute top-0.5 right-0.5 rounded bg-white/90 p-0.5 text-gray-600 hover:text-red-600"
+                className="absolute top-0.5 right-0.5 rounded bg-[var(--app-card)] p-0.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)]"
                 title="Bỏ ảnh"
               >
                 <X className="h-3 w-3" />
@@ -358,47 +358,47 @@ export default function OrderDetailPage() {
         <div className="lg:col-span-2 space-y-6">
 
           {/* Items Table */}
-          <div className="bg-white shadow rounded-lg overflow-hidden border border-gray-200">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-medium text-gray-900 flex items-center gap-2">
-                <Package className="w-5 h-5 text-gray-400" />
+          <div className="bg-[var(--app-card)] shadow rounded-lg overflow-hidden border border-[var(--app-border)]">
+            <div className="px-6 py-4 border-b border-[var(--app-border)]">
+              <h2 className="text-lg font-medium text-[var(--app-card-foreground)] flex items-center gap-2">
+                <Package className="w-5 h-5 text-[var(--app-muted-foreground)]" />
                 Order Items
               </h2>
             </div>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-[var(--app-border)]">
+                <thead className="bg-[var(--app-muted)]">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Qty</th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-[var(--app-muted-foreground)] uppercase tracking-wider">Product</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-[var(--app-muted-foreground)] uppercase tracking-wider">Price</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-[var(--app-muted-foreground)] uppercase tracking-wider">Qty</th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-[var(--app-muted-foreground)] uppercase tracking-wider">Total</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-[var(--app-card)] divide-y divide-[var(--app-border)]">
                   {(typedOrder.items as Array<Record<string, unknown>>)?.map((item: Record<string, unknown>) => (
                     <tr key={item.id as string}>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">
+                            <div className="text-sm font-medium text-[var(--app-card-foreground)]">
                               {String(item.product_name || item.name || "")}
                             </div>
                             {!!item.variant_title && (
-                              <div className="text-sm text-gray-500">
+                              <div className="text-sm text-[var(--app-muted-foreground)]">
                                 {String(item.variant_title || "")}
                               </div>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-[var(--app-muted-foreground)]">
                         {formatMoney((item.unit_price || item.price) as number)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-[var(--app-muted-foreground)]">
                         x{Number(item.quantity || 0)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900">
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium text-[var(--app-card-foreground)]">
                         {formatMoney(((item.unit_price || item.price) as number) * (item.quantity as number))}
                       </td>
                     </tr>
@@ -409,14 +409,14 @@ export default function OrderDetailPage() {
           </div>
 
           {Array.isArray(typedOrder.returns) && typedOrder.returns.length > 0 ? (
-            <div className="bg-white shadow rounded-lg border border-gray-200 p-6">
-              <h2 className="text-lg font-medium text-gray-900 mb-4">Returns</h2>
+            <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
+              <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4">Returns</h2>
               <div className="space-y-4">
                 {(typedOrder.returns as Array<Record<string, unknown>>).map((ret) => (
-                  <div key={ret.id as number} className="rounded-lg border border-gray-200 p-4">
+                  <div key={ret.id as number} className="rounded-lg border border-[var(--app-border)] p-4">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-700">{String(ret.reason ?? '')}</span>
-                      <span className="font-medium text-gray-900">{String(ret.status ?? '')}</span>
+                      <span className="text-[var(--app-card-foreground)]">{String(ret.reason ?? '')}</span>
+                      <span className="font-medium text-[var(--app-card-foreground)]">{String(ret.status ?? '')}</span>
                     </div>
                     {Array.isArray(ret.images) && ret.images.length > 0 ? (
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -426,7 +426,7 @@ export default function OrderDetailPage() {
                             key={image.id}
                             src={image.url}
                             alt="Ảnh đổi trả"
-                            className="h-16 w-16 rounded-md border border-gray-200 object-cover"
+                            className="h-16 w-16 rounded-md border border-[var(--app-border)] object-cover"
                           />
                         ))}
                       </div>
@@ -438,25 +438,25 @@ export default function OrderDetailPage() {
           ) : null}
 
           {/* Financial Summary */}
-          <div className="bg-white shadow rounded-lg border border-gray-200 p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4 flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-gray-400" />
+          <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
+            <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-[var(--app-muted-foreground)]" />
               Financial Summary
             </h2>
             <div className="space-y-3">
-              <div className="flex justify-between text-sm text-gray-600">
+              <div className="flex justify-between text-sm text-[var(--app-muted-foreground)]">
                 <span>Subtotal</span>
                 <span>{formatMoney((typedOrder.subtotal as number) || 0)}</span>
               </div>
-              <div className="flex justify-between text-sm text-gray-600">
+              <div className="flex justify-between text-sm text-[var(--app-muted-foreground)]">
                 <span>Shipping</span>
                 <span>{formatMoney((typedOrder.shipping_fee as number) || 0)}</span>
               </div>
-              <div className="flex justify-between text-sm text-gray-600">
+              <div className="flex justify-between text-sm text-[var(--app-muted-foreground)]">
                 <span>Tax</span>
                 <span>{formatMoney((typedOrder.tax_amount as number) || 0)}</span>
               </div>
-              <div className="pt-3 border-t border-gray-200 flex justify-between font-medium text-gray-900">
+              <div className="pt-3 border-t border-[var(--app-border)] flex justify-between font-medium text-[var(--app-card-foreground)]">
                 <span>Total</span>
                 <span className="text-lg">{formatMoney((typedOrder.total_amount as number) || 0)}</span>
               </div>
@@ -468,28 +468,28 @@ export default function OrderDetailPage() {
         <div className="space-y-6">
 
           {/* Customer Info */}
-          <div className="bg-white shadow rounded-lg border border-gray-200 p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4 flex items-center gap-2">
-              <User className="w-5 h-5 text-gray-400" />
+          <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
+            <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
+              <User className="w-5 h-5 text-[var(--app-muted-foreground)]" />
               Customer Details
             </h2>
             <div className="space-y-4">
               <div>
-                <p className="text-sm font-medium text-gray-900">{typedOrder.customer_name as string}</p>
-                <p className="text-sm text-gray-500">{typedOrder.customer_email as string}</p>
-                <p className="text-sm text-gray-500">{typedOrder.customer_phone as string}</p>
+                <p className="text-sm font-medium text-[var(--app-card-foreground)]">{typedOrder.customer_name as string}</p>
+                <p className="text-sm text-[var(--app-muted-foreground)]">{typedOrder.customer_email as string}</p>
+                <p className="text-sm text-[var(--app-muted-foreground)]">{typedOrder.customer_phone as string}</p>
               </div>
             </div>
           </div>
 
           {/* Shipping Info */}
-          <div className="bg-white shadow rounded-lg border border-gray-200 p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-gray-400" />
+          <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
+            <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
+              <MapPin className="w-5 h-5 text-[var(--app-muted-foreground)]" />
               Shipping Address
             </h2>
-            <div className="text-sm text-gray-600 space-y-1">
-              <p className="font-medium text-gray-900">
+            <div className="text-sm text-[var(--app-muted-foreground)] space-y-1">
+              <p className="font-medium text-[var(--app-card-foreground)]">
                 {((typedOrder.shipping_address as Record<string, unknown>)?.name as string) || (typedOrder.customer_name as string)}
               </p>
               <p>
@@ -509,19 +509,19 @@ export default function OrderDetailPage() {
           </div>
 
           {/* Payment Method */}
-          <div className="bg-white shadow rounded-lg border border-gray-200 p-6">
-            <h2 className="text-lg font-medium text-gray-900 mb-4 flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-gray-400" />
+          <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
+            <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
+              <CreditCard className="w-5 h-5 text-[var(--app-muted-foreground)]" />
               Payment Details
             </h2>
             <div className="text-sm space-y-2">
               <div className="flex justify-between">
-                <span className="text-gray-500">Method</span>
-                <span className="font-medium text-gray-900 uppercase">{(typedOrder.payment_method as string) || 'COD'}</span>
+                <span className="text-[var(--app-muted-foreground)]">Method</span>
+                <span className="font-medium text-[var(--app-card-foreground)] uppercase">{(typedOrder.payment_method as string) || 'COD'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-500">Status</span>
-                <span className="font-medium text-gray-900 capitalize">{(typedOrder.payment_status as string) || 'Pending'}</span>
+                <span className="text-[var(--app-muted-foreground)]">Status</span>
+                <span className="font-medium text-[var(--app-card-foreground)] capitalize">{(typedOrder.payment_status as string) || 'Pending'}</span>
               </div>
             </div>
           </div>

@@ -4,7 +4,8 @@ import StorefrontPageChrome from "@/components/storefront/StorefrontPageChrome";
 import SitePageRenderer from "@/page-builder/renderer/SitePageRenderer";
 import { getPublishedSitePage } from "@/page-builder/services/site-pages-server";
 
-const CONTENT_SLUGS = new Set(["about", "contact"]);
+const isReservedLayoutSlug = (slug: string) =>
+  slug === "collection-layout" || slug === "product-layout" || slug.startsWith("product-layout-");
 
 export async function generateMetadata({
   params,
@@ -13,7 +14,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { store, slug } = await params;
 
-  if (!CONTENT_SLUGS.has(slug)) {
+  if (isReservedLayoutSlug(slug)) {
     return { title: `Không tìm thấy trang - ${store}` };
   }
 
@@ -32,7 +33,7 @@ export default async function ContentPage({
 }) {
   const { store, slug } = await params;
 
-  if (!CONTENT_SLUGS.has(slug)) {
+  if (isReservedLayoutSlug(slug)) {
     notFound();
   }
 

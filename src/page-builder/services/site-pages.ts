@@ -1,6 +1,21 @@
 import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
-import type { SitePageChange, SitePageData } from "@/page-builder/types";
+import type {
+  SitePageChange,
+  SitePageData,
+  SitePagePageType,
+  SitePageVersion,
+} from "@/page-builder/types";
+
+export {
+  COLLECTION_LAYOUT_SLUG,
+  PRODUCT_LAYOUT_SLUG,
+  isLayoutSlug,
+  parseLayoutSlug,
+  productCategoryLayoutSlug,
+  productProductLayoutSlug,
+  type LayoutSlugInfo,
+} from "@/page-builder/layout-slugs";
 
 export type SitePageSummary = {
   slug: string;
@@ -67,4 +82,35 @@ export async function publishSitePage(slug: string, expectedVersion?: number): P
   );
 
   return unwrapData<SitePageSummary>(res.data);
+}
+
+export type CreateSitePageInput = {
+  slug: string;
+  title: string;
+  page_type: SitePagePageType;
+};
+
+export async function createSitePage(input: CreateSitePageInput): Promise<AdminSitePage> {
+  const res = await api.post("/admin/site-pages", input);
+
+  return unwrapData<AdminSitePage>(res.data);
+}
+
+export async function fetchSitePageVersions(slug: string): Promise<SitePageVersion[]> {
+  const res = await api.get(`/admin/site-pages/${encodeURIComponent(slug)}/versions`);
+
+  return unwrapList<SitePageVersion>(res.data);
+}
+
+export async function restoreSitePageVersion(
+  slug: string,
+  version: number,
+  expectedVersion: number,
+): Promise<AdminSitePage | undefined> {
+  const res = await api.post(
+    `/admin/site-pages/${encodeURIComponent(slug)}/versions/${version}/restore`,
+    { expected_version: expectedVersion },
+  );
+
+  return unwrapData<AdminSitePage | undefined>(res.data);
 }

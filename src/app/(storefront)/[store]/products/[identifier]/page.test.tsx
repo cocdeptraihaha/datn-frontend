@@ -1,7 +1,6 @@
-import { Suspense } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import ProductDetailPage from './page';
+import ProductDetailFallback from './ProductDetailFallback';
 import {
   useAddCartItemMutation,
   useBuyNowCheckout,
@@ -83,13 +82,8 @@ const renderPage = async (items: Variant[]) => {
   });
   (useBuyNowCheckout as Mock).mockReturnValue(buyNowMock);
 
-  const params = Promise.resolve({ store: 'test-store', identifier: 'test-phone' });
   await act(async () => {
-    render(
-      <Suspense fallback={<div>Đang tải</div>}>
-        <ProductDetailPage params={params} />
-      </Suspense>,
-    );
+    render(<ProductDetailFallback identifier="test-phone" />);
   });
 };
 

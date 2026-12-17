@@ -8,6 +8,7 @@ const { openLogin } = vi.hoisted(() => ({ openLogin: vi.fn() }));
 
 vi.mock("./CustomerLoginProvider", () => ({
   useCustomerLogin: () => ({ openLogin }),
+  useOptionalCustomerLogin: () => ({ openLogin }),
 }));
 vi.mock("@/lib/customerApi", () => ({
   default: { post: vi.fn() },

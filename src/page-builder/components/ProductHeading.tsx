@@ -1,0 +1,92 @@
+"use client";
+
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import type { ProductHeadingProps } from "@/page-builder/types";
+
+const alignClass: Record<string, string> = {
+  left: "items-start text-left",
+  center: "items-center text-center",
+  right: "items-end text-right",
+};
+
+export default function ProductHeading({
+  eyebrow,
+  alignment = "left",
+  headingLevel = "h1",
+  showBrand = true,
+  showRating = true,
+  showSku = false,
+}: ProductHeadingProps) {
+  const { product, loading, error, isAdminPreview, selectedVariant, variants } =
+    useProductLayoutContext();
+
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        <div className="h-4 w-24 animate-pulse rounded-full bg-slate-100" />
+        <div className="h-8 w-2/3 animate-pulse rounded-lg bg-slate-100" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <p className="text-sm text-slate-500">Không tải được thông tin sản phẩm.</p>;
+  }
+
+  if (!product) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-slate-400">
+        {isAdminPreview ? <Loader2 className="h-4 w-4" /> : null}
+        {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị tiêu đề." : "Chưa có sản phẩm."}
+      </p>
+    );
+  }
+
+  const Heading = headingLevel === "h2" ? "h2" : "h1";
+  const sku = selectedVariant?.sku ?? variants[0]?.sku;
+  const topText = eyebrow?.trim();
+  const category = product.category;
+
+  return (
+    <div className={`flex flex-col gap-2 ${alignClass[alignment] ?? alignClass.left}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        {topText ? (
+          <span className="rounded-full bg-tenant-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary">
+            {topText}
+          </span>
+        ) : showBrand && product.brand ? (
+          <span className="rounded-full bg-tenant-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary">
+            {product.brand}
+          </span>
+        ) : null}
+
+        {showRating && category ? (
+          category.slug ? (
+            <Link
+              href={`/collections/${category.slug}`}
+              className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:text-tenant-primary"
+            >
+              {category.name}
+            </Link>
+          ) : (
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+              {category.name}
+            </span>
+          )
+        ) : null}
+      </div>
+
+      <Heading className="text-2xl font-extrabold tracking-tight text-tenant-foreground sm:text-3xl">
+        {product.name}
+      </Heading>
+
+      {showSku && sku ? (
+        <p className="font-mono text-xs text-slate-500">
+          SKU: <span className="font-semibold text-slate-700">{sku}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}

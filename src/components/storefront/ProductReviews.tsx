@@ -16,7 +16,7 @@ import {
   readApiError,
   type ProductReviewFormValues,
 } from "@/lib/auth-storefront-schema";
-import { useCustomerLogin } from "./CustomerLoginProvider";
+import { useOptionalCustomerLogin } from "./CustomerLoginProvider";
 
 interface Review {
   id: number;
@@ -29,17 +29,30 @@ interface Review {
   };
 }
 
-export function ProductReviews({ productId }: { productId: string | number }) {
-  const { openLogin } = useCustomerLogin();
+export function ProductReviews({
+  productId,
+  limit = 50,
+  showSummary = true,
+  showForm = true,
+}: {
+  productId: string | number;
+  limit?: number;
+  showSummary?: boolean;
+  showForm?: boolean;
+}) {
+  const { openLogin } = useOptionalCustomerLogin();
   const queryClient = useQueryClient();
   const reviewsQuery = useProductReviewsQuery(productId);
-  const reviews: Review[] = unwrapList<Review>(reviewsQuery.data);
+  const allReviews: Review[] = unwrapList<Review>(reviewsQuery.data);
+  const reviews = Number.isFinite(Number(limit))
+    ? allReviews.slice(0, Math.max(0, Number(limit)))
+    : allReviews;
   const averageRating: number = (unwrapMeta(reviewsQuery.data).average_rating as number) ?? 0;
   const totalReviews: number = (unwrapMeta(reviewsQuery.data).total_reviews as number) ?? 0;
   const loading = reviewsQuery.isPending;
 
   const [submitting, setSubmitting] = useState(false);
-  const [showForm, setShowForm] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [loginRequired, setLoginRequired] = useState(false);
 
   const {
@@ -74,7 +87,7 @@ export function ProductReviews({ productId }: { productId: string | number }) {
       });
       alert("Đánh giá của bạn đã được gửi và đang chờ duyệt.");
       reset({ rating: 5, comment: "" });
-      setShowForm(false);
+      setFormOpen(false);
       void queryClient.invalidateQueries({ queryKey: queryKeys.reviews(productId) });
     } catch (err: unknown) {
       const info = readApiError(err);
@@ -104,21 +117,25 @@ export function ProductReviews({ productId }: { productId: string | number }) {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-xl font-bold text-gray-900">Đánh giá sản phẩm</h3>
-          <div className="flex items-center gap-2 mt-1">
-            <StarRating value={averageRating} readonly />
-            <span className="text-sm font-semibold">{averageRating} / 5</span>
-            <span className="text-xs text-gray-500">({totalReviews} đánh giá)</span>
-          </div>
+          {showSummary ? (
+            <div className="flex items-center gap-2 mt-1">
+              <StarRating value={averageRating} readonly />
+              <span className="text-sm font-semibold">{averageRating} / 5</span>
+              <span className="text-xs text-gray-500">({totalReviews} đánh giá)</span>
+            </div>
+          ) : null}
         </div>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="px-4 py-2 bg-tenant-foreground text-tenant-surface text-sm font-semibold rounded-lg hover:opacity-90 transition"
-        >
-          Viết đánh giá
-        </button>
+        {showForm ? (
+          <button
+            onClick={() => setFormOpen(!formOpen)}
+            className="px-4 py-2 bg-tenant-foreground text-tenant-surface text-sm font-semibold rounded-lg hover:opacity-90 transition"
+          >
+            Viết đánh giá
+          </button>
+        ) : null}
       </div>
 
-      {showForm && (
+      {showForm && formOpen && (
         <form
           onSubmit={onSubmit}
           noValidate
@@ -177,7 +194,7 @@ export function ProductReviews({ productId }: { productId: string | number }) {
               onClick={() => {
                 setLoginRequired(false);
                 reset({ rating: getValues("rating"), comment: getValues("comment") });
-                setShowForm(false);
+                setFormOpen(false);
               }}
               className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
             >

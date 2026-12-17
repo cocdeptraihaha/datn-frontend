@@ -30,11 +30,12 @@ export interface ProductData {
 
 interface ProductCardProps {
   product: ProductData;
+  showPrice?: boolean;
 }
 
 const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format;
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, showPrice = true }: ProductCardProps) {
   const queryClient = useQueryClient();
   const identifier = product.slug || product.id;
   const productHref = `/products/${identifier}`;
@@ -128,9 +129,11 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-4">
           <div className="min-w-0">
-            <div className="whitespace-nowrap text-base font-bold tracking-tight text-tenant-foreground sm:text-lg">
-              {formatPrice(minPrice)}
-            </div>
+            {showPrice ? (
+              <div className="whitespace-nowrap text-base font-bold tracking-tight text-tenant-foreground sm:text-lg">
+                {formatPrice(minPrice)}
+              </div>
+            ) : null}
             {product.variants && product.variants.length > 1 && (
               <span className="text-[11px] text-slate-400">
                 {product.variants.length} biến thể

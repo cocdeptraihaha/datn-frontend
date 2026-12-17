@@ -790,7 +790,7 @@ export default function PageEditor({ slug }: { slug: string }) {
             type="button"
             onClick={handlePublish}
             disabled={!canPublish}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Rocket className="h-4 w-4" />}
             Xuất bản
@@ -985,7 +985,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         <div
           data-testid="puck-preview-frame"
           data-preview-device={device}
-          className="h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
+          className="puck-editor-surface app-light h-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
           style={{ width: deviceWidth[device], maxWidth: "100%" }}
         >
           <ProductLayoutProvider

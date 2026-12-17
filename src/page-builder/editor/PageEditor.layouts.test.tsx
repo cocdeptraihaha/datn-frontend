@@ -157,9 +157,10 @@ describe("PageEditor layout features", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" })).toBeTruthy();
-    expect(screen.getByTestId("puck-preview-frame").getAttribute("data-preview-device")).toBe(
-      "desktop",
-    );
+    const frame = screen.getByTestId("puck-preview-frame");
+    expect(frame.getAttribute("data-preview-device")).toBe("desktop");
+    expect(frame.className).toContain("puck-editor-surface");
+    expect(frame.className).toContain("app-light");
 
     fireEvent.click(screen.getByRole("button", { name: "Điện thoại" }));
     expect(screen.getByTestId("puck-preview-frame").getAttribute("data-preview-device")).toBe(

@@ -117,7 +117,8 @@
 .storefront-layout,
 .PuckPreview,
 .PuckCanvas,
-.app-light {
+.app-light,
+.puck-editor-surface {
   --app-card: #ffffff;
   --app-card-foreground: #0f172a;
   --app-popover: #ffffff;
@@ -161,7 +162,8 @@ html[data-app-theme="dark"] {
 .storefront-layout,
 .PuckPreview,
 .PuckCanvas,
-.app-light {
+.app-light,
+.puck-editor-surface {
   color-scheme: light;
   --color-white: #ffffff;
   --color-slate-50: #f8fafc;
@@ -253,6 +255,72 @@ body {
 .admin-shell {
   background-color: var(--color-admin-canvas);
   color: var(--app-card-foreground);
+  /* Calm emerald accent on slate: emerald-600/700 with white text clear 4.5:1
+     in both modes. Scoped to the merchant admin shell only. */
+  --color-emerald-600: #047857;
+  --color-emerald-700: #065f46;
+}
+
+/* Only the light merchant shell needs the darker muted ink to clear 4.5:1 on
+   its #f4f6f9 canvas. The shared root token (and the storefront) stay at the
+   original #64748b, and dark mode keeps its own --app-muted-foreground. */
+html[data-app-theme="light"] .admin-shell {
+  --app-muted-foreground: #5b6779;
+}
+
+/* ---------------------------------------------------------------------------
+   Puck editor surface. Puck 0.24 ships a light UI built from `--puck-color-*`
+   tokens plus hashed CSS-module classes; theming must go through the public
+   tokens and stable data attributes used by the installed markup, not the
+   hashed class names. The frame also carries `app-light`, which pins the
+   Tailwind neutral scale so blocks inside the preview keep light-mode colors
+   regardless of the admin Sáng/Tối choice. The merchant palette still reaches
+   the canvas through the inherited `--tenant-*` variables.
+   --------------------------------------------------------------------------- */
+.puck-editor-surface {
+  color-scheme: light;
+  /* Puck descriptions/subtle labels sit on merchant cream palettes, where the
+     pinned #64748b slate-500 only reached 4.28:1. Scope the darker inks to the
+     editor; the storefront keeps the shared neutral scale untouched. */
+  --color-slate-500: #475569;
+  --color-slate-400: #5b6779;
+  --puck-color-surface: #ffffff;
+  --puck-color-surface-muted: #f1f5f9;
+  --puck-color-surface-subtle: #f8fafc;
+  --puck-color-surface-inverse: #0f172a;
+  --puck-color-border: #cbd5e1;
+  --puck-color-border-hover: #64748b;
+  --puck-color-border-muted: #e2e8f0;
+  --puck-color-border-inverse: #64748b;
+  --puck-color-text: #0f172a;
+  --puck-color-text-secondary: #334155;
+  --puck-color-text-muted: #475569;
+  --puck-color-text-subtle: #475569;
+  --puck-color-text-disabled: #475569;
+  --puck-color-interactive: #047857;
+  --puck-color-interactive-hover: #065f46;
+  --puck-color-interactive-active: #064e3b;
+  --puck-color-interactive-subtle: #d1fae5;
+  --puck-color-interactive-soft: #ecfdf5;
+  --puck-color-interactive-soft-hover: #d1fae5;
+  --puck-color-interactive-neutral-hover: #e2e8f0;
+  --puck-color-interactive-inverse-hover: #34d399;
+  --puck-color-interactive-inverse-active: #6ee7b7;
+  --puck-color-focus-ring: #047857;
+  --puck-color-selection-bg: rgba(4, 120, 87, 0.12);
+  --puck-color-selection-border: #059669;
+  --puck-color-line-placeholder: #059669;
+  --puck-color-bg-disabled: #e2e8f0;
+  --puck-canvas-color-bg: #eef1f5;
+  --puck-canvas-preview-color-bg: #ffffff;
+}
+
+/* Visible labels and placeholders in the installed inspector. Puck derives
+   these from the token/attribute surface above; keep the placeholder text at
+   an accessible opacity instead of relying on the subtle default. */
+.puck-editor-surface [data-puck-entry] ::placeholder {
+  color: #475569;
+  opacity: 1;
 }
 
 .admin-card {

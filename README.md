@@ -126,6 +126,7 @@ Mở:
 | `npm run test:watch` | Vitest watch |
 | `npm run test:e2e` | Playwright (API mock) |
 | `npm run test:e2e:workflow` | Playwright full merchant → khách OTP → đơn hàng (backend + DB thật) |
+| `npm run test:e2e:smoke` | Playwright smoke thật (Apache + SQLite demo cô lập): platform/root/tenant, support workspace, billing, suspension |
 | `npm run test:e2e:real` | Playwright với backend thật |
 | `npm run test:e2e:perf` | Đo Core Web Vitals trên storefront thật |
 | `npm run measure:load <url> [runs] [selector]` | Đo chi tiết từng pha tải trang: TTFB, JS, paint, API, long tasks |
@@ -137,8 +138,10 @@ Mở:
 - `src/lib/api.ts`:
   - Base URL theo host hiện tại: `protocol//<hostname>:8000/api`.
   - Gắn `Authorization: Bearer <token>` từ localStorage.
-  - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant.
-  - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`.
+  - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant; không gửi
+    `X-Support-Session` hay mã phiên hỗ trợ sang origin khác (workspace hỗ trợ nằm trên platform origin).
+  - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`; 423 `tenant_suspended` ở storefront phát
+    sự kiện để hiển thị banner tạm dừng.
   - TanStack Query bọc toàn app qua `src/components/providers/QueryProvider.tsx`: `staleTime` 60 giây, không refetch khi focus, không retry lỗi 4xx, `gcTime` 5 phút.
   - Query/mutation dùng chung trong `src/lib/queries.ts`: `queryKeys`, các hook đọc (`useTenantInfoQuery`, `useCategoriesQuery`, `useProductsQuery`, `useProductQuery`, `useProductReviewsQuery`, `useCartQuery`, `useOrderQuery`, `useVnpayCallbackQuery`, `useAccessContextQuery`, `useAuthMeQuery`, `useAdminListQuery` + `adminRows`, `useSuperadminListQuery`), mutation cart/checkout (ghi snapshot cart vào cache để header/drawer/trang cart đồng bộ), helper invalidate (`useAdminInvalidate`, `useSuperadminInvalidate`).
   - `useAccessToken` (`src/lib/useAccessToken.ts`) đọc token qua `useSyncExternalStore`, dùng để gate query subscription/create-store mà không setState trong effect.

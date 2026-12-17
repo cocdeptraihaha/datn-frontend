@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS watchdog helper */
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 const parentPid = Number(process.argv[2]);
 const childPids = (process.argv[3] || "")
@@ -9,10 +11,59 @@ const childPids = (process.argv[3] || "")
   .filter((value) => Number.isFinite(value) && value > 0);
 const directories = process.argv.slice(4);
 
+const normalizeForCompare = (value) =>
+  process.platform === "win32" ? value.toLowerCase() : value;
+
+const tempRoot = path.resolve(os.tmpdir());
+let realTempRoot = null;
+try {
+  realTempRoot = fs.realpathSync(tempRoot);
+} catch {
+  realTempRoot = tempRoot;
+}
+
+function isRemovableSmokeDirectory(directory) {
+  if (typeof directory !== "string" || directory.trim() === "") return false;
+
+  const resolved = path.resolve(directory);
+  const base = path.basename(resolved);
+  if (!/^datn-smoke-[A-Za-z0-9_-]+$/.test(base)) return false;
+
+  const parent = path.dirname(resolved);
+  if (
+    normalizeForCompare(parent) !== normalizeForCompare(tempRoot) &&
+    normalizeForCompare(parent) !== normalizeForCompare(realTempRoot)
+  ) {
+    return false;
+  }
+
+  let stat;
+  try {
+    stat = fs.lstatSync(resolved);
+  } catch {
+    return false;
+  }
+  if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
+
+  try {
+    const realResolved = fs.realpathSync(resolved);
+    return (
+      normalizeForCompare(path.dirname(realResolved)) ===
+        normalizeForCompare(realTempRoot) &&
+      normalizeForCompare(path.basename(realResolved)) === normalizeForCompare(base)
+    );
+  } catch {
+    return false;
+  }
+}
+
+const removableDirectories = directories.filter(isRemovableSmokeDirectory);
+
 const removeDirectories = () => {
-  for (const directory of directories) {
+  for (const directory of removableDirectories) {
     try {
-      fs.rmSync(directory, { recursive: true, force: true });
+      if (!isRemovableSmokeDirectory(directory)) continue;
+      fs.rmSync(path.resolve(directory), { recursive: true, force: true });
     } catch {
       // Best-effort cleanup; the OS temp directory is disposable.
     }

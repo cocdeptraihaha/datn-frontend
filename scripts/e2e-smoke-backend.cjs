@@ -7,8 +7,6 @@ const path = require("node:path");
 const backendDir = path.resolve(__dirname, "../../backend");
 const publicDir = path.join(backendDir, "public").replace(/\\/g, "/");
 const apiPort = Number(process.env.E2E_SMOKE_API_PORT || 18000);
-const databaseDir = fs.mkdtempSync(path.join(os.tmpdir(), "datn-smoke-"));
-const apachePrefix = fs.mkdtempSync(path.join(os.tmpdir(), "datn-smoke-apache-"));
 const password = process.env.E2E_DEMO_PASSWORD || "E2e-Demo-Pass-123456";
 const phpBin = process.env.PHP_BIN || "php";
 
@@ -28,6 +26,27 @@ function phpDirectory() {
   if (result.status !== 0 || !result.stdout) return null;
   return path.dirname(result.stdout.trim());
 }
+
+const apache = findApache();
+const phpDir = phpDirectory();
+const phpModule = phpDir ? path.join(phpDir, "php8apache2_4.dll") : null;
+
+if (!apache || !fs.existsSync(apache) || !fs.statSync(apache).isFile()) {
+  console.error(
+    "[e2e-smoke] Apache httpd was not found. Set APACHE_HTTPD_BIN or install Laragon Apache.",
+  );
+  process.exit(1);
+}
+
+if (!phpDir || !phpModule || !fs.existsSync(phpModule) || !fs.statSync(phpModule).isFile()) {
+  console.error(
+    "[e2e-smoke] PHP Apache module (php8apache2_4.dll) was not found for the configured PHP binary.",
+  );
+  process.exit(1);
+}
+
+const databaseDir = fs.mkdtempSync(path.join(os.tmpdir(), "datn-smoke-"));
+const apachePrefix = fs.mkdtempSync(path.join(os.tmpdir(), "datn-smoke-apache-"));
 
 const commonEnv = {
   ...process.env,
@@ -78,21 +97,15 @@ if (seed.status !== 0 || !String(seed.stdout || "").includes("Demo platform seed
 }
 
 const centralDatabase = path.join(databaseDir, "central.sqlite").replace(/\\/g, "/");
-const phpDir = phpDirectory();
-const apache = findApache();
-const phpModule = phpDir ? path.join(phpDir, "php8apache2_4.dll") : null;
 const children = [];
 
-if (apache && phpDir && phpModule && fs.existsSync(phpModule)) {
-  fs.mkdirSync(path.join(apachePrefix, "logs"), { recursive: true });
-  fs.mkdirSync(path.join(apachePrefix, "temp"), { recursive: true });
-  const serverRoot = path.dirname(path.dirname(apache)).replace(/\\/g, "/");
-  const mimeTypes = path
-    .join(serverRoot, "conf", "mime.types")
-    .replace(/\\/g, "/");
-  const phpDirForward = phpDir.replace(/\\/g, "/");
+fs.mkdirSync(path.join(apachePrefix, "logs"), { recursive: true });
+fs.mkdirSync(path.join(apachePrefix, "temp"), { recursive: true });
+const serverRoot = path.dirname(path.dirname(apache)).replace(/\\/g, "/");
+const mimeTypes = path.join(serverRoot, "conf", "mime.types").replace(/\\/g, "/");
+const phpDirForward = phpDir.replace(/\\/g, "/");
 
-  const config = `
+const config = `
 ServerRoot "${serverRoot}"
 Listen 127.0.0.1:${apiPort}
 ServerName localhost
@@ -140,37 +153,20 @@ DocumentRoot "${publicDir}"
 </Directory>
 `;
 
-  const configPath = path.join(apachePrefix, "httpd.conf");
-  fs.writeFileSync(configPath, config, "utf8");
+const configPath = path.join(apachePrefix, "httpd.conf");
+fs.writeFileSync(configPath, config, "utf8");
 
-  console.log(`[e2e-smoke] starting Apache on 127.0.0.1:${apiPort}`);
-  children.push(
-    spawn(apache, ["-d", apachePrefix, "-f", configPath, "-DFOREGROUND"], {
-      cwd: backendDir,
-      env: {
-        ...commonEnv,
-        PATH: `${phpDir};${process.env.PATH || ""}`,
-      },
-      stdio: "inherit",
-    }),
-  );
-} else {
-  console.log("[e2e-smoke] Apache/mod_php unavailable; falling back to artisan serve");
-  children.push(
-    spawn(
-      phpBin,
-      ["artisan", "serve", "--host=127.0.0.1", `--port=${apiPort}`],
-      {
-        cwd: backendDir,
-        env: {
-          ...commonEnv,
-          DB_DATABASE: centralDatabase,
-        },
-        stdio: "inherit",
-      },
-    ),
-  );
-}
+console.log(`[e2e-smoke] starting Apache on 127.0.0.1:${apiPort}`);
+children.push(
+  spawn(apache, ["-d", apachePrefix, "-f", configPath, "-DFOREGROUND"], {
+    cwd: backendDir,
+    env: {
+      ...commonEnv,
+      PATH: `${phpDir};${process.env.PATH || ""}`,
+    },
+    stdio: "inherit",
+  }),
+);
 
 const watchdogScript = path.join(__dirname, "e2e-smoke-watchdog.cjs");
 if (!process.env.E2E_SMOKE_NO_WATCHDOG) {

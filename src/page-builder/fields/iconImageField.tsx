@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import Image from "next/image";
 import { ImagePlus, Loader2, Upload, X } from "lucide-react";
 import api from "@/lib/api";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import type { MediaValue } from "@/page-builder/types";
 
@@ -78,17 +79,17 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
       return;
     }
 
-    if (file.size > MAX_ICON_BYTES) {
-      setError("Ảnh icon tối đa 2 MiB.");
-      input.value = "";
-      return;
-    }
-
     setUploading(true);
     setError(null);
     try {
+      const upload = await compressImageForUpload(file);
+      if (upload.size > MAX_ICON_BYTES) {
+        setError("Ảnh icon tối đa 2 MiB.");
+        return;
+      }
+
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", upload);
       form.append("purpose", "site_icon");
       form.append("alt_text", value?.alt || file.name);
 

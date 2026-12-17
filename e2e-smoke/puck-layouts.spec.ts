@@ -390,7 +390,7 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   await createForm.getByPlaceholder("vi-du-gioi-thieu").fill(CUSTOM_SLUG);
   await createForm.getByPlaceholder("Giới thiệu cửa hàng").fill(CUSTOM_TITLE);
   await createForm.getByRole("button", { name: "Tạo trang", exact: true }).click();
-  const openLink = page.getByRole("link", { name: "Mở trình chỉnh sửa" });
+  const openLink = createForm.getByRole("link", { name: "Mở trình chỉnh sửa" });
   await expect(openLink).toBeVisible({ timeout: 30_000 });
   await openLink.click();
 

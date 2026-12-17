@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import api from "@/lib/api";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { useAdminListQuery } from "@/lib/queries";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { insertAdminRow, removeAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
@@ -80,9 +81,6 @@ export default function AdminMediaPage() {
 
     setUploading(true);
     const file = files[0];
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("alt_text", file.name);
     const draft: MediaItem = {
       id: temporaryAdminId(),
       url: "",
@@ -93,10 +91,15 @@ export default function AdminMediaPage() {
     };
 
     try {
-      await mutateMedia(draft.id, insertAdminRow(draft), () =>
-        api.post("/admin/media", formData, {
+      await mutateMedia(draft.id, insertAdminRow(draft), async () => {
+        const upload = await compressImageForUpload(file);
+        const formData = new FormData();
+        formData.append("file", upload);
+        formData.append("alt_text", file.name);
+        return api.post("/admin/media", formData, {
           headers: { "Content-Type": "multipart/form-data" },
-        }),
+        });
+      },
       (response) => {
         const saved = unwrapEntity<MediaItem>(response.data);
         return saved ? insertAdminRow(saved) : undefined;

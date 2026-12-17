@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import api from '@/lib/api';
+import { compressImageForUpload } from '@/lib/image-compression';
 import { unwrapEntity } from '@/lib/apiEnvelope';
 
 export type VariantImageDraft = {
@@ -72,8 +73,9 @@ export async function persistVariantImages(options: {
       continue;
     }
     try {
+      const upload = await compressImageForUpload(draft.file);
       const form = new FormData();
-      form.append('file', draft.file);
+      form.append('file', upload);
       form.append('alt_text', altText);
       const uploaded = await api.post('/admin/media', form, {
         headers: { ...headers, 'Content-Type': 'multipart/form-data' },

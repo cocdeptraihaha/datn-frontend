@@ -19,6 +19,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import api from "@/lib/api";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products";
 import { updateAdminRow, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapData, unwrapEntity, unwrapList } from "@/lib/apiEnvelope";
@@ -299,8 +300,9 @@ export default function AdminProductDetailPage() {
       );
 
       for (const [index, file] of Array.from(files).entries()) {
+        const upload = await compressImageForUpload(file);
         const mediaData = new FormData();
-        mediaData.append("file", file);
+        mediaData.append("file", upload);
         mediaData.append("alt_text", getValues("name") || file.name);
         const mediaRes = await api.post("/admin/media", mediaData, {
           headers: { "Content-Type": "multipart/form-data" },

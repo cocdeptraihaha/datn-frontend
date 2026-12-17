@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import api from "@/lib/api";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { matchesAdminProduct, type AdminProductRow } from "@/lib/admin-products";
 import { insertAdminRow, temporaryAdminId, useAdminListMutation } from "@/lib/admin-list-mutations";
 import { unwrapEntity } from "@/lib/apiEnvelope";
@@ -196,8 +197,9 @@ export default function AdminNewProductPage() {
       if (images.length > 0 && productId) {
         try {
           for (const [index, image] of images.entries()) {
+            const upload = await compressImageForUpload(image.file);
             const mediaData = new FormData();
-            mediaData.append("file", image.file);
+            mediaData.append("file", upload);
             mediaData.append("alt_text", values.name || image.file.name);
             const mediaRes = await api.post("/admin/media", mediaData, {
               headers: { "Content-Type": "multipart/form-data", "X-Tenant-Id": tenantId },

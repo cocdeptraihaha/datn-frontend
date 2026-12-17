@@ -14,6 +14,7 @@ import {
   type CategoryFormValues,
 } from "@/lib/merchant-form-schema";
 import api from "@/lib/api";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { adminPageInfo, adminRows, queryKeys, type ListParams } from "@/lib/queries";
 import { insertAdminRow, temporaryAdminId, updateAdminRow, useAdminListMutation, useOptimisticAdminRows } from "@/lib/admin-list-mutations";
@@ -154,8 +155,9 @@ export default function AdminCategoriesPage() {
         let mediaId = parentId || imageRemoved ? null : existingMediaId;
 
         if (imageFile && !parentId) {
+          const upload = await compressImageForUpload(imageFile);
           const mediaData = new FormData();
-          mediaData.append("file", imageFile);
+          mediaData.append("file", upload);
           mediaData.append("alt_text", values.name || imageFile.name);
           const mediaRes = await api.post("/admin/media", mediaData, {
             headers: { "Content-Type": "multipart/form-data" },

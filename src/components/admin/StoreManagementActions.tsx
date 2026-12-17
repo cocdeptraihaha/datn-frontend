@@ -7,8 +7,8 @@ import { unwrapData } from "@/lib/apiEnvelope";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 type Store = { id: string; name: string; domain: string | null };
-const BTN = "min-h-11 rounded-md border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:opacity-50";
-const INPUT = "w-full rounded-md border border-slate-300 bg-transparent px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-emerald-500";
+const BTN = "min-h-11 rounded-md border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 disabled:opacity-50";
+const INPUT = "w-full rounded-md border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]";
 
 function StoreIconButton({ label, title, className, onClick, disabled, children }: {
   label: string;
@@ -24,10 +24,10 @@ function StoreIconButton({ label, title, className, onClick, disabled, children 
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className={`group relative inline-flex size-11 shrink-0 items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50 ${className}`}
+      className={`group relative inline-flex size-11 shrink-0 items-center justify-center rounded-lg border focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-card)] disabled:opacity-50 ${className}`}
     >
       {children}
-      <span aria-hidden="true" className="pointer-events-none invisible absolute top-full right-0 z-10 mt-1 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-slate-50 group-hover:visible group-focus-visible:visible">
+      <span aria-hidden="true" className="pointer-events-none invisible absolute top-full right-0 z-10 mt-1 whitespace-nowrap rounded-md bg-[var(--app-card-foreground)] px-2 py-1 text-xs font-medium text-[var(--app-card)] group-hover:visible group-focus-visible:visible">
         {title}
       </span>
     </button>
@@ -93,7 +93,7 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
         <StoreIconButton
           label={`${switchPending ? "Đang chuyển sang" : "Chuyển sang"} ${store.name}`}
           title={switchPending ? "Đang chuyển…" : "Chuyển sang"}
-          className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 [html[data-app-theme=dark]_&]:border-emerald-800 [html[data-app-theme=dark]_&]:bg-emerald-950 [html[data-app-theme=dark]_&]:text-emerald-200 [html[data-app-theme=dark]_&]:hover:bg-emerald-900"
+          className="border-[var(--app-accent)] bg-[var(--app-accent)] text-[var(--app-accent-foreground)] hover:border-[var(--app-primary)]"
           onClick={onSwitch}
           disabled={switchDisabled}
         >
@@ -103,7 +103,7 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
       <StoreIconButton
         label={`Đổi tên ${store.name}`}
         title="Đổi tên"
-        className="border-slate-300 text-slate-700 hover:bg-slate-100"
+        className="border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
         onClick={(event) => { dialogTrigger.current = event.currentTarget; open("rename"); }}
       >
         <Pencil aria-hidden="true" className="size-4" />
@@ -111,7 +111,7 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
       <StoreIconButton
         label={`Xóa cửa hàng ${store.name}`}
         title="Xóa cửa hàng"
-        className="border-red-200 text-red-700 hover:bg-red-50 [html[data-app-theme=dark]_&]:border-red-900 [html[data-app-theme=dark]_&]:text-red-300 [html[data-app-theme=dark]_&]:hover:bg-red-950"
+        className="border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger)] hover:border-[var(--app-danger)]"
         onClick={(event) => { dialogTrigger.current = event.currentTarget; open("delete"); }}
       >
         <Trash2 aria-hidden="true" className="size-4" />
@@ -132,7 +132,7 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
               {mode === "rename" ? (
                 <>
                   <DialogDescription>Cập nhật tên hiển thị của cửa hàng.</DialogDescription>
-                  <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">Tên cửa hàng</label>
+                  <label htmlFor={inputId} className="block text-sm font-medium text-[var(--app-card-foreground)]">Tên cửa hàng</label>
                   <input id={inputId} type="text" maxLength={180} value={name} onChange={(e) => setName(e.target.value)} disabled={pending} className={INPUT} />
                 </>
               ) : (
@@ -141,14 +141,14 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
                     Bạn sắp xóa vĩnh viễn dữ liệu kể cả đơn hàng của <strong>{store.name}</strong>
                     {store.domain ? ` (${store.domain})` : ""}. Ghi nhận gói cấp tài khoản vẫn được giữ.
                   </DialogDescription>
-                  <label htmlFor={inputId} className="block text-sm font-medium text-slate-700">Nhập chính xác tên cửa hàng để xác nhận</label>
+                  <label htmlFor={inputId} className="block text-sm font-medium text-[var(--app-card-foreground)]">Nhập chính xác tên cửa hàng để xác nhận</label>
                   <input id={inputId} type="text" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} disabled={pending} className={INPUT} />
                 </>
               )}
-              {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+              {error && <p role="alert" className="text-sm text-[var(--app-danger)]">{error}</p>}
               <DialogFooter>
-                <button type="button" onClick={close} disabled={pending} className={`${BTN} border-slate-300 text-slate-700`}>Hủy</button>
-                <button type="submit" disabled={pending || (mode === "delete" ? confirmation !== store.name : !name.trim())} className={`${BTN} ${mode === "rename" ? "border-emerald-700 bg-emerald-700 text-white" : "border-red-700 bg-red-700 text-white"}`}>
+                <button type="button" onClick={close} disabled={pending} className={`${BTN} border-[var(--app-border)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]`}>Hủy</button>
+                <button type="submit" disabled={pending || (mode === "delete" ? confirmation !== store.name : !name.trim())} className={`${BTN} ${mode === "rename" ? "border-[var(--app-primary)] bg-[var(--app-primary)] text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)]" : "border-[var(--app-danger)] bg-[var(--app-danger)] text-[var(--app-card)] hover:opacity-90"}`}>
                   {pending ? (mode === "rename" ? "Đang lưu..." : "Đang xóa...") : mode === "rename" ? "Lưu" : "Xóa cửa hàng"}
                 </button>
               </DialogFooter>

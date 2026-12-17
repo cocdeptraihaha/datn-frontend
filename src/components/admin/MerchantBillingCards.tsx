@@ -182,20 +182,20 @@ const statusTone = (status?: string | null): string => {
     case "paid":
     case "active":
     case "matched":
-      return "bg-emerald-50 text-emerald-700 ring-emerald-600/20";
+      return "border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success)]";
     case "pending":
     case "trialing":
     case "awaiting_payment":
     case "pending_with_transactions":
-      return "bg-sky-50 text-sky-700 ring-sky-600/20";
+      return "border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info)]";
     case "failed":
     case "mismatch":
     case "needs_reconciliation":
     case "expired":
     case "past_due":
-      return "bg-rose-50 text-rose-700 ring-rose-600/20";
+      return "border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger)]";
     default:
-      return "bg-slate-100 text-slate-700 ring-slate-500/20";
+      return "border-[var(--app-border)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)]";
   }
 };
 
@@ -209,28 +209,28 @@ export function PaymentInstructionsCard({
   return (
     <section
       aria-labelledby="merchant-payment-instructions-title"
-      className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5"
+      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-muted)] p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3
             id="merchant-payment-instructions-title"
-            className="text-base font-semibold text-slate-900"
+            className="text-base font-semibold text-[var(--app-card-foreground)]"
           >
             Hướng dẫn thanh toán
           </h3>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
             Chuyển khoản đúng số tiền và nội dung; hóa đơn chỉ được ghi nhận khi nhận đủ tiền qua webhook sandbox đã xác thực.
           </p>
         </div>
-        <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+        <span className="inline-flex items-center rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--app-warning)]">
           {environment === "sandbox" ? "Mô phỏng (sandbox)" : environment}
         </span>
       </div>
 
       <div className="mt-4 grid gap-5 md:grid-cols-[180px_1fr]">
         {instructions.qr_url ? (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={instructions.qr_url}
@@ -240,56 +240,56 @@ export function PaymentInstructionsCard({
               loading="lazy"
               className="h-40 w-40 object-contain"
             />
-            <p className="text-center text-[11px] text-slate-500">VietQR sandbox</p>
+            <p className="text-center text-[11px] text-[var(--app-muted-foreground)]">VietQR sandbox</p>
           </div>
         ) : null}
 
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Số tiền</dt>
-            <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Số tiền</dt>
+            <dd className="mt-0.5 font-semibold tabular-nums text-[var(--app-card-foreground)]">
               {formatBillingMoney(instructions.amount)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Mã tham chiếu</dt>
-            <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-slate-900">
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Mã tham chiếu</dt>
+            <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-[var(--app-card-foreground)]">
               {instructions.reference || "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Nội dung chuyển khoản</dt>
-            <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-slate-900">
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Nội dung chuyển khoản</dt>
+            <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-[var(--app-card-foreground)]">
               {instructions.transfer_content || instructions.reference || "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Hạn thanh toán</dt>
-            <dd className="mt-0.5 text-slate-900">{formatBillingDateTime(instructions.expires_at)}</dd>
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Hạn thanh toán</dt>
+            <dd className="mt-0.5 text-[var(--app-card-foreground)]">{formatBillingDateTime(instructions.expires_at)}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Ngân hàng</dt>
-            <dd className="mt-0.5 text-slate-900">
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Ngân hàng</dt>
+            <dd className="mt-0.5 text-[var(--app-card-foreground)]">
               {bank.bank_name || bank.bank_bin || "—"}
               {bank.bank_bin && bank.bank_name ? ` (${bank.bank_bin})` : ""}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Số tài khoản</dt>
-            <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-slate-900">
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Số tài khoản</dt>
+            <dd className="mt-0.5 break-all font-mono text-xs font-semibold text-[var(--app-card-foreground)]">
               {bank.account_number || "—"}
             </dd>
           </div>
           <div className="sm:col-span-2">
-            <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">Chủ tài khoản</dt>
-            <dd className="mt-0.5 text-slate-900">{bank.account_holder || "—"}</dd>
+            <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">Chủ tài khoản</dt>
+            <dd className="mt-0.5 text-[var(--app-card-foreground)]">{bank.account_holder || "—"}</dd>
           </div>
         </dl>
       </div>
 
       {instructions.note ? (
-        <p className="mt-4 flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
+        <p className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs text-[var(--app-muted-foreground)]">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--app-primary)]" aria-hidden="true" />
           {instructions.note}
         </p>
       ) : null}
@@ -314,21 +314,21 @@ export function MerchantReconciliationCard({
   return (
     <section
       aria-labelledby="merchant-reconciliation-title"
-      className="rounded-2xl border border-slate-200 bg-white p-5"
+      className="rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] p-5 text-[var(--app-card-foreground)]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="merchant-reconciliation-title" className="text-base font-semibold text-slate-900">
+          <h3 id="merchant-reconciliation-title" className="text-base font-semibold text-[var(--app-card-foreground)]">
             Đối soát thanh toán
           </h3>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
             Trạng thái đối soát và giao dịch sandbox gắn với hóa đơn này.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset",
+              "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
               statusTone(status),
             )}
           >
@@ -339,7 +339,7 @@ export function MerchantReconciliationCard({
               type="button"
               onClick={onRefresh}
               disabled={refreshing}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:opacity-60"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 text-xs font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:opacity-60"
             >
               <RefreshCw
                 className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
@@ -352,21 +352,21 @@ export function MerchantReconciliationCard({
       </div>
 
       <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <dt className="text-xs text-slate-500">Tổng thanh toán</dt>
-          <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] px-3 py-2">
+          <dt className="text-xs text-[var(--app-muted-foreground)]">Tổng thanh toán</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums text-[var(--app-card-foreground)]">
             {formatBillingMoney(totals.payments)}
           </dd>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <dt className="text-xs text-slate-500">Tổng hoàn phí</dt>
-          <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] px-3 py-2">
+          <dt className="text-xs text-[var(--app-muted-foreground)]">Tổng hoàn phí</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums text-[var(--app-card-foreground)]">
             {formatBillingMoney(totals.refunds)}
           </dd>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-          <dt className="text-xs text-slate-500">Thực thu ròng</dt>
-          <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">
+        <div className="rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] px-3 py-2">
+          <dt className="text-xs text-[var(--app-muted-foreground)]">Thực thu ròng</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums text-[var(--app-card-foreground)]">
             {formatBillingMoney(totals.net)}
           </dd>
         </div>
@@ -374,24 +374,24 @@ export function MerchantReconciliationCard({
 
       {cases.length > 0 ? (
         <div className="mt-4">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)]">
             Vấn đề đối soát
           </h4>
           <ul className="mt-2 space-y-2">
             {cases.map((item, index) => (
               <li
                 key={item.id ?? index}
-                className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+                className="rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 py-2 text-xs text-[var(--app-warning)]"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{item.issue || "Vấn đề"}</span>
                   <span>{item.status || "—"}</span>
-                  <span className="text-amber-800">
+                  <span className="text-[var(--app-warning)]">
                     Mong đợi: {formatBillingMoney(item.expected_amount)} · Nhận:{" "}
                     {formatBillingMoney(item.received_amount)}
                   </span>
                 </div>
-                <p className="mt-0.5 text-amber-800">
+                <p className="mt-0.5 text-[var(--app-warning)]">
                   {item.provider || "—"} · {formatBillingDateTime(item.created_at)}
                 </p>
               </li>
@@ -402,20 +402,20 @@ export function MerchantReconciliationCard({
 
       {transactions.length > 0 ? (
         <div className="mt-4">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)]">
             Giao dịch sandbox
           </h4>
           <ul className="mt-2 space-y-2">
             {transactions.map((transaction, index) => (
               <li
                 key={transaction.id ?? index}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
+                className="rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] px-3 py-2 text-xs text-[var(--app-card-foreground)]"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[11px]">{transaction.type || "payment"}</span>
                   <span
                     className={cn(
-                      "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset",
+                      "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
                       statusTone(transaction.status),
                     )}
                   >
@@ -424,11 +424,11 @@ export function MerchantReconciliationCard({
                   <span className="font-semibold tabular-nums">
                     {formatBillingMoney(transaction.amount)}
                   </span>
-                  <span className="text-slate-500">
+                  <span className="text-[var(--app-muted-foreground)]">
                     {transaction.gateway || "—"} · {transaction.environment || "sandbox"}
                   </span>
                 </div>
-                <p className="mt-0.5 text-slate-500">
+                <p className="mt-0.5 text-[var(--app-muted-foreground)]">
                   {transaction.external_id || `#${transaction.id ?? "—"}`} ·{" "}
                   {formatBillingDateTime(transaction.created_at)}
                 </p>
@@ -439,7 +439,7 @@ export function MerchantReconciliationCard({
       ) : null}
 
       {transactions.length === 0 && cases.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">
+        <p className="mt-4 rounded-xl border border-dashed border-[var(--app-border)] px-3 py-4 text-center text-xs text-[var(--app-muted-foreground)]">
           Chưa có giao dịch hay vấn đề đối soát nào cho hóa đơn này.
         </p>
       ) : null}

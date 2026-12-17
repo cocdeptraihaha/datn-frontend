@@ -19,15 +19,15 @@ import {
 import useProductSpecTemplates, { type ProductSpecRow, type ProductSpecTemplate } from "./useProductSpecTemplates";
 
 const inputClass =
-  "min-w-0 rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "min-w-0 rounded-md border border-[var(--app-input)] bg-[var(--app-card)] px-2 py-1.5 text-sm text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] outline-none focus:border-[var(--app-focus)] focus:ring-1 focus:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
 const primaryButtonClass =
-  "rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-md bg-[var(--app-primary)] px-3 py-1.5 text-sm font-medium text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButtonClass =
-  "rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-md border border-[var(--app-border)] px-3 py-1.5 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] disabled:cursor-not-allowed disabled:opacity-50";
 const toggleButtonClass =
-  "rounded-md border border-emerald-600 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-md border border-[var(--app-primary)] px-3 py-1.5 text-sm font-medium text-[var(--app-primary)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] disabled:cursor-not-allowed disabled:opacity-50";
 const rowActionButtonClass =
-  "rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50";
+  "rounded-md px-2 py-1 text-xs font-medium text-[var(--app-muted-foreground)] hover:bg-[var(--app-card)] hover:text-[var(--app-card-foreground)] disabled:cursor-not-allowed disabled:opacity-50";
 
 function normalizeText(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
@@ -77,7 +77,7 @@ export default function ProductSpecTemplateControls({ specs, setSpecs, children 
     return (
       <div className="space-y-2">
         {children}
-        <p className="text-sm text-slate-500">{available ? "Không tải được mẫu thông số." : "Mẫu thông số chưa được bật cho cửa hàng này."}</p>
+        <p className="text-sm text-[var(--app-muted-foreground)]">{available ? "Không tải được mẫu thông số." : "Mẫu thông số chưa được bật cho cửa hàng này."}</p>
       </div>
     );
   }
@@ -116,7 +116,7 @@ export default function ProductSpecTemplateControls({ specs, setSpecs, children 
         <DialogTrigger asChild>
           <button type="button" className={toggleButtonClass}>Chọn mẫu</button>
         </DialogTrigger>
-        <DialogContent className="flex max-h-[min(90vh,44rem)] w-[calc(100vw_-_2rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl border-border bg-background p-0 sm:w-full">
+        <DialogContent className="flex max-h-[min(90vh,44rem)] w-[calc(100vw_-_2rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl border border-[var(--app-border)] bg-[var(--app-popover)] p-0 text-[var(--app-popover-foreground)] sm:w-full">
           <TemplatePickerPanel
             key={tenantId ?? "anonymous"}
             templates={templates}
@@ -140,7 +140,7 @@ export default function ProductSpecTemplateControls({ specs, setSpecs, children 
       </div>
 
       {formOpen ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/30 p-3">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-muted)] p-3">
           <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor="spec-template-name" className="sr-only">Tên mẫu</label>
             <input
@@ -162,7 +162,7 @@ export default function ProductSpecTemplateControls({ specs, setSpecs, children 
           <button type="button" className={secondaryButtonClass} disabled={saving} onClick={() => { setFormOpen(false); setFormError(null); reset({ name: "" }); }}>
             Hủy
           </button>
-          {formError ? <p role="alert" className="w-full text-sm text-rose-600">{formError}</p> : null}
+          {formError ? <p role="alert" className="w-full text-sm text-[var(--app-danger)]">{formError}</p> : null}
         </div>
       ) : null}
     </div>
@@ -245,16 +245,16 @@ function TemplatePickerPanel({ templates, loading, canEdit, canDelete, editing, 
 
   return (
     <>
-      <DialogHeader className="shrink-0 border-b border-border px-5 py-4 text-left">
-        <DialogTitle className="text-base font-semibold text-foreground">Mẫu thông số</DialogTitle>
-        <DialogDescription className="text-sm text-muted-foreground">Chọn một mẫu rồi bấm “Áp dụng mẫu” để điền vào sản phẩm hiện tại.</DialogDescription>
+      <DialogHeader className="shrink-0 border-b border-[var(--app-border)] px-5 py-4 text-left">
+        <DialogTitle className="text-base font-semibold text-[var(--app-popover-foreground)]">Mẫu thông số</DialogTitle>
+        <DialogDescription className="text-sm text-[var(--app-muted-foreground)]">Chọn một mẫu rồi bấm “Áp dụng mẫu” để điền vào sản phẩm hiện tại.</DialogDescription>
       </DialogHeader>
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
         {editingId !== null ? (
-          <section className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-            <h3 className="text-sm font-semibold text-emerald-900">Sửa mẫu thông số</h3>
-            <div className="block space-y-1 text-sm text-slate-700">
+          <section className="space-y-3 rounded-xl border border-[var(--app-primary)] bg-[var(--app-accent)] p-4">
+            <h3 className="text-sm font-semibold text-[var(--app-accent-foreground)]">Sửa mẫu thông số</h3>
+            <div className="block space-y-1 text-sm text-[var(--app-accent-foreground)]">
               <label htmlFor="spec-template-edit-name" className="block">Tên mẫu</label>
               <input
                 id="spec-template-edit-name"
@@ -268,7 +268,7 @@ function TemplatePickerPanel({ templates, loading, canEdit, canDelete, editing, 
               />
               <FormFieldError id="spec-template-edit-name-error" message={errors.name?.message} />
             </div>
-            <div className="block space-y-1 text-sm text-slate-700">
+            <div className="block space-y-1 text-sm text-[var(--app-accent-foreground)]">
               <label htmlFor="spec-template-edit-labels" className="block">Nhãn thông số, mỗi dòng một nhãn</label>
               <textarea
                 id="spec-template-edit-labels"
@@ -280,20 +280,20 @@ function TemplatePickerPanel({ templates, loading, canEdit, canDelete, editing, 
               />
               <FormFieldError id="spec-template-edit-labels-error" message={errors.labels?.message} />
             </div>
-            <p className="text-xs text-muted-foreground">Tối đa 50 nhãn, mỗi nhãn 160 ký tự.</p>
-            {formError ? <p role="alert" className="text-sm text-rose-600">{formError}</p> : null}
+            <p className="text-xs text-[var(--app-muted-foreground)]">Tối đa 50 nhãn, mỗi nhãn 160 ký tự.</p>
+            {formError ? <p role="alert" className="text-sm text-[var(--app-danger)]">{formError}</p> : null}
             <div className="flex flex-wrap gap-2">
               <button type="button" className={primaryButtonClass} disabled={editing} onClick={() => void handleSubmit(handleEditSave)()}>{editing ? "Đang lưu..." : "Lưu thay đổi"}</button>
               <button type="button" className={secondaryButtonClass} disabled={editing} onClick={() => { setEditingId(null); setFormError(null); }}>Hủy</button>
             </div>
           </section>
         ) : deleteId !== null ? (
-          <section className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/60 p-4">
-            <h3 className="text-sm font-semibold text-rose-900">Xóa mẫu thông số</h3>
-            <p className="text-sm text-slate-700">Xóa mẫu “{deleteTarget?.name ?? ""}”? Thông số đã lưu trên sản phẩm vẫn được giữ.</p>
-            {formError ? <p role="alert" className="text-sm text-rose-600">{formError}</p> : null}
+          <section className="space-y-3 rounded-xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] p-4">
+            <h3 className="text-sm font-semibold text-[var(--app-danger)]">Xóa mẫu thông số</h3>
+            <p className="text-sm text-[var(--app-danger)]">Xóa mẫu “{deleteTarget?.name ?? ""}”? Thông số đã lưu trên sản phẩm vẫn được giữ.</p>
+            {formError ? <p role="alert" className="text-sm text-[var(--app-danger)]">{formError}</p> : null}
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50" disabled={deleting} onClick={() => void handleDelete()}>{deleting ? "Đang xóa..." : "Xóa mẫu"}</button>
+              <button type="button" className="rounded-md bg-[var(--app-danger)] px-3 py-1.5 text-sm font-medium text-[var(--app-card)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50" disabled={deleting} onClick={() => void handleDelete()}>{deleting ? "Đang xóa..." : "Xóa mẫu"}</button>
               <button type="button" className={secondaryButtonClass} disabled={deleting} onClick={() => setDeleteId(null)}>Hủy</button>
             </div>
           </section>
@@ -302,22 +302,22 @@ function TemplatePickerPanel({ templates, loading, canEdit, canDelete, editing, 
             <input aria-label="Tìm mẫu thông số" className={`${inputClass} w-full`} placeholder="Tìm theo tên mẫu..." type="search" value={query}
               onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
             {loading ? (
-              <p className="rounded-xl bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">Đang tải mẫu thông số...</p>
+              <p className="rounded-xl bg-[var(--app-muted)] px-4 py-6 text-center text-sm text-[var(--app-muted-foreground)]">Đang tải mẫu thông số...</p>
             ) : templates.length === 0 ? (
-              <p className="rounded-xl bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">Chưa có mẫu thông số nào. Dùng “Lưu làm mẫu” để tạo mẫu đầu tiên.</p>
+              <p className="rounded-xl bg-[var(--app-muted)] px-4 py-6 text-center text-sm text-[var(--app-muted-foreground)]">Chưa có mẫu thông số nào. Dùng “Lưu làm mẫu” để tạo mẫu đầu tiên.</p>
             ) : filtered.length === 0 ? (
-              <p className="rounded-xl bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground">Không tìm thấy mẫu phù hợp.</p>
+              <p className="rounded-xl bg-[var(--app-muted)] px-4 py-6 text-center text-sm text-[var(--app-muted-foreground)]">Không tìm thấy mẫu phù hợp.</p>
             ) : (
               <ul className="space-y-2">
                 {filtered.map((template) => (
-                  <li key={template.id} className={`flex items-start gap-2 rounded-xl border p-3 transition-colors ${template.id === selectedId ? "border-emerald-400 bg-emerald-50/70" : "border-border bg-muted/30 hover:bg-muted/50"}`}>
+                  <li key={template.id} className={`flex items-start gap-2 rounded-xl border p-3 transition-colors ${template.id === selectedId ? "border-[var(--app-primary)] bg-[var(--app-accent)]" : "border-[var(--app-border)] bg-[var(--app-muted)] hover:border-[var(--app-primary)]"}`}>
                     <button type="button" aria-pressed={template.id === selectedId} className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(template.id)}>
-                      <span className="block truncate text-sm font-medium text-foreground">{template.name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{template.fields.length} nhãn{template.fields.length > 0 ? `: ${template.fields.slice(0, 3).join(" · ")}` : ""}</span>
+                      <span className={`block truncate text-sm font-medium ${template.id === selectedId ? "text-[var(--app-accent-foreground)]" : "text-[var(--app-card-foreground)]"}`}>{template.name}</span>
+                      <span className={`mt-0.5 block truncate text-xs ${template.id === selectedId ? "text-[var(--app-accent-foreground)]" : "text-[var(--app-muted-foreground)]"}`}>{template.fields.length} nhãn{template.fields.length > 0 ? `: ${template.fields.slice(0, 3).join(" · ")}` : ""}</span>
                     </button>
                     {canEdit ? <button type="button" aria-label={`Sửa mẫu ${template.name}`} className={`${rowActionButtonClass} inline-flex min-h-11 min-w-11 items-center justify-center`} disabled={editing || deleting} onClick={() => startEdit(template)}>Sửa</button> : null}
                     {canDelete ? (
-                      <button type="button" aria-label={`Xóa mẫu ${template.name}`} className={`${rowActionButtonClass} inline-flex min-h-11 min-w-11 items-center justify-center text-rose-600 hover:text-rose-700`} disabled={editing || deleting} onClick={() => { setFormError(null); setEditingId(null); setDeleteId(template.id); }}>Xóa</button>
+                      <button type="button" aria-label={`Xóa mẫu ${template.name}`} className={`${rowActionButtonClass} inline-flex min-h-11 min-w-11 items-center justify-center text-[var(--app-danger)] hover:text-[var(--app-danger)]`} disabled={editing || deleting} onClick={() => { setFormError(null); setEditingId(null); setDeleteId(template.id); }}>Xóa</button>
                     ) : null}
                   </li>
                 ))}
@@ -328,8 +328,8 @@ function TemplatePickerPanel({ templates, loading, canEdit, canDelete, editing, 
       </div>
 
       {editingId === null && deleteId === null ? (
-        <DialogFooter className="shrink-0 border-t border-border bg-muted/30 px-5 py-3 sm:justify-between">
-          <p className="text-xs text-muted-foreground">{selectedId === null || !filtered.some((template) => template.id === selectedId) ? "Chưa chọn mẫu" : "Mẫu sẽ thay danh sách nhãn hiện tại."}</p>
+        <DialogFooter className="shrink-0 border-t border-[var(--app-border)] bg-[var(--app-muted)] px-5 py-3 sm:justify-between">
+          <p className="text-xs text-[var(--app-muted-foreground)]">{selectedId === null || !filtered.some((template) => template.id === selectedId) ? "Chưa chọn mẫu" : "Mẫu sẽ thay danh sách nhãn hiện tại."}</p>
           <button type="button" className={primaryButtonClass} disabled={selectedId === null || loading || editing || deleting || !filtered.some((template) => template.id === selectedId)} onClick={() => { if (selectedId !== null) { onApply(selectedId); onClose(); } }}>
             Áp dụng mẫu
           </button>

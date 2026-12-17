@@ -26,7 +26,7 @@ export default function AdminAccessBanners() {
   return (
     <div
       role="alert"
-      className="border-b border-red-300 bg-red-50 px-4 py-2 text-sm text-red-950 sm:px-6"
+      className="border-b border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-4 py-2 text-sm text-[var(--app-danger)] sm:px-6"
     >
       <div className="flex items-start gap-2">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -35,11 +35,11 @@ export default function AdminAccessBanners() {
             Cửa hàng đang tạm khóa — chặn ghi từ merchant
             {!access.canWrite ? " (chỉ đọc)" : ""}
           </p>
-          <p className="text-xs text-red-900">
+          <p className="text-xs text-[var(--app-danger)]">
             Lý do: {access.suspensionReason || "Tạm dừng bởi quản trị viên."}
             {access.suspendedAt ? ` · Từ ${dateTime(access.suspendedAt)}` : ""}
           </p>
-          <p className="flex flex-wrap items-center gap-2 text-xs text-red-900">
+          <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--app-danger)]">
             <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
             Dữ liệu và lịch sử vẫn được giữ nguyên. Vui lòng liên hệ hỗ trợ nền tảng:
             {access.supportEmail ? (

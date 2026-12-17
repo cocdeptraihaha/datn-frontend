@@ -84,17 +84,17 @@ export default function CustomerDetailDialog({
 
         {detailQuery.isLoading || !customer ? (
           <div className="py-12 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mx-auto" />
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--app-muted-foreground)] mx-auto" />
           </div>
         ) : (
           <div className="space-y-5 py-2">
             <div className="flex items-center gap-4">
-              <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xl font-bold">
+              <div className="h-16 w-16 rounded-full bg-[var(--app-accent)] flex items-center justify-center text-[var(--app-accent-foreground)] text-xl font-bold">
                 {customer.name.charAt(0)}
               </div>
               <div>
-                <h3 className="font-semibold text-lg">{customer.name}</h3>
-                <p className="text-sm text-muted-foreground">
+                <h3 className="font-semibold text-lg text-[var(--app-popover-foreground)]">{customer.name}</h3>
+                <p className="text-sm text-[var(--app-muted-foreground)]">
                   {customer.gender || "Chưa cập nhật giới tính"} · Tham gia{" "}
                   {formatDate(customer.created_at)}
                 </p>
@@ -102,56 +102,56 @@ export default function CustomerDetailDialog({
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="bg-muted p-3 rounded-lg text-center">
-                <p className="text-xs text-muted-foreground mb-1">Đơn hàng</p>
-                <p className="font-bold">{customer.orders_count}</p>
+              <div className="bg-[var(--app-muted)] p-3 rounded-lg text-center">
+                <p className="text-xs text-[var(--app-muted-foreground)] mb-1">Đơn hàng</p>
+                <p className="font-bold text-[var(--app-popover-foreground)]">{customer.orders_count}</p>
               </div>
-              <div className="bg-muted p-3 rounded-lg text-center">
-                <p className="text-xs text-muted-foreground mb-1">Tổng chi tiêu</p>
-                <p className="font-bold text-primary">{formatMoney(customer.total_spent)}</p>
+              <div className="bg-[var(--app-muted)] p-3 rounded-lg text-center">
+                <p className="text-xs text-[var(--app-muted-foreground)] mb-1">Tổng chi tiêu</p>
+                <p className="font-bold text-[var(--app-primary)]">{formatMoney(customer.total_spent)}</p>
               </div>
-              <div className="bg-muted p-3 rounded-lg text-center">
-                <p className="text-xs text-muted-foreground mb-1">Điểm tích lũy</p>
-                <div className="flex items-center justify-center gap-1 text-amber-500 font-bold">
+              <div className="bg-[var(--app-muted)] p-3 rounded-lg text-center">
+                <p className="text-xs text-[var(--app-muted-foreground)] mb-1">Điểm tích lũy</p>
+                <div className="flex items-center justify-center gap-1 text-[var(--app-warning)] font-bold">
                   <Star className="h-3.5 w-3.5 fill-current" />
                   {customer.loyalty_points}
                 </div>
               </div>
             </div>
 
-            <div className="grid gap-2 border-t pt-4 text-sm">
+            <div className="grid gap-2 border-t border-[var(--app-border)] pt-4 text-sm">
               <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Phone className="h-4 w-4 text-[var(--app-muted-foreground)] shrink-0" />
                 <span>{customer.phone}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+                <Mail className="h-4 w-4 text-[var(--app-muted-foreground)] shrink-0" />
                 <span>{customer.email || "Chưa có email"}</span>
               </div>
               <div className="flex items-start gap-2">
-                <MapPin className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                <MapPin className="h-4 w-4 text-[var(--app-muted-foreground)] mt-0.5 shrink-0" />
                 <span>{formatAddress(customer.default_address)}</span>
               </div>
               <div className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-muted-foreground shrink-0" />
+                <CalendarDays className="h-4 w-4 text-[var(--app-muted-foreground)] shrink-0" />
                 <span>Đơn gần nhất: {formatDateTime(customer.last_order_at)}</span>
               </div>
             </div>
 
-            <div className="border-t pt-4">
+            <div className="border-t border-[var(--app-border)] pt-4">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="font-semibold text-sm">Lịch sử mua hàng</h4>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-[var(--app-muted-foreground)]">
                   {orders.length} đơn gần nhất
                 </span>
               </div>
 
               {orders.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
+                <p className="text-sm text-[var(--app-muted-foreground)] py-4 text-center">
                   Khách hàng chưa có đơn hàng nào.
                 </p>
               ) : (
-                <ul className="divide-y divide-border rounded-lg border">
+                <ul className="divide-y divide-[var(--app-border)] rounded-lg border border-[var(--app-border)]">
                   {orders.map((order) => (
                     <li
                       key={order.id}
@@ -159,7 +159,7 @@ export default function CustomerDetailDialog({
                     >
                       <div className="min-w-0">
                         <p className="font-medium truncate">{order.order_number}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-[var(--app-muted-foreground)]">
                           {formatDateTime(order.created_at)} · {order.payment_method.toUpperCase()}
                         </p>
                       </div>

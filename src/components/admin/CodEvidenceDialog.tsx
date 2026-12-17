@@ -114,13 +114,13 @@ export default function CodEvidenceDialog({
       onClose={() => {
         if (!submitting) onClose();
       }}
-      className="z-[60] bg-slate-900/60 backdrop-blur-sm"
+      className="z-[60] bg-[var(--app-overlay)] backdrop-blur-sm"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="cod-evidence-title"
-        className="relative w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 shadow-2xl"
+        className="relative w-full max-w-md rounded-2xl border border-[var(--app-border)] bg-[var(--app-popover)] p-6 text-[var(--app-popover-foreground)] shadow-2xl"
       >
         <button
           type="button"
@@ -128,17 +128,17 @@ export default function CodEvidenceDialog({
             if (!submitting) onClose();
           }}
           aria-label="Đóng"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-[var(--app-muted-foreground)] hover:bg-[var(--app-muted)] hover:text-[var(--app-popover-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <h3 id="cod-evidence-title" className="mb-1 text-lg font-bold text-slate-900">{copy.title}</h3>
-        <p className="mb-4 text-xs text-slate-500">{copy.description}</p>
+        <h3 id="cod-evidence-title" className="mb-1 text-lg font-bold text-[var(--app-popover-foreground)]">{copy.title}</h3>
+        <p className="mb-4 text-xs text-[var(--app-muted-foreground)]">{copy.description}</p>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div>
-            <label htmlFor="cod-reference" className="mb-1 block text-xs font-bold uppercase text-slate-600">
+            <label htmlFor="cod-reference" className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]">
               {copy.referenceLabel}
             </label>
             <input
@@ -147,13 +147,13 @@ export default function CodEvidenceDialog({
               aria-invalid={errors.reference ? true : undefined}
               aria-describedby={errors.reference ? "cod-reference-error" : undefined}
               {...register("reference")}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+              className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)]"
             />
             <FormFieldError id="cod-reference-error" message={errors.reference?.message} />
           </div>
 
           <div>
-            <label htmlFor="cod-amount" className="mb-1 block text-xs font-bold uppercase text-slate-600">
+            <label htmlFor="cod-amount" className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]">
               {copy.amountLabel}
             </label>
             <input
@@ -163,24 +163,24 @@ export default function CodEvidenceDialog({
               aria-invalid={errors.amount ? true : undefined}
               aria-describedby={errors.amount ? "cod-amount-error" : undefined}
               {...register("amount")}
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+              className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-semibold text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)]"
             />
             <FormFieldError id="cod-amount-error" message={errors.amount?.message} />
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex justify-end gap-2 border-t border-[var(--app-border)] pt-3">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50"
+              className="rounded-lg px-4 py-2 text-xs font-semibold text-[var(--app-muted-foreground)] transition-colors hover:bg-[var(--app-muted)] hover:text-[var(--app-popover-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-[var(--app-danger)] px-4 py-2 text-xs font-semibold text-[var(--app-card)] shadow-sm transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:opacity-50"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {submitting ? "Đang lưu..." : "Xác nhận"}

@@ -17,15 +17,15 @@ export function PageHeader({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--app-primary)]">
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900">
+        <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-[var(--app-card-foreground)]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-sm text-[var(--app-muted-foreground)]">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -64,11 +64,11 @@ export function SectionCard({
 }) {
   return (
     <AdminCard className={className}>
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+          <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">{title}</h2>
           {description ? (
-            <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+            <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">{description}</p>
           ) : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
@@ -80,7 +80,7 @@ export function SectionCard({
 
 export function Sparkline({
   data,
-  color = "#16a34a",
+  color = "var(--app-primary)",
   className,
 }: {
   data: number[];
@@ -101,7 +101,7 @@ export function Sparkline({
 
   const line = points.join(" ");
   const area = `0,32 ${line} 100,32`;
-  const gradientId = `spark-${color.replace("#", "")}`;
+  const gradientId = `spark-${color.replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
     <svg
@@ -138,8 +138,8 @@ export function StatCard({
   hint,
   href,
   spark,
-  sparkColor = "#16a34a",
-  iconClassName = "bg-emerald-50 text-emerald-600",
+  sparkColor = "var(--app-primary)",
+  iconClassName = "bg-[var(--app-accent)] text-[var(--app-accent-foreground)]",
 }: {
   label: string;
   value: string | number;
@@ -157,8 +157,8 @@ export function StatCard({
     <AdminCard hover={Boolean(href)} className="group h-full overflow-hidden">
       <div className="flex items-start justify-between gap-3 p-5 pb-3">
         <div>
-          <p className="text-[13px] font-medium text-slate-500">{label}</p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-[13px] font-medium text-[var(--app-muted-foreground)]">{label}</p>
+          <p className="mt-1.5 text-2xl font-semibold tracking-tight text-[var(--app-card-foreground)]">
             {value}
           </p>
         </div>
@@ -177,7 +177,9 @@ export function StatCard({
           <span
             className={cn(
               "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
-              positive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600",
+              positive
+                ? "bg-[var(--app-success-bg)] text-[var(--app-success)]"
+                : "bg-[var(--app-danger-bg)] text-[var(--app-danger)]",
             )}
           >
             {positive ? (
@@ -189,9 +191,9 @@ export function StatCard({
             {change.toLocaleString("vi-VN")}%
           </span>
         ) : null}
-        <span className="truncate text-[11px] text-slate-500">{hint ?? "30 ngày qua"}</span>
+        <span className="truncate text-[11px] text-[var(--app-muted-foreground)]">{hint ?? "30 ngày qua"}</span>
         {href ? (
-          <ArrowUpRight className="ml-auto h-3.5 w-3.5 text-slate-300 transition-colors group-hover:text-emerald-600" />
+          <ArrowUpRight className="ml-auto h-3.5 w-3.5 text-[var(--app-muted-foreground)] transition-colors group-hover:text-[var(--app-primary)]" />
         ) : null}
       </div>
 
@@ -200,7 +202,7 @@ export function StatCard({
   );
 
   return href ? (
-    <Link href={href} className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:ring-offset-2 rounded-2xl">
+    <Link href={href} className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 rounded-2xl">
       {body}
     </Link>
   ) : (
@@ -209,16 +211,16 @@ export function StatCard({
 }
 
 const statusStyles: Record<string, string> = {
-  open: "border-amber-200 bg-amber-50 text-amber-700",
-  confirmed: "border-sky-200 bg-sky-50 text-sky-700",
-  completed: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  cancelled: "border-rose-200 bg-rose-50 text-rose-600",
-  pending: "border-amber-200 bg-amber-50 text-amber-700",
-  paid: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  refunded: "border-rose-200 bg-rose-50 text-rose-600",
-  unfulfilled: "border-slate-200 bg-slate-50 text-slate-600",
-  fulfilled: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  delivered: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  open: "border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning)]",
+  confirmed: "border-[var(--app-info-border)] bg-[var(--app-info-bg)] text-[var(--app-info)]",
+  completed: "border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success)]",
+  cancelled: "border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger)]",
+  pending: "border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] text-[var(--app-warning)]",
+  paid: "border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success)]",
+  refunded: "border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger)]",
+  unfulfilled: "border-[var(--app-border)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)]",
+  fulfilled: "border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success)]",
+  delivered: "border-[var(--app-success-border)] bg-[var(--app-success-bg)] text-[var(--app-success)]",
 };
 
 const statusLabels: Record<string, string> = {
@@ -245,7 +247,7 @@ export function StatusPill({
     <span
       className={cn(
         "inline-flex items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium",
-        statusStyles[status] ?? "border-slate-200 bg-slate-50 text-slate-600",
+        statusStyles[status] ?? "border-[var(--app-border)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)]",
       )}
     >
       {label ?? statusLabels[status] ?? status}
@@ -266,12 +268,12 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--app-muted)] text-[var(--app-muted-foreground)]">
         <Icon className="h-6 w-6" />
       </div>
-      <p className="mt-3 text-sm font-semibold text-slate-900">{title}</p>
+      <p className="mt-3 text-sm font-semibold text-[var(--app-card-foreground)]">{title}</p>
       {description ? (
-        <p className="mt-1 max-w-md text-sm text-slate-500">{description}</p>
+        <p className="mt-1 max-w-md text-sm text-[var(--app-muted-foreground)]">{description}</p>
       ) : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>

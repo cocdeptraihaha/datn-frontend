@@ -10,7 +10,7 @@ import { queryKeys } from '@/lib/queries';
 type SubscriptionState = { can_create_store?: boolean };
 
 const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2';
 
 export default function FirstStoreWelcome() {
   const subscriptionQuery = useQuery({
@@ -26,11 +26,11 @@ export default function FirstStoreWelcome() {
   const destination = canCreateStore ? '/auth/create-store' : '/subscription';
 
   return (
-    <div className='min-h-dvh bg-ml-canvas text-ml-ink'>
-      <header className='border-b border-ml-hairline'>
+    <div className='min-h-dvh bg-[var(--app-canvas)] text-[var(--app-card-foreground)]'>
+      <header className='border-b border-[var(--app-border)]'>
         <div className='mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6'>
-          <div className='flex items-center gap-2 text-ml-ink'>
-            <span className='grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-white'>
+          <div className='flex items-center gap-2 text-[var(--app-card-foreground)]'>
+            <span className='grid h-8 w-8 place-items-center rounded-lg bg-[var(--app-primary)] text-[var(--app-primary-foreground)]'>
               <Store className='h-4 w-4' aria-hidden='true' />
             </span>
             <span className='text-sm font-semibold tracking-tight'>Tenantify</span>
@@ -38,7 +38,7 @@ export default function FirstStoreWelcome() {
           <Link
             href='/auth/login?switch=1'
             className={
-              'inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-ml-slate transition-colors hover:text-ml-ink ' +
+              'inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-[var(--app-muted-foreground)] transition-colors hover:text-[var(--app-card-foreground)] ' +
               focusRing
             }
           >
@@ -52,11 +52,11 @@ export default function FirstStoreWelcome() {
         <section aria-labelledby='welcome-heading' className='flex flex-col items-start gap-4'>
           <h1
             id='welcome-heading'
-            className='text-3xl font-semibold tracking-tight text-ml-ink sm:text-4xl'
+            className='text-3xl font-semibold tracking-tight text-[var(--app-card-foreground)] sm:text-4xl'
           >
             Chào mừng đến với Tenantify
           </h1>
-          <p className='max-w-2xl text-base leading-relaxed text-ml-slate'>
+          <p className='max-w-2xl text-base leading-relaxed text-[var(--app-muted-foreground)]'>
             Tài khoản của bạn chưa có cửa hàng nào. Hãy tạo cửa hàng đầu tiên để bắt đầu thiết lập
             gian hàng, sản phẩm và storefront.
           </p>
@@ -65,7 +65,7 @@ export default function FirstStoreWelcome() {
               <span
                 aria-busy='true'
                 aria-disabled='true'
-                className='inline-flex cursor-wait items-center gap-2 rounded-lg bg-emerald-600/60 px-5 py-3 text-sm font-semibold text-white'
+                className='inline-flex cursor-wait items-center gap-2 rounded-lg bg-[var(--app-primary)] px-5 py-3 text-sm font-semibold text-[var(--app-primary-foreground)] opacity-60'
               >
                 <Loader2 className='h-4 w-4 animate-spin' aria-hidden='true' />
                 Đang kiểm tra tài khoản…
@@ -74,7 +74,7 @@ export default function FirstStoreWelcome() {
               <Link
                 href={destination}
                 className={
-                  'inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 ' +
+                  'inline-flex items-center gap-2 rounded-lg bg-[var(--app-primary)] px-5 py-3 text-sm font-semibold text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)] ' +
                   focusRing
                 }
               >
@@ -87,16 +87,16 @@ export default function FirstStoreWelcome() {
 
         <section
           aria-labelledby='invite-heading'
-          className='rounded-xl border border-ml-hairline bg-ml-surface p-5 sm:p-6'
+          className='rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-5 sm:p-6'
         >
           <h2
             id='invite-heading'
-            className='flex items-center gap-2 text-base font-semibold text-ml-ink'
+            className='flex items-center gap-2 text-base font-semibold text-[var(--app-card-foreground)]'
           >
-            <Mail className='h-4 w-4 text-emerald-600' aria-hidden='true' />
+            <Mail className='h-4 w-4 text-[var(--app-primary)]' aria-hidden='true' />
             Đã nhận lời mời?
           </h2>
-          <p className='mt-2 text-sm leading-relaxed text-ml-slate'>
+          <p className='mt-2 text-sm leading-relaxed text-[var(--app-muted-foreground)]'>
             Mở liên kết trong email mời của chủ cửa hàng và làm theo hướng dẫn. Hãy dùng đúng địa
             chỉ email được mời.
           </p>

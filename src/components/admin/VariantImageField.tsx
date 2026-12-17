@@ -8,9 +8,9 @@ export { persistVariantImages, type VariantImageDraft } from "./variant-images";
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"] as const;
 const MIN_BYTES = 1;
 const MAX_BYTES = 10 * 1024 * 1024;
-const BTN = "rounded-md px-3 py-1.5 text-sm min-h-10";
-const PRIMARY = `${BTN} bg-emerald-600 font-medium text-white hover:bg-emerald-700`;
-const OUTLINE = `${BTN} border border-slate-300 text-slate-700 hover:bg-slate-100`;
+const BTN = "rounded-md px-3 py-1.5 text-sm min-h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]";
+const PRIMARY = `${BTN} bg-[var(--app-primary)] font-medium text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)]`;
+const OUTLINE = `${BTN} border border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]`;
 
 export type VariantImageFieldProps = {
   sku: string;
@@ -67,13 +67,13 @@ export default function VariantImageField({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)]">
           {file instanceof File ? (
             <BlobPreview file={file} />
           ) : previewUrl ? (
             <Image src={previewUrl} alt={`Ảnh cho SKU ${sku}`} fill unoptimized className="object-cover" sizes="80px" />
           ) : (
-            <span className="flex h-full w-full items-center justify-center px-1 text-center text-xs text-slate-400">
+            <span className="flex h-full w-full items-center justify-center px-1 text-center text-xs text-[var(--app-muted-foreground)]">
               {removing ? "Đã xoá" : "Chưa có ảnh"}
             </span>
           )}
@@ -106,7 +106,7 @@ export default function VariantImageField({
         </div>
       </div>
       {error ? (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-[var(--app-danger)]">
           {error}
         </p>
       ) : null}

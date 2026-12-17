@@ -20,19 +20,19 @@ export default function AdminStoreGate({
   if (status === "loading") {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="h-6 w-6 text-slate-900 animate-spin" />
+        <Loader2 className="h-6 w-6 text-[var(--app-card-foreground)] animate-spin" />
       </div>
     );
   }
 
   if (status === "no-access") {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-20 text-center">
-        <Lock className="h-12 w-12 text-slate-300" />
-        <h2 className="mt-4 text-xl font-semibold text-slate-900">
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--app-border)] bg-[var(--app-card)] px-6 py-20 text-center">
+        <Lock className="h-12 w-12 text-[var(--app-muted-foreground)]" />
+        <h2 className="mt-4 text-xl font-semibold text-[var(--app-card-foreground)]">
           Không có quyền truy cập
         </h2>
-        <p className="mt-2 max-w-md text-sm text-slate-500">
+        <p className="mt-2 max-w-md text-sm text-[var(--app-muted-foreground)]">
           Tài khoản đang đăng nhập không phải thành viên của cửa hàng này. Hãy
           đăng nhập bằng tài khoản thuộc cửa hàng để tiếp tục.
         </p>
@@ -40,7 +40,7 @@ export default function AdminStoreGate({
           // ?switch=1: bỏ qua auto-redirect, để người dùng thật sự đổi được
           // tài khoản dù token cũ vẫn còn.
           href="/auth/login?switch=1"
-          className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-5 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2"
         >
           Đăng nhập tài khoản khác
           <ArrowRight className="h-4 w-4" />

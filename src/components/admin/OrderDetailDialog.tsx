@@ -67,11 +67,11 @@ export interface OrderStatusUpdate {
 
 const actionClass = {
   primary:
-    "px-3.5 py-2 rounded-lg text-xs font-semibold text-white shadow-sm transition-colors disabled:opacity-50 bg-emerald-600 hover:bg-emerald-700",
+    "px-3.5 py-2 rounded-lg text-xs font-semibold text-[var(--app-primary-foreground)] shadow-sm transition-colors disabled:opacity-50 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]",
   neutral:
-    "px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 bg-white border border-slate-300 text-slate-700 hover:bg-slate-100",
+    "px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 bg-[var(--app-card)] border border-[var(--app-border)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]",
   danger:
-    "px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100",
+    "px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 bg-[var(--app-danger-bg)] text-[var(--app-danger)] border border-[var(--app-danger-border)] hover:border-[var(--app-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]",
 };
 
 function StatusRow({
@@ -88,11 +88,11 @@ function StatusRow({
   return (
     <div className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-3">
-        <span className="w-28 shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <span className="w-28 shrink-0 text-[11px] font-bold uppercase tracking-wider text-[var(--app-muted-foreground)]">
           {label}
         </span>
         {badge}
-        {hint && <span className="text-xs text-slate-400">{hint}</span>}
+        {hint && <span className="text-xs text-[var(--app-muted-foreground)]">{hint}</span>}
       </div>
       {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
     </div>
@@ -144,55 +144,55 @@ export default function OrderDetailDialog({
 
   return (
     <>
-    <ModalOverlay onClose={onClose} className="bg-slate-900/60 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150 space-y-5">
+    <ModalOverlay onClose={onClose} className="bg-[var(--app-overlay)] backdrop-blur-sm">
+      <div className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-[var(--app-border)] relative animate-in fade-in zoom-in-95 duration-150 space-y-5">
         <button
           onClick={onClose}
           aria-label="Đóng"
-          className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+          className="absolute right-4 top-4 p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-popover-foreground)] rounded-lg hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
         >
           <X className="h-5 w-5" />
         </button>
 
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-xl font-bold text-slate-900">
+            <h3 className="text-xl font-bold text-[var(--app-popover-foreground)]">
               Chi Tiết Đơn: {order.order_number}
             </h3>
             <OrderStatusBadge status={order.status} />
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-[var(--app-muted-foreground)] mt-1">
             Đặt lúc: {new Date(order.created_at).toLocaleString("vi-VN")}
           </p>
         </div>
 
         {/* Customer & Shipping Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[var(--app-muted)] border border-[var(--app-border)] text-xs">
           <div className="space-y-1.5">
-            <div className="font-bold uppercase text-slate-400 tracking-wider flex items-center gap-1.5 mb-1">
-              <User className="h-3.5 w-3.5 text-emerald-600" /> Người Nhận Hàng
+            <div className="font-bold uppercase text-[var(--app-muted-foreground)] tracking-wider flex items-center gap-1.5 mb-1">
+              <User className="h-3.5 w-3.5 text-[var(--app-primary)]" /> Người Nhận Hàng
             </div>
-            <div className="font-semibold text-slate-800 text-sm">{order.customer_name}</div>
-            <div className="text-slate-600 flex items-center gap-1">
-              <Phone className="h-3 w-3 text-slate-400" /> {order.customer_phone}
+            <div className="font-semibold text-[var(--app-popover-foreground)] text-sm">{order.customer_name}</div>
+            <div className="text-[var(--app-muted-foreground)] flex items-center gap-1">
+              <Phone className="h-3 w-3 text-[var(--app-muted-foreground)]" /> {order.customer_phone}
             </div>
             {order.customer_email && (
-              <div className="text-slate-500">{order.customer_email}</div>
+              <div className="text-[var(--app-muted-foreground)]">{order.customer_email}</div>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <div className="font-bold uppercase text-slate-400 tracking-wider flex items-center gap-1.5 mb-1">
-              <MapPin className="h-3.5 w-3.5 text-rose-600" /> Địa Chỉ Giao Hàng
+            <div className="font-bold uppercase text-[var(--app-muted-foreground)] tracking-wider flex items-center gap-1.5 mb-1">
+              <MapPin className="h-3.5 w-3.5 text-[var(--app-danger)]" /> Địa Chỉ Giao Hàng
             </div>
-            <div className="text-slate-700 leading-relaxed font-medium">
+            <div className="text-[var(--app-popover-foreground)] leading-relaxed font-medium">
               {order.shipping_address?.address}
               {order.shipping_address?.ward && `, ${order.shipping_address.ward}`}
               {order.shipping_address?.district && `, ${order.shipping_address.district}`}
               {order.shipping_address?.city && `, ${order.shipping_address.city}`}
             </div>
             {order.notes && (
-              <div className="pt-1 text-slate-500 italic">
+              <div className="pt-1 text-[var(--app-muted-foreground)] italic">
                 Ghi chú: &quot;{order.notes}&quot;
               </div>
             )}
@@ -201,54 +201,54 @@ export default function OrderDetailDialog({
 
         {/* Items Purchased */}
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--app-muted-foreground)] mb-3">
             Sản Phẩm Đã Mua ({order.items?.length ?? 0} dòng)
           </h4>
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+          <div className="divide-y divide-[var(--app-border)] border border-[var(--app-border)] rounded-xl overflow-hidden">
             {order.items?.map((item) => (
               <div key={item.id} className="p-3.5 flex items-center justify-between text-sm">
                 <div>
-                  <div className="font-bold text-slate-900">{item.product_name}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">
+                  <div className="font-bold text-[var(--app-popover-foreground)]">{item.product_name}</div>
+                  <div className="text-xs text-[var(--app-muted-foreground)] mt-0.5">
                     SKU: <span className="font-mono">{item.sku}</span> • SL:{" "}
-                    <strong className="text-slate-800">{item.quantity}</strong>
+                    <strong className="text-[var(--app-popover-foreground)]">{item.quantity}</strong>
                   </div>
                 </div>
-                <div className="font-bold text-slate-900">{formatMoney(item.total)}</div>
+                <div className="font-bold text-[var(--app-popover-foreground)]">{formatMoney(item.total)}</div>
               </div>
             ))}
           </div>
 
           <dl className="pt-3 space-y-1.5 text-sm">
-            <div className="flex justify-between text-slate-500">
+            <div className="flex justify-between text-[var(--app-muted-foreground)]">
               <dt>Tạm tính</dt>
               <dd>{formatMoney(order.subtotal)}</dd>
             </div>
             {Number(order.discount_total ?? 0) > 0 && (
-              <div className="flex justify-between text-slate-500">
+              <div className="flex justify-between text-[var(--app-muted-foreground)]">
                 <dt>Giảm giá</dt>
                 <dd>−{formatMoney(order.discount_total)}</dd>
               </div>
             )}
-            <div className="flex justify-between text-slate-500">
+            <div className="flex justify-between text-[var(--app-muted-foreground)]">
               <dt>Phí vận chuyển</dt>
               <dd>{Number(order.shipping_total) > 0 ? formatMoney(order.shipping_total) : "Miễn phí"}</dd>
             </div>
-            <div className="flex justify-between items-center pt-1.5 border-t border-slate-100">
-              <dt className="font-semibold text-slate-600">Tổng thanh toán</dt>
-              <dd className="text-xl font-black text-emerald-600">{formatMoney(order.grand_total)}</dd>
+            <div className="flex justify-between items-center pt-1.5 border-t border-[var(--app-border)]">
+              <dt className="font-semibold text-[var(--app-popover-foreground)]">Tổng thanh toán</dt>
+              <dd className="text-xl font-black text-[var(--app-primary)]">{formatMoney(order.grand_total)}</dd>
             </div>
           </dl>
         </div>
 
         {/* The three status axes stay independent on purpose. */}
-        <div className="rounded-xl border border-slate-200 overflow-hidden">
-          <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+        <div className="rounded-xl border border-[var(--app-border)] overflow-hidden">
+          <div className="bg-[var(--app-muted)] px-4 py-2.5 border-b border-[var(--app-border)]">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--app-popover-foreground)]">
               Trạng thái &amp; Xử lý
             </h4>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[var(--app-border)]">
             <StatusRow
               label="Đơn hàng"
               badge={<OrderStatusBadge status={order.status} />}
@@ -313,15 +313,15 @@ export default function OrderDetailDialog({
                 </button>
               )}
               {order.payment_method !== "cod" && !order.uses_bank_hub && order.financial_status === "paid" && (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-[var(--app-muted-foreground)]">
                   Hoàn tiền cho đơn đã thanh toán thuộc quy trình P3 (chưa mở).
                 </span>
               )}
             </StatusRow>
 
             {order.cod && (order.cod.collected_at || order.cod.remitted_at) ? (
-              <div className="px-4 py-3 text-xs text-slate-600" data-testid="cod-evidence">
-                <div className="font-semibold text-slate-700">Bằng chứng COD</div>
+              <div className="px-4 py-3 text-xs text-[var(--app-muted-foreground)]" data-testid="cod-evidence">
+                <div className="font-semibold text-[var(--app-popover-foreground)]">Bằng chứng COD</div>
                 {order.cod.collected_at && (
                   <p>
                     Khách đã trả: {formatMoney(order.cod.collected_dong ?? 0)} · {new Date(order.cod.collected_at).toLocaleString("vi-VN")}
@@ -334,7 +334,7 @@ export default function OrderDetailDialog({
                     {order.cod.remittance_reference ? ` · ${order.cod.remittance_reference}` : ""}
                   </p>
                 ) : (
-                  <p className="text-amber-700">Đang chờ shop xác nhận đã nhận tiền (remittance).</p>
+                  <p className="text-[var(--app-warning)]">Đang chờ shop xác nhận đã nhận tiền (remittance).</p>
                 )}
               </div>
             ) : null}

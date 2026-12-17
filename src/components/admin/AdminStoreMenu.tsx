@@ -39,16 +39,16 @@ export default function AdminStoreMenu({ roleLabel }: StoreMenuProps) {
           type="button"
           aria-label="Chọn cửa hàng"
           disabled={disabled}
-          className="flex min-h-11 items-center gap-2 rounded-full bg-background px-1.5 py-1.5 text-left transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex min-h-11 items-center gap-2 rounded-full bg-[var(--app-card)] px-1.5 py-1.5 text-left transition hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--app-canvas)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-slate-900 text-xs font-semibold text-white app-inverse">
+          <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-[var(--app-card-foreground)] text-xs font-semibold text-[var(--app-card)]">
             {name.trim().charAt(0).toUpperCase() || 'M'}
           </span>
           <span className="hidden min-w-0 lg:block">
-            <span className="block max-w-[140px] truncate text-sm font-semibold text-foreground">{name}</span>
-            <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
+            <span className="block max-w-[140px] truncate text-sm font-semibold text-[var(--app-card-foreground)]">{name}</span>
+            <span className="block truncate text-xs text-[var(--app-muted-foreground)]">{roleLabel}</span>
           </span>
-          <ChevronDown className="hidden size-3.5 shrink-0 text-muted-foreground lg:block" aria-hidden="true" />
+          <ChevronDown className="hidden size-3.5 shrink-0 text-[var(--app-muted-foreground)] lg:block" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       {hasStores ? (
@@ -71,9 +71,9 @@ export default function AdminStoreMenu({ roleLabel }: StoreMenuProps) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="truncate text-sm">{store.name}</span>
-                    {current ? <><Check className="size-4 shrink-0 text-primary" aria-hidden="true" /><span className="sr-only">Đang quản lý</span></> : null}
+                    {current ? <><Check className="size-4 shrink-0 text-[var(--app-primary)]" aria-hidden="true" /><span className="sr-only">Đang quản lý</span></> : null}
                   </span>
-                  {store.domain ? <span className="block truncate text-xs text-muted-foreground">{store.domain}</span> : null}
+                  {store.domain ? <span className="block truncate text-xs text-[var(--app-muted-foreground)]">{store.domain}</span> : null}
                 </span>
                 {switching ? <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" /> : null}
               </DropdownMenuItem>

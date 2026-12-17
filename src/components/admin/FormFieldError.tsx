@@ -1,7 +1,7 @@
 export default function FormFieldError({
   id,
   message,
-  className = "text-xs text-rose-600",
+  className = "text-xs text-[var(--app-danger)]",
 }: {
   id: string;
   message?: string;

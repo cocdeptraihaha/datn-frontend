@@ -1,0 +1,68 @@
+"use client";
+
+import { useState } from "react";
+import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import type { ProductDescriptionProps } from "@/page-builder/types";
+
+export default function ProductDescription({
+  title = "Mô tả sản phẩm",
+  maxLines = 6,
+  collapsible = false,
+  defaultExpanded = true,
+  emptyText = "Chưa có mô tả chi tiết cho sản phẩm này.",
+}: ProductDescriptionProps) {
+  const { product, loading, error, isAdminPreview } = useProductLayoutContext();
+  const [expanded, setExpanded] = useState(defaultExpanded);
+
+  if (loading) {
+    return (
+      <div className="space-y-2">
+        <div className="h-5 w-40 animate-pulse rounded-full bg-slate-100" />
+        <div className="h-3 w-full animate-pulse rounded-full bg-slate-100" />
+        <div className="h-3 w-2/3 animate-pulse rounded-full bg-slate-100" />
+      </div>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <p className="text-sm text-slate-500">
+        {error ? "Không tải được mô tả sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị mô tả." : "Chưa có sản phẩm."}
+      </p>
+    );
+  }
+
+  const safeMaxLines = Math.min(Math.max(Math.round(Number(maxLines) || 6), 1), 100);
+  const content = product.description?.trim() ? product.description : emptyText;
+  const clamped = collapsible && !expanded;
+
+  return (
+    <section className="space-y-3">
+      {title ? <h3 className="text-lg font-bold text-tenant-foreground">{title}</h3> : null}
+      <div
+        className="prose prose-sm whitespace-pre-line leading-relaxed text-slate-600"
+        style={
+          clamped
+            ? {
+                display: "-webkit-box",
+                WebkitLineClamp: safeMaxLines,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+              }
+            : undefined
+        }
+      >
+        {content}
+      </div>
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          className="text-xs font-semibold text-tenant-primary hover:underline"
+        >
+          {expanded ? "Thu gọn" : "Xem thêm"}
+        </button>
+      ) : null}
+    </section>
+  );
+}

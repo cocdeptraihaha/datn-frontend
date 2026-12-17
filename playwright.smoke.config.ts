@@ -7,7 +7,7 @@ const DEMO_PASSWORD = process.env.E2E_DEMO_PASSWORD ?? "E2e-Demo-Pass-123456";
 
 export default defineConfig({
   testDir: "./e2e-smoke",
-  testMatch: /superadmin-smoke\.spec\.ts/,
+  testMatch: [/superadmin-smoke\.spec\.ts/, /parity\.spec\.ts/],
   fullyParallel: false,
   workers: 1,
   retries: 0,

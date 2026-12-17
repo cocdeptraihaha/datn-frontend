@@ -7,11 +7,12 @@ import ProductPrice from "./ProductPrice";
 import ProductVariants from "./ProductVariants";
 import ProductPurchase from "./ProductPurchase";
 
-const { apiGet, addMock, buyNowMock, pushMock } = vi.hoisted(() => ({
+const { apiGet, addMock, buyNowMock, pushMock, tenantInfoMock } = vi.hoisted(() => ({
   apiGet: vi.fn(),
   addMock: vi.fn(async () => undefined),
   buyNowMock: vi.fn(() => "buy-session"),
   pushMock: vi.fn(),
+  tenantInfoMock: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({ default: { get: apiGet } }));
@@ -25,6 +26,7 @@ vi.mock("sonner", () => ({
 vi.mock("@/lib/queries", () => ({
   useAddCartItemMutation: () => ({ isPending: false, mutateAsync: addMock }),
   useBuyNowCheckout: () => buyNowMock,
+  useTenantInfoQuery: (enabled?: boolean) => tenantInfoMock(enabled),
 }));
 
 const product = {
@@ -47,8 +49,12 @@ describe("Product layout blocks share product data, variants and cart", () => {
     addMock.mockClear();
     buyNowMock.mockClear();
     pushMock.mockClear();
+    tenantInfoMock.mockReset();
+    tenantInfoMock.mockReturnValue({
+      data: { data: { status: "active", open_for_sales: true, notice: null } },
+    });
     apiGet.mockImplementation(async (url: string) => {
-      if (url === "/products/1") {
+      if (url === "/products/1" || url === "/admin/products/1") {
         return { data: { data: product } };
       }
       throw new Error(`unexpected GET ${url}`);
@@ -93,5 +99,47 @@ describe("Product layout blocks share product data, variants and cart", () => {
       ),
     );
     expect(apiGet).toHaveBeenCalledWith("/products/1");
+  });
+
+  it("blocks cart additions and buy-now when the storefront is suspended", async () => {
+    tenantInfoMock.mockReturnValue({
+      data: { data: { status: "suspended", open_for_sales: false, notice: null } },
+    });
+
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductPurchase />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    const addButton = await screen.findByRole("button", { name: /Thêm vào giỏ/ });
+    const buyButton = screen.getByRole("button", { name: /Mua ngay/ });
+    expect(addButton).toHaveProperty("disabled", true);
+    expect(buyButton).toHaveProperty("disabled", true);
+
+    fireEvent.click(addButton);
+    fireEvent.click(buyButton);
+    expect(addMock).not.toHaveBeenCalled();
+    expect(buyNowMock).not.toHaveBeenCalled();
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("disables the storefront tenant query in admin editor preview", async () => {
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="editor">
+          <ProductPurchase />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    const addButton = await screen.findByRole("button", { name: /Thêm vào giỏ/ });
+    expect(addButton).toHaveProperty("disabled", true);
+    expect(tenantInfoMock).toHaveBeenCalledWith(false);
+    expect(apiGet).toHaveBeenCalledWith("/admin/products/1");
+    expect(apiGet).not.toHaveBeenCalledWith("/products/1");
+    expect(addMock).not.toHaveBeenCalled();
   });
 });

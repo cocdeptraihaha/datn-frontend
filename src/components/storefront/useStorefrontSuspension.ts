@@ -17,8 +17,8 @@ type TenantInfoPayload = {
 
 const getServerEventNotice = (): StorefrontSuspensionNotice | null => null;
 
-export function useStorefrontSuspension() {
-  const infoQuery = useTenantInfoQuery();
+export function useStorefrontSuspension(enabled = true) {
+  const infoQuery = useTenantInfoQuery(enabled);
   const info = unwrapData<TenantInfoPayload>(infoQuery.data) ?? null;
   const eventNotice = useSyncExternalStore(
     subscribeStorefrontSuspension,

@@ -8,6 +8,7 @@ import {
   useBuyNowCheckout,
 } from "@/lib/queries";
 import { useProductLayoutContext, variantStockQuantity } from "@/page-builder/product/product-context";
+import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
 import type { ProductPurchaseProps } from "@/page-builder/types";
 
 export default function ProductPurchase({
@@ -31,6 +32,8 @@ export default function ProductPurchase({
   } = useProductLayoutContext();
   const addToCartMutation = useAddCartItemMutation();
   const startBuyNow = useBuyNowCheckout();
+  const { suspended, openForSales } = useStorefrontSuspension(!isAdminPreview);
+  const cartBlocked = suspended || !openForSales;
   const addingToCart = addToCartMutation.isPending;
 
   if (loading) {
@@ -52,10 +55,14 @@ export default function ProductPurchase({
 
   const stock = selectedVariant ? variantStockQuantity(selectedVariant) : 0;
   const inStock = Boolean(selectedVariant) && stock > 0;
-  const disabled = isAdminPreview || !inStock || addingToCart;
+  const disabled = isAdminPreview || cartBlocked || !inStock || addingToCart;
 
   const handleAddToCart = (buyNow = false) => {
     if (isAdminPreview) {
+      return;
+    }
+    if (cartBlocked) {
+      toast.error("Cửa hàng đang tạm dừng nhận đơn.");
       return;
     }
     if (!selectedVariant) {

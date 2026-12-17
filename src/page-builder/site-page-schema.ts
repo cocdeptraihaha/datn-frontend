@@ -15,6 +15,30 @@ import { z } from "zod";
  * invalid draft stays in the editor while the backend stays the source of truth.
  */
 
+export const PRODUCT_BLOCK_TYPES = [
+  "ProductGallery",
+  "ProductHeading",
+  "ProductPrice",
+  "ProductVariants",
+  "ProductPurchase",
+  "ProductDescription",
+  "ProductSpecs",
+  "ProductReviews",
+  "ProductRelated",
+  "CollectionListing",
+] as const;
+
+export const EXTRA_CONTENT_BLOCK_TYPES = [
+  "StorySection",
+  "TeamSection",
+  "ContactSection",
+  "PolicySection",
+  "TimelineSection",
+  "StatsSection",
+  "TestimonialsSection",
+  "FaqCategories",
+] as const;
+
 export const SITE_PAGE_COMPONENT_TYPES = [
   "HeroSection",
   "RichTextSection",
@@ -29,7 +53,11 @@ export const SITE_PAGE_COMPONENT_TYPES = [
   "PromoBanner",
   "IconCard",
   "CampaignBanner",
+  ...PRODUCT_BLOCK_TYPES,
+  ...EXTRA_CONTENT_BLOCK_TYPES,
 ] as const;
+
+export const PRODUCT_SPECS_MODES = ["grouped", "tabs", "accordion", "highlights"] as const;
 
 export const SITE_PAGE_GRID_PRESETS = [
   "one",
@@ -81,12 +109,18 @@ const readOnlySchema = z.union(
   { error: "Trường readOnly phải là object hoặc boolean." },
 );
 
-const componentTypeSchema = z.enum(SITE_PAGE_COMPONENT_TYPES, {
-  error: (issue) =>
-    typeof issue.input === "string"
-      ? `Block không được phép: ${issue.input}`
-      : "Block không hợp lệ.",
-});
+const allowedComponentTypes = new Set<string>(SITE_PAGE_COMPONENT_TYPES);
+
+const componentTypeSchema = z
+  .string({ error: "Block không hợp lệ." })
+  .superRefine((value, ctx) => {
+    if (!allowedComponentTypes.has(value)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Block không được phép: ${value}`,
+      });
+    }
+  });
 
 const idSchema = z
   .string({ error: "Mã block phải là chuỗi." })
@@ -165,6 +199,31 @@ export const sitePageBlockSchema: z.ZodType<BlockShape> = z
           code: "custom",
           path: ["props", ...issue.path],
           message: issue.message,
+        });
+      }
+    }
+
+    if (block.type === "ProductSpecs" && isPlainObject(block.props)) {
+      const props = block.props as Record<string, unknown>;
+
+      if (props.mode !== undefined && props.mode !== null) {
+        const validMode =
+          typeof props.mode === "string" &&
+          (PRODUCT_SPECS_MODES as readonly string[]).includes(props.mode);
+        if (!validMode) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["props", "mode"],
+            message: "Chế độ thông số không hợp lệ.",
+          });
+        }
+      }
+
+      if (props.rows !== undefined && props.rows !== null && !Array.isArray(props.rows)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["props", "rows"],
+          message: "Danh sách thông số phải là mảng.",
         });
       }
     }
@@ -429,6 +488,8 @@ const locationLabels: Record<string, string> = {
   mobile: "Mobile",
   tablet: "Tablet",
   desktop: "Desktop",
+  mode: "Chế độ hiển thị",
+  rows: "Danh sách thông số",
 };
 
 /** Human-readable Vietnamese location, e.g. `Nội dung › #1 › Thuộc tính › title`. */

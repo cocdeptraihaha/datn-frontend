@@ -12,15 +12,46 @@ import PromoBanner from "@/page-builder/components/PromoBanner";
 import CampaignBanner from "@/page-builder/components/CampaignBanner";
 import IconCard from "@/page-builder/components/IconCard";
 import GridSection from "@/page-builder/components/GridSection";
-import type { CampaignBannerProps, SitePageProps, SitePageRootProps } from "@/page-builder/types";
+import ProductGallery from "@/page-builder/components/ProductGallery";
+import ProductHeading from "@/page-builder/components/ProductHeading";
+import ProductPrice from "@/page-builder/components/ProductPrice";
+import ProductVariants from "@/page-builder/components/ProductVariants";
+import ProductPurchase from "@/page-builder/components/ProductPurchase";
+import ProductDescription from "@/page-builder/components/ProductDescription";
+import ProductSpecs from "@/page-builder/components/ProductSpecs";
+import ProductReviews from "@/page-builder/components/ProductReviews";
+import ProductRelated from "@/page-builder/components/ProductRelated";
+import CollectionListing from "@/page-builder/components/CollectionListing";
+import {
+  extraRenderComponents,
+  type ExtraProps,
+} from "@/page-builder/extra";
+import type {
+  CampaignBannerProps,
+  CollectionListingProps,
+  ProductDescriptionProps,
+  ProductGalleryProps,
+  ProductHeadingProps,
+  ProductPriceProps,
+  ProductPurchaseProps,
+  ProductRelatedProps,
+  ProductReviewsProps,
+  ProductSpecsProps,
+  ProductVariantsProps,
+  SitePageProps,
+  SitePageRootProps,
+} from "@/page-builder/types";
+
+type SitePageRenderProps = SitePageProps & ExtraProps;
 
 /**
  * Server-safe config for `<Render>`. Client blocks are wrapped so Puck's
  * editor-only `puck` prop (which contains functions) never crosses the
  * server/client boundary, and the editor config keeps the rich fields.
  */
-export const sitePageRenderConfig: Config<SitePageProps, SitePageRootProps> = {
+export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps> = {
   components: {
+    ...(extraRenderComponents as unknown as Config<SitePageRenderProps, SitePageRootProps>["components"]),
     HeroSection: {
       render: ({ eyebrow, title, description, buttonLabel, buttonHref, image }) => (
         <HeroSection
@@ -97,7 +128,8 @@ export const sitePageRenderConfig: Config<SitePageProps, SitePageRootProps> = {
           href={href}
         />
       ),
-    },    GridSection: {
+    },
+    GridSection: {
       fields: {
         column1: { type: "slot" },
         column2: { type: "slot" },
@@ -105,6 +137,147 @@ export const sitePageRenderConfig: Config<SitePageProps, SitePageRootProps> = {
         column4: { type: "slot" },
       },
       render: (props) => <GridSection {...props} />,
+    },
+    ProductGallery: {
+      render: ({ title, layout, aspectRatio, showThumbnails, showZoom }: ProductGalleryProps) => (
+        <ProductGallery
+          title={title}
+          layout={layout}
+          aspectRatio={aspectRatio}
+          showThumbnails={showThumbnails}
+          showZoom={showZoom}
+        />
+      ),
+    },
+    ProductHeading: {
+      render: ({
+        eyebrow,
+        alignment,
+        headingLevel,
+        showBrand,
+        showRating,
+        showSku,
+      }: ProductHeadingProps) => (
+        <ProductHeading
+          eyebrow={eyebrow}
+          alignment={alignment}
+          headingLevel={headingLevel}
+          showBrand={showBrand}
+          showRating={showRating}
+          showSku={showSku}
+        />
+      ),
+    },
+    ProductPrice: {
+      render: ({ alignment, showCompareAt, showDiscountBadge, showTaxNote }: ProductPriceProps) => (
+        <ProductPrice
+          alignment={alignment}
+          showCompareAt={showCompareAt}
+          showDiscountBadge={showDiscountBadge}
+          showTaxNote={showTaxNote}
+        />
+      ),
+    },
+    ProductVariants: {
+      render: ({ title, selectorStyle, showStock, showLabels }: ProductVariantsProps) => (
+        <ProductVariants
+          title={title}
+          selectorStyle={selectorStyle}
+          showStock={showStock}
+          showLabels={showLabels}
+        />
+      ),
+    },
+    ProductPurchase: {
+      render: ({
+        ctaLabel,
+        buyNowLabel,
+        note,
+        showQuantity,
+        showAddToCart,
+        showBuyNow,
+        stickyMobile,
+      }: ProductPurchaseProps) => (
+        <ProductPurchase
+          ctaLabel={ctaLabel}
+          buyNowLabel={buyNowLabel}
+          note={note}
+          showQuantity={showQuantity}
+          showAddToCart={showAddToCart}
+          showBuyNow={showBuyNow}
+          stickyMobile={stickyMobile}
+        />
+      ),
+    },
+    ProductDescription: {
+      render: ({
+        title,
+        maxLines,
+        collapsible,
+        defaultExpanded,
+      }: ProductDescriptionProps) => (
+        <ProductDescription
+          title={title}
+          maxLines={maxLines}
+          collapsible={collapsible}
+          defaultExpanded={defaultExpanded}
+        />
+      ),
+    },
+    ProductSpecs: {
+      render: ({ title, mode, emptyText, highlightKeys, rows }: ProductSpecsProps) => (
+        <ProductSpecs
+          title={title}
+          mode={mode}
+          emptyText={emptyText}
+          highlightKeys={highlightKeys}
+          rows={rows}
+        />
+      ),
+    },
+    ProductReviews: {
+      render: ({ title, limit, showSummary, showForm }: ProductReviewsProps) => (
+        <ProductReviews
+          title={title}
+          limit={limit}
+          showSummary={showSummary}
+          showForm={showForm}
+        />
+      ),
+    },
+    ProductRelated: {
+      render: ({ title, source, limit, columns, showPrice }: ProductRelatedProps) => (
+        <ProductRelated
+          title={title}
+          source={source}
+          limit={limit}
+          columns={columns}
+          showPrice={showPrice}
+        />
+      ),
+    },
+    CollectionListing: {
+      render: ({
+        title,
+        emptyMessage,
+        limit,
+        columns,
+        sort,
+        showFilters,
+        showSort,
+        showPagination,
+      }: CollectionListingProps) => (
+        <CollectionListing
+          title={title}
+          emptyMessage={emptyMessage}
+          limit={limit}
+          columns={columns}
+          sort={sort}
+          showFilters={showFilters}
+          showSort={showSort}
+          showPagination={showPagination}
+        />
+      ),
     },
   },
 };

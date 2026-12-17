@@ -14,6 +14,16 @@ import PromoBanner from "@/page-builder/components/PromoBanner";
 import CampaignBanner from "@/page-builder/components/CampaignBanner";
 import IconCard from "@/page-builder/components/IconCard";
 import GridSection, { type GridSectionRenderProps } from "@/page-builder/components/GridSection";
+import ProductGallery from "@/page-builder/components/ProductGallery";
+import ProductHeading from "@/page-builder/components/ProductHeading";
+import ProductPrice from "@/page-builder/components/ProductPrice";
+import ProductVariants from "@/page-builder/components/ProductVariants";
+import ProductPurchase from "@/page-builder/components/ProductPurchase";
+import ProductDescription from "@/page-builder/components/ProductDescription";
+import ProductSpecs from "@/page-builder/components/ProductSpecs";
+import ProductReviews from "@/page-builder/components/ProductReviews";
+import ProductRelated from "@/page-builder/components/ProductRelated";
+import CollectionListing from "@/page-builder/components/CollectionListing";
 import { iconPresetOptions } from "@/page-builder/components/IconGlyph";
 import { activeColumnCount, gridPresetOptions } from "@/page-builder/components/grid-layout";
 import IconImageField from "@/page-builder/fields/iconImageField";
@@ -21,12 +31,19 @@ import ThemeField from "@/page-builder/fields/themeField";
 import GridSpansField from "@/page-builder/fields/gridSpansField";
 import ImageListField from "@/page-builder/fields/imageListField";
 import StorefrontBannersField from "@/page-builder/fields/storefrontBannersField";
+import ProductSpecRowsField from "@/page-builder/fields/productSpecRowsField";
+import {
+  extraBlockNames,
+  extraEditorComponents,
+  type ExtraProps,
+} from "@/page-builder/extra";
 import type { StorefrontTheme } from "@/page-builder/theme";
 import type {
   BenefitsProps,
   CampaignBannerProps,
   CampaignSlide,
   CategoryGridProps,
+  CollectionListingProps,
   FaqSectionProps,
   GridSectionProps,
   HeroProps,
@@ -34,8 +51,17 @@ import type {
   ImageGalleryProps,
   ImageSectionProps,
   MediaValue,
+  ProductDescriptionProps,
+  ProductGalleryProps,
   ProductGridProps,
+  ProductHeadingProps,
+  ProductPriceProps,
+  ProductPurchaseProps,
+  ProductRelatedProps,
+  ProductReviewsProps,
   ProductSearchProps,
+  ProductSpecsProps,
+  ProductVariantsProps,
   PromoBannerProps,
   RichTextProps,
   SitePageProps,
@@ -152,7 +178,27 @@ const gridSlotField = (label: string) => ({
   label,
   disallow: ["GridSection"],
 });
-export const puckConfig: Config<SitePageProps, SitePageRootProps> = {
+
+const productSpecRowsField: Field<ProductSpecsProps["rows"]> = {
+  type: "custom",
+  label: "Thứ tự & ẩn dòng thông số",
+  render: (props) => (
+    <ProductSpecRowsField
+      value={props.value ?? []}
+      onChange={(value) => props.onChange(value)}
+      readOnly={props.readOnly}
+    />
+  ),
+};
+
+const yesNoOptions = [
+  { label: "Có", value: true },
+  { label: "Không", value: false },
+];
+
+type SitePageConfigProps = SitePageProps & ExtraProps;
+
+export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
   categories: {
     banner: {
       title: "Banner",
@@ -166,12 +212,32 @@ export const puckConfig: Config<SitePageProps, SitePageRootProps> = {
       title: "Sản phẩm & danh mục",
       components: ["ProductGrid", "CategoryGrid", "ProductSearch"],
     },
+    product: {
+      title: "Bố cục sản phẩm",
+      components: [
+        "ProductGallery",
+        "ProductHeading",
+        "ProductPrice",
+        "ProductVariants",
+        "ProductPurchase",
+        "ProductDescription",
+        "ProductSpecs",
+        "ProductReviews",
+        "ProductRelated",
+        "CollectionListing",
+      ],
+    },
     blocks: {
       title: "Khối bổ trợ",
       components: ["BenefitsSection", "IconCard", "FaqSection", "GridSection"],
     },
+    extra: {
+      title: "Nội dung mở rộng",
+      components: (extraBlockNames ?? []) as (keyof SitePageConfigProps)[],
+    },
   },
   components: {
+    ...(extraEditorComponents as unknown as Config<SitePageConfigProps, SitePageRootProps>["components"]),
     HeroSection: {
       label: "Hero",
       fields: {
@@ -548,6 +614,261 @@ export const puckConfig: Config<SitePageProps, SitePageRootProps> = {
         href: "",
       },
       render: (props: IconCardProps) => <IconCard {...props} />,
+    },
+    ProductGallery: {
+      label: "Thư viện ảnh sản phẩm",
+      fields: {
+        title: { type: "text", label: "Tiêu đề" },
+        layout: {
+          type: "select",
+          label: "Bố cục",
+          options: [
+            { label: "Ảnh chính & ảnh nhỏ", value: "carousel" },
+            { label: "Lưới ảnh", value: "grid" },
+            { label: "Ảnh xếp dọc", value: "stacked" },
+          ],
+        },
+        aspectRatio: {
+          type: "select",
+          label: "Tỷ lệ ảnh",
+          options: [
+            { label: "Vuông", value: "square" },
+            { label: "Dọc", value: "portrait" },
+            { label: "Ngang", value: "landscape" },
+            { label: "Tự động", value: "auto" },
+          ],
+        },
+        showThumbnails: { type: "select", label: "Hiện ảnh nhỏ", options: yesNoOptions },
+        showZoom: { type: "select", label: "Hiệu ứng phóng nhẹ khi rê chuột", options: yesNoOptions },
+      },
+      defaultProps: {
+        title: "",
+        layout: "carousel",
+        aspectRatio: "square",
+        showThumbnails: true,
+        showZoom: false,
+      },
+      render: (props: ProductGalleryProps) => <ProductGallery {...props} />,
+    },
+    ProductHeading: {
+      label: "Tiêu đề sản phẩm",
+      fields: {
+        eyebrow: { type: "text", label: "Nhãn nhỏ phía trên" },
+        alignment: {
+          type: "select",
+          label: "Căn chỉnh",
+          options: [
+            { label: "Trái", value: "left" },
+            { label: "Giữa", value: "center" },
+            { label: "Phải", value: "right" },
+          ],
+        },
+        headingLevel: {
+          type: "select",
+          label: "Cấp tiêu đề",
+          options: [
+            { label: "H1", value: "h1" },
+            { label: "H2", value: "h2" },
+          ],
+        },
+        showBrand: { type: "select", label: "Hiện thương hiệu", options: yesNoOptions },
+        showRating: { type: "select", label: "Hiện danh mục / đánh dấu", options: yesNoOptions },
+        showSku: { type: "select", label: "Hiện mã SKU", options: yesNoOptions },
+      },
+      defaultProps: {
+        eyebrow: "",
+        alignment: "left",
+        headingLevel: "h1",
+        showBrand: true,
+        showRating: true,
+        showSku: false,
+      },
+      render: (props: ProductHeadingProps) => <ProductHeading {...props} />,
+    },
+    ProductPrice: {
+      label: "Giá sản phẩm",
+      fields: {
+        alignment: {
+          type: "select",
+          label: "Căn chỉnh",
+          options: [
+            { label: "Trái", value: "left" },
+            { label: "Giữa", value: "center" },
+            { label: "Phải", value: "right" },
+          ],
+        },
+        showCompareAt: { type: "select", label: "Hiện giá so sánh", options: yesNoOptions },
+        showDiscountBadge: { type: "select", label: "Hiện nhãn phần trăm giảm", options: yesNoOptions },
+        showTaxNote: { type: "select", label: "Hiện ghi chú giá", options: yesNoOptions },
+      },
+      defaultProps: {
+        alignment: "left",
+        showCompareAt: true,
+        showDiscountBadge: true,
+        showTaxNote: false,
+      },
+      render: (props: ProductPriceProps) => <ProductPrice {...props} />,
+    },
+    ProductVariants: {
+      label: "Chọn biến thể",
+      fields: {
+        title: { type: "text", label: "Nhãn nhóm lựa chọn" },
+        selectorStyle: {
+          type: "select",
+          label: "Kiểu chọn",
+          options: [
+            { label: "Nút bấm", value: "buttons" },
+            { label: "Danh sách thả xuống", value: "dropdown" },
+          ],
+        },
+        showStock: { type: "select", label: "Hiện tồn kho", options: yesNoOptions },
+        showLabels: { type: "select", label: "Hiện nhãn thuộc tính", options: yesNoOptions },
+      },
+      defaultProps: {
+        title: "Phân loại",
+        selectorStyle: "buttons",
+        showStock: true,
+        showLabels: true,
+      },
+      render: (props: ProductVariantsProps) => <ProductVariants {...props} />,
+    },
+    ProductPurchase: {
+      label: "Mua hàng",
+      fields: {
+        ctaLabel: { type: "text", label: "Nhãn thêm vào giỏ" },
+        buyNowLabel: { type: "text", label: "Nhãn mua ngay" },
+        note: { type: "textarea", label: "Ghi chú dưới nút" },
+        showQuantity: { type: "select", label: "Hiện chọn số lượng", options: yesNoOptions },
+        showAddToCart: { type: "select", label: "Hiện nút thêm vào giỏ", options: yesNoOptions },
+        showBuyNow: { type: "select", label: "Hiện nút mua ngay", options: yesNoOptions },
+        stickyMobile: { type: "select", label: "Ghim thanh mua hàng trên điện thoại", options: yesNoOptions },
+      },
+      defaultProps: {
+        ctaLabel: "Thêm vào giỏ",
+        buyNowLabel: "Mua ngay",
+        note: "",
+        showQuantity: true,
+        showAddToCart: true,
+        showBuyNow: true,
+        stickyMobile: false,
+      },
+      render: (props: ProductPurchaseProps) => <ProductPurchase {...props} />,
+    },
+    ProductDescription: {
+      label: "Mô tả sản phẩm",
+      fields: {
+        title: { type: "text", label: "Tiêu đề" },
+        maxLines: { type: "number", label: "Số dòng rút gọn", min: 1, max: 100 },
+        collapsible: { type: "select", label: "Cho phép thu gọn", options: yesNoOptions },
+        defaultExpanded: { type: "select", label: "Mở rộng mặc định", options: yesNoOptions },
+      },
+      defaultProps: {
+        title: "Mô tả sản phẩm",
+        maxLines: 6,
+        collapsible: false,
+        defaultExpanded: true,
+      },
+      render: (props: ProductDescriptionProps) => <ProductDescription {...props} />,
+    },
+    ProductSpecs: {
+      label: "Thông số kỹ thuật",
+      fields: {
+        title: { type: "text", label: "Tiêu đề" },
+        mode: {
+          type: "select",
+          label: "Chế độ hiển thị",
+          options: [
+            { label: "Phân nhóm", value: "grouped" },
+            { label: "Thẻ tab", value: "tabs" },
+            { label: "Xếp gọn", value: "accordion" },
+            { label: "Thẻ nổi bật", value: "highlights" },
+          ],
+        },
+        emptyText: { type: "textarea", label: "Văn bản khi chưa có thông số" },
+        rows: productSpecRowsField,
+      },
+      defaultProps: {
+        title: "Thông số kỹ thuật",
+        mode: "grouped",
+        emptyText: "Chưa có thông số kỹ thuật cho sản phẩm này.",
+        rows: [],
+      },
+      render: (props: ProductSpecsProps) => <ProductSpecs {...props} />,
+    },
+    ProductReviews: {
+      label: "Đánh giá sản phẩm",
+      fields: {
+        title: { type: "text", label: "Tiêu đề" },
+        limit: { type: "number", label: "Số đánh giá hiển thị", min: 1, max: 50 },
+        showSummary: { type: "select", label: "Hiện điểm trung bình", options: yesNoOptions },
+        showForm: { type: "select", label: "Cho phép viết đánh giá", options: yesNoOptions },
+      },
+      defaultProps: {
+        title: "Đánh giá sản phẩm",
+        limit: 10,
+        showSummary: true,
+        showForm: true,
+      },
+      render: (props: ProductReviewsProps) => <ProductReviews {...props} />,
+    },
+    ProductRelated: {
+      label: "Sản phẩm liên quan",
+      fields: {
+        title: { type: "text", label: "Tiêu đề" },
+        source: {
+          type: "select",
+          label: "Nguồn sản phẩm",
+          options: [
+            { label: "Liên quan theo danh mục", value: "related" },
+            { label: "Cùng danh mục", value: "same_category" },
+            { label: "Mới nhất", value: "latest" },
+          ],
+        },
+        limit: { type: "number", label: "Số sản phẩm", min: 1, max: 24 },
+        columns: { type: "number", label: "Số cột", min: 1, max: 4 },
+        showPrice: { type: "select", label: "Hiện giá", options: yesNoOptions },
+      },
+      defaultProps: {
+        title: "Sản phẩm liên quan",
+        source: "same_category",
+        limit: 8,
+        columns: 4,
+        showPrice: true,
+      },
+      render: (props: ProductRelatedProps) => <ProductRelated {...props} />,
+    },
+    CollectionListing: {
+      label: "Danh sách bộ sưu tập",
+      fields: {
+        title: { type: "text", label: "Tiêu đề (để trống dùng tên danh mục)" },
+        emptyMessage: { type: "textarea", label: "Thông báo khi chưa có sản phẩm" },
+        sort: {
+          type: "select",
+          label: "Sắp xếp mặc định",
+          options: [
+            { label: "Mới nhất", value: "latest" },
+            { label: "Giá tăng dần", value: "price_asc" },
+            { label: "Giá giảm dần", value: "price_desc" },
+            { label: "Tên A-Z", value: "name" },
+          ],
+        },
+        limit: { type: "number", label: "Số sản phẩm mỗi trang", min: 1, max: 48 },
+        columns: { type: "number", label: "Số cột", min: 1, max: 4 },
+        showFilters: { type: "select", label: "Hiện danh mục bên trái", options: yesNoOptions },
+        showSort: { type: "select", label: "Hiện sắp xếp", options: yesNoOptions },
+        showPagination: { type: "select", label: "Hiện phân trang", options: yesNoOptions },
+      },
+      defaultProps: {
+        title: "",
+        emptyMessage: "Chưa có sản phẩm nào",
+        sort: "latest",
+        limit: 24,
+        columns: 4,
+        showFilters: true,
+        showSort: true,
+        showPagination: false,
+      },
+      render: (props: CollectionListingProps) => <CollectionListing {...props} />,
     },
     GridSection: {
       label: "Lưới bố cục",

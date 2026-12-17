@@ -203,6 +203,135 @@ export type StorefrontThemeValue = Partial<
   Record<"primary" | "accent" | "background" | "surface" | "foreground", string>
 >;
 
+export type ProductGalleryProps = {
+  id?: string;
+  title?: string;
+  layout?: "grid" | "carousel" | "stacked";
+  aspectRatio?: "square" | "portrait" | "landscape" | "auto";
+  showThumbnails?: boolean;
+  showZoom?: boolean;
+};
+
+export type ProductHeadingProps = {
+  id?: string;
+  eyebrow?: string;
+  alignment?: "left" | "center" | "right";
+  headingLevel?: "h1" | "h2";
+  showBrand?: boolean;
+  showRating?: boolean;
+  showSku?: boolean;
+};
+
+export type ProductPriceProps = {
+  id?: string;
+  alignment?: "left" | "center" | "right";
+  showCompareAt?: boolean;
+  showDiscountBadge?: boolean;
+  showTaxNote?: boolean;
+};
+
+export type ProductVariantsProps = {
+  id?: string;
+  title?: string;
+  selectorStyle?: "buttons" | "dropdown";
+  showStock?: boolean;
+  showLabels?: boolean;
+};
+
+export type ProductPurchaseProps = {
+  id?: string;
+  ctaLabel?: string;
+  buyNowLabel?: string;
+  note?: string;
+  showQuantity?: boolean;
+  showAddToCart?: boolean;
+  showBuyNow?: boolean;
+  stickyMobile?: boolean;
+};
+
+export type ProductDescriptionProps = {
+  id?: string;
+  title?: string;
+  maxLines?: number;
+  collapsible?: boolean;
+  defaultExpanded?: boolean;
+  emptyText?: string;
+};
+
+export type ProductSpecsMode = "grouped" | "tabs" | "accordion" | "highlights";
+
+export type ProductSpecRowSetting = {
+  key: string;
+  label?: string;
+  hidden?: boolean;
+  group?: string;
+};
+
+export type ProductSpecsProps = {
+  id?: string;
+  title?: string;
+  mode?: ProductSpecsMode;
+  emptyText?: string;
+  highlightKeys?: string[];
+  rows?: ProductSpecRowSetting[];
+};
+
+export type ProductReviewsProps = {
+  id?: string;
+  title?: string;
+  limit?: number;
+  showSummary?: boolean;
+  showForm?: boolean;
+};
+
+export type ProductRelatedProps = {
+  id?: string;
+  title?: string;
+  limit?: number;
+  columns?: number;
+  source?: "related" | "same_category" | "latest";
+  showPrice?: boolean;
+};
+
+export type CollectionListingProps = {
+  id?: string;
+  title?: string;
+  emptyMessage?: string;
+  limit?: number;
+  columns?: number;
+  sort?: "latest" | "price_asc" | "price_desc" | "name";
+  showFilters?: boolean;
+  showSort?: boolean;
+  showPagination?: boolean;
+};
+
+export type SitePagePageType = "home" | "content" | "policy" | "product" | "collection";
+
+export type SitePageVersion = {
+  version: number;
+  published_at: string | null;
+};
+
+/**
+ * Block names owned by the extra content-blocks worker. Their concrete prop
+ * types are exported as `ExtraProps` from `src/page-builder/extra`; keeping
+ * this loose placeholder in the base types avoids a types -> extra -> types
+ * import cycle while still letting presets type-check.
+ */
+export type ExtraContentBlockKeys =
+  | "StorySection"
+  | "TeamSection"
+  | "ContactSection"
+  | "PolicySection"
+  | "TimelineSection"
+  | "StatsSection"
+  | "TestimonialsSection"
+  | "FaqCategories";
+
+export type ExtraContentBlockProps = {
+  [K in ExtraContentBlockKeys]: Record<string, unknown> & { id?: string };
+};
+
 export type SitePageProps = {
   HeroSection: HeroProps;
   RichTextSection: RichTextProps;
@@ -217,7 +346,17 @@ export type SitePageProps = {
   IconCard: IconCardProps;
   CampaignBanner: CampaignBannerProps;
   GridSection: GridSectionProps;
-};
+  ProductGallery: ProductGalleryProps;
+  ProductHeading: ProductHeadingProps;
+  ProductPrice: ProductPriceProps;
+  ProductVariants: ProductVariantsProps;
+  ProductPurchase: ProductPurchaseProps;
+  ProductDescription: ProductDescriptionProps;
+  ProductSpecs: ProductSpecsProps;
+  ProductReviews: ProductReviewsProps;
+  ProductRelated: ProductRelatedProps;
+  CollectionListing: CollectionListingProps;
+} & ExtraContentBlockProps;
 
 export type SitePageRootProps = {
   title?: string;

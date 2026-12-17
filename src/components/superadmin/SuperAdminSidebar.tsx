@@ -46,6 +46,7 @@ type NavItem = {
   href: string;
   icon: LucideIcon;
   permission: string;
+  superAdminOnly?: boolean;
 };
 
 type NavGroup = {
@@ -85,6 +86,14 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         href: "/superadmin/tenants",
         icon: Building2,
         permission: PERMISSIONS.tenantsView,
+      },
+      {
+        name: "Ứng dụng",
+        short: "Ứng dụng",
+        href: "/superadmin/apps",
+        icon: Blocks,
+        permission: PERMISSIONS.appsView,
+        superAdminOnly: true,
       },
       {
         name: "Tài khoản",
@@ -267,11 +276,13 @@ export const NAV_TIMESTAMP_ICON = FileClock;
 export default function SuperAdminSidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { can, roleLabel, apiAvailable } = useSuperAdminAccess();
+  const { can, role, roleLabel, apiAvailable } = useSuperAdminAccess();
 
   const visibleGroups = SUPERADMIN_NAVIGATION.map((group) => ({
     ...group,
-    items: group.items.filter((item) => can(item.permission)),
+    items: group.items.filter(
+      (item) => (!item.superAdminOnly || role === "super_admin") && can(item.permission),
+    ),
   })).filter((group) => group.items.length > 0);
 
   return (

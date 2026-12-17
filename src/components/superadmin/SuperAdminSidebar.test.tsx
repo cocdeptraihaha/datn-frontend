@@ -20,10 +20,11 @@ const renderSidebar = (access = createSuperAdminAccess()) =>
 
 describe("SuperAdminSidebar", () => {
   it("renders the full Vietnamese navigation grouped by area and marks the active route", () => {
-    renderSidebar();
+    renderSidebar(createSuperAdminAccess({ role: "super_admin", permissions: ["*"] }));
 
     expect(screen.getByRole("link", { name: "Tổng quan nền tảng" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Cửa hàng (Tenants)" }).getAttribute("href")).toBe("/superadmin/tenants");
+    expect(screen.getByRole("link", { name: "Ứng dụng" }).getAttribute("href")).toBe("/superadmin/apps");
     expect(screen.getByRole("link", { name: "Tài khoản" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Vai trò & quyền" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tên miền" })).toBeTruthy();
@@ -47,7 +48,15 @@ describe("SuperAdminSidebar", () => {
 
     expect(screen.getByRole("link", { name: "Tổng quan nền tảng" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Cửa hàng (Tenants)" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Ứng dụng" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Giám sát thanh toán" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Cài đặt nền tảng" })).toBeNull();
+  });
+
+  it("shows the Apps module only to the super_admin role", () => {
+    renderSidebar(createSuperAdminAccess({ role: "platform_admin" }));
+
+    expect(screen.getByRole("link", { name: "Tài khoản" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Ứng dụng" })).toBeNull();
   });
 });

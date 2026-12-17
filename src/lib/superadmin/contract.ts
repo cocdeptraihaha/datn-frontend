@@ -21,6 +21,7 @@ export const SUPERADMIN_RESOURCES = {
   analytics: "analytics",
   tenants: "tenants",
   tenantExport: "tenants/export",
+  apps: "apps",
   users: "users",
   roles: "roles",
   domains: "domains",
@@ -58,6 +59,8 @@ export const PERMISSIONS = {
   tenantsCreate: "tenants.manage",
   tenantsExport: "tenants.view",
   tenantsTransfer: "tenants.manage",
+  appsView: "apps.view",
+  appsManage: "apps.manage",
   usersView: "users.view",
   usersManage: "users.manage",
   usersSessionsManage: "users.manage",
@@ -108,8 +111,8 @@ export type SuperAdminPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS
 export const ALL_PERMISSIONS: SuperAdminPermission[] = [...new Set(Object.values(PERMISSIONS))];
 
 /** Quyền của `platform_viewer` (chỉ đọc) theo config backend. */
-export const READ_ONLY_PERMISSIONS: SuperAdminPermission[] = ALL_PERMISSIONS.filter((p) =>
-  p.endsWith(".view"),
+export const READ_ONLY_PERMISSIONS: SuperAdminPermission[] = ALL_PERMISSIONS.filter(
+  (p) => p.endsWith(".view") && p !== PERMISSIONS.appsView,
 );
 
 /** Nhãn quyền theo đúng mô tả trong `config/platform_rbac.php`. */
@@ -117,6 +120,8 @@ export const BACKEND_PERMISSION_LABELS: Record<string, string> = {
   "platform.view": "Xem tổng quan nền tảng",
   "tenants.view": "Xem shop",
   "tenants.manage": "Tạo/sửa trạng thái shop, domain, chuyển chủ",
+  "apps.view": "Xem ứng dụng OAuth",
+  "apps.manage": "Tạo, sửa, xóa ứng dụng OAuth",
   "subscriptions.view": "Xem gói và đăng ký",
   "subscriptions.manage": "Quản lý gói và đăng ký",
   "billing.view": "Xem hóa đơn, giao dịch, mã giảm giá",
@@ -147,6 +152,7 @@ export const BACKEND_PERMISSION_LABELS: Record<string, string> = {
 export const PERMISSION_GROUP_LABELS: Record<string, string> = {
   platform: "Tổng quan nền tảng",
   tenants: "Cửa hàng & tên miền",
+  apps: "Ứng dụng",
   subscriptions: "Gói cước & đăng ký",
   billing: "Hóa đơn & thanh toán",
   users: "Tài khoản",

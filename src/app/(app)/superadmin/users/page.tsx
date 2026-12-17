@@ -1,222 +1,384 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  adminRows,
-  useSuperadminInvalidate,
-  useSuperadminListQuery,
-} from "@/lib/queries";
-import {
-  Users,
-  Search,
-  RefreshCw,
-  ShieldCheck,
   Building2,
-  Mail,
   Calendar,
+  Mail,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Users,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import {
+  describeMutationError,
+  useSuperAdminList,
+} from "@/lib/superadmin/api";
+import { PERMISSIONS, ROLE_OPTIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import {
+  AccessDeniedBlock,
+  ConfirmDialog,
+  EmptyBlock,
+  ErrorBlock,
+  LoadingBlock,
+  PageHeader,
+  Panel,
+  SA_BTN_SECONDARY,
+  SA_FOCUS,
+  SA_INPUT,
+  SA_LABEL,
+  SA_MUTED,
+  SA_PANEL,
+  SA_SELECT,
+  SA_TD,
+  SA_TH,
+  SaPagination,
+  StatusBadge,
+  TableShell,
+} from "@/components/superadmin/ui";
+import { cn } from "@/lib/utils";
 
 interface UserItem {
   id: number;
   name: string;
   email: string;
+  email_verified_at?: string | null;
   is_super_admin: boolean;
+  platform_role?: string | { name?: string | null; slug?: string | null } | null;
   created_at: string;
-  tenants: Array<{
+  tenants?: Array<{
     id: string;
-    domains: Array<{ domain: string }>;
-    pivot?: {
-      role: string;
-    };
-  }>;
+    domains?: Array<{ domain: string }>;
+    pivot?: { role?: string | null } | null;
+  }> | null;
 }
 
+const PER_PAGE = 15;
+
 export default function SuperAdminUsersPage() {
+  const access = useSuperAdminAccess();
+  const canView = access.can(PERMISSIONS.usersView);
+  const canManage = access.can(PERMISSIONS.usersManage);
+
   const [search, setSearch] = useState("");
   const [filterSuperAdmin, setFilterSuperAdmin] = useState("");
+  const [filterRole, setFilterRole] = useState("");
+  const [filterLocked, setFilterLocked] = useState("");
+  const [page, setPage] = useState(1);
 
-  const params: Record<string, string> = {};
-  if (search) params.search = search;
-  if (filterSuperAdmin) params.is_super_admin = filterSuperAdmin;
+  const [toggleTarget, setToggleTarget] = useState<UserItem | null>(null);
+  const [toggleBusy, setToggleBusy] = useState(false);
+  const [toggleError, setToggleError] = useState<string | null>(null);
 
-  const usersQuery = useSuperadminListQuery("users", params);
-  const invalidateSuperadmin = useSuperadminInvalidate();
-  const users = adminRows<UserItem>(usersQuery.data);
+  const params = useMemo(() => {
+    const next: Record<string, string | number> = { page, per_page: PER_PAGE };
+    if (search.trim()) next.search = search.trim();
+    if (filterSuperAdmin) next.is_super_admin = filterSuperAdmin;
+    if (filterRole) next.platform_role = filterRole;
+    if (filterLocked) next.locked = filterLocked;
+    return next;
+  }, [search, filterSuperAdmin, filterRole, filterLocked, page]);
+
+  const usersQuery = useSuperAdminList<UserItem>("users", params, canView);
+  const users = usersQuery.rows;
+  const info = usersQuery.pageInfo;
   const loading = usersQuery.isLoading;
 
   useEffect(() => {
     if (!usersQuery.isError) return;
-    toast.error(
-      (usersQuery.error as { response?: { data?: { message?: string } } }).response?.data
-        ?.message || "Không thể tải danh sách người dùng",
-    );
+    console.error("[superadmin/users] list error", usersQuery.error);
   }, [usersQuery.isError, usersQuery.error]);
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void usersQuery.refetch();
+  if (!canView) {
+    return (
+      <div className="space-y-4">
+        <PageHeader eyebrow="Quản lý nền tảng" title="Tài khoản" />
+        <AccessDeniedBlock message="Bạn không có quyền xem tài khoản (users.view)." />
+      </div>
+    );
+  }
+
+  const openToggle = (user: UserItem) => {
+    setToggleTarget(user);
+    setToggleError(null);
   };
 
-  const handleToggleSuperAdmin = async (user: UserItem) => {
-    const nextVal = !user.is_super_admin;
-    const confirmMsg = nextVal
-      ? `Cấp quyền SUPER ADMIN cho tài khoản "${user.email}"?`
-      : `Thu hồi quyền Super Admin của "${user.email}"?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
+  const confirmToggle = async () => {
+    if (!toggleTarget || toggleBusy) return;
+    const nextVal = !toggleTarget.is_super_admin;
+    setToggleBusy(true);
+    setToggleError(null);
     try {
-      await api.put(`/superadmin/users/${user.id}/super-admin`, {
+      await api.put(`${superadminEndpoint("users", toggleTarget.id)}/super-admin`, {
         is_super_admin: nextVal,
       });
       toast.success(
         nextVal
-          ? `Đã cấp quyền Super Admin cho ${user.email}`
-          : `Đã thu hồi quyền Super Admin của ${user.email}`
+          ? `Đã cấp quyền Super Admin cho ${toggleTarget.email}.`
+          : `Đã thu hồi quyền Super Admin của ${toggleTarget.email}.`,
       );
-      invalidateSuperadmin("users");
+      setToggleTarget(null);
+      void usersQuery.refetch();
     } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Thao tác phân quyền thất bại");
+      const message = describeMutationError(error, "Thao tác phân quyền thất bại.");
+      setToggleError(message);
+      toast.error(message);
+    } finally {
+      setToggleBusy(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Users className="h-7 w-7 text-rose-600" />
-            Quản Lý Người Dùng Hệ Thống
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Danh sách tất cả tài khoản đăng ký trên nền tảng, phân quyền Super Admin và các Store liên kết.
-          </p>
-        </div>
-
-        <button
-          onClick={() => void usersQuery.refetch()}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold text-slate-700 transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-rose-600" : ""}`} />
-          Làm mới
-        </button>
-      </div>
-
-      {/* Filter Toolbar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
-        <form onSubmit={handleSearchSubmit} className="w-full md:w-96 relative">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Tìm theo tên hoặc email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-          />
-        </form>
-
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <select
-            value={filterSuperAdmin}
-            onChange={(e) => setFilterSuperAdmin(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Quản lý nền tảng"
+        title="Tài khoản"
+        description="Tài khoản trung tâm trên toàn nền tảng, xác minh email, quyền nền tảng và membership theo cửa hàng. Quyền cửa hàng không cộng vào quyền nền tảng."
+        actions={
+          <button
+            type="button"
+            onClick={() => void usersQuery.refetch()}
+            disabled={usersQuery.isFetching}
+            className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
           >
-            <option value="">Tất cả quyền hạn</option>
-            <option value="true">Chỉ Super Admin</option>
-            <option value="false">Merchant / Người dùng thường</option>
-          </select>
-        </div>
-      </div>
+            <RefreshCw className={cn("h-4 w-4", usersQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
+            Làm mới
+          </button>
+        }
+      />
 
-      {/* Users Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3">
-            <RefreshCw className="h-8 w-8 animate-spin text-rose-600" />
-            <p className="text-sm font-medium text-slate-500">Đang tải danh sách người dùng...</p>
+      <Panel title="Tìm kiếm & lọc">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPage(1);
+              void usersQuery.refetch();
+            }}
+            className="relative sm:col-span-2"
+          >
+            <label htmlFor="user-search" className="sr-only">
+              Tìm tài khoản
+            </label>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
+            <input
+              id="user-search"
+              type="search"
+              placeholder="Tìm theo tên hoặc email…"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_INPUT, "pl-9", SA_FOCUS)}
+            />
+          </form>
+          <div>
+            <label htmlFor="user-role-filter" className={SA_LABEL}>
+              Quyền nền tảng
+            </label>
+            <select
+              id="user-role-filter"
+              value={filterSuperAdmin}
+              onChange={(event) => {
+                setFilterSuperAdmin(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+            >
+              <option value="">Tất cả quyền hạn</option>
+              <option value="true">Chỉ Super Admin</option>
+              <option value="false">Merchant / Người dùng thường</option>
+            </select>
           </div>
-        ) : users.length === 0 ? (
-          <div className="py-16 text-center text-slate-500 space-y-2">
-            <Users className="h-10 w-10 text-slate-300 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700">Không tìm thấy người dùng</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="user-role-filter" className={SA_LABEL}>Vai trò nền tảng</label>
+              <select
+                id="user-role-filter"
+                value={filterRole}
+                onChange={(event) => {
+                  setFilterRole(event.target.value);
+                  setPage(1);
+                }}
+                className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+              >
+                <option value="">Tất cả vai trò</option>
+                {ROLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="user-locked-filter" className={SA_LABEL}>Khóa tài khoản</label>
+              <select
+                id="user-locked-filter"
+                value={filterLocked}
+                onChange={(event) => {
+                  setFilterLocked(event.target.value);
+                  setPage(1);
+                }}
+                className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+              >
+                <option value="">Tất cả</option>
+                <option value="true">Đang bị khóa</option>
+                <option value="false">Không bị khóa</option>
+              </select>
+            </div>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider">
+        </div>
+      </Panel>
+
+      {loading ? (
+        <LoadingBlock label="Đang tải danh sách người dùng…" />
+      ) : usersQuery.isError ? (
+        <ErrorBlock
+          error={usersQuery.error}
+          title="Không tải được danh sách người dùng"
+          onRetry={() => void usersQuery.refetch()}
+          retrying={usersQuery.isFetching}
+        />
+      ) : users.length === 0 ? (
+        <EmptyBlock>
+          <Users className="h-8 w-8" aria-hidden="true" />
+          <p>Không tìm thấy người dùng.</p>
+        </EmptyBlock>
+      ) : (
+        <div className={cn(SA_PANEL, "overflow-hidden")}>
+          <TableShell label="Danh sách tài khoản">
+            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
+              <thead className="bg-[var(--sa-panel-raised)]">
                 <tr>
-                  <th className="py-3.5 px-6">Họ Tên & Email</th>
-                  <th className="py-3.5 px-6">Quyền Quản Trị</th>
-                  <th className="py-3.5 px-6">Stores Đang Quản Lý</th>
-                  <th className="py-3.5 px-6">Ngày Đăng Ký</th>
-                  <th className="py-3.5 px-6 text-right">Phân Quyền</th>
+                  <th scope="col" className={SA_TH}>Họ tên & email</th>
+                  <th scope="col" className={SA_TH}>Xác minh email</th>
+                  <th scope="col" className={SA_TH}>Quyền nền tảng</th>
+                  <th scope="col" className={SA_TH}>Cửa hàng (membership)</th>
+                  <th scope="col" className={SA_TH}>Ngày đăng ký</th>
+                  <th scope="col" className={cn(SA_TH, "text-right")}>Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900">{u.name}</div>
-                      <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                        <Mail className="h-3 w-3" />
-                        {u.email}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6">
-                      {u.is_super_admin ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-                          <ShieldCheck className="h-3.5 w-3.5" /> Super Admin
+              <tbody>
+                {users.map((user) => {
+                  const roleName =
+                    typeof user.platform_role === "string"
+                      ? user.platform_role
+                      : user.platform_role?.name || user.platform_role?.slug || null;
+                  return (
+                    <tr key={user.id} className="border-b border-[var(--sa-border)] last:border-0">
+                      <td className={SA_TD}>
+                        <Link
+                          href={`/superadmin/users/${user.id}`}
+                          className={cn("block font-semibold text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
+                        >
+                          {user.name || "Chưa đặt tên"}
+                        </Link>
+                        <span className={cn("mt-0.5 flex items-center gap-1 text-xs", SA_MUTED)}>
+                          <Mail className="h-3 w-3" aria-hidden="true" />
+                          {user.email}
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
-                          User / Merchant
+                      </td>
+                      <td className={SA_TD}>
+                        <StatusBadge status={user.email_verified_at ? "verified" : "unverified"} />
+                      </td>
+                      <td className={SA_TD}>
+                        {user.is_super_admin ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--sa-accent)] px-2.5 py-1 text-xs font-semibold text-[var(--sa-accent)]">
+                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                            Super Admin
+                          </span>
+                        ) : (
+                          <span className={cn("text-xs", SA_MUTED)}>Người dùng / Merchant</span>
+                        )}
+                        {roleName ? <div className={cn("mt-1 text-xs", SA_MUTED)}>Vai trò: {roleName}</div> : null}
+                      </td>
+                      <td className={SA_TD}>
+                        {user.tenants && user.tenants.length > 0 ? (
+                          <div className="flex max-w-xs flex-wrap gap-1.5">
+                            {user.tenants.map((tenant) => (
+                              <Link
+                                key={tenant.id}
+                                href={`/superadmin/tenants/${encodeURIComponent(tenant.id)}`}
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-md border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-2 py-0.5 text-xs font-medium hover:underline",
+                                  SA_FOCUS,
+                                )}
+                              >
+                                <Building2 className="h-3 w-3" aria-hidden="true" />
+                                {tenant.domains?.[0]?.domain || tenant.id} ({tenant.pivot?.role || "owner"})
+                              </Link>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className={cn("text-xs", SA_MUTED)}>Chưa có store</span>
+                        )}
+                      </td>
+                      <td className={cn(SA_TD, "whitespace-nowrap text-xs", SA_MUTED)}>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                          {user.created_at ? new Date(user.created_at).toLocaleDateString("vi-VN") : "—"}
                         </span>
-                      )}
-                    </td>
-                    <td className="py-4 px-6">
-                      {u.tenants && u.tenants.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5 max-w-xs">
-                          {u.tenants.map((t) => (
-                            <span
-                              key={t.id}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-medium"
+                      </td>
+                      <td className={cn(SA_TD, "text-right")}>
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <Link
+                            href={`/superadmin/users/${user.id}`}
+                            className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
+                          >
+                            Chi tiết
+                          </Link>
+                          {canManage ? (
+                            <button
+                              type="button"
+                              onClick={() => openToggle(user)}
+                              className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
                             >
-                              <Building2 className="h-3 w-3" />
-                              {t.id} ({t.pivot?.role || "owner"})
-                            </span>
-                          ))}
+                              {user.is_super_admin ? "Hạ quyền" : "Cấp Super Admin"}
+                            </button>
+                          ) : null}
                         </div>
-                      ) : (
-                        <span className="text-xs text-slate-400">Chưa có store</span>
-                      )}
-                    </td>
-                    <td className="py-4 px-6 text-xs text-slate-500">
-                      <div className="flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                        {new Date(u.created_at).toLocaleDateString("vi-VN")}
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-right">
-                      <button
-                        onClick={() => handleToggleSuperAdmin(u)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                          u.is_super_admin
-                            ? "bg-rose-50 text-rose-600 hover:bg-rose-100"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        {u.is_super_admin ? "Hạ quyền" : "Cấp Super Admin"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
+          </TableShell>
+          {info && users.length > 0 ? (
+            <SaPagination
+              page={info.page}
+              lastPage={info.lastPage}
+              perPage={info.perPage}
+              total={info.total}
+              itemLabel="tài khoản"
+              busy={usersQuery.isFetching}
+              onPageChange={setPage}
+            />
+          ) : null}
+        </div>
+      )}
+
+      {toggleTarget ? (
+        <ConfirmDialog
+          title={toggleTarget.is_super_admin ? "Thu hồi quyền Super Admin" : "Cấp quyền Super Admin"}
+          description={`Tài khoản: ${toggleTarget.email}`}
+          confirmLabel={toggleTarget.is_super_admin ? "Thu hồi quyền" : "Cấp quyền"}
+          tone={toggleTarget.is_super_admin ? "danger" : "primary"}
+          busy={toggleBusy}
+          error={toggleError}
+          onCancel={() => setToggleTarget(null)}
+          onConfirm={() => void confirmToggle()}
+        >
+          <p className={cn("text-sm", SA_MUTED)}>
+            Không thể tự thu hồi quyền của chính mình hoặc làm mất quản trị viên cuối cùng. Backend sẽ từ chối nếu vi phạm.
+          </p>
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

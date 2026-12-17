@@ -4,7 +4,11 @@ import axios from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./page";
 
-const { mockReplace } = vi.hoisted(() => ({ mockReplace: vi.fn() }));
+const { mockReplace, platformHostState, locationReplace } = vi.hoisted(() => ({
+  mockReplace: vi.fn(),
+  platformHostState: { current: false },
+  locationReplace: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
@@ -25,7 +29,7 @@ vi.mock("@/lib/api", () => ({
   TENANT_ID_KEY: "tenant_id",
   isTenantHost: () => false,
   getApiBaseUrl: () => "http://api.test/api",
-  isPlatformHost: () => false,
+  isPlatformHost: () => platformHostState.current,
   getPlatformHost: () => "platform.localhost",
   getRootDomain: () => "localhost",
   default: { get: vi.fn(), post: vi.fn() },
@@ -33,14 +37,20 @@ vi.mock("@/lib/api", () => ({
 
 const postRequest = axios.post as unknown as ReturnType<typeof vi.fn>;
 
-const loginResponse = (tenants: Array<{ id: string }>) => ({
+const loginResponse = (
+  tenants: Array<{ id: string }>,
+  overrides: Record<string, unknown> = {},
+) => ({
   data: {
     data: {
       id: 1,
       name: "Merchant",
       email: "merchant@example.test",
       is_super_admin: false,
+      is_platform_user: false,
+      platform_role: null,
       tenants,
+      ...overrides,
     },
     meta: { token: "token-123" },
   },
@@ -63,12 +73,84 @@ const submit = (email: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: originalLocation,
+  });
+});
+
+const originalLocation = window.location;
 
 describe("login destination", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
+    platformHostState.current = false;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        ...originalLocation,
+        protocol: "http:",
+        port: "",
+        hostname: "localhost",
+        replace: locationReplace,
+      },
+    });
+  });
+
+  it("sends a restricted platform staff account to /superadmin on the platform host", async () => {
+    platformHostState.current = true;
+    postRequest.mockResolvedValue(
+      loginResponse([], {
+        is_super_admin: false,
+        is_platform_user: true,
+        platform_role: "platform_viewer",
+      }),
+    );
+
+    renderLogin();
+    submit("viewer@example.test");
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/superadmin"));
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+  });
+
+  it("clears the platform token and redirects to platform when logging in on root", async () => {
+    postRequest.mockResolvedValue(
+      loginResponse([{ id: "shop-a" }], {
+        is_super_admin: false,
+        is_platform_user: true,
+        platform_role: "platform_support",
+      }),
+    );
+
+    renderLogin();
+    submit("support@example.test");
+
+    await waitFor(() =>
+      expect(locationReplace).toHaveBeenCalledWith(
+        "http://platform.localhost/auth/login?switch=1",
+      ),
+    );
+    expect(localStorage.getItem("access_token")).toBeNull();
+    expect(localStorage.getItem("tenant_id")).toBeNull();
+  });
+
+  it("keeps a merchant token off the platform host", async () => {
+    platformHostState.current = true;
+    postRequest.mockResolvedValue(loginResponse([{ id: "shop-a" }]));
+
+    renderLogin();
+    submit("merchant@example.test");
+
+    await waitFor(() =>
+      expect(locationReplace).toHaveBeenCalledWith(
+        "http://localhost/auth/login?switch=1",
+      ),
+    );
+    expect(localStorage.getItem("access_token")).toBeNull();
   });
 
   it("sends a multi-shop account to the chooser and keeps a valid remembered shop", async () => {

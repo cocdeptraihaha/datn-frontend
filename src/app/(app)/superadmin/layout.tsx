@@ -1,6 +1,8 @@
 import { Metadata } from "next";
 import SuperAdminSidebar from "@/components/superadmin/SuperAdminSidebar";
 import SuperAdminHeader from "@/components/superadmin/SuperAdminHeader";
+import SupportAccessBanner from "@/components/superadmin/SupportAccessBanner";
+import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
 import styles from "@/components/superadmin/superadmin-shell.module.css";
 
 export const metadata: Metadata = {
@@ -14,14 +16,17 @@ export default function SuperAdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className={styles.shell}>
-      <SuperAdminSidebar />
-      <div className={styles.body}>
-        <SuperAdminHeader />
-        <main className={styles.main}>
-          <div className={styles.content}>{children}</div>
-        </main>
+    <SuperAdminAccessProvider>
+      <div className={styles.shell}>
+        <SuperAdminSidebar />
+        <div className={styles.body}>
+          <SuperAdminHeader />
+          <SupportAccessBanner />
+          <main className={styles.main}>
+            <div className={styles.content}>{children}</div>
+          </main>
+        </div>
       </div>
-    </div>
+    </SuperAdminAccessProvider>
   );
 }

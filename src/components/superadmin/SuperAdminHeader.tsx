@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { useAuthMeQuery } from "@/lib/queries";
 import { unwrapData } from "@/lib/apiEnvelope";
+import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {
   AppThemeToggle,
   APP_THEME_STORAGE_KEY,
   useAppTheme,
 } from "@/components/ui/app-theme";
 
-type AdminProfile = { name: string; email: string };
+type AdminProfile = { name?: string | null; email?: string | null };
 
 function getInitials(value: string) {
   const parts = value.trim().split(/\s+/).filter(Boolean);
@@ -27,10 +28,12 @@ function getInitials(value: string) {
 export default function SuperAdminHeader() {
   const router = useRouter();
   const { setMode } = useAppTheme();
-  const { data } = useAuthMeQuery();
+  const access = useSuperAdminAccess();
+  const accessUser = access.user as AdminProfile | null;
+  const { data } = useAuthMeQuery(!accessUser);
   const themeInitialised = useRef(false);
 
-  const user = data ? unwrapData<AdminProfile>(data) : null;
+  const user = accessUser ?? (data ? unwrapData<AdminProfile>(data) : null);
 
   useEffect(() => {
     if (themeInitialised.current) return;
@@ -65,21 +68,41 @@ export default function SuperAdminHeader() {
           <ShieldCheck className="h-5 w-5" aria-hidden="true" />
         </span>
         <p className="min-w-0 truncate text-sm font-semibold text-[var(--sa-text)] min-[1025px]:hidden">
-          Super Admin
+          Tenantify Super Admin
         </p>
-        <p className="hidden min-w-0 truncate text-sm font-medium text-[var(--sa-muted)] min-[1025px]:block">
-          Bảng điều khiển nền tảng
-        </p>
+        <div className="hidden min-w-0 items-center gap-2 min-[1025px]:flex">
+          <p className="min-w-0 truncate text-sm font-medium text-[var(--sa-muted)]">
+            Cổng quản trị nền tảng
+          </p>
+          <span className="hidden shrink-0 rounded-full border border-[var(--sa-border)] bg-[var(--sa-panel)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sa-muted)] lg:inline">
+            {access.roleLabel}
+          </span>
+          {access.isLegacyFallback ? (
+            <span
+              title="API phân quyền nền tảng chưa sẵn sàng; đang dùng quyền Super Admin hiện hữu."
+              className="hidden shrink-0 rounded-full border border-[color:var(--sa-warning)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--sa-warning)] xl:inline"
+            >
+              Phân quyền legacy
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {access.isError ? (
+          <span role="alert" className="hidden text-xs font-medium text-[var(--sa-danger)] sm:inline">
+            Không tải được phân quyền
+          </span>
+        ) : null}
         {user ? (
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="hidden min-w-0 text-right sm:block">
               <p className="max-w-[220px] truncate text-sm font-semibold leading-tight text-[var(--sa-text)]">
                 {displayName}
               </p>
-              <p className="max-w-[220px] truncate text-xs leading-tight text-[var(--sa-muted)]">{user.email}</p>
+              <p className="max-w-[220px] truncate text-xs leading-tight text-[var(--sa-muted)]">
+                {user.email}
+              </p>
             </div>
             <div
               role="img"

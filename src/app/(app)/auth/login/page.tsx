@@ -36,6 +36,8 @@ import {
 
 type LoginUser = {
   is_super_admin?: boolean;
+  is_platform_user?: boolean;
+  platform_role?: string | null;
   tenants?: Array<{
     id?: string;
     domains?: Array<{ domain?: string }>;
@@ -45,9 +47,22 @@ type LoginUser = {
 type Router = ReturnType<typeof useRouter>;
 
 /**
+ * Tài khoản nền tảng gồm legacy `is_super_admin` và nhân sự nền tảng có
+ * `platform_role` (`platform_viewer`, `platform_support`, ...). Nhân sự hạn chế
+ * quyền vẫn vào cổng `/superadmin`; quyền từng màn hình do RBAC quyết định.
+ */
+const isPlatformAccount = (user: LoginUser): boolean =>
+  Boolean(
+    user.is_platform_user ||
+      user.is_super_admin ||
+      (typeof user.platform_role === "string" && user.platform_role.trim().length > 0),
+  );
+
+/**
  * Đích đến sau khi xác thực theo host:
- * - platform: chỉ superadmin được vào /superadmin.
- * - root: tenant user vào /admin; superadmin được chuyển sang platform.
+ * - platform: tài khoản nền tảng (kể cả vai trò hạn chế) vào /superadmin.
+ * - root: tài khoản nền tảng không giữ token ở root mà được chuyển sang platform.
+ * - tài khoản cửa hàng chỉ đăng nhập ở root; token không dùng chéo host.
  */
 const adminDestination = (user: LoginUser): { url: string; message?: string } => {
   const port = window.location.port ? `:${window.location.port}` : "";
@@ -56,7 +71,7 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
   const onPlatform = isPlatformHost();
   const tenants = user.tenants ?? [];
 
-  if (user.is_super_admin) {
+  if (isPlatformAccount(user)) {
     writeRememberedTenant(null);
 
     if (onPlatform) return { url: "/superadmin" };
@@ -65,7 +80,7 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
 
     return {
       url: `${originFor(getPlatformHost())}/auth/login?switch=1`,
-      message: "Vui lòng đăng nhập Super Admin tại platform.",
+      message: "Vui lòng đăng nhập tài khoản nền tảng tại platform.",
     };
   }
 

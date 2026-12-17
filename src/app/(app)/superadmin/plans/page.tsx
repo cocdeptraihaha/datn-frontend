@@ -1,19 +1,16 @@
 "use client";
 
-import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { adminRows, useSuperadminInvalidate, useSuperadminListQuery } from "@/lib/queries";
 import {
-  CreditCard,
+  Check,
+  Edit2,
+  Layers,
   Plus,
   RefreshCw,
-  Check,
   Trash2,
-  Edit2,
-  X,
-  Layers,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -25,6 +22,33 @@ import {
   planFormSchema,
   type PlanFormValues,
 } from "@/lib/plan-form-schema";
+import {
+  describeMutationError,
+  getApiFieldErrors,
+  useSuperAdminList,
+} from "@/lib/superadmin/api";
+import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import {
+  AccessDeniedBlock,
+  ConfirmDialog,
+  EmptyBlock,
+  ErrorBlock,
+  FieldError,
+  LoadingBlock,
+  Modal,
+  PageHeader,
+  SA_BTN,
+  SA_BTN_SECONDARY,
+  SA_FOCUS,
+  SA_INPUT,
+  SA_LABEL,
+  SA_LINK,
+  SA_MUTED,
+  SA_PANEL,
+  SA_SELECT,
+} from "@/components/superadmin/ui";
+import { cn } from "@/lib/utils";
 
 interface PlanItem {
   id: number;
@@ -32,25 +56,39 @@ interface PlanItem {
   slug: string;
   price: number;
   interval: string;
+  trial_days?: number | null;
   limits: {
     max_products?: number;
     max_storage_mb?: number;
+    max_staff?: number;
+    max_domains?: number;
   } | null;
   features: string[] | null;
   is_active: boolean;
   subscriptions_count?: number;
 }
 
+const formatLimit = (value?: number | null) => {
+  if (value === undefined || value === null) return "Không giới hạn";
+  return Number(value).toLocaleString("vi-VN");
+};
+
 export default function SuperAdminPlansPage() {
-  const plansQuery = useSuperadminListQuery("plans");
-  const invalidateSuperadmin = useSuperadminInvalidate();
-  const plans = adminRows<PlanItem>(plansQuery.data);
+  const access = useSuperAdminAccess();
+  const canView = access.can(PERMISSIONS.plansView);
+  const canManage = access.can(PERMISSIONS.plansManage);
+
+  const plansQuery = useSuperAdminList<PlanItem>("plans", { extended: 1 }, canView);
+  const plans = plansQuery.rows;
   const loading = plansQuery.isLoading;
 
-  // Form Modal
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<PlanItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<PlanItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const {
     register,
@@ -66,11 +104,17 @@ export default function SuperAdminPlansPage() {
 
   useEffect(() => {
     if (!plansQuery.isError) return;
-    toast.error(
-      (plansQuery.error as { response?: { data?: { message?: string } } }).response?.data?.message ||
-        "Không thể tải danh sách gói cước",
-    );
+    console.error("[superadmin/plans] list error", plansQuery.error);
   }, [plansQuery.isError, plansQuery.error]);
+
+  if (!canView) {
+    return (
+      <div className="space-y-4">
+        <PageHeader eyebrow="Gói cước & thanh toán" title="Gói cước SaaS" />
+        <AccessDeniedBlock message="Bạn không có quyền xem gói cước (plans.view)." />
+      </div>
+    );
+  }
 
   const openCreateModal = () => {
     setEditingPlan(null);
@@ -78,17 +122,20 @@ export default function SuperAdminPlansPage() {
     setModalOpen(true);
   };
 
-  const openEditModal = (p: PlanItem) => {
-    setEditingPlan(p);
+  const openEditModal = (plan: PlanItem) => {
+    setEditingPlan(plan);
     reset({
-      name: p.name,
-      slug: p.slug,
-      price: String(p.price ?? 0),
-      interval: p.interval === "year" ? "year" : "month",
-      maxProducts: String(p.limits?.max_products ?? 50),
-      maxStorageMb: String(p.limits?.max_storage_mb ?? 500),
-      features: p.features ? p.features.join(", ") : "",
-      isActive: p.is_active,
+      name: plan.name,
+      slug: plan.slug,
+      price: String(plan.price ?? 0),
+      interval: plan.interval === "year" ? "year" : "month",
+      trialDays: String(plan.trial_days ?? 0),
+      maxProducts: String(plan.limits?.max_products ?? 50),
+      maxStorageMb: String(plan.limits?.max_storage_mb ?? 500),
+      maxStaff: String(plan.limits?.max_staff ?? 5),
+      maxDomains: String(plan.limits?.max_domains ?? 1),
+      features: plan.features ? plan.features.join(", ") : "",
+      isActive: plan.is_active,
     });
     setModalOpen(true);
   };
@@ -96,351 +143,384 @@ export default function SuperAdminPlansPage() {
   const onSubmit = async (values: PlanFormValues) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-
     const payload = buildPlanPayload(values);
 
     try {
       if (editingPlan) {
-        await api.put(`/superadmin/plans/${editingPlan.id}`, payload);
-        toast.success("Cập nhật gói cước thành công!");
+        await api.put(superadminEndpoint("plans", editingPlan.id), payload);
+        toast.success("Cập nhật gói cước thành công.");
       } else {
-        await api.post("/superadmin/plans", payload);
-        toast.success("Tạo gói cước SaaS mới thành công!");
+        await api.post(superadminEndpoint("plans"), payload);
+        toast.success("Tạo gói cước SaaS mới thành công.");
       }
       setModalOpen(false);
-      invalidateSuperadmin("plans");
+      void plansQuery.refetch();
     } catch (error: unknown) {
-      // Keep the modal open with the entered values so the admin can fix the
-      // rejected field instead of re-typing the whole plan.
-      const data = (error as {
-        response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
-      }).response?.data;
-
-      const mapped = mapPlanApiErrors(data?.errors);
+      const data = getApiFieldErrors(error);
+      const mapped = mapPlanApiErrors(data);
       for (const [field, message] of Object.entries(mapped.fields)) {
         setError(field as keyof PlanFormValues, { type: "server", message });
       }
-
-      toast.error(
-        data?.message ||
-          mapped.unmapped[0] ||
+      const message = describeMutationError(
+        error,
+        mapped.unmapped[0] ||
           (Object.keys(mapped.fields).length > 0
             ? "Vui lòng kiểm tra lại các trường được đánh dấu."
-            : "Lỗi lưu gói cước"),
+            : "Lỗi lưu gói cước."),
       );
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDelete = async (plan: PlanItem) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa gói cước "${plan.name}" không?`)) return;
-
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
     try {
-      await api.delete(`/superadmin/plans/${plan.id}`);
-      toast.success("Đã xóa gói cước!");
-      invalidateSuperadmin("plans");
+      await api.delete(superadminEndpoint("plans", deleteTarget.id));
+      toast.success("Đã xóa gói cước.");
+      setDeleteTarget(null);
+      void plansQuery.refetch();
     } catch (error: unknown) {
-      toast.error((error as { response?: { data?: { message?: string } } }).response?.data?.message || "Không thể xóa gói cước");
+      const message = describeMutationError(error, "Không thể xóa gói cước.");
+      setDeleteError(message);
+      toast.error(message);
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <CreditCard className="h-7 w-7 text-rose-600" />
-            Gói Cước Dịch Vụ SaaS (Plans)
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Định nghĩa các bậc gói cước, giới hạn sản phẩm, dung lượng lưu trữ và tính năng cho Tenants.
-          </p>
-        </div>
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Gói cước & thanh toán"
+        title="Gói cước SaaS (Plans)"
+        description="Định nghĩa bậc gói, giá, chu kỳ, dùng thử, giới hạn sản phẩm/nhân viên/dung lượng/tên miền và quyền lợi cho cửa hàng. Không xóa gói đã dùng; hãy tắt hoạt động để giữ lịch sử."
+        actions={
+          <>
+            {canManage ? (
+              <button type="button" onClick={openCreateModal} className={cn(SA_BTN, SA_FOCUS)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tạo Gói Mới
+              </button>
+            ) : null}
+            <button type="button" onClick={() => void plansQuery.refetch()} disabled={plansQuery.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+              <RefreshCw className={cn("h-4 w-4", plansQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
+              Làm mới
+            </button>
+          </>
+        }
+      />
 
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Tạo Gói Mới
-        </button>
-      </div>
-
-      {/* Grid of Plans */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center gap-3">
-          <RefreshCw className="h-8 w-8 animate-spin text-rose-600" />
-          <p className="text-sm font-medium text-slate-500">Đang tải danh sách gói cước...</p>
-        </div>
+        <LoadingBlock label="Đang tải danh sách gói cước…" />
+      ) : plansQuery.isError ? (
+        <ErrorBlock
+          error={plansQuery.error}
+          title="Không tải được danh sách gói cước"
+          onRetry={() => void plansQuery.refetch()}
+          retrying={plansQuery.isFetching}
+        />
       ) : plans.length === 0 ? (
-        <div className="bg-white p-16 rounded-xl border border-slate-200 text-center space-y-3">
-          <Layers className="h-12 w-12 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">Chưa có gói cước nào</h3>
-          <p className="text-xs text-slate-400">Bấm nút &quot;Tạo Gói Mới&quot; để thiết lập gói cước đầu tiên.</p>
-        </div>
+        <EmptyBlock>
+          <Layers className="h-8 w-8" aria-hidden="true" />
+          <p>Chưa có gói cước nào.</p>
+          {canManage ? (
+            <button type="button" onClick={openCreateModal} className={cn(SA_BTN, SA_FOCUS)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tạo gói đầu tiên
+            </button>
+          ) : null}
+        </EmptyBlock>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {plans.map((p) => (
-            <div
-              key={p.id}
-              className={`bg-white rounded-2xl border p-6 flex flex-col justify-between shadow-sm relative transition-all ${
-                p.is_active
-                  ? "border-slate-200 hover:border-rose-300"
-                  : "border-slate-200 opacity-60 bg-slate-50/50"
-              }`}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {plans.map((plan) => (
+            <article
+              key={plan.id}
+              className={cn(
+                SA_PANEL,
+                "flex flex-col justify-between p-5 transition-colors",
+                !plan.is_active && "opacity-70",
+              )}
             >
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider">
-                    {p.interval === "year" ? "Hàng năm" : "Hàng tháng"}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--sa-accent)]">
+                    {plan.interval === "year" ? "Hàng năm" : "Hàng tháng"}
                   </span>
                   <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      p.is_active
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-xs font-semibold",
+                      plan.is_active
+                        ? "border-[color:var(--sa-accent)] text-[var(--sa-accent)]"
+                        : "border-[var(--sa-border)] text-[var(--sa-muted)]",
+                    )}
                   >
-                    {p.is_active ? "Đang mở" : "Tắt"}
+                    {plan.is_active ? "Đang mở" : "Đã tắt"}
                   </span>
                 </div>
 
                 <div>
-                  <h3 className="text-xl font-bold text-slate-900">{p.name}</h3>
-                  <div className="text-xs font-mono text-slate-400 mt-0.5">slug: {p.slug}</div>
+                  <h2 className="text-xl font-semibold">{plan.name}</h2>
+                  <p className={cn("text-xs font-mono", SA_MUTED)}>slug: {plan.slug}</p>
                 </div>
 
-                <div className="pt-2">
-                  <span className="text-3xl font-black text-slate-900">
-                    {Number(p.price).toLocaleString("vi-VN")}
+                <div>
+                  <span className="text-3xl font-semibold tabular-nums">
+                    {Number(plan.price).toLocaleString("vi-VN")}
                   </span>
-                  <span className="text-sm font-medium text-slate-500 ml-1">
-                    đ / {p.interval === "year" ? "năm" : "tháng"}
+                  <span className={cn("ml-1 text-sm", SA_MUTED)}>
+                    đ / {plan.interval === "year" ? "năm" : "tháng"}
                   </span>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
-                  <div className="flex justify-between text-slate-600">
-                    <span className="font-medium">Giới hạn sản phẩm:</span>
-                    <strong className="text-slate-900">{p.limits?.max_products ?? "Không giới hạn"}</strong>
+                <dl className="space-y-1.5 border-t border-[var(--sa-border)] pt-3 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Dùng thử</dt>
+                    <dd className="font-semibold">{plan.trial_days ? `${plan.trial_days} ngày` : "Không có"}</dd>
                   </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span className="font-medium">Dung lượng:</span>
-                    <strong className="text-slate-900">{p.limits?.max_storage_mb ?? 500} MB</strong>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Sản phẩm</dt>
+                    <dd className="font-semibold">{formatLimit(plan.limits?.max_products)}</dd>
                   </div>
-                </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Nhân viên</dt>
+                    <dd className="font-semibold">{formatLimit(plan.limits?.max_staff)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Dung lượng</dt>
+                    <dd className="font-semibold">
+                      {plan.limits?.max_storage_mb !== undefined && plan.limits?.max_storage_mb !== null
+                        ? `${formatLimit(plan.limits.max_storage_mb)} MB`
+                        : "Không giới hạn"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Tên miền</dt>
+                    <dd className="font-semibold">{formatLimit(plan.limits?.max_domains)}</dd>
+                  </div>
+                </dl>
 
-                {p.features && p.features.length > 0 && (
-                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                      Tính năng
+                {plan.features && plan.features.length > 0 ? (
+                  <div className="space-y-1.5 border-t border-[var(--sa-border)] pt-3">
+                    <span className={cn("block text-[11px] font-semibold uppercase tracking-wider", SA_MUTED)}>
+                      Quyền lợi
                     </span>
-                    {p.features.map((feat, idx) => (
-                      <div key={idx} className="flex items-center gap-2 text-xs text-slate-700">
-                        <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span>{feat}</span>
+                    {plan.features.map((feature, index) => (
+                      <div key={`${feature}-${index}`} className="flex items-center gap-2 text-xs">
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sa-accent)]" aria-hidden="true" />
+                        <span>{feature}</span>
                       </div>
                     ))}
                   </div>
-                )}
+                ) : null}
               </div>
 
-              <div className="pt-6 mt-4 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs text-slate-400">
-                  <strong className="text-slate-700">{p.subscriptions_count ?? 0}</strong> stores dùng
-                </span>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => openEditModal(p)}
-                    className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                    title="Chỉnh sửa"
-                  >
-                    <Edit2 className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(p)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                    title="Xóa gói"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+              <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--sa-border)] pt-4">
+                <div className="text-xs">
+                  <strong className="text-[var(--sa-text)]">{plan.subscriptions_count ?? 0}</strong>
+                  <span className={SA_MUTED}> cửa hàng dùng</span>
+                  <div>
+                    <Link
+                      href={`/superadmin/audit-logs?target_type=plan&target_id=${plan.id}`}
+                      className={cn(SA_LINK, "min-h-8 text-xs", SA_FOCUS)}
+                    >
+                      Lịch sử thay đổi
+                    </Link>
+                  </div>
                 </div>
+                {canManage ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(plan)}
+                      aria-label={`Chỉnh sửa gói ${plan.name}`}
+                      title="Chỉnh sửa"
+                      className={cn(
+                        "inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-accent)]",
+                        SA_FOCUS,
+                      )}
+                    >
+                      <Edit2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteTarget(plan);
+                      }}
+                      aria-label={`Xóa gói ${plan.name}`}
+                      title="Xóa gói"
+                      className={cn(
+                        "inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-danger)]",
+                        SA_FOCUS,
+                      )}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
-      {/* Modal Create / Edit Plan */}
-      {modalOpen && (
-        <ModalOverlay onClose={() => setModalOpen(false)} className="bg-slate-900/60 backdrop-blur-sm">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="plan-modal-title"
-            className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative animate-in fade-in zoom-in-95 duration-150"
-          >
-            <button
-              onClick={() => setModalOpen(false)}
-              className="absolute right-4 top-4 p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-            >
-              <X className="h-5 w-5" />
-            </button>
-
-            <h3 id="plan-modal-title" className="text-lg font-bold text-slate-900 mb-1">
-              {editingPlan ? "Chỉnh Sửa Gói Cước" : "Tạo Gói Cước SaaS Mới"}
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Cấu hình thông tin chi phí, thời hạn và phân quyền tính năng cho tenant.
-            </p>
-
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="plan-name" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Tên gói cước *
-                  </label>
-                  <input
-                    id="plan-name"
-                    type="text"
-                    aria-invalid={errors.name ? true : undefined}
-                    aria-describedby={errors.name ? "plan-name-error" : undefined}
-                    {...register("name")}
-                    placeholder="VD: Pro Merchant"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-                  />
-                  <FormFieldError id="plan-name-error" message={errors.name?.message} />
-                </div>
-                <div>
-                  <label htmlFor="plan-slug" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Slug định danh
-                  </label>
-                  <input
-                    id="plan-slug"
-                    type="text"
-                    aria-invalid={errors.slug ? true : undefined}
-                    aria-describedby={errors.slug ? "plan-slug-error" : undefined}
-                    {...register("slug")}
-                    placeholder="pro-merchant"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-                  />
-                  <FormFieldError id="plan-slug-error" message={errors.slug?.message} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="plan-price" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Giá (VNĐ) *
-                  </label>
-                  <input
-                    id="plan-price"
-                    type="number"
-                    min="0"
-                    aria-invalid={errors.price ? true : undefined}
-                    aria-describedby={errors.price ? "plan-price-error" : undefined}
-                    {...register("price")}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-                  />
-                  <FormFieldError id="plan-price-error" message={errors.price?.message} />
-                </div>
-                <div>
-                  <label htmlFor="plan-interval" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Chu kỳ thanh toán
-                  </label>
-                  <select
-                    id="plan-interval"
-                    {...register("interval")}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-                  >
-                    <option value="month">Hàng tháng (Month)</option>
-                    <option value="year">Hàng năm (Year)</option>
-                  </select>
-                  <FormFieldError id="plan-interval-error" message={errors.interval?.message} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="plan-max-products" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Max Sản phẩm
-                  </label>
-                  <input
-                    id="plan-max-products"
-                    type="number"
-                    min="1"
-                    aria-invalid={errors.maxProducts ? true : undefined}
-                    aria-describedby={errors.maxProducts ? "plan-max-products-error" : undefined}
-                    {...register("maxProducts")}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-                  />
-                  <FormFieldError id="plan-max-products-error" message={errors.maxProducts?.message} />
-                </div>
-                <div>
-                  <label htmlFor="plan-max-storage" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                    Max Dung lượng (MB)
-                  </label>
-                  <input
-                    id="plan-max-storage"
-                    type="number"
-                    min="10"
-                    aria-invalid={errors.maxStorageMb ? true : undefined}
-                    aria-describedby={errors.maxStorageMb ? "plan-max-storage-error" : undefined}
-                    {...register("maxStorageMb")}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
-                  />
-                  <FormFieldError id="plan-max-storage-error" message={errors.maxStorageMb?.message} />
-                </div>
-              </div>
-
+      {modalOpen ? (
+        <Modal
+          title={editingPlan ? "Chỉnh Sửa Gói Cước" : "Tạo Gói Cước SaaS Mới"}
+          description="Cấu hình chi phí, thời hạn, giới hạn tài nguyên và quyền lợi cho cửa hàng."
+          onClose={() => setModalOpen(false)}
+          wide
+        >
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="plan-features" className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                  Tính năng (cách nhau bằng dấu phẩy)
-                </label>
+                <label htmlFor="plan-name" className={SA_LABEL}>Tên gói cước *</label>
                 <input
-                  id="plan-features"
+                  id="plan-name"
                   type="text"
-                  {...register("features")}
-                  placeholder="custom_domain, payment_gateways, priority_support"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+                  aria-invalid={errors.name ? true : undefined}
+                  aria-describedby={errors.name ? "plan-name-error" : undefined}
+                  {...register("name")}
+                  placeholder="VD: Pro Merchant"
+                  className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
                 />
-                <FormFieldError id="plan-features-error" message={errors.features?.message} />
+                <FormFieldError id="plan-name-error" message={errors.name?.message} />
               </div>
-
-              <div className="flex items-center gap-2 pt-1">
+              <div>
+                <label htmlFor="plan-slug" className={SA_LABEL}>Slug định danh</label>
                 <input
-                  type="checkbox"
-                  id="isActiveCheck"
-                  {...register("isActive")}
-                  className="rounded text-rose-600 focus:ring-rose-500 h-4 w-4"
+                  id="plan-slug"
+                  type="text"
+                  aria-invalid={errors.slug ? true : undefined}
+                  aria-describedby={errors.slug ? "plan-slug-error" : undefined}
+                  {...register("slug")}
+                  placeholder="pro-merchant"
+                  className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
                 />
-                <label htmlFor="isActiveCheck" className="text-xs font-semibold text-slate-700">
-                  Kích hoạt gói dịch vụ (cho phép tenants đăng ký)
-                </label>
+                <FormFieldError id="plan-slug-error" message={errors.slug?.message} />
               </div>
+              <div>
+                <label htmlFor="plan-price" className={SA_LABEL}>Giá (VNĐ) *</label>
+                <input
+                  id="plan-price"
+                  type="number"
+                  min="0"
+                  aria-invalid={errors.price ? true : undefined}
+                  aria-describedby={errors.price ? "plan-price-error" : undefined}
+                  {...register("price")}
+                  className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+                />
+                <FormFieldError id="plan-price-error" message={errors.price?.message} />
+              </div>
+              <div>
+                <label htmlFor="plan-interval" className={SA_LABEL}>Chu kỳ thanh toán</label>
+                <select id="plan-interval" {...register("interval")} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}>
+                  <option value="month">Hàng tháng (Month)</option>
+                  <option value="year">Hàng năm (Year)</option>
+                </select>
+                <FormFieldError id="plan-interval-error" message={errors.interval?.message} />
+              </div>
+              <div>
+                <label htmlFor="plan-trial-days" className={SA_LABEL}>Thời gian dùng thử (ngày)</label>
+                <input
+                  id="plan-trial-days"
+                  type="number"
+                  min="0"
+                  {...register("trialDays")}
+                  className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+                />
+                <FormFieldError id="plan-trial-days-error" message={errors.trialDays?.message} />
+              </div>
+            </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors shadow-sm disabled:opacity-50"
-                >
-                  {isSubmitting ? "Đang lưu..." : editingPlan ? "Cập nhật gói" : "Tạo gói cước"}
-                </button>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label htmlFor="plan-max-products" className={SA_LABEL}>Max Sản phẩm</label>
+                <input
+                  id="plan-max-products"
+                  type="number"
+                  min="0"
+                  aria-invalid={errors.maxProducts ? true : undefined}
+                  aria-describedby={errors.maxProducts ? "plan-max-products-error" : undefined}
+                  {...register("maxProducts")}
+                  className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+                />
+                <FormFieldError id="plan-max-products-error" message={errors.maxProducts?.message} />
               </div>
-            </form>
-          </div>
-        </ModalOverlay>
-      )}
+              <div>
+                <label htmlFor="plan-max-storage" className={SA_LABEL}>Max Dung lượng (MB)</label>
+                <input
+                  id="plan-max-storage"
+                  type="number"
+                  min="0"
+                  aria-invalid={errors.maxStorageMb ? true : undefined}
+                  aria-describedby={errors.maxStorageMb ? "plan-max-storage-error" : undefined}
+                  {...register("maxStorageMb")}
+                  className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+                />
+                <FormFieldError id="plan-max-storage-error" message={errors.maxStorageMb?.message} />
+              </div>
+              <div>
+                <label htmlFor="plan-max-staff" className={SA_LABEL}>Max Nhân viên</label>
+                <input id="plan-max-staff" type="number" min="0" {...register("maxStaff")} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
+                <FormFieldError id="plan-max-staff-error" message={errors.maxStaff?.message} />
+              </div>
+              <div>
+                <label htmlFor="plan-max-domains" className={SA_LABEL}>Max Tên miền</label>
+                <input id="plan-max-domains" type="number" min="0" {...register("maxDomains")} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
+                <FormFieldError id="plan-max-domains-error" message={errors.maxDomains?.message} />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="plan-features" className={SA_LABEL}>Tính năng (cách nhau bằng dấu phẩy)</label>
+              <input
+                id="plan-features"
+                type="text"
+                {...register("features")}
+                placeholder="custom_domain, payment_gateways, priority_support"
+                className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              />
+              <FormFieldError id="plan-features-error" message={errors.features?.message} />
+            </div>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" {...register("isActive")} className="h-4 w-4" />
+              Kích hoạt gói dịch vụ (cho phép cửa hàng đăng ký)
+            </label>
+
+            {Object.keys(errors).length > 0 ? (
+              <FieldError id="plan-form-summary" message="Vui lòng kiểm tra lại các trường được đánh dấu." />
+            ) : null}
+
+            <div className="flex justify-end gap-2 border-t border-[var(--sa-border)] pt-4">
+              <button type="button" onClick={() => setModalOpen(false)} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+                Hủy
+              </button>
+              <button type="submit" disabled={isSubmitting} className={cn(SA_BTN, SA_FOCUS)}>
+                {isSubmitting ? "Đang lưu…" : editingPlan ? "Cập nhật gói" : "Tạo gói cước"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {deleteTarget ? (
+        <ConfirmDialog
+          title={`Xóa gói ${deleteTarget.name}`}
+          description="Gói đã có cửa hàng dùng sẽ không thể xóa; hãy tắt gói để giữ lịch sử."
+          confirmLabel="Xóa gói"
+          tone="danger"
+          busy={deleteBusy}
+          error={deleteError}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      ) : null}
     </div>
   );
 }

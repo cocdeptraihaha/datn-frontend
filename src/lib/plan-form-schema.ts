@@ -7,12 +7,10 @@ import { z } from "zod";
  * - `slug` optional, max 255 (uniqueness is server-only);
  * - `price` required, numeric, min 0;
  * - `interval` one of `month` | `year`;
- * - `limits.max_products` / `limits.max_storage_mb` numeric >= 0 when present;
+ * - `trial_days` numeric >= 0 when present (mở rộng A4);
+ * - `limits.*` numeric >= 0 when present;
  * - `features` an optional list of strings;
  * - `is_active` a boolean.
- *
- * Inputs are held as strings/number so the existing form controls keep their
- * UX; the schema normalizes and validates before the payload is built.
  */
 
 export const PLAN_NAME_MAX = 255;
@@ -30,24 +28,21 @@ export const planFormSchema = z.object({
         return;
       }
       if (value.length > PLAN_NAME_MAX) {
-        ctx.addIssue({
-          code: "custom",
-          message: `Tên gói cước tối đa ${PLAN_NAME_MAX} ký tự.`,
-        });
+        ctx.addIssue({ code: "custom", message: `Tên gói cước tối đa ${PLAN_NAME_MAX} ký tự.` });
       }
     }),
   slug: z.string().superRefine((value, ctx) => {
     if (value.length > PLAN_SLUG_MAX) {
-      ctx.addIssue({
-        code: "custom",
-        message: `Slug tối đa ${PLAN_SLUG_MAX} ký tự.`,
-      });
+      ctx.addIssue({ code: "custom", message: `Slug tối đa ${PLAN_SLUG_MAX} ký tự.` });
     }
   }),
   price: nonNegativeAmountField("Vui lòng nhập giá gói cước."),
   interval: z.enum(PLAN_INTERVALS),
+  trialDays: nonNegativeAmountField(),
   maxProducts: nonNegativeAmountField(),
   maxStorageMb: nonNegativeAmountField(),
+  maxStaff: nonNegativeAmountField(),
+  maxDomains: nonNegativeAmountField(),
   features: z.string(),
   isActive: z.boolean(),
 });
@@ -59,8 +54,11 @@ export const createEmptyPlanForm = (): PlanFormValues => ({
   slug: "",
   price: "0",
   interval: "month",
+  trialDays: "0",
   maxProducts: "50",
   maxStorageMb: "500",
+  maxStaff: "5",
+  maxDomains: "1",
   features: "custom_domain, payment_gateways",
   isActive: true,
 });
@@ -89,19 +87,29 @@ export const parsePlanFeatures = (raw: string): string[] =>
     .map((feature) => feature.trim())
     .filter((feature) => feature.length > 0);
 
+const toNumberOrUndefined = (raw: string): number | undefined => {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return Number(trimmed);
+};
+
 /**
- * Build the request body. Mirrors the current UI contract exactly:
+ * Build the request body. Mirrors the UI contract:
  * - an empty slug is omitted so the backend derives it from the name;
- * - limits and price are sent as numbers (blank becomes 0, as before).
+ * - limits and price are sent as numbers (blank becomes 0, as before);
+ * - trial_days/limits mở rộng được backend bỏ qua nếu chưa khai báo rule.
  */
 export const buildPlanPayload = (values: PlanFormValues) => ({
   name: values.name,
   slug: values.slug || undefined,
   price: Number(values.price),
   interval: values.interval,
+  trial_days: toNumberOrUndefined(values.trialDays),
   limits: {
     max_products: Number(values.maxProducts),
     max_storage_mb: Number(values.maxStorageMb),
+    max_staff: toNumberOrUndefined(values.maxStaff),
+    max_domains: toNumberOrUndefined(values.maxDomains),
   },
   features: parsePlanFeatures(values.features),
   is_active: values.isActive,
@@ -120,8 +128,11 @@ const PLAN_FIELD_MAP: Record<string, keyof PlanFormValues> = {
   slug: "slug",
   price: "price",
   interval: "interval",
+  trial_days: "trialDays",
   "limits.max_products": "maxProducts",
   "limits.max_storage_mb": "maxStorageMb",
+  "limits.max_staff": "maxStaff",
+  "limits.max_domains": "maxDomains",
   features: "features",
   is_active: "isActive",
 };

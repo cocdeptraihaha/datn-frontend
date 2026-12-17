@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
-import { QueryWrapper } from "@/test-utils";
+import { QueryWrapper, createSuperAdminAccess } from "@/test-utils";
+import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
 import SuperAdminPlansPage from "./page";
 
 vi.mock("@/lib/api", () => ({
@@ -9,7 +10,7 @@ vi.mock("@/lib/api", () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
 }));
 vi.mock("sonner", () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 
 const initialPlans = [
@@ -19,7 +20,8 @@ const initialPlans = [
     slug: "starter",
     price: 0,
     interval: "month",
-    limits: { max_products: 50, max_storage_mb: 500 },
+    trial_days: 14,
+    limits: { max_products: 50, max_storage_mb: 500, max_staff: 3, max_domains: 1 },
     features: ["custom_domain"],
     is_active: true,
     subscriptions_count: 2,
@@ -27,6 +29,14 @@ const initialPlans = [
 ];
 
 afterEach(cleanup);
+
+const renderPage = (access = createSuperAdminAccess()) =>
+  render(
+    <SuperAdminAccessProvider initialAccess={access}>
+      <SuperAdminPlansPage />
+    </SuperAdminAccessProvider>,
+    { wrapper: QueryWrapper },
+  );
 
 const openCreate = async () => {
   fireEvent.click(screen.getByRole("button", { name: /Tạo Gói Mới/ }));
@@ -40,21 +50,21 @@ describe("superadmin plans form", () => {
   });
 
   it("blocks a blank name with an inline error and never posts", async () => {
-    render(<SuperAdminPlansPage />, { wrapper: QueryWrapper });
+    renderPage();
     await screen.findByText("Starter");
 
     const dialog = await openCreate();
-    fireEvent.click(screen.getByRole("button", { name: "Tạo gói cước" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo gói cước" }));
 
     expect(await screen.findByText("Vui lòng nhập tên gói cước.")).toBeTruthy();
     expect(dialog).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("posts the payload contract with numeric price/limits and parsed features", async () => {
+  it("posts the payload contract with numeric price/limits, trial_days and parsed features", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { data: { ...initialPlans[0], id: 9 } } });
 
-    render(<SuperAdminPlansPage />, { wrapper: QueryWrapper });
+    renderPage();
     await screen.findByText("Starter");
 
     const dialog = await openCreate();
@@ -73,6 +83,9 @@ describe("superadmin plans form", () => {
     fireEvent.change(within(dialog).getByLabelText("Max Dung lượng (MB)"), {
       target: { value: "2048" },
     });
+    fireEvent.change(within(dialog).getByLabelText("Thời gian dùng thử (ngày)"), {
+      target: { value: "30" },
+    });
     fireEvent.change(within(dialog).getByLabelText(/Tính năng/), {
       target: { value: "custom_domain, priority_support" },
     });
@@ -84,7 +97,13 @@ describe("superadmin plans form", () => {
       slug: undefined,
       price: 299000,
       interval: "year",
-      limits: { max_products: 500, max_storage_mb: 2048 },
+      trial_days: 30,
+      limits: {
+        max_products: 500,
+        max_storage_mb: 2048,
+        max_staff: 5,
+        max_domains: 1,
+      },
       features: ["custom_domain", "priority_support"],
       is_active: true,
     });
@@ -101,7 +120,7 @@ describe("superadmin plans form", () => {
       },
     });
 
-    render(<SuperAdminPlansPage />, { wrapper: QueryWrapper });
+    renderPage();
     await screen.findByText("Starter");
 
     const dialog = await openCreate();
@@ -116,5 +135,14 @@ describe("superadmin plans form", () => {
     expect(await screen.findByText("Slug đã tồn tại.")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBe(dialog);
     expect((within(dialog).getByLabelText("Slug định danh") as HTMLInputElement).value).toBe("starter");
+  });
+
+  it("hides create/edit/delete controls for read-only access", async () => {
+    renderPage(createSuperAdminAccess({ permissions: ["subscriptions.view"] }));
+    await screen.findByText("Starter");
+
+    expect(screen.queryByRole("button", { name: /Tạo Gói Mới/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Chỉnh sửa gói/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Xóa gói/ })).toBeNull();
   });
 });

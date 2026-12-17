@@ -72,6 +72,35 @@ const MAX_VISIBLE_ISSUES = 5;
 const formatIssue = (issue: SitePageIssue) =>
   `${formatSitePageIssueLocation(issue.path)}: ${issue.message}`;
 
+const normalizeDraftTitle = (data: SitePageData, pageTitle: string): SitePageData => {
+  const root =
+    data.root && typeof data.root === "object" && !Array.isArray(data.root)
+      ? (data.root as Record<string, unknown>)
+      : {};
+  const props =
+    root.props && typeof root.props === "object" && !Array.isArray(root.props)
+      ? (root.props as Record<string, unknown>)
+      : {};
+  const existingTitle = props.title;
+  const hasExplicitTitle = typeof existingTitle === "string" && existingTitle.trim() !== "";
+  const fallbackTitle = typeof pageTitle === "string" ? pageTitle : "";
+
+  if (hasExplicitTitle || fallbackTitle.trim() === "") {
+    return data;
+  }
+
+  return {
+    ...data,
+    root: {
+      ...root,
+      props: {
+        ...props,
+        title: fallbackTitle,
+      },
+    },
+  } as SitePageData;
+};
+
 const deviceWidth: Record<PreviewDevice, string> = {
   desktop: "100%",
   tablet: "768px",
@@ -193,20 +222,26 @@ export default function PageEditor({ slug }: { slug: string }) {
 
   const hydrate = useCallback(
     (nextPage: SitePageRecord) => {
-      setPage(nextPage);
+      const normalizedData = normalizeDraftTitle(nextPage.draft_data, nextPage.title);
+      const normalizedPage =
+        normalizedData === nextPage.draft_data
+          ? nextPage
+          : { ...nextPage, draft_data: normalizedData };
+
+      setPage(normalizedPage);
       setChanges(nextPage.unpublished_changes ?? []);
       setPreviewTheme(
         parseStorefrontTheme(
-          (nextPage.draft_data.root as unknown as { props?: { theme?: unknown } })?.props?.theme,
+          (normalizedData.root as unknown as { props?: { theme?: unknown } })?.props?.theme,
         ),
       );
-      dataRef.current = nextPage.draft_data;
+      dataRef.current = normalizedData;
       versionRef.current = nextPage.draft_version;
       pendingRef.current = null;
 
       // An old draft can already be invalid (legacy data). Surface it instead
       // of silently saving later, but do not block opening the editor.
-      const issues = collectIssues(nextPage.draft_data);
+      const issues = collectIssues(normalizedData);
       applyValidation(issues);
       updateSaveState(issues.length > 0 ? "invalid" : "saved");
     },

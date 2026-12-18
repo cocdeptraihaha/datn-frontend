@@ -136,7 +136,7 @@ export default function HeaderSearch() {
   return (
     <div ref={containerRef} className="relative w-full">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-tenant-foreground/50" />
         <input
           ref={inputRef}
           type="search"
@@ -157,7 +157,7 @@ export default function HeaderSearch() {
             showPanel && results[activeIndex] ? `${listId}-${results[activeIndex].id}` : undefined
           }
           autoComplete="off"
-          className="h-11 w-full rounded-full border border-slate-200 bg-slate-50/90 pl-11 pr-24 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-tenant-primary/40 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary/30 [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 w-full rounded-full border border-tenant-foreground/10 bg-tenant-background/90 pl-11 pr-24 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 transition-colors hover:border-tenant-foreground/20 focus:border-tenant-primary/40 focus:bg-tenant-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary/30 [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <button
@@ -167,41 +167,41 @@ export default function HeaderSearch() {
               inputRef.current?.focus();
             }}
             aria-label="Xóa nội dung tìm kiếm"
-            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-tenant-foreground/50 transition-colors hover:bg-tenant-background hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
           >
             <X className="h-4 w-4" />
           </button>
         ) : (
-          <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-400 sm:inline-flex">
+          <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-1.5 py-0.5 text-[10px] font-medium text-tenant-foreground/50 sm:inline-flex">
             <span className="text-xs">⌘</span>K
           </kbd>
         )}
       </div>
 
       {showPanel && (
-        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-tenant-surface shadow-xl shadow-slate-900/10">
+        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-surface shadow-xl shadow-tenant-foreground/10">
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto p-2">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-tenant-primary" />
+              <div className="flex items-center justify-center gap-2 py-8 text-sm sf-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-tenant-foreground" />
                 Đang tải sản phẩm...
               </div>
             ) : results.length === 0 ? (
               <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
-                <span className="text-sm font-medium text-slate-700">
+                <span className="text-sm font-medium text-tenant-foreground">
                   {products.length === 0
                     ? "Cửa hàng chưa có sản phẩm để tìm kiếm."
                     : `Không tìm thấy sản phẩm cho “${query}”.`}
                 </span>
                 {products.length > 0 && (
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs sf-muted">
                     Thử tìm {SUGGESTIONS.map((term) => `“${term}”`).join(", ")}.
                   </span>
                 )}
               </div>
             ) : (
               <>
-                <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider sf-muted">
                   {query.trim() ? "Kết quả tìm kiếm" : "Sản phẩm"}
                 </p>
                 <ul id={listId} role="listbox" aria-label="Kết quả tìm kiếm sản phẩm">
@@ -220,12 +220,14 @@ export default function HeaderSearch() {
                           className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
                             isActive
                               ? "bg-tenant-primary text-tenant-primary-foreground"
-                              : "text-slate-700 hover:bg-slate-50"
+                              : "text-tenant-foreground hover:bg-tenant-background"
                           }`}
                         >
                           <span
                             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                              isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                              isActive
+                                ? "bg-tenant-surface/20 text-tenant-primary-foreground"
+                                : "bg-tenant-background text-tenant-foreground/60"
                             }`}
                           >
                             <Package className="h-4 w-4" />
@@ -234,7 +236,7 @@ export default function HeaderSearch() {
                             <span className="truncate text-sm font-medium">{product.name}</span>
                             <span
                               className={`truncate text-xs ${
-                                isActive ? "text-white/80" : "text-slate-400"
+                                isActive ? "text-tenant-primary-foreground/80" : "sf-muted"
                               }`}
                             >
                               {product.category?.name || product.brand || "Sản phẩm"}
@@ -252,18 +254,18 @@ export default function HeaderSearch() {
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-500">
+          <div className="flex items-center justify-between border-t border-tenant-foreground/10 bg-tenant-background/70 px-3 py-2 text-[11px] sf-muted">
             <span className="flex items-center gap-2">
-              <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans shadow-sm">
+              <kbd className="rounded border border-tenant-foreground/10 bg-tenant-surface px-1.5 py-0.5 font-sans shadow-sm">
                 ↑↓
               </kbd>
-              <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans shadow-sm">
+              <kbd className="rounded border border-tenant-foreground/10 bg-tenant-surface px-1.5 py-0.5 font-sans shadow-sm">
                 Enter
               </kbd>
               để chọn
             </span>
             <span className="flex items-center gap-1.5">
-              <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans shadow-sm">
+              <kbd className="rounded border border-tenant-foreground/10 bg-tenant-surface px-1.5 py-0.5 font-sans shadow-sm">
                 Esc
               </kbd>
               để đóng

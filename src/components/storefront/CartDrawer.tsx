@@ -104,17 +104,17 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
         <div className="flex w-screen max-w-md flex-col bg-tenant-surface shadow-2xl">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-6">
+          <div className="flex items-center justify-between border-b border-tenant-foreground/10 p-4 sm:p-6">
             <div className="flex items-center gap-2">
-              <ShoppingBag className="h-5 w-5 text-tenant-primary" />
+              <ShoppingBag className="h-5 w-5 text-tenant-foreground" />
               <h2 className="text-lg font-bold text-tenant-foreground">Giỏ hàng của bạn</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+              <span className="rounded-full bg-tenant-background px-2.5 py-0.5 text-xs font-semibold text-tenant-foreground/70">
                 {items.reduce((acc, i) => acc + i.quantity, 0)}
               </span>
             </div>
             <button
               onClick={onClose}
-              className="cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="cursor-pointer rounded-full p-1.5 text-tenant-foreground/50 transition-colors hover:bg-tenant-background hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               aria-label="Đóng giỏ hàng"
             >
               <X className="h-5 w-5" />
@@ -125,15 +125,15 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {loading ? (
               <div className="flex h-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin text-tenant-primary" />
+                <Loader2 className="h-8 w-8 animate-spin text-tenant-foreground" />
               </div>
             ) : items.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-12 text-center">
-                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-50 text-slate-300">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-tenant-background text-tenant-foreground/30">
                   <ShoppingBag className="h-8 w-8" />
                 </div>
-                <p className="font-semibold text-slate-700">Giỏ hàng đang trống</p>
-                <p className="mt-1 max-w-[200px] text-xs text-slate-400">
+                <p className="font-semibold text-tenant-foreground">Giỏ hàng đang trống</p>
+                <p className="mt-1 max-w-[200px] text-xs sf-muted">
                   Khám phá các sản phẩm và thêm vào giỏ hàng nhé!
                 </p>
               </div>
@@ -148,14 +148,14 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 return (
                   <div
                     key={item.id}
-                    className="relative flex gap-4 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 transition-colors"
+                    className="relative flex gap-4 rounded-2xl border border-tenant-foreground/10 bg-tenant-background/70 p-3 transition-colors"
                   >
                     <Image
                       src={img}
                       alt={item.variant?.product?.name || "Product"}
                       width={80}
                       height={80}
-                      className="h-18 w-18 shrink-0 rounded-xl border border-slate-100 bg-white object-cover sm:h-20 sm:w-20"
+                      className="h-18 w-18 shrink-0 rounded-xl border border-tenant-foreground/10 bg-tenant-surface object-cover sm:h-20 sm:w-20"
                     />
 
                     <div className="flex flex-1 flex-col justify-between">
@@ -164,7 +164,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                           {item.variant?.product?.name}
                         </h4>
                         {item.variant?.options_summary && (
-                          <p className="mt-0.5 text-xs text-slate-500">
+                          <p className="mt-0.5 text-xs sf-muted">
                             {Object.entries(item.variant.options_summary)
                               .map(([k, v]) => `${k}: ${v}`)
                               .join(" / ")}
@@ -178,22 +178,22 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                       {/* Quantity Selector */}
                       <div className="mt-2 flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
-                          <div className="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                          <div className="flex items-center overflow-hidden rounded-lg border border-tenant-foreground/10 bg-tenant-surface">
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity - 1)}
                               disabled={item.quantity <= 1 || isPending || cartBlocked}
-                              className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
+                              className="cursor-pointer p-1.5 text-tenant-foreground/60 transition-colors hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-30 focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
                               aria-label="Giảm số lượng"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <span className="w-8 text-center text-xs font-semibold text-slate-800">
+                            <span className="w-8 text-center text-xs font-semibold text-tenant-foreground">
                               {item.quantity}
                             </span>
                             <button
                               onClick={() => updateQuantity(item.id, item.quantity + 1)}
                               disabled={isPending || cartBlocked}
-                              className="cursor-pointer p-1.5 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
+                              className="cursor-pointer p-1.5 text-tenant-foreground/60 transition-colors hover:bg-tenant-background disabled:cursor-not-allowed focus:outline-none focus-visible:ring-1 focus-visible:ring-tenant-primary"
                               aria-label="Tăng số lượng"
                             >
                               <Plus className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                           </div>
                           {isPending ? (
                             <Loader2
-                              className="h-3.5 w-3.5 animate-spin text-slate-400"
+                              className="h-3.5 w-3.5 animate-spin text-tenant-foreground/50"
                               aria-label="Đang đồng bộ"
                             />
                           ) : null}
@@ -210,7 +210,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         <button
                           onClick={() => removeItem(item.id)}
                           disabled={isPending || cartBlocked}
-                          className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                          className="cursor-pointer rounded-lg p-1.5 text-tenant-foreground/50 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                           title="Xóa khỏi giỏ"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -225,14 +225,14 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
           {/* Footer & Checkout button */}
           {items.length > 0 && (
-            <div className="space-y-4 border-t border-slate-100 bg-slate-50/70 p-4 sm:p-6">
+            <div className="space-y-4 border-t border-tenant-foreground/10 bg-tenant-background/70 p-4 sm:p-6">
               <div className="flex items-center justify-between text-base font-medium text-tenant-foreground">
                 <span>Tạm tính</span>
-                <span className="text-lg font-bold text-tenant-primary">
+                <span className="text-lg font-bold text-tenant-foreground">
                   {formatPrice(subtotal)}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] sf-muted">
                 Phí vận chuyển và voucher sẽ được tính khi thanh toán.
               </p>
 
@@ -245,14 +245,14 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 <Link
                   href="/cart"
                   onClick={onClose}
-                  className="w-full rounded-xl border border-slate-200 bg-tenant-surface py-3 text-center text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                  className="w-full rounded-xl border border-tenant-foreground/10 bg-tenant-surface py-3 text-center text-sm font-semibold text-tenant-foreground transition-colors hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                 >
                   Xem giỏ hàng
                 </Link>
                 {cartBlocked ? (
                   <span
                     aria-disabled="true"
-                    className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-slate-200 py-3 text-center text-sm font-semibold text-slate-500"
+                    className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-tenant-foreground/10 py-3 text-center text-sm font-semibold text-tenant-foreground/50"
                   >
                     Thanh toán
                     <ArrowRight className="h-4 w-4" />
@@ -261,7 +261,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                   <Link
                     href="/checkout"
                     onClick={onClose}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-tenant-primary-foreground shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-tenant-primary py-3 text-center text-sm font-semibold text-tenant-primary-foreground shadow-md shadow-tenant-primary/20 transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
                   >
                     Thanh toán
                     <ArrowRight className="h-4 w-4" />

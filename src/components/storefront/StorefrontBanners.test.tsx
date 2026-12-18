@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StorefrontBanner, StorefrontBannerPlacement } from "@/page-builder/types";
+import { StorefrontThemeProvider } from "./StorefrontThemeProvider";
 import StorefrontBanners from "./StorefrontBanners";
 
 const banner = (overrides: Partial<StorefrontBanner> & { placement?: StorefrontBannerPlacement } = {}) => {
@@ -118,5 +119,30 @@ describe("StorefrontBanners", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByText("Sale")).toBeNull());
     expect(window.sessionStorage.getItem("storefront-banner-shop-1-p1")).toBe("1");
+  });
+
+  it("applies the tenant palette to the portalled popup", async () => {
+    render(
+      <StorefrontThemeProvider
+        theme={{ primary: "#0f766e", accent: "#b45309", surface: "#fffdf8", foreground: "#111827" }}
+        banners={[]}
+      >
+        <StorefrontBanners
+          placement="popup"
+          banners={[banner({ placement: "popup", delay: 0, id: "p1" })]}
+          shop="shop-1"
+        />
+      </StorefrontThemeProvider>,
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.style.getPropertyValue("--tenant-primary")).toBe("#0f766e");
+    expect(dialog.style.getPropertyValue("--tenant-primary-foreground")).toBe("#ffffff");
+    expect(dialog.style.getPropertyValue("--tenant-accent")).toBe("#b45309");
+    expect(dialog.style.getPropertyValue("--tenant-accent-foreground")).toBeTruthy();
+    expect(dialog.style.getPropertyValue("--tenant-surface")).toBe("#fffdf8");
+    expect(dialog.style.getPropertyValue("--tenant-foreground")).toBe("#111827");
+    expect(dialog.className).toContain("text-tenant-foreground");
+    expect(screen.getByRole("button", { name: "Đóng" }).className).toContain("bg-tenant-surface");
   });
 });

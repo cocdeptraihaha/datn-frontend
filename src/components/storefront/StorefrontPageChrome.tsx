@@ -77,7 +77,7 @@ export default function StorefrontPageChrome({
         </div>
       ) : null}
 
-      <footer className="mt-16 border-t border-slate-200/70 bg-tenant-surface">
+      <footer className="mt-16 border-t border-tenant-foreground/10 bg-tenant-surface">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center gap-5 text-center">
             <span className="flex items-center gap-2 text-base font-bold tracking-tight text-tenant-foreground">
@@ -86,37 +86,37 @@ export default function StorefrontPageChrome({
               </span>
               {storeName}
             </span>
-            <p className="max-w-md text-sm text-slate-500">
+            <p className="max-w-md text-sm sf-muted">
               Mua sắm trực tuyến với giao hàng toàn quốc và chính sách đổi trả minh bạch.
             </p>
-            <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-slate-600">
-              <Link href="/about" className="transition-colors hover:text-tenant-primary">
+            <nav className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-medium text-tenant-foreground/80">
+              <Link href="/about" className="transition-colors hover:text-tenant-foreground hover:underline underline-offset-2">
                 Giới thiệu
               </Link>
-              <Link href="/contact" className="transition-colors hover:text-tenant-primary">
+              <Link href="/contact" className="transition-colors hover:text-tenant-foreground hover:underline underline-offset-2">
                 Liên hệ
               </Link>
               <Link
                 href="/policies/shipping-policy"
-                className="transition-colors hover:text-tenant-primary"
+                className="transition-colors hover:text-tenant-foreground hover:underline underline-offset-2"
               >
                 Giao hàng
               </Link>
               <Link
                 href="/policies/return-policy"
-                className="transition-colors hover:text-tenant-primary"
+                className="transition-colors hover:text-tenant-foreground hover:underline underline-offset-2"
               >
                 Đổi trả
               </Link>
               <Link
                 href="/policies/privacy-policy"
-                className="transition-colors hover:text-tenant-primary"
+                className="transition-colors hover:text-tenant-foreground hover:underline underline-offset-2"
               >
                 Bảo mật
               </Link>
             </nav>
           </div>
-          <p className="mt-8 border-t border-slate-100 pt-6 text-center text-xs text-slate-400">
+          <p className="mt-8 border-t border-tenant-foreground/10 pt-6 text-center text-xs sf-muted">
             © {new Date().getFullYear()} {storeName}. Powered by Tenantify Multi-Tenant SaaS.
           </p>
         </div>

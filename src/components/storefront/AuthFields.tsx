@@ -5,10 +5,10 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 export const authInputClass =
-  "h-12 w-full rounded-xl border border-slate-200 bg-tenant-surface px-4 text-sm text-tenant-foreground shadow-sm shadow-slate-900/[0.02] outline-none transition-colors placeholder:text-slate-400 hover:border-slate-300 focus:border-tenant-primary focus:ring-4 focus:ring-tenant-primary/15 disabled:cursor-not-allowed disabled:bg-slate-50";
+  "h-12 w-full rounded-xl border border-tenant-foreground/10 bg-tenant-surface px-4 text-sm text-tenant-foreground shadow-sm shadow-tenant-foreground/[0.02] outline-none transition-colors placeholder:text-tenant-foreground/50 hover:border-tenant-foreground/20 focus:border-tenant-primary focus:ring-4 focus:ring-tenant-primary/15 disabled:cursor-not-allowed disabled:bg-tenant-background";
 
 export const authPrimaryButtonClass =
-  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-tenant-primary px-5 text-sm font-semibold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg";
+  "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-tenant-primary px-5 text-sm font-semibold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-lg";
 
 interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "className"> {
   label: string;
@@ -37,14 +37,14 @@ export function AuthField({
   return (
     <div>
       <div className="mb-1.5 flex min-h-5 items-center justify-between gap-3">
-        <label htmlFor={inputId} className="text-sm font-semibold text-slate-700">
+        <label htmlFor={inputId} className="text-sm font-semibold text-tenant-foreground">
           {label}
         </label>
         {labelAction}
       </div>
       <div className="relative">
         {icon ? (
-          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 [&>svg]:h-[18px] [&>svg]:w-[18px]">
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-tenant-foreground/50 [&>svg]:h-[18px] [&>svg]:w-[18px]">
             {icon}
           </span>
         ) : null}
@@ -63,7 +63,7 @@ export function AuthField({
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="mt-1.5 text-xs text-slate-500">
+        <p id={hintId} className="mt-1.5 text-xs sf-muted">
           {hint}
         </p>
       ) : null}

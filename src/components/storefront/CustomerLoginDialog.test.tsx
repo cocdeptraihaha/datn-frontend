@@ -125,4 +125,14 @@ describe("CustomerLoginDialog", () => {
       "bg-tenant-primary",
     );
   });
+
+  it("renders the login step icon as a solid paired primary chip", () => {
+    render(<CustomerLoginDialog open onOpenChange={vi.fn()} />);
+
+    const heading = screen.getByRole("heading", { name: "Đăng nhập" });
+    const chip = heading.previousElementSibling;
+    expect(chip?.className).toContain("bg-tenant-primary");
+    expect(chip?.className).toContain("text-tenant-primary-foreground");
+    expect(chip?.className).not.toContain("sf-tint");
+  });
 });

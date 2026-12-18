@@ -62,7 +62,7 @@ export default function StoreHeader({
   return (
     <>
       <StorefrontBanners placement="above-header" banners={banners} shop={shop} />
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-tenant-surface/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-tenant-foreground/10 bg-tenant-surface/85 backdrop-blur-xl">
         <StorefrontSuspensionBanner />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 md:h-16 md:flex-nowrap md:gap-5 md:py-0">
@@ -90,7 +90,7 @@ export default function StoreHeader({
               onClick={handleAccountClick}
               title={account ? "Tài khoản" : "Đăng nhập"}
               aria-label={account ? "Tài khoản" : "Đăng nhập"}
-              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-slate-600 transition-colors hover:bg-tenant-primary/10 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-tenant-foreground/70 transition-colors hover:bg-tenant-primary hover:text-tenant-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               <User className="h-5 w-5" />
               <span className="hidden text-xs font-semibold sm:inline">
@@ -102,7 +102,7 @@ export default function StoreHeader({
               type="button"
               onClick={onOpenCart}
               title="Giỏ hàng"
-              className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-tenant-primary/10 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-tenant-foreground/70 transition-colors hover:bg-tenant-primary hover:text-tenant-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               <ShoppingBag className="h-5 w-5" />
               {cartCount > 0 && (
@@ -115,7 +115,7 @@ export default function StoreHeader({
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:hidden"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-tenant-foreground/70 transition-colors hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:hidden"
               aria-expanded={menuOpen}
               aria-label="Mở menu"
             >
@@ -135,7 +135,7 @@ export default function StoreHeader({
               className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                 selectedCategory === ""
                   ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                  : "bg-tenant-background text-tenant-foreground/70 hover:bg-tenant-primary hover:text-tenant-primary-foreground"
               }`}
             >
               Tất cả
@@ -148,7 +148,7 @@ export default function StoreHeader({
                 className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                   selectedCategory === cat.slug
                     ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                    : "bg-tenant-background text-tenant-foreground/70 hover:bg-tenant-primary hover:text-tenant-primary-foreground"
                 }`}
               >
                 {cat.name}
@@ -158,8 +158,8 @@ export default function StoreHeader({
         )}
 
         {menuOpen && (
-          <div className="space-y-3 border-t border-slate-100 py-3 sm:hidden">
-            <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <div className="space-y-3 border-t border-tenant-foreground/10 py-3 sm:hidden">
+            <p className="px-1 text-[11px] font-semibold uppercase tracking-wider sf-muted">
               Danh mục
             </p>
             <div className="flex flex-wrap gap-2">
@@ -172,7 +172,7 @@ export default function StoreHeader({
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                   selectedCategory === ""
                     ? "bg-tenant-primary text-tenant-primary-foreground"
-                    : "bg-slate-100 text-slate-600"
+                    : "bg-tenant-background text-tenant-foreground/70"
                 }`}
               >
                 Tất cả
@@ -188,7 +188,7 @@ export default function StoreHeader({
                   className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     selectedCategory === cat.slug
                       ? "bg-tenant-primary text-tenant-primary-foreground"
-                      : "bg-slate-100 text-slate-600"
+                      : "bg-tenant-background text-tenant-foreground/70"
                   }`}
                 >
                   {cat.name}
@@ -200,9 +200,9 @@ export default function StoreHeader({
               <button
                 type="button"
                 onClick={handleAccountClick}
-                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-tenant-surface py-2 text-sm font-semibold text-slate-600"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-tenant-foreground/10 bg-tenant-surface py-2 text-sm font-semibold text-tenant-foreground/80"
               >
-                <User className="h-4 w-4 text-tenant-primary" />
+                <User className="h-4 w-4 text-tenant-foreground" />
                 {account ? "Tài khoản" : "Đăng nhập"}
               </button>
             </div>

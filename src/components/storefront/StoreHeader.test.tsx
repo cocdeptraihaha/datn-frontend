@@ -61,4 +61,23 @@ describe("StoreHeader", () => {
     expect(screen.getAllByRole("button", { name: "Đăng nhập" })).toHaveLength(2);
     expect(screen.queryByRole("link", { name: /Quản trị Shop/ })).toBeNull();
   });
+
+  it("uses solid paired primary hover styles and foreground icons", () => {
+    render(<StoreHeader tenantName="Nếp Nhà" />);
+
+    const login = screen.getByRole("button", { name: "Đăng nhập" });
+    expect(login.className).toContain("hover:bg-tenant-primary");
+    expect(login.className).toContain("hover:text-tenant-primary-foreground");
+    expect(login.className).not.toContain("hover:bg-tenant-primary/10");
+
+    const cart = screen.getByTitle("Giỏ hàng");
+    expect(cart.className).toContain("hover:bg-tenant-primary");
+    expect(cart.className).toContain("hover:text-tenant-primary-foreground");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
+    const mobileLogin = screen.getAllByRole("button", { name: "Đăng nhập" })[1];
+    expect(mobileLogin.querySelector("svg")?.getAttribute("class")).toContain(
+      "text-tenant-foreground",
+    );
+  });
 });

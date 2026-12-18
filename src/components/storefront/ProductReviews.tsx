@@ -108,7 +108,7 @@ export function ProductReviews({
     }
   });
 
-  if (loading) return <div className="animate-pulse h-20 bg-gray-100 rounded-xl w-full"></div>;
+  if (loading) return <div className="animate-pulse h-20 bg-tenant-background rounded-xl w-full"></div>;
 
   const rootError = errors.root?.message;
   const canRetryLogin = loginRequired || rootError;
@@ -118,19 +118,19 @@ export function ProductReviews({
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-xl font-bold text-gray-900">Đánh giá sản phẩm</h3>
+          <h3 className="text-xl font-bold text-tenant-foreground">Đánh giá sản phẩm</h3>
           {showSummary ? (
             <div className="flex items-center gap-2 mt-1">
               <StarRating value={averageRating} readonly />
-              <span className="text-sm font-semibold">{averageRating} / 5</span>
-              <span className="text-xs text-gray-500">({totalReviews} đánh giá)</span>
+              <span className="text-sm font-semibold text-tenant-foreground">{averageRating} / 5</span>
+              <span className="text-xs sf-muted">({totalReviews} đánh giá)</span>
             </div>
           ) : null}
         </div>
         {showForm ? (
           <button
             onClick={() => setFormOpen(!formOpen)}
-            className="px-4 py-2 bg-tenant-foreground text-tenant-surface text-sm font-semibold rounded-lg hover:opacity-90 transition"
+            className="px-4 py-2 bg-tenant-accent text-tenant-accent-foreground text-sm font-semibold rounded-lg hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-accent focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
           >
             Viết đánh giá
           </button>
@@ -141,10 +141,10 @@ export function ProductReviews({
         <form
           onSubmit={onSubmit}
           noValidate
-          className="bg-tenant-background p-4 rounded-xl space-y-4 border border-gray-100"
+          className="bg-tenant-background p-4 rounded-xl space-y-4 border border-tenant-foreground/10"
         >
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Chất lượng sản phẩm</label>
+            <label className="block text-sm font-semibold text-tenant-foreground mb-1">Chất lượng sản phẩm</label>
             <Controller
               control={control}
               name="rating"
@@ -159,13 +159,13 @@ export function ProductReviews({
             ) : null}
           </div>
           <div>
-            <label htmlFor="review-comment" className="block text-sm font-semibold text-gray-700 mb-1">
+            <label htmlFor="review-comment" className="block text-sm font-semibold text-tenant-foreground mb-1">
               Cảm nhận của bạn
             </label>
             <Textarea
               id="review-comment"
               placeholder="Chia sẻ nhận xét về sản phẩm..."
-              className="resize-none"
+              className="resize-none border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground placeholder:text-tenant-foreground/50 focus-visible:ring-tenant-primary focus-visible:ring-offset-tenant-surface"
               rows={3}
               required
               aria-invalid={errors.comment ? true : undefined}
@@ -198,14 +198,14 @@ export function ProductReviews({
                 reset({ rating: getValues("rating"), comment: getValues("comment") });
                 setFormOpen(false);
               }}
-              className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
+              className="px-4 py-2 text-sm font-medium sf-muted hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-tenant-primary text-tenant-primary-foreground text-sm font-semibold rounded-lg hover:bg-tenant-primary/90 disabled:opacity-50"
+              className="px-4 py-2 bg-tenant-primary text-tenant-primary-foreground text-sm font-semibold rounded-lg hover:bg-tenant-primary/90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
             >
               {submitting ? "Đang gửi..." : "Gửi đánh giá"}
             </button>
@@ -215,20 +215,20 @@ export function ProductReviews({
 
       <div className="space-y-4">
         {reviews.length === 0 ? (
-          <p className="text-sm text-gray-500 italic">Chưa có đánh giá nào cho sản phẩm này.</p>
+          <p className="text-sm sf-muted italic">Chưa có đánh giá nào cho sản phẩm này.</p>
         ) : (
           reviews.map((rev) => (
-            <div key={rev.id} className="border-b border-gray-100 pb-4">
+            <div key={rev.id} className="border-b border-tenant-foreground/10 pb-4">
               <div className="flex items-center gap-2 mb-1">
                 <StarRating value={rev.rating} readonly />
-                <span className="text-sm font-semibold text-gray-900">
+                <span className="text-sm font-semibold text-tenant-foreground">
                   {rev.customer?.name}
                 </span>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs sf-muted">
                   {new Date(rev.created_at).toLocaleDateString("vi-VN")}
                 </span>
               </div>
-              <p className="text-sm text-gray-600">{rev.comment}</p>
+              <p className="text-sm text-tenant-foreground/80">{rev.comment}</p>
             </div>
           ))
         )}

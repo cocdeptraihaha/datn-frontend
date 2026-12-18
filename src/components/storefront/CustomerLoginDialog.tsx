@@ -133,7 +133,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
         className="sf-hairline max-w-md rounded-[2rem] bg-tenant-surface p-6 text-tenant-foreground shadow-xl shadow-slate-900/[0.08] sm:p-8 [&>button]:text-tenant-foreground! [&_label]:text-tenant-foreground"
       >
         <DialogHeader>
-          <span className="sf-tint mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl text-tenant-primary ring-1 ring-tenant-primary/10">
+          <span className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-tenant-primary text-tenant-primary-foreground ring-1 ring-tenant-primary/20">
             {step === "email" ? <LogIn className="h-5 w-5" /> : <KeyRound className="h-5 w-5" />}
           </span>
           <DialogTitle className="text-2xl font-black tracking-tight text-tenant-foreground">
@@ -223,7 +223,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
                 role="status"
                 className="sf-tint flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm text-tenant-foreground"
               >
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-tenant-primary" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-tenant-foreground" />
                 <p className="leading-snug">{notice}</p>
               </div>
             ) : null}
@@ -265,7 +265,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
                 type="button"
                 onClick={() => void sendCode(confirmedEmail, true)}
                 disabled={submitting}
-                className="cursor-pointer rounded text-tenant-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                className="cursor-pointer rounded text-tenant-foreground underline underline-offset-2 hover:text-tenant-foreground disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >
                 Gửi lại mã
               </button>

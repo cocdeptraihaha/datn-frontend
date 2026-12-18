@@ -5,6 +5,8 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import BannerContent from "@/page-builder/components/BannerContent";
 import CompactStorefrontBanner from "./CompactStorefrontBanner";
+import { useStorefrontTheme } from "./StorefrontThemeProvider";
+import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
 import type { StorefrontBanner, StorefrontBannerPlacement } from "@/page-builder/types";
 
 const popupKey = (shop: string, id: string) => `storefront-banner-${shop}-${id}`;
@@ -169,7 +171,7 @@ function StickyBanner({ banner, shop, onDismiss }: StorefrontBannerPopupProps) {
   }
 
   return (
-    <div className="pointer-events-auto max-h-[min(20rem,60vh)] max-w-[min(20rem,90vw)] overflow-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+    <div className="pointer-events-auto max-h-[min(20rem,60vh)] max-w-[min(20rem,90vw)] overflow-auto rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-2 shadow-lg shadow-tenant-foreground/10">
       <div className="relative">
         <button
           type="button"
@@ -179,7 +181,7 @@ function StickyBanner({ banner, shop, onDismiss }: StorefrontBannerPopupProps) {
             onDismiss(banner.id);
           }}
           aria-label="Đóng"
-          className="absolute -right-1 -top-1 z-10 rounded-full bg-white p-1.5 text-slate-500 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+          className="absolute -right-1 -top-1 z-10 rounded-full bg-tenant-surface p-1.5 text-tenant-foreground/60 shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -190,6 +192,7 @@ function StickyBanner({ banner, shop, onDismiss }: StorefrontBannerPopupProps) {
 }
 
 function StorefrontBannerPopup({ banner, shop, onDismiss }: StorefrontBannerPopupProps) {
+  const { theme } = useStorefrontTheme();
   const [open, setOpen] = useState(false);
   const triggeredRef = useRef(false);
   const priorFocusRef = useRef<Element | null>(null);
@@ -225,6 +228,7 @@ function StorefrontBannerPopup({ banner, shop, onDismiss }: StorefrontBannerPopu
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in" />
         <Dialog.Content
+          style={getStorefrontThemeStyle(theme)}
           onCloseAutoFocus={(event) => {
             const prior = priorFocusRef.current;
             if (prior instanceof HTMLElement) {
@@ -232,14 +236,14 @@ function StorefrontBannerPopup({ banner, shop, onDismiss }: StorefrontBannerPopu
               prior.focus({ preventScroll: true });
             }
           }}
-          className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 p-4 outline-none data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95"
+          className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 p-4 text-tenant-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95"
         >
-          <div className="relative max-h-[calc(100vh-4rem)] overflow-auto rounded-3xl border border-slate-200 bg-white shadow-xl">
+          <div className="relative max-h-[calc(100vh-4rem)] overflow-auto rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-xl shadow-tenant-foreground/10">
             <Dialog.Close asChild>
               <button
                 type="button"
                 aria-label="Đóng"
-                className="absolute -right-2 -top-2 z-10 rounded-full bg-white p-2 text-slate-700 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                className="absolute -right-2 -top-2 z-10 rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-lg ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >
                 <X className="h-4 w-4" />
               </button>

@@ -25,14 +25,14 @@ export default function CompactStorefrontBanner({ content }: CompactStorefrontBa
             <a
               href={ctaHref}
               rel="noopener noreferrer"
-              className="inline-flex items-center font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-primary"
+              className="inline-flex items-center font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-primary"
             >
               {ctaLabel}
             </a>
           ) : (
             <Link
               href={ctaHref}
-              className="inline-flex items-center font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-primary"
+              className="inline-flex items-center font-semibold underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-primary"
             >
               {ctaLabel}
             </Link>

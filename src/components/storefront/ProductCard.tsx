@@ -71,15 +71,15 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
     <article
       onMouseEnter={prefetchProduct}
       onFocus={prefetchProduct}
-      className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-tenant-surface shadow-sm shadow-slate-900/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10"
+      className="@container group relative flex flex-col overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.03] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-tenant-foreground/10"
     >
       <Link
         href={productHref}
-        className="relative block aspect-square w-full overflow-hidden bg-slate-50"
+        className="relative block aspect-square w-full overflow-hidden bg-tenant-background"
       >
         <div className="absolute left-3 top-3 z-10 flex flex-col items-start gap-1.5">
           {product.category && (
-            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm ring-1 ring-slate-900/5 backdrop-blur">
+            <span className="rounded-full bg-tenant-surface/90 px-2.5 py-1 text-[11px] font-semibold text-tenant-foreground/70 shadow-sm ring-1 ring-tenant-foreground/10 backdrop-blur">
               {product.category.name}
             </span>
           )}
@@ -101,13 +101,13 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-tenant-surface text-tenant-foreground">
-            <ImageOff className="h-8 w-8" aria-hidden="true" />
-            <span className="text-xs font-medium">Chưa có ảnh</span>
+            <ImageOff className="h-8 w-8 text-tenant-foreground/30" aria-hidden="true" />
+            <span className="text-xs font-medium sf-muted">Chưa có ảnh</span>
           </div>
         )}
 
         <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 opacity-0 transition-all duration-300 group-hover:bg-slate-900/10 group-hover:opacity-100">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-700 shadow-lg">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-tenant-surface text-tenant-foreground shadow-lg">
             <Eye className="h-5 w-5" />
           </span>
         </div>
@@ -116,12 +116,12 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
       <div className="flex flex-1 flex-col p-4">
         <div>
           {product.brand && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-semibold uppercase tracking-wider sf-muted">
               {product.brand}
             </span>
           )}
           <Link href={productHref}>
-            <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-tenant-foreground transition-colors hover:text-tenant-primary sm:text-base">
+            <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-tenant-foreground transition-colors hover:underline hover:underline-offset-2 sm:text-base">
               {product.name}
             </h3>
           </Link>
@@ -135,7 +135,7 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
               </div>
             ) : null}
             {product.variants && product.variants.length > 1 && (
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] sf-muted">
                 {product.variants.length} biến thể
               </span>
             )}
@@ -145,7 +145,7 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
             href={productHref}
             aria-label={`Chọn mua ${product.name}`}
             title="Chọn mua"
-            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary/10 px-2.5 text-xs font-semibold text-tenant-primary transition-colors hover:bg-tenant-primary hover:text-tenant-primary-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary px-2.5 text-xs font-semibold text-tenant-primary-foreground transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
           >
             <ShoppingCart className="h-4 w-4" />
             {/* The label only appears once the card is wide enough for it. */}

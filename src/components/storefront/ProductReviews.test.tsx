@@ -90,4 +90,19 @@ describe("ProductReviews", () => {
     await waitFor(() => expect(openLogin).toHaveBeenCalled());
     expect(post).not.toHaveBeenCalled();
   });
+
+  it("tokens the review form controls with the tenant palette", () => {
+    renderReviews();
+
+    const trigger = screen.getByRole("button", { name: "Viết đánh giá" });
+    expect(trigger.className).toContain("bg-tenant-accent");
+    expect(trigger.className).toContain("text-tenant-accent-foreground");
+
+    fireEvent.click(trigger);
+    const textarea = screen.getByLabelText("Cảm nhận của bạn");
+    expect(textarea.className).toContain("bg-tenant-surface");
+    expect(textarea.className).toContain("text-tenant-foreground");
+    expect(textarea.className).toContain("border-tenant-foreground/10");
+    expect(screen.getByText("Chất lượng sản phẩm").className).toContain("text-tenant-foreground");
+  });
 });

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import type { Mock } from "vitest";
 import api from "@/lib/api";
@@ -26,15 +27,21 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
+    className,
   }: {
     href: string;
     children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
+    className?: string;
+  }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock("next/image", () => ({
-  default: (props: { alt: string }) => (
-    <span role="img" aria-label={props.alt} />
+  default: (props: { alt: string; className?: string }) => (
+    <span role="img" aria-label={props.alt} className={props.className} />
   ),
 }));
 
@@ -61,6 +68,7 @@ const pendingStatus = (overrides: Record<string, unknown> = {}) => ({
 
 describe("CheckoutPaymentPage simulation", () => {
   beforeEach(() => {
+    searchParamsMock.orderNumber = "ORD-1";
     window.sessionStorage.setItem("sepay_payment_token:ORD-1", TOKEN);
     getRequest.mockReset();
     postRequest.mockReset();
@@ -157,5 +165,160 @@ describe("CheckoutPaymentPage simulation", () => {
     expect(
       await screen.findByRole("button", { name: "Đã gửi mô phỏng" }),
     ).toBeTruthy();
+  });
+
+  it("uses tenant palette tokens for payment content while preserving status colors and QR contrast", async () => {
+    getRequest.mockResolvedValue({
+      data: {
+        data: pendingStatus({ qr_url: "https://example.test/qr.png" }),
+      },
+    });
+
+    const { container } = render(<CheckoutPaymentPage />, {
+      wrapper: QueryWrapper,
+    });
+
+    await screen.findByText("Chờ thanh toán");
+
+    const waitingBadge = screen.getByText("Đang chờ xác nhận");
+    expect(waitingBadge.className).toContain("bg-amber-50");
+    expect(waitingBadge.className).toContain("text-amber-700");
+
+    const qr = screen.getByRole("img", { name: "Mã QR chuyển khoản" });
+    expect(qr.className).toContain("bg-white");
+    expect(qr.className).toContain("border-tenant-foreground/10");
+
+    const code = screen.getByText("BH1XABCD");
+    expect(code.className).toContain("bg-tenant-surface");
+    expect(code.className).toContain("text-tenant-foreground");
+    expect(code.className).not.toMatch(/bg-white|text-gray-/);
+
+    const copy = screen.getByRole("button", { name: "Sao chép" });
+    expect(copy.className).toContain("bg-tenant-primary");
+    expect(copy.className).toContain("text-tenant-primary-foreground");
+    expect(copy.className).toContain(
+      "focus-visible:ring-offset-tenant-background",
+    );
+
+    const simulate = screen.getByRole("button", {
+      name: "Mô phỏng thanh toán",
+    });
+    expect(simulate.className).toContain("bg-tenant-primary");
+    expect(simulate.className).toContain("text-tenant-primary-foreground");
+    expect(simulate.className).not.toContain("bg-sky-700");
+
+    const home = screen.getByRole("link", { name: "Về trang chủ" });
+    expect(home.className).toContain("bg-tenant-surface");
+    expect(home.className).toContain("text-tenant-foreground");
+    expect(home.className).toContain("border-tenant-foreground/10");
+
+    expect(screen.getByText("Số tiền cần thanh toán").className).toContain(
+      "sf-muted",
+    );
+    expect(container.innerHTML).not.toMatch(
+      /\b(?:text|bg|border|ring|divide|shadow|from|via|to)-(?:gray|slate)-\d/,
+    );
+    expect(container.innerHTML).not.toMatch(/shadow-blue-500/);
+  });
+
+  it("tokens the loading, missing-QR and warning notice states with semantic statuses", async () => {
+    getRequest.mockReturnValue(new Promise(() => {}));
+
+    const loadingView = render(<CheckoutPaymentPage />, {
+      wrapper: QueryWrapper,
+    });
+
+    const loadingStatus = await screen.findByRole("status");
+    expect(loadingStatus.textContent).toContain(
+      "Đang tải thông tin thanh toán...",
+    );
+    expect(loadingStatus.className).toContain("bg-tenant-surface");
+    expect(loadingStatus.className).toContain("border-tenant-foreground/10");
+    expect(loadingStatus.className).toContain("sf-muted");
+    const spinner = loadingStatus.querySelector("span[aria-hidden='true']");
+    expect(spinner?.className).toContain("border-tenant-foreground/20");
+    expect(spinner?.className).toContain("border-t-tenant-foreground");
+    expect(loadingView.container.innerHTML).not.toMatch(
+      /\b(?:text|bg|border|ring|divide|shadow)-(?:gray|slate)-\d/,
+    );
+    cleanup();
+
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ can_simulate: false }) },
+    });
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Chờ thanh toán");
+    const emptyQr = screen.getByText(/Chưa có mã QR/);
+    expect(emptyQr.className).toContain("bg-tenant-background");
+    expect(emptyQr.className).toContain("border-tenant-foreground/20");
+    expect(emptyQr.className).toContain("sf-muted");
+    expect(emptyQr.className).not.toMatch(/gray-/);
+    cleanup();
+
+    searchParamsMock.orderNumber = null;
+    const noticeView = render(<CheckoutPaymentPage />, {
+      wrapper: QueryWrapper,
+    });
+    const notice = await screen.findByRole("alert");
+    expect(notice.textContent).toContain("Thiếu mã đơn hàng");
+    expect(notice.className).toContain("bg-amber-50");
+    expect(notice.className).toContain("text-amber-900");
+    const noticeHome = within(notice).getByRole("link", {
+      name: "Về trang chủ",
+    });
+    expect(noticeHome.className).toContain("bg-amber-50");
+    expect(noticeHome.className).not.toContain("bg-white");
+    expect(noticeView.container.innerHTML).not.toMatch(
+      /\b(?:text|bg|border|ring|divide|shadow)-(?:gray|slate)-\d/,
+    );
+  });
+
+  it("keeps semantic emerald and rose status panels", async () => {
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ status: "paid", can_simulate: false }) },
+    });
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Đã thanh toán");
+    const paidPanel = screen
+      .getByText("Thanh toán hoàn tất")
+      .closest('[role="status"]');
+    expect(paidPanel?.className).toContain("border-emerald-200");
+    expect(paidPanel?.className).toContain("bg-emerald-50");
+    expect(paidPanel?.className).toContain("text-emerald-900");
+    cleanup();
+
+    getRequest.mockResolvedValue({
+      data: {
+        data: pendingStatus({ status: "cancelled", can_simulate: false }),
+      },
+    });
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Đơn đã hủy");
+    const cancelledPanel = screen.getByRole("alert");
+    expect(cancelledPanel.className).toContain("border-rose-200");
+    expect(cancelledPanel.className).toContain("bg-rose-50");
+    expect(cancelledPanel.className).toContain("text-rose-900");
+  });
+
+  it("tokens the error notice and keeps its warning backing", async () => {
+    getRequest.mockRejectedValue(new Error("ORDER_MISMATCH"));
+
+    const { container } = render(<CheckoutPaymentPage />, {
+      wrapper: QueryWrapper,
+    });
+
+    await screen.findByText("Thông tin thanh toán không khớp");
+    const alert = screen.getByRole("alert");
+    expect(alert.className).toContain("bg-rose-50");
+    expect(alert.className).toContain("text-rose-900");
+    const home = within(alert).getByRole("link", { name: "Về trang chủ" });
+    expect(home.className).toContain("bg-rose-50");
+    expect(home.className).not.toContain("bg-white");
+    expect(container.innerHTML).not.toMatch(
+      /\b(?:text|bg|border|ring|divide|shadow)-(?:gray|slate)-\d/,
+    );
   });
 });

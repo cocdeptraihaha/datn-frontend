@@ -205,10 +205,10 @@ function PaymentStatusContent() {
       <SandboxIndicator />
 
       {data.status === "pending" ? (
-        <div className="rounded-2xl border border-gray-100 bg-tenant-surface p-6 shadow-sm">
+        <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-6 shadow-sm shadow-tenant-foreground/[0.03]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-tenant-primary">
+              <p className="text-xs font-semibold uppercase tracking-wide sf-muted">
                 Thanh toán chuyển khoản
               </p>
               <h1
@@ -227,7 +227,7 @@ function PaymentStatusContent() {
             </span>
           </div>
 
-          <p className="mt-3 text-sm leading-6 text-gray-600">
+          <p className="mt-3 text-sm leading-6 sf-muted">
             Quét mã VietQR hoặc chuyển khoản đúng số tiền và nội dung bên dưới.
             Trạng thái sẽ tự cập nhật khi SePay xác nhận giao dịch.
           </p>
@@ -241,21 +241,21 @@ function PaymentStatusContent() {
                   height={280}
                   unoptimized
                   referrerPolicy="no-referrer"
-                  className="h-auto w-full max-w-[280px] rounded-xl border border-gray-200 bg-white object-contain p-2"
+                  className="h-auto w-full max-w-[280px] rounded-xl border border-tenant-foreground/10 bg-white object-contain p-2"
                 />
               ) : (
-                <div className="flex h-[280px] w-[280px] max-w-full items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-center text-sm text-gray-500">
+                <div className="flex h-[280px] w-[280px] max-w-full items-center justify-center rounded-xl border border-dashed border-tenant-foreground/20 bg-tenant-background p-4 text-center text-sm sf-muted">
                   Chưa có mã QR cho đơn hàng này. Vui lòng chuyển khoản theo
                   thông tin bên cạnh.
                 </div>
               )}
-              <p className="text-xs text-gray-500">
+              <p className="text-xs sf-muted">
                 Mã QR được cung cấp bởi SePay
               </p>
             </div>
 
             <div className="flex-1">
-              <p className="text-sm text-gray-500">Số tiền cần thanh toán</p>
+              <p className="text-sm sf-muted">Số tiền cần thanh toán</p>
               <p className="mt-1 text-3xl font-semibold text-tenant-foreground">
                 {formatVnd(data.amount_vnd)}
               </p>
@@ -272,18 +272,18 @@ function PaymentStatusContent() {
                 />
                 <BankDetailRow label="Mã đơn hàng" value={data.order_number} />
               </dl>
-              <div className="mt-5 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-200">
-                <p className="text-sm font-medium text-gray-700">
+              <div className="mt-5 rounded-xl bg-tenant-background p-4 ring-1 ring-tenant-foreground/10">
+                <p className="text-sm font-medium text-tenant-foreground">
                   Nội dung chuyển khoản
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <code className="select-all break-all rounded-lg bg-white px-3 py-2 font-mono text-sm text-gray-900 ring-1 ring-gray-200">
+                  <code className="select-all break-all rounded-lg bg-tenant-surface px-3 py-2 font-mono text-sm text-tenant-foreground ring-1 ring-tenant-foreground/10">
                     {data.transfer_code}
                   </code>
                   <button
                     type="button"
                     onClick={() => void handleCopy(data.transfer_code)}
-                    className="inline-flex items-center rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+                    className="inline-flex items-center rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
                   >
                     Sao chép
                   </button>
@@ -291,7 +291,7 @@ function PaymentStatusContent() {
                 <p
                   role="status"
                   aria-live="polite"
-                  className="mt-2 min-h-5 text-sm text-gray-600"
+                  className="mt-2 min-h-5 text-sm sf-muted"
                 >
                   {copyState === "copied"
                     ? "Đã sao chép nội dung chuyển khoản."
@@ -343,7 +343,7 @@ function PaymentStatusContent() {
                     disabled={
                       simulateMutation.isPending || simulateMutation.isSuccess
                     }
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {simulateMutation.isPending ? (
                       <>
@@ -365,7 +365,7 @@ function PaymentStatusContent() {
               </div>
             </div>
           ) : null}
-          <p className="mt-6 text-xs leading-5 text-gray-500">
+          <p className="mt-6 text-xs leading-5 sf-muted">
             Vui lòng giữ nguyên nội dung chuyển khoản để hệ thống đối soát thanh
             toán. Trang tự động kiểm tra mỗi 4 giây khi đang mở.
           </p>
@@ -417,7 +417,7 @@ function PaymentStatusContent() {
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href="/"
-          className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+          className="inline-flex items-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-4 py-2 text-sm font-medium text-tenant-foreground transition hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
         >
           Về trang chủ
         </Link>
@@ -426,7 +426,7 @@ function PaymentStatusContent() {
             type="button"
             onClick={() => void refetch()}
             disabled={statusQuery.isFetching}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-4 py-2 text-sm font-medium text-tenant-foreground transition hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface disabled:opacity-60"
           >
             {statusQuery.isFetching ? (
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
@@ -444,12 +444,12 @@ function PaymentLoading({ label }: { label: string }) {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-40 items-center justify-center rounded-2xl border border-gray-100 bg-tenant-surface p-8 text-gray-600 shadow-sm"
+      className="flex min-h-40 items-center justify-center rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-8 sf-muted shadow-sm shadow-tenant-foreground/[0.03]"
     >
       <span className="inline-flex items-center gap-3">
         <span
           aria-hidden="true"
-          className="h-4 w-4 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700"
+          className="h-4 w-4 animate-spin rounded-full border-2 border-tenant-foreground/20 border-t-tenant-foreground"
         />
         {label}
       </span>
@@ -473,7 +473,7 @@ function PaymentNotice({
       <p className="mt-2 text-sm leading-6">{description}</p>
       <Link
         href="/"
-        className="mt-4 inline-flex items-center rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2"
+        className="mt-4 inline-flex items-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50"
       >
         Về trang chủ
       </Link>
@@ -511,14 +511,14 @@ function PaymentError({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center rounded-lg bg-rose-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2"
+            className="inline-flex items-center rounded-lg bg-tenant-primary px-4 py-2 text-sm font-medium text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50"
           >
             Thử lại
           </button>
         )}
         <Link
           href="/"
-          className="inline-flex items-center rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-900 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2"
+          className="inline-flex items-center rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-900 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50"
         >
           Về trang chủ
         </Link>
@@ -540,8 +540,8 @@ function SandboxIndicator() {
 
 function BankDetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-2 last:border-b-0 last:pb-0">
-      <dt className="text-gray-500">{label}</dt>
+    <div className="flex items-start justify-between gap-4 border-b border-tenant-foreground/10 pb-2 last:border-b-0 last:pb-0">
+      <dt className="sf-muted">{label}</dt>
       <dd className="text-right font-medium text-tenant-foreground">{value}</dd>
     </div>
   );

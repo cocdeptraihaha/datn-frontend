@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { storefrontThemeDefaults } from "@/lib/storefront-theme";
 import { isHexColorValue as isHexColor } from "@/page-builder/site-page-schema";
@@ -25,6 +25,8 @@ export const readableInkFor = (background: string): "#000000" | "#ffffff" => {
     : "#ffffff";
 };
 
+const PICKER_DEBOUNCE_MS = 150;
+
 function ColorRow({
   label,
   color,
@@ -41,48 +43,152 @@ function ColorRow({
   onReset: () => void;
 }) {
   const [text, setText] = useState(color ?? "");
+  const [swatchColor, setSwatchColor] = useState(color ?? fallback);
   const [invalid, setInvalid] = useState(false);
+  const [syncedColor, setSyncedColor] = useState<string | undefined>(color);
   const pickerId = useId();
-  const swatchColor = color ?? fallback;
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<string | null>(null);
+  const committedRef = useRef<string | undefined>(color);
+  const onChangeRef = useRef(onChange);
   const ink = readableInkFor(swatchColor);
 
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  const clearPendingTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const emit = useCallback((next: string) => {
+    const normalized = next.trim().toUpperCase();
+    if (!isHexColor(normalized) || normalized === committedRef.current) {
+      return;
+    }
+    committedRef.current = normalized;
+    onChangeRef.current(normalized);
+  }, []);
+
+  const flushPending = useCallback(() => {
+    clearPendingTimer();
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (pending) {
+      emit(pending);
+    }
+  }, [clearPendingTimer, emit]);
+
+  const scheduleCommit = useCallback(
+    (next: string) => {
+      pendingRef.current = next;
+      clearPendingTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        flushPending();
+      }, PICKER_DEBOUNCE_MS);
+    },
+    [clearPendingTimer, flushPending],
+  );
+
+  if (color !== syncedColor) {
+    setSyncedColor(color);
+    setText(color ?? "");
+    setSwatchColor(color ?? fallback);
+    setInvalid(false);
+  }
+
+  useEffect(() => {
+    clearPendingTimer();
+    pendingRef.current = null;
+    committedRef.current = color;
+  }, [clearPendingTimer, color]);
+
+  useEffect(() => {
+    const input = pickerRef.current;
+    if (!input) {
+      return;
+    }
+
+    const handleNativeChange = () => {
+      const next = input.value.trim().toUpperCase();
+      if (isHexColor(next)) {
+        setText(next);
+        setSwatchColor(next);
+        setInvalid(false);
+        pendingRef.current = next;
+      }
+      flushPending();
+    };
+
+    input.addEventListener("change", handleNativeChange);
+    return () => input.removeEventListener("change", handleNativeChange);
+  }, [flushPending]);
+
+  useEffect(() => () => clearPendingTimer(), [clearPendingTimer]);
+
+  const emitManualColor = (next: string) => {
+    clearPendingTimer();
+    pendingRef.current = null;
+    setText(next);
+    setSwatchColor(next);
+    setInvalid(false);
+    emit(next);
+  };
+
   const commit = (next: string) => {
-    const valid: boolean = isHexColor(next);
-    if (valid) {
-      const normalized = next.trim().toUpperCase();
-      setText(normalized);
-      setInvalid(false);
-      onChange(normalized);
+    const normalized = next.trim().toUpperCase();
+    if (isHexColor(normalized)) {
+      emitManualColor(normalized);
     } else {
+      clearPendingTimer();
+      pendingRef.current = null;
       setText(color ?? "");
+      setSwatchColor(color ?? fallback);
       setInvalid(false);
     }
   };
 
   const handleText = (next: string) => {
+    clearPendingTimer();
+    pendingRef.current = null;
     setText(next);
-    const valid: boolean = isHexColor(next);
-    if (valid) {
+    const normalized = next.trim().toUpperCase();
+    if (isHexColor(normalized)) {
+      setSwatchColor(normalized);
       setInvalid(false);
-      onChange(next.trim().toUpperCase());
+      emit(normalized);
     } else {
       setInvalid(next.trim().length > 0);
     }
   };
+
   return (
     <div className="min-w-0 space-y-1.5">
       <input
+        ref={pickerRef}
         id={pickerId}
         type="color"
         aria-label={`Chọn ${label}`}
         value={swatchColor}
         disabled={disabled}
-        onChange={(event) => {
-          const next = event.target.value.toUpperCase();
-          setText(next);
+        onInput={(event) => {
+          const raw = event.currentTarget.value.trim().toUpperCase();
+          if (!isHexColor(raw)) {
+            setText(raw);
+            setInvalid(raw.length > 0);
+            return;
+          }
+          setText(raw);
+          setSwatchColor(raw);
           setInvalid(false);
-          onChange(next);
+          scheduleCommit(raw);
         }}
+        onBlur={() => flushPending()}
         className="peer sr-only"
       />
       <label
@@ -112,7 +218,11 @@ function ColorRow({
         />
         <button
           type="button"
-          onClick={onReset}
+          onClick={() => {
+            clearPendingTimer();
+            pendingRef.current = null;
+            onReset();
+          }}
           disabled={disabled || !color}
           title={`Đặt lại ${label}`}
           aria-label={`Đặt lại ${label}`}

@@ -1,9 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ThemeField, { readableInkFor } from "./themeField";
 import { contrastRatio, themeKeyLabels, themeKeys } from "../theme";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const swatchLabelFor = (container: HTMLElement, input: HTMLElement) => {
   const label = Array.from(container.querySelectorAll("label")).find(
@@ -151,5 +154,133 @@ describe("theme field swatches", () => {
     expect(warning.className).toContain("--app-warning-bg");
     expect(warning.className).toContain("--app-warning-border");
     expect(warning.className).toContain("--app-warning");
+  });
+});
+
+describe("theme field picker debounce", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("updates swatch, ink and HEX immediately while coalescing bursts to one trailing commit", () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <ThemeField value={{ primary: "#111111" }} onChange={onChange} />,
+    );
+    const input = screen.getByLabelText("Chọn Màu thương hiệu") as HTMLInputElement;
+    const label = swatchLabelFor(container, input);
+    const hex = screen.getByLabelText("Mã HEX Màu thương hiệu") as HTMLInputElement;
+
+    fireEvent.input(input, { target: { value: "#1122aa" } });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(hex.value).toBe("#1122AA");
+    expect(label.style.backgroundColor).toBe("rgb(17, 34, 170)");
+    expect(label.style.color).toBe("rgb(255, 255, 255)");
+
+    fireEvent.input(input, { target: { value: "#445566" } });
+    act(() => {
+      vi.advanceTimersByTime(149);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.input(input, { target: { value: "#778899" } });
+    act(() => {
+      vi.advanceTimersByTime(149);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ primary: "#778899" });
+    expect(hex.value).toBe("#778899");
+    expect(label.style.backgroundColor).toBe("rgb(119, 136, 153)");
+  });
+
+  it("flushes the last valid color on native change and avoids duplicate commits", () => {
+    const onChange = vi.fn();
+    render(<ThemeField value={{ primary: "#111111" }} onChange={onChange} />);
+    const input = screen.getByLabelText("Chọn Màu thương hiệu") as HTMLInputElement;
+
+    fireEvent.input(input, { target: { value: "#123abc" } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "#123abc" } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ primary: "#123ABC" });
+
+    fireEvent.blur(input);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("flushes the pending color on blur", () => {
+    const onChange = vi.fn();
+    render(<ThemeField value={{ primary: "#111111" }} onChange={onChange} />);
+    const input = screen.getByLabelText("Chọn Màu thương hiệu") as HTMLInputElement;
+
+    fireEvent.input(input, { target: { value: "#abcdef" } });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ primary: "#ABCDEF" });
+
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops stale pending commits on external sync and reset", () => {
+    const onChange = vi.fn();
+    const { container, rerender } = render(
+      <ThemeField value={{ primary: "#123456" }} onChange={onChange} />,
+    );
+    const input = screen.getByLabelText("Chọn Màu thương hiệu") as HTMLInputElement;
+    const label = swatchLabelFor(container, input);
+    const hex = screen.getByLabelText("Mã HEX Màu thương hiệu") as HTMLInputElement;
+
+    fireEvent.input(input, { target: { value: "#abcdef" } });
+    expect(hex.value).toBe("#ABCDEF");
+
+    rerender(<ThemeField value={{ primary: "#654321" }} onChange={onChange} />);
+    expect(hex.value).toBe("#654321");
+    expect(label.style.backgroundColor).toBe("rgb(101, 67, 33)");
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.input(input, { target: { value: "#00ff00" } });
+    fireEvent.click(screen.getByLabelText("Đặt lại Màu thương hiệu"));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps valid manual HEX edits immediate and cancels pending picker commits", () => {
+    const onChange = vi.fn();
+    render(<ThemeField value={{ primary: "#123456" }} onChange={onChange} />);
+    const input = screen.getByLabelText("Chọn Màu thương hiệu") as HTMLInputElement;
+    const hex = screen.getByLabelText("Mã HEX Màu thương hiệu") as HTMLInputElement;
+
+    fireEvent.input(input, { target: { value: "#abcdef" } });
+    fireEvent.change(hex, { target: { value: "#00ff00" } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith({ primary: "#00FF00" });
+
+    fireEvent.blur(hex);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });

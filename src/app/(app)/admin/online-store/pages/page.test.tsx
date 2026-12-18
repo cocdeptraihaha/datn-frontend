@@ -33,6 +33,17 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+vi.mock("@/page-builder/extra/product-layouts", () => ({
+  createDefaultProductLayout: vi.fn(() => ({
+    content: [],
+    root: { props: {} },
+  })),
+}));
+
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => ({ can: () => true, loading: false }),
 }));
@@ -42,7 +53,7 @@ vi.mock("@/lib/queries", () => ({
 }));
 
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: () => ({ data: pages, isLoading: false, isError: false }),
+  useQuery: () => ({ data: pages, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
 
 describe("OnlineStorePagesPage", () => {
@@ -56,5 +67,16 @@ describe("OnlineStorePagesPage", () => {
     expect(screen.getByText("Đã xuất bản")).toBeTruthy();
     expect(screen.queryByText(/phiên bản/i)).toBeNull();
     expect(screen.queryByText(/\bv\d+\b/i)).toBeNull();
+  });
+
+  it("shows the product detail default page next to home even when missing", () => {
+    render(<OnlineStorePagesPage />);
+
+    expect(screen.getByRole("heading", { name: "Trang chủ" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Trang chi tiết sản phẩm" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: /Chỉnh sửa/ })[0].getAttribute("href")).toBe(
+      "/admin/online-store/pages/home",
+    );
+    expect(screen.getByRole("button", { name: /Chỉnh sửa/ })).toBeTruthy();
   });
 });

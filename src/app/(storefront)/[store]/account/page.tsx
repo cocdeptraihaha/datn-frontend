@@ -79,10 +79,10 @@ function OrderStatuses({ order }: { order: CustomerHistoryOrder }) {
       {rows.map((row) => (
         <div
           key={row.label}
-          className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2"
+          className="rounded-md border border-tenant-foreground/10 bg-tenant-background px-3 py-2"
         >
-          <dt className="text-slate-700">{row.label}</dt>
-          <dd className="mt-0.5 font-semibold text-slate-900">{row.value}</dd>
+          <dt className="text-tenant-foreground/80">{row.label}</dt>
+          <dd className="mt-0.5 font-semibold text-tenant-foreground">{row.value}</dd>
         </div>
       ))}
     </dl>
@@ -94,8 +94,8 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
 
   if (detailQuery.isLoading) {
     return (
-      <div className="mt-3 flex items-center gap-2 border-t border-gray-100 pt-3 text-sm text-gray-500">
-        <Loader2 className="h-4 w-4 animate-spin text-tenant-primary" />
+      <div className="mt-3 flex items-center gap-2 border-t border-tenant-foreground/10 pt-3 text-sm text-tenant-foreground/70">
+        <Loader2 className="h-4 w-4 animate-spin text-tenant-foreground" />
         Đang tải chi tiết đơn hàng
       </div>
     );
@@ -103,12 +103,12 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
 
   if (detailQuery.isError || !detailQuery.data) {
     return (
-      <div className="mt-3 border-t border-gray-100 pt-3 text-sm text-red-600">
+      <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
         <p>Không thể tải chi tiết đơn hàng</p>
         <button
           type="button"
           onClick={() => detailQuery.refetch()}
-          className="mt-2 rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+          className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
         >
           Thử lại
         </button>
@@ -119,7 +119,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
   const order = detailQuery.data;
 
   return (
-    <div className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+    <div className="mt-3 space-y-2 border-t border-tenant-foreground/10 pt-3">
       {order.items && order.items.length > 0 ? (
         <ul className="space-y-1">
           {order.items.map((item) => (
@@ -127,16 +127,16 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
               <span className="text-tenant-foreground">
                 {item.product_name} × {item.quantity}
               </span>
-              <span className="text-slate-700">
+              <span className="text-tenant-foreground/80">
                 {item.total !== undefined && item.total !== null ? formatMoney(item.total) : "—"}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-gray-500">Đơn hàng chưa có chi tiết sản phẩm.</p>
+        <p className="text-sm text-tenant-foreground/70">Đơn hàng chưa có chi tiết sản phẩm.</p>
       )}
-      <div className="flex items-center justify-between border-t border-gray-100 pt-2 text-sm font-semibold text-tenant-foreground">
+      <div className="flex items-center justify-between border-t border-tenant-foreground/10 pt-2 text-sm font-semibold text-tenant-foreground">
         <span>Tổng cộng</span>
         <span>{formatMoney(order.grand_total)}</span>
       </div>
@@ -145,7 +145,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
 }
 
 const inputClass =
-  "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-tenant-primary";
+  "w-full rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-2 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 read-only:bg-tenant-background focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary/20";
 
 type Tab = "orders" | "profile" | "address";
 
@@ -161,7 +161,7 @@ function StoreHomeLink() {
   return (
     <Link
       href="/"
-      className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-tenant-primary transition-colors hover:bg-tenant-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
+      className="mb-6 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-tenant-foreground underline underline-offset-2 transition-colors hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
     >
       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
       Quay lại cửa hàng
@@ -176,7 +176,7 @@ export default function AccountPage() {
   if (loading) {
     return (
       <div className="container mx-auto py-16 px-4 max-w-6xl flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-6 h-6 animate-spin text-tenant-primary" />
+        <Loader2 className="w-6 h-6 animate-spin text-tenant-foreground" />
       </div>
     );
   }
@@ -185,18 +185,18 @@ export default function AccountPage() {
     return (
       <div className="container mx-auto py-16 px-4 max-w-md min-h-[60vh]">
         <StoreHomeLink />
-        <div className="rounded-2xl border border-gray-200 bg-tenant-surface p-8 text-center shadow-sm">
-          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tenant-primary/10 text-tenant-primary">
+        <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-8 text-center shadow-sm">
+          <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-tenant-primary text-tenant-primary-foreground">
             <LogIn className="h-6 w-6" />
           </span>
           <h1 className="text-xl font-bold text-tenant-foreground">Đăng nhập để xem tài khoản</h1>
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-tenant-foreground/70">
             Theo dõi đơn hàng, lưu địa chỉ giao hàng và quản lý hồ sơ của bạn.
           </p>
           <button
             type="button"
             onClick={openLogin}
-            className="mt-6 w-full rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+            className="mt-6 w-full rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-tenant-primary-foreground hover:opacity-90"
           >
             Đăng nhập
           </button>
@@ -416,18 +416,18 @@ function AccountContent({
   return (
     <div className="container mx-auto py-10 px-4 md:px-6 max-w-6xl min-h-[70vh]">
       <StoreHomeLink />
-      <h1 className="text-3xl font-bold mb-8 text-tenant-primary">Tài khoản của tôi</h1>
+      <h1 className="text-3xl font-bold mb-8 text-tenant-foreground">Tài khoản của tôi</h1>
 
       <div className="flex flex-col md:flex-row gap-8">
         <aside className="w-full md:w-64 flex-shrink-0">
           <div className="bg-tenant-background rounded-lg p-6 mb-6">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-tenant-primary/10 rounded-full flex items-center justify-center text-tenant-primary">
+              <div className="w-12 h-12 bg-tenant-primary rounded-full flex items-center justify-center text-tenant-primary-foreground">
                 <User size={24} />
               </div>
               <div>
                 <p className="font-semibold text-tenant-foreground">{customer.name}</p>
-                <p className="text-sm text-gray-500">{account?.email}</p>
+                <p className="text-sm text-tenant-foreground/70">{account?.email}</p>
               </div>
             </div>
           </div>
@@ -447,8 +447,8 @@ function AccountContent({
                 }}
                 className={`w-full flex items-center gap-3 px-4 py-3 text-left rounded-md transition-colors ${
                   activeTab === key
-                    ? "bg-tenant-primary/10 text-tenant-primary font-medium"
-                    : "text-gray-600 hover:bg-gray-100"
+                    ? "bg-tenant-primary text-tenant-primary-foreground font-medium"
+                    : "text-tenant-foreground/80 hover:bg-tenant-background"
                 }`}
               >
                 <Icon size={20} />
@@ -457,7 +457,7 @@ function AccountContent({
             ))}
             <button
               onClick={onLogout}
-              className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-md text-red-600 hover:bg-red-50 transition-colors"
+              className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-md bg-red-50 text-red-700 hover:bg-red-100 transition-colors"
             >
               <LogOut size={20} />
               Đăng xuất
@@ -466,20 +466,20 @@ function AccountContent({
         </aside>
 
         <main className="min-w-0 flex-1 space-y-4">
-          {message && <p className="text-sm text-green-600">{message}</p>}
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {message && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{message}</p>}
+          {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           {activeTab === "orders" && (
             <section className="space-y-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <h2 className="text-xl font-semibold text-tenant-foreground">Lịch sử đơn hàng</h2>
                 {ordersQuery.isSuccess && (
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-tenant-foreground/70">
                     {ordersQuery.data?.pageInfo?.total ?? orders.length} đơn hàng
                   </p>
                 )}
               </div>
-              <div className="grid grid-cols-1 gap-4 rounded-lg border border-gray-200 bg-tenant-surface p-4 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 rounded-lg border border-tenant-foreground/10 bg-tenant-surface p-4 xl:grid-cols-3">
                 <form
                   role="search"
                   aria-label="Tìm theo mã đơn hàng"
@@ -506,13 +506,13 @@ function AccountContent({
                         onChange={(event) => setOrderSearchDraft(event.target.value)}
                         placeholder="ORD-..."
                         autoComplete="off"
-                        className="min-h-11 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground placeholder:text-gray-400 focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 w-full rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       />
                     </div>
                     <div className="flex gap-2">
                       <button
                         type="submit"
-                        className="min-h-11 rounded-md bg-tenant-primary px-4 text-sm font-medium text-white hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 rounded-md bg-tenant-primary px-4 text-sm font-medium text-tenant-primary-foreground hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       >
                         Tìm
                       </button>
@@ -520,7 +520,7 @@ function AccountContent({
                         <button
                           type="button"
                           onClick={handleOrderSearchClear}
-                          className="min-h-11 rounded-md border border-gray-300 px-4 text-sm font-medium text-tenant-foreground hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                          className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-4 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                         >
                           Xóa tìm kiếm
                         </button>
@@ -540,7 +540,7 @@ function AccountContent({
                       <select
                         value={orderFilters.status ?? ""}
                         onChange={(event) => handleOrderFilterChange("status", event.target.value)}
-                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       >
                         <option value="">Tất cả</option>
                         {orderStatusOptions.map((option) => (
@@ -557,7 +557,7 @@ function AccountContent({
                         onChange={(event) =>
                           handleOrderFilterChange("fulfillment_status", event.target.value)
                         }
-                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       >
                         <option value="">Tất cả</option>
                         {fulfillmentOptions.map((option) => (
@@ -574,7 +574,7 @@ function AccountContent({
                         onChange={(event) =>
                           handleOrderFilterChange("financial_status", event.target.value)
                         }
-                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       >
                         <option value="">Tất cả</option>
                         {financialOptions.map((option) => (
@@ -589,7 +589,7 @@ function AccountContent({
                       <select
                         value={orderFilters.sort ?? "newest"}
                         onChange={(event) => handleOrderSortChange(event.target.value)}
-                        className="min-h-11 w-full min-w-0 rounded-md border border-gray-300 bg-white px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       >
                         <option value="newest">Mới nhất</option>
                         <option value="oldest">Cũ nhất</option>
@@ -601,7 +601,7 @@ function AccountContent({
                       <button
                         type="button"
                         onClick={handleOrderFiltersClear}
-                        className="min-h-11 rounded-md border border-gray-300 px-4 text-sm font-medium text-tenant-foreground hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                        className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-4 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                       >
                         Xóa bộ lọc
                       </button>
@@ -614,43 +614,43 @@ function AccountContent({
 
           {activeTab === "orders" &&
             (orderFilterNoMatch ? (
-              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
-                <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-tenant-foreground/10 px-6 py-16 text-center">
+                <Package className="w-10 h-10 text-tenant-foreground/30 mx-auto mb-3" />
                 <h2 className="font-semibold text-tenant-foreground">
                   Không có đơn hàng phù hợp với bộ lọc
                 </h2>
               </div>
             ) : orderSearchNotFound ? (
-              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
-                <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-tenant-foreground/10 px-6 py-16 text-center">
+                <Package className="w-10 h-10 text-tenant-foreground/30 mx-auto mb-3" />
                 <h2 className="font-semibold text-tenant-foreground">
                   Không tìm thấy đơn hàng theo mã này
                 </h2>
               </div>
             ) : ordersQuery.isError &&
               (!ordersQuery.data || isCustomerOrderAccessError(ordersQuery.error)) ? (
-              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center text-sm text-red-600">
+              <div className="rounded-lg border border-dashed border-red-200 bg-red-50 px-6 py-16 text-center text-sm text-red-700">
                 <p>Không thể tải lịch sử đơn hàng</p>
                 <button
                   type="button"
                   onClick={() => ordersQuery.refetch()}
-                  className="mt-3 rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                  className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
                 >
                   Thử lại
                 </button>
               </div>
             ) : ordersLoading ? (
-              <div aria-live="polite" className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
-                <Loader2 className="w-5 h-5 animate-spin text-tenant-primary" />
+              <div aria-live="polite" className="flex items-center justify-center gap-2 py-10 text-sm text-tenant-foreground/70">
+                <Loader2 className="w-5 h-5 animate-spin text-tenant-foreground" />
                 Đang tải lịch sử đơn hàng
               </div>
             ) : orders.length === 0 ? (
-              <div className="bg-tenant-surface rounded-lg border border-dashed border-gray-300 px-6 py-16 text-center">
-                <Package className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+              <div className="bg-tenant-surface rounded-lg border border-dashed border-tenant-foreground/10 px-6 py-16 text-center">
+                <Package className="w-10 h-10 text-tenant-foreground/30 mx-auto mb-3" />
                 <h2 className="font-semibold text-tenant-foreground">Bạn chưa có đơn hàng nào</h2>
                 <Link
                   href="/collections"
-                  className="mt-4 inline-block rounded-md bg-tenant-primary px-4 py-2 text-sm font-medium text-white"
+                  className="mt-4 inline-block rounded-md bg-tenant-primary px-4 py-2 text-sm font-medium text-tenant-primary-foreground"
                 >
                   Mua sắm ngay
                 </Link>
@@ -664,7 +664,7 @@ function AccountContent({
                       <DialogTrigger asChild>
                         <button
                           type="button"
-                          className="min-h-11 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                          className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                         >
                           Chi tiết
                         </button>
@@ -672,7 +672,7 @@ function AccountContent({
                       <DialogContent className="app-light max-h-[85dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto bg-tenant-surface text-tenant-foreground">
                         <DialogHeader>
                           <DialogTitle>Chi tiết đơn hàng</DialogTitle>
-                          <DialogDescription className="text-slate-600">Mã đơn {order.order_number}</DialogDescription>
+                          <DialogDescription className="text-tenant-foreground/70">Mã đơn {order.order_number}</DialogDescription>
                         </DialogHeader>
                         <OrderStatuses order={order} />
                         <OrderDetail orderNumber={order.order_number} />
@@ -686,11 +686,11 @@ function AccountContent({
                       type="button"
                       onClick={() => setOrdersPage((page) => Math.max(1, page - 1))}
                       disabled={pageInfo.page <= 1}
-                      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Trước
                     </button>
-                    <span className="text-sm text-gray-500">
+                    <span className="text-sm text-tenant-foreground/70">
                       Trang {pageInfo.page}/{pageInfo.lastPage}
                     </span>
                     <button
@@ -699,7 +699,7 @@ function AccountContent({
                         setOrdersPage((page) => Math.min(pageInfo.lastPage, page + 1))
                       }
                       disabled={pageInfo.page >= pageInfo.lastPage}
-                      className="rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Sau
                     </button>
@@ -712,7 +712,7 @@ function AccountContent({
             <form
               onSubmit={handleAddressSave}
               noValidate
-              className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4"
+              className="bg-tenant-surface rounded-lg border border-tenant-foreground/10 p-6 space-y-4"
             >
               <h2 className="font-semibold text-tenant-foreground">Địa chỉ giao hàng mặc định</h2>
               <Controller
@@ -723,9 +723,10 @@ function AccountContent({
                     value={field.value}
                     onChange={field.onChange}
                     required
+                    storefront
                     idPrefix="account-address"
                     inputClassName={inputClass}
-                    labelClassName="block text-sm font-medium text-gray-700 mb-1"
+                    labelClassName="block text-sm font-medium text-tenant-foreground mb-1"
                     streetPlaceholder="Đường / số nhà"
                     errors={{
                       street: addressForm.formState.errors.address?.street?.message,
@@ -738,7 +739,7 @@ function AccountContent({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                className="rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-tenant-primary-foreground hover:opacity-90 disabled:opacity-50"
               >
                 {saving ? "Đang lưu..." : "Lưu địa chỉ"}
               </button>
@@ -750,11 +751,11 @@ function AccountContent({
               <form
                 onSubmit={handleProfileSave}
                 noValidate
-                className="bg-tenant-surface rounded-lg border border-gray-200 p-6 space-y-4"
+                className="bg-tenant-surface rounded-lg border border-tenant-foreground/10 p-6 space-y-4"
               >
                 <h2 className="font-semibold text-tenant-foreground">Hồ sơ</h2>
                 <div>
-                  <label htmlFor="account-profile-name" className="block text-sm font-medium text-gray-700 mb-1">
+                  <label htmlFor="account-profile-name" className="block text-sm font-medium text-tenant-foreground mb-1">
                     Họ tên
                   </label>
                   <input
@@ -773,11 +774,11 @@ function AccountContent({
                   ) : null}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                  <input readOnly value={account?.email ?? ""} className={`${inputClass} bg-gray-50`} />
+                  <label className="block text-sm font-medium text-tenant-foreground mb-1">Email</label>
+                  <input readOnly value={account?.email ?? ""} className={inputClass} />
                 </div>
                 <div>
-                  <label htmlFor="account-profile-gender" className="block text-sm font-medium text-gray-700 mb-1">
+                  <label htmlFor="account-profile-gender" className="block text-sm font-medium text-tenant-foreground mb-1">
                     Giới tính
                   </label>
                   <select id="account-profile-gender" className={inputClass} {...profileForm.register("gender")}>
@@ -790,7 +791,7 @@ function AccountContent({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  className="rounded-md bg-tenant-primary px-4 py-2 text-sm font-semibold text-tenant-primary-foreground hover:opacity-90 disabled:opacity-50"
                 >
                   {saving ? "Đang lưu..." : "Cập nhật hồ sơ"}
                 </button>

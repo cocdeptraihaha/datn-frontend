@@ -170,4 +170,59 @@ describe("account page", () => {
       },
     }));
   });
+
+  it("uses tenant palette tokens for account links, controls and active tabs", () => {
+    const { container } = renderAccount();
+
+    const homeLink = screen.getByRole("link", { name: "Quay lại cửa hàng" });
+    expect(homeLink.className).toContain("text-tenant-foreground");
+    expect(homeLink.className).toContain("underline");
+    expect(homeLink.className).not.toContain("text-tenant-primary");
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Tài khoản của tôi" });
+    expect(heading.className).toContain("text-tenant-foreground");
+    expect(heading.className).not.toContain("text-tenant-primary");
+
+    const search = screen.getByPlaceholderText("ORD-...");
+    expect(search.className).toContain("bg-tenant-surface");
+    expect(search.className).toContain("text-tenant-foreground");
+    expect(search.className).not.toMatch(/bg-white|slate-|gray-/);
+
+    const submit = screen.getByRole("button", { name: "Tìm" });
+    expect(submit.className).toContain("bg-tenant-primary");
+    expect(submit.className).toContain("text-tenant-primary-foreground");
+    expect(submit.className).not.toContain("text-white");
+
+    const activeTab = screen.getByRole("button", { name: "Lịch sử đơn hàng" });
+    expect(activeTab.className).toContain("bg-tenant-primary");
+    expect(activeTab.className).toContain("text-tenant-primary-foreground");
+
+    const sort = screen.getByDisplayValue("Mới nhất");
+    expect(sort.className).toContain("bg-tenant-surface");
+    expect(sort.className).not.toContain("bg-white");
+
+    expect(container.innerHTML).not.toMatch(/\b(?:bg|text|border)-(?:slate|gray)-\d/);
+    expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-white\b/);
+  });
+
+  it("uses tenant palette tokens for profile and address inputs", () => {
+    const { container } = renderAccount();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hồ sơ" }));
+    const nameInput = screen.getByLabelText("Họ tên");
+    expect(nameInput.className).toContain("bg-tenant-surface");
+    expect(nameInput.className).toContain("text-tenant-foreground");
+    expect(nameInput.className).not.toContain("bg-white");
+
+    const emailInput = screen.getByDisplayValue("buyer@example.test");
+    expect(emailInput.className).toContain("read-only:bg-tenant-background");
+
+    fireEvent.click(screen.getByRole("button", { name: "Địa chỉ giao hàng" }));
+    expect(screen.getByRole("button", { name: "Lưu địa chỉ" }).className).toContain(
+      "text-tenant-primary-foreground",
+    );
+
+    expect(container.innerHTML).not.toMatch(/\b(?:bg|text|border)-(?:slate|gray)-\d/);
+    expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-white\b/);
+  });
 });

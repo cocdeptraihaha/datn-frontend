@@ -2,29 +2,15 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AdminHeader from "@/components/admin/AdminHeader";
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-}));
+vi.mock("next/navigation", async () =>
+  (await import("@/test-mocks")).createNavigationMockModule({}),
+);
 
-vi.mock("next/link", () => ({
-  default: ({
-    href,
-    children,
-    ...rest
-  }: {
-    href: string | { pathname?: string };
-    children: React.ReactNode;
-  }) => (
-    <a href={typeof href === "string" ? href : "#"} {...rest}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("next/link", async () => (await import("@/test-mocks")).createLinkMockModule());
 
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
-  TENANT_ID_KEY: "tenant_id",
-}));
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post"], { tenantIdKey: true }),
+);
 
 vi.mock("@/lib/useAccessToken", () => ({
   useAccessToken: () => null,

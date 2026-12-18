@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
@@ -11,33 +10,16 @@ const accessState = vi.hoisted(() => ({
   permissions: ["*"] as string[],
 }));
 
-vi.mock("@/components/admin/AdminAccessProvider", () => ({
-  useAdminAccess: () => ({
-    ...accessState,
-    can: (permission: string) =>
-      accessState.permissions.includes("*") || accessState.permissions.includes(permission),
-  }),
-}));
-
-vi.mock("next/link", () => ({
-  default: ({
-    href,
-    children,
-    ...rest
-  }: { href: string; children: ReactNode } & Record<string, unknown>) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
-
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
-}));
-
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("@/test-mocks")).createPermissionsAccessMockModule(accessState),
+);
+vi.mock("next/link", async () => (await import("@/test-mocks")).createLinkMockModule());
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post"]),
+);
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["success", "error"]),
+);
 
 const order: OrderItem = {
   id: 11,

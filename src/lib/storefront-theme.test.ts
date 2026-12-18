@@ -81,6 +81,7 @@ describe("getStorefrontThemeStyle", () => {
 
     expect(style["--tenant-primary"]).toBe("#16a34a");
     expect(style["--tenant-background"]).toBe(storefrontThemeDefaults.background);
+    expect(style["--tenant-background"]).toBe("#f7f8fa");
     expect(style["--tenant-surface"]).toBe(storefrontThemeDefaults.surface);
     expect(style["--tenant-foreground"]).toBe(storefrontThemeDefaults.foreground);
     expect(style["--tenant-accent"]).toBe(storefrontThemeDefaults.accent);

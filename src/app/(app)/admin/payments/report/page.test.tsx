@@ -17,9 +17,9 @@ vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => accessState,
 }));
 
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn() },
-}));
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get"]),
+);
 
 const report = {
   filters: { from: null, to: null, method: null, status: null },

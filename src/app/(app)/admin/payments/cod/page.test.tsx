@@ -11,21 +11,15 @@ const accessState = vi.hoisted(() => ({
   permissions: ["*"] as string[],
 }));
 
-vi.mock("@/components/admin/AdminAccessProvider", () => ({
-  useAdminAccess: () => ({
-    ...accessState,
-    can: (permission: string) =>
-      accessState.permissions.includes("*") || accessState.permissions.includes(permission),
-  }),
-}));
-
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
-}));
-
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
-}));
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("@/test-mocks")).createPermissionsAccessMockModule(accessState),
+);
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post"]),
+);
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["success", "error"]),
+);
 
 const settlement = {
   id: 5,

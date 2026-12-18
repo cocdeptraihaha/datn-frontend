@@ -4,17 +4,24 @@ import api from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
 import OrderDetailPage from "./page";
 
-vi.mock("@/lib/api", () => ({
-  TENANT_ID_KEY: "tenant_id",
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-vi.mock("sonner", () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
-}));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useParams: () => ({ identifier: "42" }),
-}));
+const compressImageForUpload = vi.hoisted(() =>
+  vi.fn(async () => new File(["compressed"], "compressed.webp", { type: "image/webp" })),
+);
+vi.mock("@/lib/image-compression", () => ({ compressImageForUpload }));
+
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post", "put", "delete"], {
+    tenantIdKey: true,
+  }),
+);
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["error", "success"]),
+);
+vi.mock("next/navigation", async () =>
+  (await import("@/test-mocks")).createNavigationMockModule({
+    params: { identifier: "42" },
+  }),
+);
 
 const order = {
   id: 42,
@@ -114,5 +121,41 @@ describe("order detail page COD evidence", () => {
 
     expect(await screen.findByText("Số tiền vượt quá giới hạn.")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBe(dialog);
+  });
+
+  it("uploads the original large evidence file and posts its media id on return", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { data: { ...order, fulfillment_status: "delivered" } } });
+    vi.mocked(api.post).mockImplementation(async (url: string) => {
+      if (url === "/admin/media") return { data: { data: { id: 55 } } };
+      return { data: { data: {} } };
+    });
+    vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn(() => "blob:evidence"), revokeObjectURL: vi.fn() });
+    try {
+      const { container } = render(<OrderDetailPage />, { wrapper: QueryWrapper });
+      await screen.findByText(/ORD-42/);
+      const original = new File([new Uint8Array(1024 * 1024 + 1)], "evidence.png", { type: "image/png" });
+      const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+      Object.defineProperty(input, "files", { configurable: true, value: [original] });
+      fireEvent.change(input);
+      fireEvent.click(screen.getByRole("button", { name: "Return to Inventory (RMA)" }));
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith("/admin/media", expect.any(FormData), {
+          headers: { "Content-Type": "multipart/form-data" },
+        }),
+      );
+      const formData = vi.mocked(api.post).mock.calls.find(([url]) => url === "/admin/media")?.[1] as FormData;
+      expect(formData.get("file")).toBe(original);
+      expect(formData.get("alt_text")).toBe("Return ORD-42");
+      expect(compressImageForUpload).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith("/admin/orders/42/returns", {
+          reason: "Customer returned item",
+          status: "restocked",
+          image_media_ids: [55],
+        }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

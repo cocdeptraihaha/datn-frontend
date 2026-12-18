@@ -4,15 +4,15 @@ import api from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
 import AdminSupportTicketsPage from "./page";
 
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
-}));
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post"]),
+);
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => ({ can: (permission: string) => permission === "orders.view", loading: false }),
 }));
-vi.mock("sonner", () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
-}));
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["error", "success"]),
+);
 
 afterEach(cleanup);
 

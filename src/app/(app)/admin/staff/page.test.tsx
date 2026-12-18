@@ -4,16 +4,17 @@ import api from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
 import StaffPage from "./page";
 
-vi.mock("@/lib/api", () => ({
-  TENANT_ID_KEY: "tenant_id",
-  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
-}));
-vi.mock("sonner", () => ({
-  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
-}));
-vi.mock("@/components/admin/AdminAccessProvider", () => ({
-  useAdminAccess: () => ({ can: () => true, tenantId: "tenant-1", loading: false }),
-}));
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post", "put", "delete"], {
+    tenantIdKey: true,
+  }),
+);
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["error", "success", "warning"]),
+);
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("@/test-mocks")).createAdminAccessMockModule(),
+);
 
 const member = {
   id: 2,

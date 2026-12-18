@@ -24,13 +24,13 @@ vi.mock("@/lib/useAccessToken", () => ({
   useAccessToken: () => tokenState.value,
 }));
 
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
-}));
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post"]),
+);
 
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-}));
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["success", "error", "info"]),
+);
 
 const plans = [
   { id: 1, name: "Starter", slug: "starter", price: "250000.00", interval: "month" },

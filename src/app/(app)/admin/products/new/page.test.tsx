@@ -9,43 +9,24 @@ const { pushMock, replaceMock } = vi.hoisted(() => ({
   replaceMock: vi.fn(),
 }));
 
-vi.mock("@/lib/api", () => ({
-  TENANT_ID_KEY: "tenant_id",
-  default: {
-    get: vi.fn(),
-    post: vi.fn(),
-    put: vi.fn(),
-    patch: vi.fn(),
-    delete: vi.fn(),
-  },
-}));
-vi.mock("sonner", () => ({
-  toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
-}));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock, replace: replaceMock }),
-}));
-vi.mock("next/link", () => ({
-  default: ({
-    children,
-    href,
-    ...rest
-  }: {
-    children: React.ReactNode;
-    href: string;
-  }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}));
-vi.mock("@/components/admin/AdminAccessProvider", () => ({
-  useAdminAccess: () => ({
-    can: () => true,
-    tenantId: "tenant-1",
-    loading: false,
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "post", "put", "patch", "delete"], {
+    tenantIdKey: true,
   }),
-}));
+);
+vi.mock("sonner", async () =>
+  (await import("@/test-mocks")).createSonnerMockModule(["error", "success", "warning"]),
+);
+vi.mock("next/navigation", async () =>
+  (await import("@/test-mocks")).createNavigationMockModule({
+    push: pushMock,
+    replace: replaceMock,
+  }),
+);
+vi.mock("next/link", async () => (await import("@/test-mocks")).createLinkMockModule());
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("@/test-mocks")).createAdminAccessMockModule(),
+);
 
 afterEach(cleanup);
 

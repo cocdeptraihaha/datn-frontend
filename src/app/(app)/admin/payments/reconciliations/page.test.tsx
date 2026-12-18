@@ -18,9 +18,9 @@ vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => accessState,
 }));
 
-vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), patch: vi.fn() },
-}));
+vi.mock("@/lib/api", async () =>
+  (await import("@/test-mocks")).createApiMockModule(["get", "patch"]),
+);
 
 const listRow = {
   id: 7,

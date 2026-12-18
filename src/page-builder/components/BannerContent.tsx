@@ -26,29 +26,11 @@ const alignClass: Record<string, string> = {
   right: "items-end text-right",
 };
 
-const presetContainer: Record<string, string> = {
-  discount: "bg-rose-50",
-  new: "bg-sky-50",
-  bestseller: "bg-amber-50",
-  trust: "bg-emerald-50",
-  seasonal: "bg-violet-50",
-};
-
-const presetButton: Record<string, string> = {
-  discount: "bg-rose-600 shadow-rose-600/25 focus-visible:ring-rose-600",
-  new: "bg-sky-600 shadow-sky-600/25 focus-visible:ring-sky-600",
-  bestseller: "bg-amber-600 shadow-amber-600/25 focus-visible:ring-amber-600",
-  trust: "bg-emerald-600 shadow-emerald-600/25 focus-visible:ring-emerald-600",
-  seasonal: "bg-violet-600 shadow-violet-600/25 focus-visible:ring-violet-600",
-};
-
-const presetEyebrow: Record<string, string> = {
-  discount: "bg-rose-100 text-rose-700",
-  new: "bg-sky-100 text-sky-700",
-  bestseller: "bg-amber-100 text-amber-700",
-  trust: "bg-emerald-100 text-emerald-700",
-  seasonal: "bg-violet-100 text-violet-700",
-};
+const containerClass = "sf-tint text-tenant-foreground";
+const eyebrowClass = "bg-tenant-accent text-tenant-accent-foreground";
+const buttonClass =
+  "bg-tenant-primary shadow-tenant-primary/25 hover:bg-tenant-primary/90 hover:shadow-tenant-primary/30 focus-visible:ring-tenant-primary focus-visible:ring-offset-tenant-surface";
+const buttonTextClass = "text-tenant-primary-foreground";
 
 export type BannerContentProps = {
   slide: CampaignSlide;
@@ -63,9 +45,7 @@ export default function BannerContent({
   align = "left",
   ratio = "auto",
   layout = "inline",
-  tenantStyle = false,
 }: BannerContentProps) {
-  const preset = slide.preset || "discount";
   const href = safeHref(slide.ctaHref);
   const isHero = layout === "hero";
 
@@ -74,17 +54,6 @@ export default function BannerContent({
   const hasDesktop = Boolean(desktopUrl);
   const hasMobile = Boolean(mobileUrl);
   const hasImage = hasDesktop || hasMobile;
-
-  const containerClass = tenantStyle
-    ? "bg-tenant-surface text-tenant-foreground"
-    : presetContainer[preset] ?? presetContainer.discount;
-  const buttonClass = tenantStyle
-    ? "bg-tenant-primary shadow-tenant-primary/25 focus-visible:ring-tenant-primary"
-    : presetButton[preset] ?? presetButton.discount;
-  const buttonTextClass = tenantStyle ? "text-tenant-primary-foreground" : "text-white";
-  const eyebrowClass = tenantStyle
-    ? "bg-tenant-primary/10 text-tenant-primary"
-    : presetEyebrow[preset] ?? presetEyebrow.discount;
 
   return (
     <div

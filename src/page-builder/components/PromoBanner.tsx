@@ -28,12 +28,12 @@ export default function PromoBanner({
   const href = safeHref(buttonHref);
   const showButton = Boolean(buttonLabel && href);
   const buttonClass =
-    "inline-flex items-center gap-2 rounded-full bg-tenant-primary px-5 py-2.5 text-sm font-semibold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
+    "inline-flex items-center gap-2 rounded-full bg-tenant-primary px-5 py-2.5 text-sm font-semibold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-all hover:-translate-y-0.5 hover:bg-tenant-primary/90 hover:shadow-xl hover:shadow-tenant-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface";
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.02]">
+    <section className="relative overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground shadow-sm shadow-tenant-foreground/[0.02]">
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-tenant-primary/10 blur-3xl"
+        className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-tenant-primary/15 blur-3xl"
       />
       <div
         className={`relative grid gap-6 p-6 sm:p-8 ${
@@ -43,7 +43,7 @@ export default function PromoBanner({
         <div className={`space-y-3 ${alignClass[align] ?? alignClass.left}`}>
           <h2 className="text-2xl font-black tracking-tight text-tenant-foreground sm:text-3xl">{title}</h2>
           {description ? (
-            <p className="text-sm leading-relaxed sf-muted sm:text-base">{description}</p>
+            <p className="text-sm leading-relaxed text-tenant-foreground/80 sm:text-base">{description}</p>
           ) : null}
           {showButton ? (
             <div className={`flex pt-1 ${buttonAlignClass[align] ?? buttonAlignClass.left}`}>
@@ -62,7 +62,7 @@ export default function PromoBanner({
           ) : null}
         </div>
         {imageUrl ? (
-          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-tenant-surface/70 bg-tenant-surface shadow-lg shadow-tenant-foreground/10 ring-1 ring-tenant-foreground/5">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-tenant-surface/70 bg-tenant-surface shadow-lg shadow-tenant-foreground/10 ring-1 ring-tenant-foreground/10">
             <Image
               src={imageUrl}
               alt={image?.alt || title}

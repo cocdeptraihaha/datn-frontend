@@ -111,10 +111,40 @@ describe("CampaignBanner", () => {
     expect(links.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("uses preset styles based on slide preset", () => {
-    const { container } = render(<CampaignBanner slides={[slide({ preset: "trust" })]} />);
+  it("renders every preset with shop palette tokens instead of hardcoded colors", () => {
+    const presets = ["discount", "new", "bestseller", "trust", "seasonal"] as const;
 
-    expect(container.querySelector(".bg-emerald-50")).toBeTruthy();
+    for (const preset of presets) {
+      const { container, unmount } = render(<CampaignBanner slides={[slide({ preset })]} />);
+
+      expect(container.innerHTML).not.toMatch(/rose-|sky-|amber-|emerald-|violet-/);
+      const banner = container.querySelector(".sf-tint");
+      expect(banner?.className).toContain("text-tenant-foreground");
+      expect(container.querySelector(".bg-tenant-accent.text-tenant-accent-foreground")).toBeTruthy();
+      expect(container.querySelector("a.bg-tenant-primary.text-tenant-primary-foreground")).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("preserves custom slide content for any preset", () => {
+    render(
+      <CampaignBanner
+        slides={[
+          slide({
+            preset: "seasonal",
+            eyebrow: "Tự nhập",
+            title: "Tiêu đề riêng",
+            description: "Mô tả riêng",
+            ctaLabel: "Xem thêm",
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("Tự nhập")).toBeTruthy();
+    expect(screen.getByText("Tiêu đề riêng")).toBeTruthy();
+    expect(screen.getByText("Mô tả riêng")).toBeTruthy();
+    expect(screen.getByText("Xem thêm")).toBeTruthy();
   });
 
   it("falls back desktop image when mobile is missing", () => {

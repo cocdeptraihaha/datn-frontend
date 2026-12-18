@@ -68,7 +68,7 @@ export default function CampaignBanner({
 
   if (count === 0) {
     return (
-      <div className="rounded-3xl border border-dashed border-tenant-foreground/10 bg-tenant-background px-4 py-8 text-center text-sm sf-muted">
+      <div className="rounded-3xl border border-dashed border-tenant-foreground/10 bg-tenant-background px-4 py-8 text-center text-sm text-tenant-foreground/80">
         Banner chiến dịch chưa có slide nào.
       </div>
     );
@@ -79,7 +79,7 @@ export default function CampaignBanner({
       ref={containerRef}
       aria-roledescription="carousel"
       aria-label="Chiến dịch khuyến mãi"
-      className="relative"
+      className="relative rounded-3xl focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
       tabIndex={0}
       onKeyDown={handleKeyDown}
     >
@@ -114,7 +114,7 @@ export default function CampaignBanner({
               type="button"
               onClick={() => goTo(active - 1)}
               aria-label="Slide trước"
-              className="rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -127,7 +127,7 @@ export default function CampaignBanner({
                   aria-selected={index === active}
                   aria-label={`Chuyển đến slide ${index + 1}`}
                   onClick={() => goTo(index)}
-                  className={`h-2 w-2 rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
+                  className={`h-2 w-2 rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface ${
                     index === active ? "bg-tenant-primary w-4" : "bg-tenant-foreground/20 hover:bg-tenant-foreground/40"
                   }`}
                 />
@@ -137,7 +137,7 @@ export default function CampaignBanner({
               type="button"
               onClick={() => goTo(active + 1)}
               aria-label="Slide tiếp theo"
-              className="rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

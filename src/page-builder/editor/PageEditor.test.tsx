@@ -8,8 +8,10 @@ import {
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
-const { puckDispatch, puckData, puckOnChange } = vi.hoisted(() => ({
+const { puckDispatch, puckHistoryBack, puckHistoryForward, puckData, puckOnChange } = vi.hoisted(() => ({
   puckDispatch: vi.fn(),
+  puckHistoryBack: vi.fn(),
+  puckHistoryForward: vi.fn(),
   puckData: { current: null as unknown },
   puckOnChange: { current: null as unknown as ((data: unknown) => void) | null },
 }));
@@ -23,7 +25,7 @@ vi.mock("@puckeditor/core", () => ({
     data: unknown;
     onChange?: (data: unknown) => void;
     overrides?: {
-      headerActions?: (props: { children: React.ReactNode }) => React.ReactNode;
+      header?: () => React.ReactNode;
     };
   }) => {
     puckData.current = data;
@@ -32,11 +34,38 @@ vi.mock("@puckeditor/core", () => ({
     return (
       <div data-testid="puck">
         {JSON.stringify(data)}
-        {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
+        {overrides?.header ? overrides.header() : null}
       </div>
     );
   },
-  usePuck: () => ({ appState: { data: puckData.current }, dispatch: puckDispatch }),
+  usePuck: () => ({
+    appState: {
+      data: puckData.current,
+      ui: {
+        leftSideBarVisible: true,
+        rightSideBarVisible: false,
+        itemSelector: null,
+      },
+    },
+    dispatch: puckDispatch,
+    history: {
+      back: puckHistoryBack,
+      forward: puckHistoryForward,
+      hasPast: true,
+      hasFuture: true,
+    },
+  }),
+}));
+
+vi.mock("@/components/ui/app-theme", () => ({
+  AppThemeToggle: () => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={false}
+      aria-label="Chuyển sang giao diện Tối"
+    />
+  ),
 }));
 
 vi.mock("next/link", () => ({
@@ -88,7 +117,9 @@ const page = {
 describe("PageEditor", () => {
   beforeEach(() => {
     fetchPage.mockReset();
+    fetchPage.mockImplementation(() => Promise.resolve(page));
     saveDraft.mockReset();
+    publishPage.mockReset();
   });
 
   afterEach(() => cleanup());
@@ -129,6 +160,27 @@ describe("PageEditor", () => {
 
     await waitFor(() => expect(screen.getByText("Xung đột phiên bản")).toBeTruthy());
     expect(screen.getByRole("button", { name: /Tải lại/ })).toBeTruthy();
+    const saveButton = screen.getByRole("button", { name: "Lưu nháp" }) as HTMLButtonElement;
+    expect(saveButton.disabled).toBe(true);
+    expect(screen.getByText("Có xung đột phiên bản. Tải lại trước khi lưu.")).toBeTruthy();
+  });
+
+  it("keeps one Xuất bản button and publishes the saved draft version", async () => {
+    fetchPage.mockResolvedValue(page);
+    publishPage.mockResolvedValue({
+      ...page,
+      published_version: 1,
+      has_unpublished_changes: false,
+    });
+
+    render(<PageEditor slug="about" />);
+
+    await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
+    const publishButtons = screen.getAllByRole("button", { name: "Xuất bản" });
+    expect(publishButtons).toHaveLength(1);
+
+    fireEvent.click(publishButtons[0]);
+    await waitFor(() => expect(publishPage).toHaveBeenCalledWith("about", 1));
   });
 });
 
@@ -140,6 +192,7 @@ const invalidDraft = {
 describe("PageEditor validation", () => {
   beforeEach(() => {
     fetchPage.mockReset();
+    fetchPage.mockImplementation(() => Promise.resolve(page));
     saveDraft.mockReset();
     publishPage.mockReset();
     puckOnChange.current = null;
@@ -247,6 +300,7 @@ describe("PageEditor validation", () => {
 describe("PageEditor unpublished changes", () => {
   beforeEach(() => {
     fetchPage.mockReset();
+    fetchPage.mockImplementation(() => Promise.resolve(page));
     saveDraft.mockReset();
     puckDispatch.mockReset();
   });
@@ -275,7 +329,7 @@ describe("PageEditor unpublished changes", () => {
     expect(screen.queryByText("1 thay đổi")).toBeNull();
     expect(screen.queryByText(/\bv9\b/)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Sửa/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Sửa/ }));
 
     expect(puckDispatch).toHaveBeenCalledWith({
       type: "setUi",

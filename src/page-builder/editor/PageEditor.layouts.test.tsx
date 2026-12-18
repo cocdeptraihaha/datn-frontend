@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { QueryWrapper } from "@/test-utils";
@@ -11,7 +11,7 @@ import {
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
 
-const { puckData, puckOnChange, puckMounts, puckProps, apiGet } = vi.hoisted(() => ({
+const { puckData, puckOnChange, puckMounts, puckProps, apiGet, puckHistory, puckDispatchRef } = vi.hoisted(() => ({
   puckData: {
     current: null as unknown as {
       content: Array<{ type: string; props?: Record<string, unknown> }>;
@@ -25,19 +25,39 @@ const { puckData, puckOnChange, puckMounts, puckProps, apiGet } = vi.hoisted(() 
       iframe?: { enabled?: boolean; syncHostStyles?: boolean };
       viewports?: Array<{ width: number | string }>;
       ui?: { viewports?: { current?: { width?: number | string }; controlsVisible?: boolean } };
+      overrides?: { header?: unknown; headerActions?: unknown };
     },
   },
+  puckHistory: {
+    back: vi.fn(),
+    forward: vi.fn(),
+    hasPast: true,
+    hasFuture: true,
+  },
+  puckDispatchRef: { current: null as unknown as (action: unknown) => void },
   apiGet: vi.fn(),
 }));
 
 vi.mock("@puckeditor/core", async () => {
   const React = await import("react");
+  type MockUi = {
+    leftSideBarVisible?: boolean;
+    rightSideBarVisible?: boolean;
+    itemSelector?: { zone?: string; index: number } | null;
+  };
   const MockPuckContext = React.createContext<{
     dispatch: (action: unknown) => void;
-    appState: { data: unknown };
+    appState: { data: unknown; ui?: MockUi };
+    history: {
+      back: () => void;
+      forward: () => void;
+      hasPast: boolean;
+      hasFuture: boolean;
+    };
   }>({
     dispatch: () => {},
-    appState: { data: null as unknown },
+    appState: { data: null, ui: {} },
+    history: { back: () => {}, forward: () => {}, hasPast: false, hasFuture: false },
   });
 
   const MockPuck = ({
@@ -53,17 +73,21 @@ vi.mock("@puckeditor/core", async () => {
       root: { props: { title?: string; theme?: Record<string, string> } };
     };
     overrides?: {
+      header?: React.ComponentType;
       headerActions?: (props: { children: React.ReactNode }) => React.ReactNode;
       iframe?: React.ComponentType<{ children: React.ReactNode }>;
     };
     onChange?: (data: unknown) => void;
     iframe?: { enabled?: boolean; syncHostStyles?: boolean };
     viewports?: Array<{ width: number | string }>;
-    ui?: { viewports?: { current?: { width?: number | string }; controlsVisible?: boolean } };
+    ui?: { viewports?: { current?: { width?: number | string }; controlsVisible?: boolean } } & MockUi;
   }) => {
     const initialWidth = ui?.viewports?.current?.width ?? 1280;
     const [internalData, setInternalData] = React.useState(data);
     const [viewportWidth, setViewportWidth] = React.useState<number | string>(initialWidth);
+    const [leftVisible, setLeftVisible] = React.useState<boolean>(ui?.leftSideBarVisible ?? true);
+    const [rightVisible, setRightVisible] = React.useState<boolean>(ui?.rightSideBarVisible ?? false);
+    const [itemSelector, setItemSelector] = React.useState<MockUi["itemSelector"]>(null);
 
     React.useEffect(() => {
       puckMounts.current += 1;
@@ -72,29 +96,61 @@ vi.mock("@puckeditor/core", async () => {
     const dispatch = React.useCallback((action: unknown) => {
       const next = action as {
         type?: string;
-        ui?: { viewports?: { current?: { width?: number | string } } };
+        ui?: {
+          viewports?: { current?: { width?: number | string } };
+          leftSideBarVisible?: boolean;
+          rightSideBarVisible?: boolean;
+          itemSelector?: { zone?: string; index: number } | null;
+        };
       };
-      if (next?.type === "setUi" && next.ui?.viewports?.current?.width !== undefined) {
+      if (next?.type !== "setUi") {
+        return;
+      }
+      if (next.ui?.viewports?.current?.width !== undefined) {
         setViewportWidth(next.ui.viewports.current.width);
       }
+      if (typeof next.ui?.leftSideBarVisible === "boolean") {
+        setLeftVisible(next.ui.leftSideBarVisible);
+      }
+      if (typeof next.ui?.rightSideBarVisible === "boolean") {
+        setRightVisible(next.ui.rightSideBarVisible);
+      }
+      if (next.ui && "itemSelector" in next.ui) {
+        setItemSelector(next.ui.itemSelector ?? null);
+      }
     }, []);
+    puckDispatchRef.current = dispatch;
 
     puckData.current = internalData;
-    puckProps.current = { iframe, viewports, ui };
+    puckProps.current = { iframe, viewports, ui, overrides };
     puckOnChange.current = (next: unknown) => {
       setInternalData(next as typeof data);
       onChange?.(next);
     };
 
     const Frame = overrides?.iframe;
+    const Header = overrides?.header;
     return (
-      <MockPuckContext.Provider value={{ dispatch, appState: { data: internalData } }}>
+      <MockPuckContext.Provider
+        value={{
+          dispatch,
+          appState: {
+            data: internalData,
+            ui: {
+              leftSideBarVisible: leftVisible,
+              rightSideBarVisible: rightVisible,
+              itemSelector,
+            },
+          },
+          history: puckHistory,
+        }}
+      >
         <div
           data-testid="puck"
           data-iframe-enabled={String(Boolean(iframe?.enabled))}
           data-viewport-width={String(viewportWidth)}
         >
-          {overrides?.headerActions ? overrides.headerActions({ children: null }) : null}
+          {Header ? <Header /> : null}
           <div data-testid="puck-iframe-document" data-viewport-width={String(viewportWidth)}>
             {Frame ? (
               <Frame>
@@ -112,6 +168,17 @@ vi.mock("@puckeditor/core", async () => {
     usePuck: () => React.useContext(MockPuckContext),
   };
 });
+
+vi.mock("@/components/ui/app-theme", () => ({
+  AppThemeToggle: () => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={false}
+      aria-label="Chuyển sang giao diện Tối"
+    />
+  ),
+}));
 
 vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -162,12 +229,16 @@ const basePage = {
 describe("PageEditor layout features", () => {
   beforeEach(() => {
     fetchPage.mockReset();
+    fetchPage.mockImplementation(() => Promise.resolve(basePage));
     saveDraft.mockReset();
     fetchVersions.mockReset();
     restoreVersion.mockReset();
     createPage.mockReset();
+    puckHistory.back.mockClear();
+    puckHistory.forward.mockClear();
     puckOnChange.current = null;
     puckMounts.current = 0;
+    puckDispatchRef.current = null as unknown as (action: unknown) => void;
     apiGet.mockReset();
     apiGet.mockImplementation(async (url: string) => {
       if (url === "/admin/products") {
@@ -232,6 +303,7 @@ describe("PageEditor layout features", () => {
       "mobile",
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
     fireEvent.click(screen.getByRole("button", { name: /Mẫu bố cục/ }));
     fireEvent.click(await screen.findByText("Điện tử & công nghệ"));
     fireEvent.click(screen.getByRole("button", { name: "Dùng mẫu này" }));
@@ -267,6 +339,7 @@ describe("PageEditor layout features", () => {
     );
 
     await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    await waitFor(() => expect(puckMounts.current).toBeGreaterThan(0));
     const mountsBefore = puckMounts.current;
 
     expect(puckProps.current.iframe).toMatchObject({ enabled: true, syncHostStyles: true });
@@ -374,7 +447,9 @@ describe("PageEditor layout features", () => {
     );
 
     await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    await waitFor(() => expect(puckMounts.current).toBeGreaterThan(0));
     const mountsBeforeRestore = puckMounts.current;
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
     fireEvent.click(screen.getByRole("button", { name: /Lịch sử xuất bản/ }));
 
     expect(await screen.findByText("Bản xuất bản #3")).toBeTruthy();
@@ -485,6 +560,7 @@ describe("PageEditor layout features", () => {
     );
 
     await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
     const productSelect = screen.getByLabelText("Xem trước sản phẩm") as HTMLSelectElement;
     await waitFor(() => expect(productSelect.value).toBe("9"));
     expect(apiGet).toHaveBeenCalledWith("/admin/products", expect.anything());
@@ -500,6 +576,8 @@ describe("PageEditor layout features", () => {
         <PageEditor slug="product-layout-category-4" />
       </QueryWrapper>,
     );
+    await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
     const categoryPageProduct = (await screen.findByLabelText(
       "Xem trước sản phẩm",
     )) as HTMLSelectElement;
@@ -513,6 +591,8 @@ describe("PageEditor layout features", () => {
         <PageEditor slug="product-layout-product-10" />
       </QueryWrapper>,
     );
+    await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
     const productPageProduct = (await screen.findByLabelText(
       "Xem trước sản phẩm",
     )) as HTMLSelectElement;
@@ -521,15 +601,28 @@ describe("PageEditor layout features", () => {
   });
 
   it("creates a missing reserved layout and injects the new page title into Puck", async () => {
-    fetchPage
-      .mockRejectedValueOnce({ response: { status: 404 } })
-      .mockResolvedValueOnce({
+    let categoryFetches = 0;
+    fetchPage.mockImplementation((requestedSlug: string) => {
+      if (requestedSlug === "home") {
+        return Promise.resolve({
+          ...basePage,
+          slug: "home",
+          title: "Trang chủ",
+          draft_data: { content: [], root: { props: { title: "Trang chủ" } } },
+        });
+      }
+      categoryFetches += 1;
+      if (categoryFetches === 1) {
+        return Promise.reject({ response: { status: 404 } });
+      }
+      return Promise.resolve({
         ...basePage,
         slug: "product-layout-category-4",
         title: "Ưu đãi Puck",
         page_type: "product",
         draft_data: { content: [], root: { props: {} } },
       });
+    });
     createPage.mockResolvedValue({
       ...basePage,
       slug: "product-layout-category-4",
@@ -553,8 +646,154 @@ describe("PageEditor layout features", () => {
         page_type: "product",
       }),
     );
-    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        fetchPage.mock.calls.filter(([requested]) => requested === "product-layout-category-4"),
+      ).toHaveLength(2),
+    );
     expect(await screen.findByRole("heading", { name: "Ưu đãi Puck" })).toBeTruthy();
     expect(puckData.current.root.props.title).toBe("Ưu đãi Puck");
+  });
+
+  it("renders a single compact toolbar with one publish action, back link, title, status and accessible overflow", async () => {
+    fetchPage.mockResolvedValue(basePage);
+
+    render(
+      <QueryWrapper>
+        <PageEditor slug="product-layout" />
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" })).toBeTruthy();
+    const frame = screen.getByTestId("puck-preview-frame");
+    expect(frame.className).toContain("puck-editor-surface");
+    expect(frame.className).toContain("fixed");
+    expect(frame.className).toContain("inset-0");
+    expect(frame.className).toContain("flex");
+    expect(frame.className).toContain("flex-col");
+    expect(frame.getAttribute("data-preview-device")).toBe("desktop");
+
+    expect(screen.getByRole("toolbar", { name: "Thanh công cụ chỉnh sửa trang" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Danh sách trang" }).getAttribute("href")).toBe(
+      "/admin/online-store/pages",
+    );
+    expect(screen.getAllByRole("button", { name: "Xuất bản" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Đã lưu");
+    expect(puckProps.current.overrides?.header).toBeTypeOf("function");
+    expect(puckProps.current.overrides?.headerActions).toBeUndefined();
+
+    // Secondary controls and guidance live in the overflow, not in reserved rows.
+    expect(screen.queryByRole("button", { name: /Mẫu bố cục/ })).toBeNull();
+    expect(screen.queryByLabelText("Xem trước sản phẩm")).toBeNull();
+    expect(screen.queryByText(/Chỉ nội dung đã xuất bản/)).toBeNull();
+
+    const trigger = screen.getByRole("button", { name: "Tùy chọn khác" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: /Mẫu bố cục/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Lịch sử xuất bản/ })).toBeTruthy();
+    expect(screen.getByLabelText("Xem trước sản phẩm")).toBeTruthy();
+    expect(screen.getByLabelText("Xem trước danh mục")).toBeTruthy();
+    expect(screen.getByText(/Chỉ nội dung đã xuất bản/)).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: /Mẫu bố cục/ })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("toggles both panels, auto-opens the right panel on selection and never remounts Puck", async () => {
+    fetchPage.mockResolvedValue(basePage);
+
+    render(
+      <QueryWrapper>
+        <PageEditor slug="product-layout" />
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    const leftHide = await screen.findByRole("button", { name: "Ẩn bảng công cụ" });
+    await waitFor(() => expect(puckMounts.current).toBeGreaterThan(0));
+    const mountsBefore = puckMounts.current;
+    expect(leftHide.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Hiện bảng thuộc tính" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+
+    fireEvent.click(leftHide);
+    expect(screen.getByRole("button", { name: "Hiện bảng công cụ" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hiện bảng công cụ" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Hiện bảng thuộc tính" }));
+    expect(screen.getByRole("button", { name: "Ẩn bảng thuộc tính" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn bảng thuộc tính" }));
+    expect(screen.getByRole("button", { name: "Hiện bảng thuộc tính" })).toBeTruthy();
+
+    act(() => {
+      puckDispatchRef.current?.({
+        type: "setUi",
+        ui: { itemSelector: { zone: "root:default-zone", index: 0 } },
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Ẩn bảng thuộc tính" })).toBeTruthy(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn bảng thuộc tính" }));
+    expect(screen.getByRole("button", { name: "Hiện bảng thuộc tính" })).toBeTruthy();
+
+    act(() => {
+      puckDispatchRef.current?.({
+        type: "setUi",
+        ui: { itemSelector: { zone: "root:default-zone", index: 1 } },
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Ẩn bảng thuộc tính" })).toBeTruthy(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn bảng công cụ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn bảng thuộc tính" }));
+    expect(screen.getByRole("button", { name: "Hiện bảng công cụ" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hiện bảng thuộc tính" })).toBeTruthy();
+    expect(puckMounts.current).toBe(mountsBefore);
+  });
+
+  it("wires undo/redo to Puck history and explains disabled save or publish states", async () => {
+    fetchPage.mockResolvedValue(basePage);
+
+    render(
+      <QueryWrapper>
+        <PageEditor slug="product-layout" />
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Bố cục sản phẩm cửa hàng" });
+    const undoButton = screen.getByRole("button", { name: "Hoàn tác" }) as HTMLButtonElement;
+    await waitFor(() => expect(undoButton.disabled).toBe(false));
+    expect(undoButton.getAttribute("title")).toBe("Hoàn tác");
+    fireEvent.click(undoButton);
+    fireEvent.click(screen.getByRole("button", { name: "Làm lại" }));
+    expect(puckHistory.back).toHaveBeenCalledTimes(1);
+    expect(puckHistory.forward).toHaveBeenCalledTimes(1);
+
+    puckOnChange.current?.({
+      ...puckData.current,
+      content: [
+        { type: "RichTextSection", props: { id: "edit-kept", title: "Giữ nháp", content: "Nội dung" } },
+      ],
+    });
+
+    const publishButton = screen.getByRole("button", { name: "Xuất bản" }) as HTMLButtonElement;
+    await waitFor(() => expect(publishButton.disabled).toBe(true));
+    expect(publishButton.getAttribute("title")).toContain("Có thay đổi chưa lưu");
+    expect(screen.getByText("Có thay đổi chưa lưu. Đợi tự lưu hoặc bấm Lưu nháp.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lưu nháp" }).hasAttribute("disabled")).toBe(false);
   });
 });

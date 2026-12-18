@@ -21,6 +21,8 @@ export const EDITOR_IFRAME_CONFIG = {
 };
 
 export const EDITOR_INITIAL_UI = {
+  leftSideBarVisible: true,
+  rightSideBarVisible: false,
   viewports: {
     current: { width: 1280, height: "auto" as const },
     controlsVisible: false,

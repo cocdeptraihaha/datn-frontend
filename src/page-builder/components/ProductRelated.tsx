@@ -57,11 +57,11 @@ export default function ProductRelated({
   const loading = productLoading || query.isPending;
 
   return (
-    <section className={`space-y-5 ${blockClass}`.trim()}>
-      {title ? <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2> : null}
+    <section className={`space-y-5 max-sm:mt-2 max-sm:min-w-0 max-sm:space-y-4 ${blockClass}`.trim()}>
+      {title ? <h2 className="text-2xl font-black tracking-tight text-tenant-foreground max-sm:break-words">{title}</h2> : null}
 
       {loading ? (
-        <div className={`grid gap-4 sm:gap-6 ${gridColumns[safeColumns]}`}>
+        <div className={`grid gap-4 sm:gap-6 max-sm:gap-3 ${gridColumns[safeColumns]}`}>
           {Array.from({ length: Math.min(safeLimit, 8) }).map((_, index) => (
             <div key={index} className="overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm">
               <div className="aspect-square w-full animate-pulse bg-tenant-background" />
@@ -73,12 +73,12 @@ export default function ProductRelated({
           ))}
         </div>
       ) : products.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 sf-muted">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 sf-muted max-sm:break-words max-sm:text-base">
           <ShoppingBag className="h-7 w-7" />
-          <p className="text-sm">Chưa có sản phẩm liên quan.</p>
+          <p className="text-sm max-sm:text-base">Chưa có sản phẩm liên quan.</p>
         </div>
       ) : (
-        <div className={`grid gap-4 sm:gap-6 ${gridColumns[safeColumns]}`}>
+        <div className={`grid gap-4 sm:gap-6 max-sm:gap-3 ${gridColumns[safeColumns]}`}>
           {products.map((item) => (
             <ProductCard key={item.id} product={item} showPrice={showPrice} />
           ))}

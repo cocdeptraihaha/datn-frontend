@@ -105,4 +105,23 @@ describe("ProductReviews", () => {
     expect(textarea.className).toContain("border-tenant-foreground/10");
     expect(screen.getByText("Chất lượng sản phẩm").className).toContain("text-tenant-foreground");
   });
+
+  it("uses mobile touch targets and 16px form text", () => {
+    renderReviews();
+
+    const trigger = screen.getByRole("button", { name: "Viết đánh giá" });
+    expect(trigger.className).toContain("max-sm:min-h-12");
+    expect(trigger.className).toContain("max-sm:w-full");
+    expect(trigger.className).toContain("max-sm:text-base");
+
+    fireEvent.click(trigger);
+
+    const textarea = screen.getByLabelText("Cảm nhận của bạn");
+    expect(textarea.className).toContain("max-sm:text-base");
+    const submit = screen.getByRole("button", { name: "Gửi đánh giá" });
+    expect(submit.className).toContain("max-sm:min-h-12");
+    expect(submit.className).toContain("max-sm:text-base");
+    const ratingField = screen.getByText("Chất lượng sản phẩm").parentElement;
+    expect(ratingField?.className).toContain("max-sm:[&_button]:min-h-11");
+  });
 });

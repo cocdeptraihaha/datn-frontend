@@ -53,4 +53,13 @@ describe("ProductGallery grid layout", () => {
     expect(grid?.className).toContain("sm:grid-cols-3");
     expect(grid?.className).not.toContain("grid-cols-1");
   });
+
+  it("keeps the configured gallery ratio while tightening mobile stacked spacing", () => {
+    state.urls = ["/a.jpg", "/b.jpg"];
+    const { container } = render(<ProductGallery layout="stacked" aspectRatio="portrait" />);
+    const stack = container.querySelector(".space-y-3");
+
+    expect(container.innerHTML).toContain("aspect-[3/4]");
+    expect(stack?.className).toContain("max-sm:space-y-2.5");
+  });
 });

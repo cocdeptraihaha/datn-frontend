@@ -25,14 +25,14 @@ export default function ProductReviews({
 
   if (error || !product) {
     return (
-      <p className={`text-sm sf-muted ${blockClass}`.trim()}>
+      <p className={`text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>
         {error ? "Không tải được đánh giá sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị đánh giá." : "Chưa có sản phẩm."}
       </p>
     );
   }
 
   return (
-    <section aria-label={title || "Đánh giá sản phẩm"} className={blockClass}>
+    <section aria-label={title || "Đánh giá sản phẩm"} className={`${blockClass} max-sm:mt-2 max-sm:min-w-0`.trim()}>
       <StorefrontProductReviews
         productId={product.id}
         limit={Math.min(Math.max(Number(limit) || 10, 1), 50)}

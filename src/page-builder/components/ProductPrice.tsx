@@ -30,7 +30,7 @@ export default function ProductPrice({
   }
 
   if (error || !product) {
-    return <p className={`text-sm sf-muted ${blockClass}`.trim()}>{error ? "Không tải được giá sản phẩm." : "Chưa có sản phẩm."}</p>;
+    return <p className={`text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>{error ? "Không tải được giá sản phẩm." : "Chưa có sản phẩm."}</p>;
   }
 
   const needsVariant = variants.length > 0 && !selectedVariant;
@@ -46,17 +46,17 @@ export default function ProductPrice({
       : null;
 
   return (
-    <div className={`flex flex-col gap-1.5 ${alignClass[alignment] ?? alignClass.left} ${blockClass}`.trim()}>
-      <div className="flex flex-wrap items-baseline gap-3">
+    <div className={`flex flex-col gap-1.5 max-sm:mt-2 max-sm:min-w-0 max-sm:gap-1 ${alignClass[alignment] ?? alignClass.left} ${blockClass}`.trim()}>
+      <div className="flex flex-wrap items-baseline gap-3 max-sm:gap-x-2 max-sm:gap-y-1">
         {needsVariant ? (
-          <span className="text-lg font-semibold sf-muted">Chọn phiên bản để xem giá</span>
+          <span className="text-lg font-semibold sf-muted max-sm:break-words max-sm:text-base max-sm:leading-snug">Chọn phiên bản để xem giá</span>
         ) : (
-          <span className="text-3xl font-black text-tenant-foreground sm:text-4xl">
+          <span className="text-3xl font-black text-tenant-foreground max-sm:min-w-0 max-sm:break-words max-sm:leading-tight sm:text-4xl">
             {formatPrice(currentPrice)}
           </span>
         )}
         {showCompareAt && comparePrice !== null && comparePrice > currentPrice ? (
-          <span className="text-lg sf-muted line-through">{formatPrice(comparePrice)}</span>
+          <span className="text-lg sf-muted line-through max-sm:text-sm">{formatPrice(comparePrice)}</span>
         ) : null}
         {showDiscountBadge && discountPercent !== null && discountPercent > 0 ? (
           <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-600">
@@ -65,7 +65,7 @@ export default function ProductPrice({
         ) : null}
       </div>
       {showTaxNote ? (
-        <p className="text-[11px] sf-muted">Giá hiển thị theo chính sách niêm yết của cửa hàng.</p>
+        <p className="text-[11px] sf-muted max-sm:text-sm max-sm:leading-snug">Giá hiển thị theo chính sách niêm yết của cửa hàng.</p>
       ) : null}
     </div>
   );

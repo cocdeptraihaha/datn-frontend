@@ -142,4 +142,35 @@ describe("Product layout blocks share product data, variants and cart", () => {
     expect(apiGet).not.toHaveBeenCalledWith("/products/1");
     expect(addMock).not.toHaveBeenCalled();
   });
+
+  it("applies mobile typography and touch sizing across the shared buy box", async () => {
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductHeading />
+          <ProductPrice />
+          <ProductVariants />
+          <ProductPurchase />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    const heading = await screen.findByRole("heading", { name: "Sản phẩm thử" });
+    expect(heading.className).toContain("text-2xl");
+    expect(heading.className).toContain("max-sm:break-words");
+
+    const price = screen.getByText(/1\.000\.000/);
+    expect(price.className).toContain("text-3xl");
+    expect(price.className).toContain("max-sm:leading-tight");
+
+    const option = screen.getByRole("button", { name: "Đen" });
+    expect(option.className).toContain("max-sm:min-h-12");
+    expect(option.className).toContain("max-sm:min-w-12");
+    expect(option.className).toContain("max-sm:text-base");
+    expect(screen.getByRole("button", { name: "Bỏ lựa chọn" }).className).toContain("max-sm:min-h-11");
+
+    const addButton = screen.getByRole("button", { name: /Thêm vào giỏ/ });
+    expect(addButton.className).toContain("max-sm:min-h-14");
+    expect(addButton.className).toContain("max-sm:text-base");
+  });
 });

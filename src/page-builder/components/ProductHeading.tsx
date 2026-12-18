@@ -38,12 +38,12 @@ export default function ProductHeading({
   }
 
   if (error) {
-    return <p className={`text-sm sf-muted ${blockClass}`.trim()}>Không tải được thông tin sản phẩm.</p>;
+    return <p className={`text-sm sf-muted max-sm:text-base ${blockClass}`.trim()}>Không tải được thông tin sản phẩm.</p>;
   }
 
   if (!product) {
     return (
-      <p className={`flex items-center gap-2 text-sm sf-muted ${blockClass}`.trim()}>
+      <p className={`flex items-center gap-2 text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>
         {isAdminPreview ? <Loader2 className="h-4 w-4" /> : null}
         {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị tiêu đề." : "Chưa có sản phẩm."}
       </p>
@@ -56,14 +56,14 @@ export default function ProductHeading({
   const category = product.category;
 
   return (
-    <div className={`flex flex-col gap-2 ${alignClass[alignment] ?? alignClass.left} ${blockClass}`.trim()}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={`flex flex-col gap-2 max-sm:mt-2 max-sm:min-w-0 ${alignClass[alignment] ?? alignClass.left} ${blockClass}`.trim()}>
+      <div className="flex flex-wrap items-center gap-2 max-sm:min-w-0">
         {topText ? (
-          <span className="rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">
+          <span className="max-sm:max-w-full max-sm:break-words rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">
             {topText}
           </span>
         ) : showBrand && product.brand ? (
-          <span className="rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">
+          <span className="max-sm:max-w-full max-sm:break-words rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">
             {product.brand}
           </span>
         ) : null}
@@ -72,24 +72,24 @@ export default function ProductHeading({
           category.slug ? (
             <Link
               href={`/collections/${category.slug}`}
-              className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold text-tenant-foreground underline-offset-4 transition-colors hover:underline"
+              className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold text-tenant-foreground underline-offset-4 transition-colors hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:max-w-full max-sm:items-center max-sm:break-words max-sm:px-3 max-sm:text-sm max-sm:leading-snug"
             >
               {category.name}
             </Link>
           ) : (
-            <span className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold sf-muted">
+            <span className="max-sm:max-w-full max-sm:break-words rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold sf-muted max-sm:px-3 max-sm:py-1.5 max-sm:text-sm max-sm:leading-snug">
               {category.name}
             </span>
           )
         ) : null}
       </div>
 
-      <Heading className="text-2xl font-extrabold tracking-tight text-tenant-foreground sm:text-3xl">
+      <Heading className="text-2xl font-extrabold tracking-tight text-tenant-foreground max-sm:max-w-full max-sm:break-words max-sm:leading-tight sm:text-3xl">
         {product.name}
       </Heading>
 
       {showSku && sku ? (
-        <p className="font-mono text-xs sf-muted">
+        <p className="font-mono text-xs sf-muted max-sm:break-words max-sm:text-sm">
           SKU: <span className="font-semibold text-tenant-foreground">{sku}</span>
         </p>
       ) : null}

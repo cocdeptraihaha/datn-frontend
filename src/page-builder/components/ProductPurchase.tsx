@@ -56,7 +56,7 @@ export default function ProductPurchase({
 
   if (error || !product) {
     return (
-      <p className={`text-sm sf-muted ${blockClass}`.trim()}>
+      <p className={`text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>
         {error ? "Không tải được thông tin mua hàng." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị nút mua hàng." : "Chưa có sản phẩm."}
       </p>
     );
@@ -124,24 +124,24 @@ export default function ProductPurchase({
 
   return (
     <div
-      className={`space-y-4 ${
+      className={`space-y-4 max-sm:mt-2 max-sm:min-w-0 max-sm:space-y-3 ${
         stickyMobile
           ? "sticky bottom-0 z-20 border-t border-tenant-foreground/10 bg-tenant-surface/95 p-4 shadow-lg backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none"
           : ""
       } ${blockClass}`.trim()}
     >
       {showQuantity ? (
-        <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider sf-muted" htmlFor={quantityId}>
+        <div className="space-y-2 max-sm:space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider sf-muted max-sm:text-sm" htmlFor={quantityId}>
             Số lượng
           </label>
-          <div className="flex w-32 max-w-full overflow-hidden rounded-xl border border-tenant-foreground/10">
+          <div className="flex w-32 max-w-full overflow-hidden rounded-xl border border-tenant-foreground/10 max-sm:min-h-12 max-sm:w-36">
             <button
               type="button"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
               disabled={quantity <= 1}
               aria-label="Giảm số lượng"
-              className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40 max-sm:h-12 max-sm:w-12 max-sm:shrink-0 max-sm:text-lg"
             >
               -
             </button>
@@ -152,14 +152,14 @@ export default function ProductPurchase({
               max={stock > 0 ? stock : undefined}
               value={quantity}
               onChange={(event) => setQuantity(Number(event.target.value))}
-              className="min-w-0 flex-1 bg-transparent text-center text-sm font-bold text-tenant-foreground outline-none"
+              className="min-w-0 flex-1 bg-transparent text-center text-sm font-bold text-tenant-foreground outline-none max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
             />
             <button
               type="button"
               onClick={() => setQuantity(quantity + 1)}
               disabled={!selectedVariant || quantity >= stock}
               aria-label="Tăng số lượng"
-              className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40 max-sm:h-12 max-sm:w-12 max-sm:shrink-0 max-sm:text-lg"
             >
               +
             </button>
@@ -173,9 +173,9 @@ export default function ProductPurchase({
             type="button"
             onClick={() => handleAddToCart(false)}
             disabled={disabled}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-tenant-primary/10 px-6 py-4 font-bold text-tenant-foreground transition-colors hover:bg-tenant-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-tenant-primary/10 px-6 py-4 font-bold text-tenant-foreground transition-colors hover:bg-tenant-primary/20 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-14 max-sm:break-words max-sm:px-4 max-sm:text-base max-sm:leading-snug"
           >
-            {addingToCart ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShoppingCart className="h-5 w-5" />}
+            {addingToCart ? <Loader2 className="h-5 w-5 animate-spin max-sm:shrink-0" /> : <ShoppingCart className="h-5 w-5 max-sm:shrink-0" />}
             {addingToCart ? "Đang thêm..." : ctaLabel}
           </button>
         ) : null}
@@ -185,32 +185,32 @@ export default function ProductPurchase({
             type="button"
             onClick={() => handleAddToCart(true)}
             disabled={disabled}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-tenant-primary px-6 py-4 font-bold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-colors hover:bg-tenant-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-tenant-primary px-6 py-4 font-bold text-tenant-primary-foreground shadow-lg shadow-tenant-primary/25 transition-colors hover:bg-tenant-primary/90 disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-14 max-sm:break-words max-sm:px-4 max-sm:text-base max-sm:leading-snug"
           >
-            {addingToCart ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShoppingBag className="h-5 w-5" />}
+            {addingToCart ? <Loader2 className="h-5 w-5 animate-spin max-sm:shrink-0" /> : <ShoppingBag className="h-5 w-5 max-sm:shrink-0" />}
             {addingToCart ? "Đang xử lý..." : buyNowLabel}
           </button>
         ) : null}
       </div>
 
-      {note?.trim() ? <p className="text-xs sf-muted">{note}</p> : null}
+      {note?.trim() ? <p className="text-xs sf-muted max-sm:break-words max-sm:text-sm max-sm:leading-snug">{note}</p> : null}
 
       {isAdminPreview ? (
-        <p className="text-xs sf-muted">Chế độ xem trước: nút mua hàng hoạt động trên storefront.</p>
+        <p className="text-xs sf-muted max-sm:break-words max-sm:text-sm max-sm:leading-snug">Chế độ xem trước: nút mua hàng hoạt động trên storefront.</p>
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2 border-t border-tenant-foreground/10 pt-4 text-center text-[11px] sf-muted">
-        <div className="flex flex-col items-center gap-1">
-          <Truck className="h-4 w-4 sf-muted" />
-          <span>Giao toàn quốc</span>
+      <div className="grid grid-cols-3 gap-2 border-t border-tenant-foreground/10 pt-4 text-center text-[11px] sf-muted max-sm:gap-1.5 max-sm:pt-3 max-sm:text-sm max-sm:leading-snug">
+        <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:gap-1.5">
+          <Truck className="h-4 w-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />
+          <span className="max-sm:max-w-full max-sm:break-words">Giao toàn quốc</span>
         </div>
-        <div className="flex flex-col items-center gap-1">
-          <RotateCcw className="h-4 w-4 sf-muted" />
-          <span>Đổi trả 7 ngày</span>
+        <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:gap-1.5">
+          <RotateCcw className="h-4 w-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />
+          <span className="max-sm:max-w-full max-sm:break-words">Đổi trả 7 ngày</span>
         </div>
-        <div className="flex flex-col items-center gap-1">
-          <ShieldCheck className="h-4 w-4 sf-muted" />
-          <span>Chính hãng 100%</span>
+        <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:gap-1.5">
+          <ShieldCheck className="h-4 w-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />
+          <span className="max-sm:max-w-full max-sm:break-words">Chính hãng 100%</span>
         </div>
       </div>
     </div>

@@ -52,7 +52,7 @@ export default function ProductGallery({
 
   if (error) {
     return (
-      <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted ${blockClass}`.trim()}>
+      <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>
         <ImageOff className="h-6 w-6" />
         Không tải được ảnh sản phẩm.
       </div>
@@ -61,7 +61,7 @@ export default function ProductGallery({
 
   if (!product) {
     return (
-      <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted ${blockClass}`.trim()}>
+      <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>
         <ImageOff className="h-6 w-6" />
         {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị ảnh." : "Chưa có ảnh sản phẩm."}
       </div>
@@ -80,7 +80,7 @@ export default function ProductGallery({
   const zoomClass = showZoom ? "transition-transform duration-300 hover:scale-105" : "";
 
   const header = title ? (
-    <h3 className="mb-3 text-base font-bold text-tenant-foreground">{title}</h3>
+    <h3 className="mb-3 text-base font-bold text-tenant-foreground max-sm:mb-2 max-sm:break-words">{title}</h3>
   ) : null;
 
   if (layout === "grid") {
@@ -88,7 +88,7 @@ export default function ProductGallery({
       <section className={blockClass}>
         {header}
         {allUrls.length === 0 ? (
-          <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted ${ratioValue}`}>
+          <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted max-sm:break-words max-sm:text-base ${ratioValue}`}>
             <ImageOff className="h-6 w-6" />
             Chưa có ảnh sản phẩm.
           </div>
@@ -132,7 +132,7 @@ export default function ProductGallery({
     return (
       <section className={blockClass}>
         {header}
-        <div className="space-y-3">
+        <div className="space-y-3 max-sm:space-y-2.5">
           {first ? (
             <div className={`relative w-full overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-background ${ratioValue}`}>
               <Image
@@ -145,13 +145,13 @@ export default function ProductGallery({
               />
             </div>
           ) : (
-            <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted ${ratioValue}`}>
+            <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted max-sm:break-words max-sm:text-base ${ratioValue}`}>
               <ImageOff className="h-6 w-6" />
               Chưa có ảnh sản phẩm.
             </div>
           )}
           {rest.length > 0 ? (
-            <div className="flex gap-3 overflow-x-auto pb-1">
+            <div className="flex gap-3 overflow-x-auto pb-1 max-sm:gap-2.5">
               {rest.map((url) => (
                 <button
                   key={url}
@@ -175,7 +175,7 @@ export default function ProductGallery({
   return (
     <section className={blockClass}>
       {header}
-      <div className="space-y-4">
+      <div className="space-y-4 max-sm:space-y-3">
         <div className={`relative w-full overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-background ${ratioValue}`}>
           {activeUrl ? (
             <Image
@@ -190,13 +190,13 @@ export default function ProductGallery({
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 sf-muted">
               <ImageOff className="h-8 w-8" />
-              <span className="text-sm">Chưa có ảnh sản phẩm.</span>
+              <span className="text-sm max-sm:text-base">Chưa có ảnh sản phẩm.</span>
             </div>
           )}
         </div>
 
         {showThumbnails && showGalleryThumbs ? (
-          <div className="flex gap-3 overflow-x-auto pb-1">
+          <div className="flex gap-3 overflow-x-auto pb-1 max-sm:gap-2.5">
             {galleryUrls.map((url) => (
               <button
                 key={url}

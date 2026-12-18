@@ -180,4 +180,36 @@ describe("product detail blocks apply shared style controls", () => {
       unmount();
     }
   });
+
+  it("applies mobile typography and touch target classes to product controls", () => {
+    const heading = render(<ProductHeading />, { wrapper: QueryWrapper });
+    const title = heading.getByRole("heading", { level: 1 });
+    expect(title.className).toContain("text-2xl");
+    expect(title.className).toContain("max-sm:break-words");
+    expect(heading.getByText("Danh mục").className).toContain("max-sm:min-h-11");
+    heading.unmount();
+
+    const price = render(<ProductPrice />, { wrapper: QueryWrapper });
+    const priceValue = price.getByText(/100\.000/);
+    expect(priceValue.className).toContain("text-3xl");
+    expect(priceValue.className).toContain("max-sm:leading-tight");
+    price.unmount();
+
+    const variants = render(<ProductVariants />, { wrapper: QueryWrapper });
+    const option = variants.getByRole("button", { name: "Đen" });
+    expect(option.className).toContain("max-sm:min-h-12");
+    expect(option.className).toContain("max-sm:min-w-12");
+    expect(option.className).toContain("max-sm:text-base");
+    expect(variants.getByRole("button", { name: "Bỏ lựa chọn" }).className).toContain("max-sm:min-h-11");
+    variants.unmount();
+
+    const purchase = render(<ProductPurchase />, { wrapper: QueryWrapper });
+    const addButton = purchase.getByRole("button", { name: /Thêm vào giỏ/ });
+    expect(addButton.className).toContain("max-sm:min-h-14");
+    expect(addButton.className).toContain("max-sm:text-base");
+    const decrease = purchase.getByLabelText("Giảm số lượng");
+    expect(decrease.className).toContain("max-sm:h-12");
+    expect(decrease.className).toContain("max-sm:w-12");
+    purchase.unmount();
+  });
 });

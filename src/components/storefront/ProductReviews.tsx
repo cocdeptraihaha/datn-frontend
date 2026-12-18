@@ -115,22 +115,22 @@ export function ProductReviews({
   const ratingError = errors.rating?.message;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-xl font-bold text-tenant-foreground">Đánh giá sản phẩm</h3>
+    <div className="space-y-6 max-sm:min-w-0 max-sm:space-y-4">
+      <div className="flex items-center justify-between max-sm:flex-col max-sm:items-stretch max-sm:gap-3">
+        <div className="max-sm:min-w-0">
+          <h3 className="text-xl font-bold text-tenant-foreground max-sm:break-words">Đánh giá sản phẩm</h3>
           {showSummary ? (
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-2 mt-1 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1">
               <StarRating value={averageRating} readonly />
-              <span className="text-sm font-semibold text-tenant-foreground">{averageRating} / 5</span>
-              <span className="text-xs sf-muted">({totalReviews} đánh giá)</span>
+              <span className="text-sm font-semibold text-tenant-foreground max-sm:text-base">{averageRating} / 5</span>
+              <span className="text-xs sf-muted max-sm:text-sm">({totalReviews} đánh giá)</span>
             </div>
           ) : null}
         </div>
         {showForm ? (
           <button
             onClick={() => setFormOpen(!formOpen)}
-            className="px-4 py-2 bg-tenant-accent text-tenant-accent-foreground text-sm font-semibold rounded-lg hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-accent focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
+            className="px-4 py-2 bg-tenant-accent text-tenant-accent-foreground text-sm font-semibold rounded-lg hover:opacity-90 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-accent focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface max-sm:inline-flex max-sm:min-h-12 max-sm:w-full max-sm:items-center max-sm:justify-center max-sm:px-4 max-sm:text-base"
           >
             Viết đánh giá
           </button>
@@ -141,9 +141,9 @@ export function ProductReviews({
         <form
           onSubmit={onSubmit}
           noValidate
-          className="bg-tenant-background p-4 rounded-xl space-y-4 border border-tenant-foreground/10"
+          className="bg-tenant-background p-4 rounded-xl space-y-4 border border-tenant-foreground/10 max-sm:min-w-0"
         >
-          <div>
+          <div className="max-sm:min-w-0 max-sm:[&>div]:flex-wrap max-sm:[&_button]:inline-flex max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_button]:items-center max-sm:[&_button]:justify-center max-sm:[&_svg]:h-6 max-sm:[&_svg]:w-6">
             <label className="block text-sm font-semibold text-tenant-foreground mb-1">Chất lượng sản phẩm</label>
             <Controller
               control={control}
@@ -153,19 +153,19 @@ export function ProductReviews({
               )}
             />
             {ratingError ? (
-              <p role="alert" className="mt-1 text-xs text-rose-600">
+              <p role="alert" className="mt-1 text-xs text-rose-600 max-sm:text-sm">
                 {ratingError}
               </p>
             ) : null}
           </div>
-          <div>
+          <div className="max-sm:min-w-0">
             <label htmlFor="review-comment" className="block text-sm font-semibold text-tenant-foreground mb-1">
               Cảm nhận của bạn
             </label>
             <Textarea
               id="review-comment"
               placeholder="Chia sẻ nhận xét về sản phẩm..."
-              className="resize-none border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground placeholder:text-tenant-foreground/50 focus-visible:ring-tenant-primary focus-visible:ring-offset-tenant-surface"
+              className="resize-none border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground placeholder:text-tenant-foreground/50 focus-visible:ring-tenant-primary focus-visible:ring-offset-tenant-surface max-sm:min-h-24 max-sm:text-base max-sm:leading-relaxed"
               rows={3}
               required
               aria-invalid={errors.comment ? true : undefined}
@@ -173,24 +173,24 @@ export function ProductReviews({
               {...register("comment")}
             />
             {errors.comment ? (
-              <p id="review-comment-error" role="alert" className="mt-1 text-xs text-rose-600">
+              <p id="review-comment-error" role="alert" className="mt-1 text-xs text-rose-600 max-sm:text-sm">
                 {errors.comment.message}
               </p>
             ) : null}
           </div>
           {canRetryLogin && (
-            <div className="text-xs text-red-500 font-medium" role="alert">
+            <div className="text-xs text-red-500 font-medium max-sm:break-words max-sm:text-sm max-sm:leading-relaxed" role="alert">
               {rootError ?? "Vui lòng đăng nhập để gửi đánh giá."}{" "}
               <button
                 type="button"
                 onClick={openLogin}
-                className="cursor-pointer underline"
+                className="cursor-pointer underline max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:px-1"
               >
                 Đăng nhập
               </button>
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 max-sm:gap-2.5">
             <button
               type="button"
               onClick={() => {
@@ -198,14 +198,14 @@ export function ProductReviews({
                 reset({ rating: getValues("rating"), comment: getValues("comment") });
                 setFormOpen(false);
               }}
-              className="px-4 py-2 text-sm font-medium sf-muted hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="px-4 py-2 text-sm font-medium sf-muted hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:inline-flex max-sm:min-h-12 max-sm:flex-1 max-sm:items-center max-sm:justify-center max-sm:px-4 max-sm:text-sm"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-4 py-2 bg-tenant-primary text-tenant-primary-foreground text-sm font-semibold rounded-lg hover:bg-tenant-primary/90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
+              className="px-4 py-2 bg-tenant-primary text-tenant-primary-foreground text-sm font-semibold rounded-lg hover:bg-tenant-primary/90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface max-sm:inline-flex max-sm:min-h-12 max-sm:flex-1 max-sm:items-center max-sm:justify-center max-sm:px-4 max-sm:text-base"
             >
               {submitting ? "Đang gửi..." : "Gửi đánh giá"}
             </button>
@@ -213,22 +213,22 @@ export function ProductReviews({
         </form>
       )}
 
-      <div className="space-y-4">
+      <div className="space-y-4 max-sm:space-y-3">
         {reviews.length === 0 ? (
-          <p className="text-sm sf-muted italic">Chưa có đánh giá nào cho sản phẩm này.</p>
+          <p className="text-sm sf-muted italic max-sm:break-words max-sm:text-base">Chưa có đánh giá nào cho sản phẩm này.</p>
         ) : (
           reviews.map((rev) => (
-            <div key={rev.id} className="border-b border-tenant-foreground/10 pb-4">
-              <div className="flex items-center gap-2 mb-1">
+            <div key={rev.id} className="border-b border-tenant-foreground/10 pb-4 max-sm:min-w-0 max-sm:break-words">
+              <div className="flex items-center gap-2 mb-1 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1">
                 <StarRating value={rev.rating} readonly />
-                <span className="text-sm font-semibold text-tenant-foreground">
+                <span className="text-sm font-semibold text-tenant-foreground max-sm:min-w-0 max-sm:break-words">
                   {rev.customer?.name}
                 </span>
-                <span className="text-xs sf-muted">
+                <span className="text-xs sf-muted max-sm:text-sm">
                   {new Date(rev.created_at).toLocaleDateString("vi-VN")}
                 </span>
               </div>
-              <p className="text-sm text-tenant-foreground/80">{rev.comment}</p>
+              <p className="text-sm text-tenant-foreground/80 max-sm:break-words max-sm:text-base max-sm:leading-relaxed">{rev.comment}</p>
             </div>
           ))
         )}

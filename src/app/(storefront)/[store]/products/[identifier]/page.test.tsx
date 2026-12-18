@@ -242,4 +242,57 @@ describe('ProductDetailPage', () => {
     expect(backLink.className).toContain('bg-tenant-primary');
     expect(backLink.className).toContain('text-tenant-primary-foreground');
   });
+
+  it('uses mobile text sizes and touch targets on the fallback product page', async () => {
+    const product = {
+      ...buildProduct(variants),
+      brand: 'Test Brand',
+      category: { id: 7, name: 'Điện thoại', slug: 'dien-thoai' },
+      description: 'Mô tả chi tiết',
+      specs: { 'Bảo hành': '12 tháng' },
+      images: [{ media: { url: '/test-2.jpg' } }],
+    };
+    const { container } = await renderPageWithProduct(product);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.className).toContain('text-2xl');
+    expect(heading.className).toContain('max-sm:break-words');
+
+    const price = screen.getByText(/1\.000\.000/);
+    expect(price.className).toContain('text-3xl');
+    expect(price.className).toContain('max-sm:leading-tight');
+
+    const option = byRole('Đen');
+    expect(option.className).toContain('max-sm:min-h-12');
+    expect(option.className).toContain('max-sm:min-w-12');
+    expect(option.className).toContain('max-sm:text-base');
+    expect(byRole('Bỏ lựa chọn').className).toContain('max-sm:min-h-11');
+
+    const quantityButtons = screen
+      .getAllByRole('button')
+      .filter((button) => button.textContent === '-' || button.textContent === '+');
+    expect(quantityButtons).toHaveLength(2);
+    expect(quantityButtons[0]?.className).toContain('max-sm:h-12');
+    expect(quantityButtons[0]?.className).toContain('max-sm:w-12');
+    expect(quantityButtons[1]?.className).toContain('max-sm:h-12');
+    expect(quantityButtons[1]?.className).toContain('max-sm:w-12');
+
+    const addButton = byRole('Thêm vào giỏ');
+    const buyButton = byRole('Mua ngay');
+    expect(addButton.className).toContain('max-sm:min-h-14');
+    expect(buyButton.className).toContain('max-sm:min-h-14');
+    expect(addButton.className).toContain('max-sm:text-base');
+    expect(buyButton.className).toContain('max-sm:text-base');
+
+    expect(screen.getByText('Giao toàn quốc').parentElement?.parentElement?.className).toContain(
+      'max-sm:text-sm',
+    );
+    expect(container.querySelector('.divide-y')?.className).toContain('max-sm:text-sm');
+
+    fireEvent.click(byRole('Bỏ lựa chọn'));
+    const placeholder = screen.getByText('Chọn phiên bản để xem giá');
+    expect(placeholder.className).toContain('text-3xl');
+    expect(placeholder.className).toContain('max-sm:text-base');
+  });
 });

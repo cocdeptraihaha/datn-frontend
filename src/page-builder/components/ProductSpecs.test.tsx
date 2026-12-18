@@ -85,4 +85,18 @@ describe("ProductSpecs modes and row configuration", () => {
     expect(screen.getByRole("heading", { name: "Thông số kỹ thuật" })).toBeTruthy();
     expect(screen.getByText("Đen")).toBeTruthy();
   });
+
+  it("applies mobile touch sizing and readable spec text", () => {
+    const { rerender, container } = render(<ProductSpecs mode="tabs" rows={rows} />);
+
+    expect(screen.getAllByRole("tab")[0]?.className).toContain("max-sm:min-h-11");
+    expect(container.querySelector(".divide-y")?.className).toContain("max-sm:text-sm");
+
+    rerender(<ProductSpecs mode="accordion" rows={rows} />);
+    expect(container.querySelector("summary")?.className).toContain("max-sm:min-h-12");
+
+    rerender(<ProductSpecs mode="highlights" rows={rows} />);
+    expect(screen.getByText("Trọng lượng").className).toContain("max-sm:text-sm");
+    expect(screen.getByText("180g").className).toContain("max-sm:text-base");
+  });
 });

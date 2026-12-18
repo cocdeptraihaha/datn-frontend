@@ -261,6 +261,7 @@ body {
    --------------------------------------------------------------------------- */
 .storefront-layout {
   color-scheme: light;
+  min-height: 100dvh;
   background-color: var(--tenant-background);
   color: var(--tenant-foreground);
 }

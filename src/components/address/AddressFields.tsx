@@ -16,6 +16,8 @@ interface AddressFieldsProps {
   streetPlaceholder?: string;
   inputClassName?: string;
   labelClassName?: string;
+  /** Opt-in storefront styling and portal target that inherits tenant tokens. */
+  storefront?: boolean;
   /** Optional inline validation messages; omitted, the fields render as before. */
   errors?: {
     street?: string;
@@ -27,6 +29,10 @@ interface AddressFieldsProps {
 const defaultInput =
   "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white";
 const defaultLabel = "text-xs font-semibold text-gray-700";
+const storefrontInput =
+  "w-full rounded-xl border border-tenant-foreground/10 bg-tenant-background px-4 py-2.5 text-sm text-tenant-foreground outline-none placeholder:text-tenant-foreground/50 focus:border-tenant-primary focus:bg-tenant-surface focus:ring-2 focus:ring-tenant-primary/20";
+const storefrontLabel = "text-xs font-semibold text-tenant-foreground";
+const storefrontOption = "bg-tenant-surface text-tenant-foreground";
 
 const MAX_VISIBLE_WARDS = 100;
 const MENU_MAX_HEIGHT = 256;
@@ -45,10 +51,20 @@ export default function AddressFields({
   required = false,
   showStreet = true,
   streetPlaceholder = "Số nhà, tên đường",
-  inputClassName = defaultInput,
-  labelClassName = defaultLabel,
+  inputClassName,
+  labelClassName,
+  storefront = false,
   errors,
 }: AddressFieldsProps) {
+  const resolvedInputClassName = inputClassName ?? (storefront ? storefrontInput : defaultInput);
+  const resolvedLabelClassName = labelClassName ?? (storefront ? storefrontLabel : defaultLabel);
+  const errorClassName = storefront
+    ? "rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs text-rose-700"
+    : "text-xs text-rose-600";
+  const retryClassName = storefront
+    ? "rounded text-xs font-medium text-tenant-foreground underline underline-offset-2 hover:text-tenant-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+    : "text-xs font-medium text-blue-600 hover:underline";
+  const iconClassName = storefront ? "text-tenant-foreground/50" : "text-gray-400";
   const provincesQuery = useProvincesQuery();
   const wardsQuery = useWardsQuery(value.provinceCode);
 
@@ -58,6 +74,7 @@ export default function AddressFields({
   const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; width: number } | null>(
     null,
   );
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
   const wardBoxRef = useRef<HTMLDivElement>(null);
   const wardInputRef = useRef<HTMLInputElement>(null);
@@ -94,11 +111,18 @@ export default function AddressFields({
     });
   };
 
+  const resolvePortalTarget = () => {
+    if (typeof document === "undefined") return null;
+    if (!storefront) return document.body;
+    return wardBoxRef.current?.closest<HTMLElement>(".storefront-layout") ?? document.body;
+  };
+
   const openMenu = () => {
     if (wardDisabled) return;
     setWardQuery(value.wardName);
     setWardOpen(true);
     setActiveWard(0);
+    setPortalTarget(resolvePortalTarget());
     positionMenu();
   };
 
@@ -106,6 +130,7 @@ export default function AddressFields({
     setWardOpen(false);
     setWardQuery("");
     setMenuStyle(null);
+    setPortalTarget(null);
   };
 
   useEffect(() => {
@@ -117,6 +142,7 @@ export default function AddressFields({
       setWardOpen(false);
       setWardQuery("");
       setMenuStyle(null);
+      setPortalTarget(null);
     };
     const follow = () => {
       const rect = wardInputRef.current?.getBoundingClientRect();
@@ -158,6 +184,7 @@ export default function AddressFields({
     setWardOpen(false);
     setWardQuery("");
     setMenuStyle(null);
+    setPortalTarget(null);
   };
 
   const wardPlaceholder = !value.provinceCode
@@ -169,7 +196,7 @@ export default function AddressFields({
         : "Chọn hoặc tìm phường/xã...";
 
   const wardMenu =
-    wardOpen && !wardDisabled && menuStyle && typeof document !== "undefined"
+    wardOpen && !wardDisabled && menuStyle && portalTarget
       ? createPortal(
           <ul
             ref={menuRef}
@@ -182,15 +209,32 @@ export default function AddressFields({
               width: menuStyle.width,
               maxHeight: MENU_MAX_HEIGHT,
             }}
-            className="z-[60] overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl"
+            className={
+              storefront
+                ? "z-[60] overflow-y-auto rounded-xl border border-tenant-foreground/10 bg-tenant-surface py-1 text-tenant-foreground shadow-xl"
+                : "z-[60] overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl"
+            }
           >
             {visibleWards.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-gray-500">
+              <li
+                className={
+                  storefront
+                    ? "px-4 py-3 text-sm text-tenant-foreground/60"
+                    : "px-4 py-3 text-sm text-gray-500"
+                }
+              >
                 Không tìm thấy phường/xã phù hợp.
               </li>
             ) : (
               visibleWards.map((ward, index) => {
                 const selected = ward.code === value.wardCode;
+                const optionClassName = storefront
+                  ? index === activeWard
+                    ? "bg-tenant-primary text-tenant-primary-foreground"
+                    : "text-tenant-foreground hover:bg-tenant-background"
+                  : index === activeWard
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-gray-700 hover:bg-gray-50";
                 return (
                   <li
                     key={ward.code}
@@ -202,11 +246,9 @@ export default function AddressFields({
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => selectWard(ward)}
-                      className={`block w-full px-4 py-2 text-left text-sm transition-colors ${
-                        index === activeWard
-                          ? "bg-blue-50 text-blue-700"
-                          : "text-gray-700 hover:bg-gray-50"
-                      } ${selected ? "font-semibold" : ""}`}
+                      className={`block w-full px-4 py-2 text-left text-sm transition-colors ${optionClassName} ${
+                        selected ? "font-semibold" : ""
+                      }`}
                     >
                       {ward.name}
                     </button>
@@ -215,12 +257,18 @@ export default function AddressFields({
               })
             )}
             {wards.length > MAX_VISIBLE_WARDS ? (
-              <li className="px-4 py-2 text-xs text-gray-400">
+              <li
+                className={
+                  storefront
+                    ? "px-4 py-2 text-xs text-tenant-foreground/60"
+                    : "px-4 py-2 text-xs text-gray-400"
+                }
+              >
                 Nhập thêm để lọc trong {wards.length} phường/xã.
               </li>
             ) : null}
           </ul>,
-          document.body,
+          portalTarget,
         )
       : null;
 
@@ -228,7 +276,7 @@ export default function AddressFields({
     <div className="space-y-4">
       {showStreet ? (
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-street`} className={labelClassName}>
+          <label htmlFor={`${idPrefix}-street`} className={resolvedLabelClassName}>
             Địa chỉ chi tiết {required ? <span className="text-rose-500">*</span> : null}
           </label>
           <input
@@ -241,12 +289,12 @@ export default function AddressFields({
             placeholder={streetPlaceholder}
             aria-invalid={errors?.street ? true : undefined}
             aria-describedby={errors?.street ? `${idPrefix}-street-error` : undefined}
-            className={`${inputClassName} ${
+            className={`${resolvedInputClassName} ${
               errors?.street ? "!border-rose-400 focus:!border-rose-500" : ""
             }`.trim()}
           />
           {errors?.street ? (
-            <p id={`${idPrefix}-street-error`} role="alert" className="text-xs text-rose-600">
+            <p id={`${idPrefix}-street-error`} role="alert" className={errorClassName}>
               {errors.street}
             </p>
           ) : null}
@@ -255,7 +303,7 @@ export default function AddressFields({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-province`} className={labelClassName}>
+          <label htmlFor={`${idPrefix}-province`} className={resolvedLabelClassName}>
             Tỉnh / Thành phố {required ? <span className="text-rose-500">*</span> : null}
           </label>
           <select
@@ -266,11 +314,11 @@ export default function AddressFields({
             onChange={(event) => handleProvinceChange(event.target.value)}
             aria-invalid={errors?.province ? true : undefined}
             aria-describedby={errors?.province ? `${idPrefix}-province-error` : undefined}
-            className={`${inputClassName} ${
+            className={`${resolvedInputClassName} ${
               errors?.province ? "!border-rose-400 focus:!border-rose-500" : ""
             }`.trim()}
           >
-            <option value="">
+            <option value="" className={storefront ? storefrontOption : undefined}>
               {provincesQuery.isLoading
                 ? "Đang tải..."
                 : provincesQuery.isError
@@ -278,13 +326,17 @@ export default function AddressFields({
                   : "-- Chọn tỉnh/thành --"}
             </option>
             {provinces.map((province) => (
-              <option key={province.code} value={province.code}>
+              <option
+                key={province.code}
+                value={province.code}
+                className={storefront ? storefrontOption : undefined}
+              >
                 {province.name}
               </option>
             ))}
           </select>
           {errors?.province ? (
-            <p id={`${idPrefix}-province-error`} role="alert" className="text-xs text-rose-600">
+            <p id={`${idPrefix}-province-error`} role="alert" className={errorClassName}>
               {errors.province}
             </p>
           ) : null}
@@ -292,7 +344,7 @@ export default function AddressFields({
             <button
               type="button"
               onClick={() => void provincesQuery.refetch()}
-              className="text-xs font-medium text-blue-600 hover:underline"
+              className={retryClassName}
             >
               Thử lại
             </button>
@@ -300,7 +352,7 @@ export default function AddressFields({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`${idPrefix}-ward`} className={labelClassName}>
+          <label htmlFor={`${idPrefix}-ward`} className={resolvedLabelClassName}>
             Phường / Xã {required ? <span className="text-rose-500">*</span> : null}
           </label>
           <div ref={wardBoxRef} className="relative">
@@ -328,6 +380,7 @@ export default function AddressFields({
                 setWardQuery(event.target.value);
                 setWardOpen(true);
                 setActiveWard(0);
+                setPortalTarget(resolvePortalTarget());
                 positionMenu();
               }}
               onFocus={(event) => {
@@ -356,19 +409,23 @@ export default function AddressFields({
                   closeMenu();
                 }
               }}
-              className={`${inputClassName} pr-9 ${
+              className={`${resolvedInputClassName} pr-9 ${
                 errors?.ward ? "!border-rose-400 focus:!border-rose-500" : ""
               }`.trim()}
             />
             {wardsQuery.isLoading ? (
-              <Loader2 className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-400" />
+              <Loader2
+                className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin ${iconClassName}`}
+              />
             ) : (
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <ChevronDown
+                className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 ${iconClassName}`}
+              />
             )}
           </div>
 
           {errors?.ward ? (
-            <p id={`${idPrefix}-ward-error`} role="alert" className="text-xs text-rose-600">
+            <p id={`${idPrefix}-ward-error`} role="alert" className={errorClassName}>
               {errors.ward}
             </p>
           ) : null}
@@ -377,7 +434,7 @@ export default function AddressFields({
             <button
               type="button"
               onClick={() => void wardsQuery.refetch()}
-              className="text-xs font-medium text-blue-600 hover:underline"
+              className={retryClassName}
             >
               Thử lại
             </button>
@@ -387,7 +444,7 @@ export default function AddressFields({
 
       {wardMenu}
 
-      <p className="text-[11px] text-gray-400">
+      <p className={storefront ? "text-[11px] text-tenant-foreground/60" : "text-[11px] text-gray-400"}>
         Đơn vị hành chính được cập nhật đến tháng 7/2025 (sau sáp nhập tỉnh/thành).
       </p>
     </div>

@@ -70,4 +70,62 @@ describe("AddressFields ward combobox", () => {
     expect(screen.getByRole("option", { name: "Phường Tân Định" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Phường Bến Thành" })).toBeNull();
   });
+
+  it("keeps admin styling and renders the ward portal under body by default", () => {
+    render(<AddressFields value={baseValue()} onChange={vi.fn()} />);
+
+    const street = screen.getByLabelText("Địa chỉ chi tiết");
+    expect(street.className).toContain("bg-gray-50");
+    expect(street.className).not.toContain("bg-tenant-background");
+
+    fireEvent.focus(wardInput());
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.className).toContain("bg-white");
+    expect(listbox.parentElement).toBe(document.body);
+  });
+
+  it("uses tenant styles and portals into the storefront layout when opted in", () => {
+    const { container } = render(
+      <div className="storefront-layout">
+        <AddressFields
+          value={baseValue()}
+          onChange={vi.fn()}
+          storefront
+          errors={{
+            street: "Sai địa chỉ",
+            province: "Sai tỉnh",
+            ward: "Sai phường",
+          }}
+        />
+      </div>,
+    );
+
+    const street = screen.getByLabelText("Địa chỉ chi tiết");
+    expect(street.className).toContain("bg-tenant-background");
+    expect(street.className).toContain("text-tenant-foreground");
+    expect(street.className).not.toContain("bg-gray-50");
+
+    const province = screen.getByLabelText(/Tỉnh \/ Thành phố/) as HTMLSelectElement;
+    expect(province.className).toContain("bg-tenant-background");
+    expect(province.querySelector("option")?.className).toContain("bg-tenant-surface");
+    expect(province.querySelector("option")?.className).toContain("text-tenant-foreground");
+
+    expect(screen.getByText("Sai địa chỉ").className).toContain("bg-rose-50");
+    expect(screen.getByText("Sai địa chỉ").className).toContain("text-rose-700");
+
+    const hint = screen.getByText(/Đơn vị hành chính được cập nhật/);
+    expect(hint.className).toContain("text-tenant-foreground/60");
+
+    fireEvent.focus(wardInput());
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.className).toContain("bg-tenant-surface");
+    expect(listbox.className).toContain("text-tenant-foreground");
+    expect(listbox.className).not.toContain("bg-white");
+    expect(listbox.parentElement).toBe(container.querySelector(".storefront-layout"));
+    expect(listbox.style.position).toBe("fixed");
+
+    const activeOption = screen.getByRole("option", { name: "Phường Bến Thành" });
+    expect(activeOption.querySelector("button")?.className).toContain("bg-tenant-primary");
+    expect(activeOption.querySelector("button")?.className).toContain("text-tenant-primary-foreground");
+  });
 });

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { ShoppingBag, Store, Menu, X, ShieldCheck, User } from "lucide-react";
+import { ShoppingBag, Store, Menu, X, User } from "lucide-react";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useTenantInfoQuery } from "@/lib/queries";
 import { useCustomerAuth } from "./CustomerAuthProvider";
@@ -85,14 +85,6 @@ export default function StoreHeader({
           </div>
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <Link
-              href="/admin"
-              className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:border-tenant-primary/40 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary md:inline-flex"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-tenant-primary" />
-              Quản trị Shop
-            </Link>
-
             <button
               type="button"
               onClick={handleAccountClick}
@@ -204,23 +196,15 @@ export default function StoreHeader({
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={handleAccountClick}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-tenant-surface py-2 text-sm font-semibold text-slate-600"
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-tenant-surface py-2 text-sm font-semibold text-slate-600"
               >
                 <User className="h-4 w-4 text-tenant-primary" />
                 {account ? "Tài khoản" : "Đăng nhập"}
               </button>
-              <Link
-                href="/admin"
-                onClick={() => setMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-tenant-surface py-2 text-sm font-semibold text-slate-600"
-              >
-                <ShieldCheck className="h-4 w-4 text-tenant-primary" />
-                Quản trị Shop
-              </Link>
             </div>
           </div>
         )}

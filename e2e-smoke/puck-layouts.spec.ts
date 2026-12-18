@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "default" });
 test.use({ viewport: { width: 1440, height: 1000 } });
@@ -73,10 +73,61 @@ const THEMES: ThemeCase[] = [
   },
 ];
 
+type ProductSpecsMode = ThemeCase["specsMode"];
+
+type ProductPresetCase = {
+  name: string;
+  specsMode: ProductSpecsMode;
+};
+
+const PRODUCT_PRESETS: ProductPresetCase[] = [
+  { name: "Cơ bản", specsMode: "grouped" },
+  { name: "Thời trang", specsMode: "accordion" },
+  { name: "Điện tử", specsMode: "highlights" },
+  { name: "Mỹ phẩm", specsMode: "grouped" },
+  { name: "Cao cấp", specsMode: "grouped" },
+  { name: "Landing page", specsMode: "tabs" },
+  { name: "Tối giản", specsMode: "accordion" },
+];
+
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const saveStatus = (page: Page) => page.locator('span[role="status"][aria-live="polite"]');
 const previewFrame = (page: Page) => page.getByTestId("puck-preview-frame");
+const previewIframe = (page: Page) => previewFrame(page).locator("iframe#preview-frame");
+const previewContent = (page: Page) => previewIframe(page).contentFrame();
+
+async function expectPreviewViewportWidth(page: Page, width: 390 | 768 | 1280) {
+  await expect
+    .poll(async () => await previewIframe(page).evaluate((element) => element.clientWidth), {
+      timeout: 15_000,
+    })
+    .toBe(width);
+}
+const overflowTrigger = (page: Page) =>
+  page.getByRole("button", { name: "Tùy chọn khác", exact: true });
+const overflowMenu = (page: Page) => page.getByRole("group", { name: "Tùy chọn khác" });
+
+async function openOverflowMenu(page: Page) {
+  const trigger = overflowTrigger(page);
+  await expect(trigger).toBeVisible();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+    await trigger.click();
+  }
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const menu = overflowMenu(page);
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+async function closeOverflowMenu(page: Page) {
+  const trigger = overflowTrigger(page);
+  if ((await trigger.getAttribute("aria-expanded")) === "true") {
+    await page.keyboard.press("Escape");
+  }
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(overflowMenu(page)).toHaveCount(0);
+}
 
 async function loginOwnerBepNha(page: Page) {
   await page.goto(`${APP}/auth/login?switch=1`);
@@ -110,7 +161,9 @@ async function expectAutosaved(page: Page) {
 }
 
 async function openTemplatePicker(page: Page) {
-  await page.getByRole("button", { name: "Mẫu bố cục" }).click();
+  const menu = await openOverflowMenu(page);
+  await menu.getByRole("button", { name: "Mẫu bố cục", exact: true }).click();
+  await expect(overflowTrigger(page)).toHaveAttribute("aria-expanded", "false");
   const panel = page.locator('section[aria-label="Chọn mẫu bố cục"]');
   await expect(panel).toBeVisible();
   return panel;
@@ -129,21 +182,50 @@ async function applyTemplate(page: Page, presetName: string) {
 }
 
 async function selectPreviewProduct(page: Page, productName: string) {
-  const select = page.getByLabel("Xem trước sản phẩm");
+  const menu = await openOverflowMenu(page);
+  const select = menu.getByLabel("Xem trước sản phẩm", { exact: true });
   await expect
     .poll(async () => await select.locator("option").count(), { timeout: 30_000 })
     .toBeGreaterThan(1);
   await select.selectOption({ label: productName });
   await expect
-    .poll(async () => await select.inputValue(), { timeout: 15_000 })
-    .not.toBe("");
+    .poll(
+      async () =>
+        await select.evaluate((element) => {
+          const selectElement = element as HTMLSelectElement;
+          return selectElement.selectedOptions[0]?.label ?? "";
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(productName);
+  await closeOverflowMenu(page);
 }
 
-function productSpecsSection(frame: Locator) {
-  return frame.locator('section:has(h3:text-is("Thông số kỹ thuật"))').first();
+async function openProductDetailLayoutEditor(page: Page) {
+  await openPagesList(page);
+  const defaultSection = page.locator('section[aria-label="Trang mặc định"]');
+  await expect(defaultSection).toBeVisible();
+  const productCard = defaultSection
+    .getByRole("heading", { name: "Trang chi tiết sản phẩm", exact: true })
+    .locator("xpath=ancestor::div[.//a or .//button][1]");
+  const editControl = productCard
+    .getByRole("link", { name: "Chỉnh sửa", exact: true })
+    .or(productCard.getByRole("button", { name: "Chỉnh sửa", exact: true }))
+    .first();
+  await expect(editControl).toBeVisible({ timeout: 30_000 });
+  await editControl.click();
 }
 
-async function expectSpecsMode(frame: Locator, mode: ThemeCase["specsMode"]) {
+function productSpecsSection(frame: FrameLocator) {
+  return frame
+    .locator("section")
+    .filter({ hasText: "origin" })
+    .filter({ hasText: "Việt Nam" })
+    .filter({ hasText: "12 tháng" })
+    .last();
+}
+
+async function expectSpecsMode(frame: FrameLocator, mode: ProductSpecsMode) {
   const specs = productSpecsSection(frame);
   await expect(specs).toBeVisible({ timeout: 30_000 });
   await expect(specs.getByText("origin", { exact: true }).first()).toBeVisible();
@@ -231,47 +313,46 @@ test("merchant edits product layout with real catalog data, previews devices, pu
   page,
 }) => {
   await loginOwnerBepNha(page);
-  await openPagesList(page);
-
-  const layoutSection = page.locator('section[aria-label="Bố cục sản phẩm và bộ sưu tập"]');
-  await expect(layoutSection).toBeVisible();
-  await layoutSection.getByRole("button", { name: "Tạo bố cục", exact: true }).first().click();
-  const editLayoutLink = layoutSection.getByRole("link", { name: "Mở trình chỉnh sửa" }).first();
-  await expect(editLayoutLink).toBeVisible({ timeout: 30_000 });
-  await editLayoutLink.click();
+  await openProductDetailLayoutEditor(page);
 
   await expect(page).toHaveURL(`${APP}/admin/online-store/pages/product-layout`, {
-    timeout: 60_000,
+    timeout: 120_000,
   });
-  await expect(page.locator("h1").first()).toHaveText("Bố cục sản phẩm cửa hàng", {
+  await expect(page.locator("h1").first()).toHaveText("Trang chi tiết sản phẩm", {
     timeout: 120_000,
   });
   await expect(previewFrame(page)).toBeVisible({ timeout: 60_000 });
   await expect(saveStatus(page)).toHaveText("Đã lưu", { timeout: 30_000 });
 
-  const frame = previewFrame(page);
+  const frame = previewContent(page);
   await selectPreviewProduct(page, PRODUCT_A_NAME);
 
-  // All five industry product templates render real product specs with their
+  // All seven product-only presets render the real product with their
   // distinct ProductSpecs presentation.
-  for (const theme of THEMES) {
-    await applyTemplate(page, theme.name);
+  for (const preset of PRODUCT_PRESETS) {
+    await applyTemplate(page, preset.name);
     await expect(frame.getByRole("heading", { level: 1, name: PRODUCT_A_NAME })).toBeVisible({
       timeout: 30_000,
     });
-    await expectSpecsMode(frame, theme.specsMode);
+    await expectSpecsMode(frame, preset.specsMode);
   }
 
-  // Keep the electronics template (tabs) as the published baseline.
-  await applyTemplate(page, THEMES[0].name);
-  await expectSpecsMode(frame, "tabs");
+  // Keep the basic layout (grouped specs) as the published baseline.
+  await applyTemplate(page, "Cơ bản");
+  await expectSpecsMode(frame, "grouped");
 
   // Reorder ProductSpecs rows from the editor custom field and observe the
   // preview order change with real product data.
-  const specsBlock = frame.locator('[data-puck-component="el-product-specs"]');
-  await expect(specsBlock).toBeVisible();
-  await specsBlock.click();
-  await page.getByRole("button", { name: "Di chuyển material lên" }).click();
+  const specsSection = productSpecsSection(frame);
+  await expect(specsSection).toBeVisible();
+  await specsSection.locator("h3").first().click();
+  const moveMaterialUp = page.getByRole("button", {
+    name: "Di chuyển material lên",
+    exact: true,
+  });
+  await expect(moveMaterialUp).toBeVisible({ timeout: 15_000 });
+  await expect(moveMaterialUp).toBeEnabled();
+  await moveMaterialUp.click();
   await expectAutosaved(page);
   const specsRows = productSpecsSection(frame).locator(".divide-y > div span.font-medium");
   await expect
@@ -279,21 +360,21 @@ test("merchant edits product layout with real catalog data, previews devices, pu
     .toEqual(["material", "origin", "warranty", "category"]);
 
   // Edit the product heading eyebrow in the merchant editor.
-  const headingBlock = frame.locator('[data-puck-component="el-product-heading"]');
-  await expect(headingBlock).toBeVisible();
-  await headingBlock.click();
+  const heading = frame.getByRole("heading", { level: 1, name: PRODUCT_A_NAME });
+  await expect(heading).toBeVisible();
+  await heading.click();
   const headingEyebrowInput = page
     .locator('input[title="Nhãn nhỏ phía trên"]')
     .filter({ visible: true })
     .first();
-  await expect(headingEyebrowInput).toBeVisible();
+  await expect(headingEyebrowInput).toBeVisible({ timeout: 15_000 });
   await headingEyebrowInput.fill(DRAFT_EYEBROW);
   await expectAutosaved(page);
   await expect(frame.getByText(DRAFT_EYEBROW, { exact: true })).toBeVisible();
 
   // Reload preserves the saved draft.
   await page.reload();
-  await expect(page.locator("h1").first()).toHaveText("Bố cục sản phẩm cửa hàng", {
+  await expect(page.locator("h1").first()).toHaveText("Trang chi tiết sản phẩm", {
     timeout: 120_000,
   });
   await expect(saveStatus(page)).toHaveText("Đã lưu", { timeout: 30_000 });
@@ -302,15 +383,16 @@ test("merchant edits product layout with real catalog data, previews devices, pu
     timeout: 30_000,
   });
 
-  // Preview device switches update the preview frame size.
+  // Preview device switches update the preview viewport width.
   await page.getByRole("button", { name: "Máy tính bảng", exact: true }).click();
-  await expect(frame).toHaveAttribute("data-preview-device", "tablet");
-  await expect(frame).toHaveAttribute("style", /width:\s*768px/);
+  await expect(previewFrame(page)).toHaveAttribute("data-preview-device", "tablet");
+  await expectPreviewViewportWidth(page, 768);
   await page.getByRole("button", { name: "Điện thoại", exact: true }).click();
-  await expect(frame).toHaveAttribute("data-preview-device", "mobile");
-  await expect(frame).toHaveAttribute("style", /width:\s*390px/);
+  await expect(previewFrame(page)).toHaveAttribute("data-preview-device", "mobile");
+  await expectPreviewViewportWidth(page, 390);
   await page.getByRole("button", { name: "Máy tính", exact: true }).click();
-  await expect(frame).toHaveAttribute("data-preview-device", "desktop");
+  await expect(previewFrame(page)).toHaveAttribute("data-preview-device", "desktop");
+  await expectPreviewViewportWidth(page, 1280);
 
   // Draft is not visible on the storefront before publishing.
   const storefront = await page.context().newPage();
@@ -334,9 +416,16 @@ test("merchant edits product layout with real catalog data, previews devices, pu
   });
   await expect(storefront.getByText(PRODUCT_A_DESCRIPTION)).toBeVisible({ timeout: 30_000 });
   await expect(storefront.getByRole("button", { name: PRODUCT_A_VARIANT }).first()).toBeVisible();
-  const storefrontSpecs = storefront.locator('section:has(h3:text-is("Thông số kỹ thuật"))').first();
+  const storefrontSpecs = storefront
+    .locator("section")
+    .filter({ hasText: "origin" })
+    .filter({ hasText: "Việt Nam" })
+    .filter({ hasText: "12 tháng" })
+    .last();
   await expect(storefrontSpecs).toBeVisible();
-  await expect(storefrontSpecs.getByRole("tablist")).toBeVisible();
+  await expect(storefrontSpecs.getByRole("tablist")).toHaveCount(0);
+  await expect(storefrontSpecs.locator("details")).toHaveCount(0);
+  await expect(storefrontSpecs.locator("h4").filter({ hasText: "Thông số chung" })).toBeVisible();
   await expect(storefrontSpecs.getByText("origin", { exact: true })).toBeVisible();
   await expect(storefrontSpecs.getByText("Việt Nam")).toBeVisible();
   await expect(storefrontSpecs.getByText("12 tháng")).toBeVisible();

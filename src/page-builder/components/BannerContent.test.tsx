@@ -61,4 +61,22 @@ describe("BannerContent", () => {
     rerender(<BannerContent slide={baseSlide({ title: "", eyebrow: "", description: "", ctaLabel: "" })} />);
     expect(screen.getByText("Chiến dịch")).toBeTruthy();
   });
+
+  it("uses mobile body text and a full-width touch CTA", () => {
+    render(<BannerContent slide={baseSlide({ eyebrow: "Ưu đãi dài để kiểm tra xuống dòng" })} />);
+
+    const eyebrow = screen.getByText("Ưu đãi dài để kiểm tra xuống dòng");
+    expect(eyebrow.className).toContain("max-w-full");
+    expect(eyebrow.className).toContain("break-words");
+
+    const description = screen.getByText("Mô tả chiến dịch");
+    expect(description.className).toContain("max-sm:text-base");
+    expect(description.className).toContain("break-words");
+
+    const cta = screen.getByText("Mua ngay");
+    expect(cta.className).toContain("max-sm:min-h-12");
+    expect(cta.className).toContain("max-sm:w-full");
+    expect(cta.className).toContain("max-sm:justify-center");
+    expect(cta.className).toContain("max-sm:text-base");
+  });
 });

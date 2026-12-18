@@ -74,4 +74,20 @@ describe("ProductGrid data source", () => {
       ),
     );
   });
+
+  it("keeps the two-column grid with mobile-friendly spacing and controls", async () => {
+    apiGet.mockResolvedValue({
+      data: { data: [{ id: 1, name: "Áo thun", slug: "ao-thun", base_price: 100000 }] },
+    });
+
+    const { container } = render(<ProductGrid title="Sản phẩm" />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Áo thun")).toBeTruthy();
+    const grid = container.querySelector(".grid.grid-cols-2");
+    expect(grid?.className).toContain("sm:grid-cols-3");
+    expect(grid?.className).toContain("max-sm:gap-3");
+
+    const viewAll = screen.getByRole("link", { name: /Xem tất cả/ });
+    expect(viewAll.className).toContain("max-sm:min-h-11");
+  });
 });

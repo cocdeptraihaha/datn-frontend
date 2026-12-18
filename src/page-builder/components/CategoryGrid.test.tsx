@@ -40,6 +40,10 @@ describe("CategoryGrid data source", () => {
       ),
     );
     expect(await screen.findByText("Áo")).toBeTruthy();
+    const label = screen.getByText("Áo");
+    expect(label.className).toContain("sm:text-sm");
+    expect(label.className).toContain("max-sm:text-sm");
+    expect(label.className).toContain("break-words");
   });
 
   it("uses the public endpoint on the storefront", async () => {

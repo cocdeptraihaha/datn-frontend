@@ -65,4 +65,30 @@ describe("HeroSection", () => {
 
     expect(container.querySelector("img")?.getAttribute("alt")).toBe("Ảnh hero");
   });
+
+  it("uses mobile body text, spacing, and a full-width touch CTA", () => {
+    const { container } = render(
+      <HeroSection
+        eyebrow="Bộ sưu tập mới"
+        title="Tiêu đề hero"
+        description="Mô tả hero"
+        buttonLabel="Khám phá"
+        buttonHref="/collections/new"
+      />,
+    );
+
+    const grid = container.querySelector(".sf-hero .grid");
+    expect(grid?.className).toContain("max-sm:p-5");
+    expect(grid?.className).toContain("max-sm:gap-6");
+
+    const description = screen.getByText("Mô tả hero");
+    expect(description.className).toContain("max-sm:text-base");
+    expect(description.className).toContain("break-words");
+
+    const cta = screen.getByText("Khám phá");
+    expect(cta.className).toContain("max-sm:min-h-12");
+    expect(cta.className).toContain("max-sm:w-full");
+    expect(cta.className).toContain("max-sm:justify-center");
+    expect(cta.className).toContain("max-sm:text-base");
+  });
 });

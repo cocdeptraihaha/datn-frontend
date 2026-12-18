@@ -60,57 +60,57 @@ export default function BannerContent({
       className={`relative max-w-full overflow-hidden rounded-3xl border border-tenant-foreground/10 ${containerClass}`}
     >
       <div
-        className={`relative z-10 flex flex-col gap-6 ${
+        className={`relative z-10 flex flex-col gap-6 max-sm:gap-4 ${
           isHero && hasImage ? "lg:flex-row lg:items-center" : ""
         } ${!hasImage ? "items-center justify-center text-center" : ""}`}
       >
         <div
-          className={`flex flex-col ${alignClass[align] ?? alignClass.left} ${
+          className={`flex min-w-0 max-w-full flex-col max-sm:gap-3 max-sm:p-5 ${alignClass[align] ?? alignClass.left} ${
             isHero ? "p-8 lg:p-16 lg:w-1/2" : "p-6 w-full"
           }`}
         >
           {slide.eyebrow ? (
             <span
-              className={`inline-block w-fit rounded-full px-3 py-1 text-xs font-semibold ${eyebrowClass}`}
+              className={`inline-block max-w-full w-fit break-words rounded-full px-3 py-1 text-xs font-semibold ${eyebrowClass}`}
             >
               {slide.eyebrow}
             </span>
           ) : null}
           <h2
-            className={`font-black tracking-tight text-tenant-foreground ${
-              isHero ? "text-3xl sm:text-5xl" : "text-xl sm:text-2xl"
+            className={`break-words font-black tracking-tight text-tenant-foreground ${
+              isHero ? "text-3xl sm:text-5xl" : "text-xl sm:text-2xl max-sm:text-2xl"
             }`}
           >
             {slide.title || "Chiến dịch"}
           </h2>
           {slide.description ? (
             <p
-              className={`text-tenant-foreground/80 ${
-                isHero ? "text-base sm:text-lg" : "text-sm"
+              className={`break-words text-tenant-foreground/80 ${
+                isHero ? "text-base sm:text-lg" : "text-sm max-sm:text-base"
               }`}
             >
               {slide.description}
             </p>
           ) : null}
           {slide.ctaLabel && href ? (
-            <div className="pt-1">
+            <div className="max-w-full pt-1 max-sm:pt-0">
               {isExternalHref(href) ? (
                 <a
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${buttonTextClass} shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass}`}
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${buttonTextClass} shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass} max-sm:min-h-12 max-sm:w-full max-sm:justify-center max-sm:px-5 max-sm:text-base max-sm:break-words`}
                 >
                   {slide.ctaLabel}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 shrink-0" />
                 </a>
               ) : (
                 <Link
                   href={href}
-                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${buttonTextClass} shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass}`}
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${buttonTextClass} shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass} max-sm:min-h-12 max-sm:w-full max-sm:justify-center max-sm:px-5 max-sm:text-base max-sm:break-words`}
                 >
                   {slide.ctaLabel}
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 shrink-0" />
                 </Link>
               )}
             </div>

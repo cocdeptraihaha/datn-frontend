@@ -157,7 +157,7 @@ export default function HeaderSearch() {
             showPanel && results[activeIndex] ? `${listId}-${results[activeIndex].id}` : undefined
           }
           autoComplete="off"
-          className="h-11 w-full rounded-full border border-tenant-foreground/10 bg-tenant-background/90 pl-11 pr-24 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 transition-colors hover:border-tenant-foreground/20 focus:border-tenant-primary/40 focus:bg-tenant-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary/30 [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 w-full rounded-full border border-tenant-foreground/10 bg-tenant-background/90 pl-11 pr-24 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 transition-colors hover:border-tenant-foreground/20 focus:border-tenant-primary/40 focus:bg-tenant-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary/30 [&::-webkit-search-cancel-button]:hidden max-sm:h-12 max-sm:pr-14 max-sm:text-base"
         />
         {query ? (
           <button
@@ -167,7 +167,7 @@ export default function HeaderSearch() {
               inputRef.current?.focus();
             }}
             aria-label="Xóa nội dung tìm kiếm"
-            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-tenant-foreground/50 transition-colors hover:bg-tenant-background hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-tenant-foreground/50 transition-colors hover:bg-tenant-background hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:right-1 max-sm:h-11 max-sm:w-11 max-sm:min-w-11"
           >
             <X className="h-4 w-4" />
           </button>
@@ -182,26 +182,26 @@ export default function HeaderSearch() {
         <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-surface shadow-xl shadow-tenant-foreground/10">
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto p-2">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-sm sf-muted">
+              <div className="flex items-center justify-center gap-2 py-8 text-sm sf-muted max-sm:text-base">
                 <Loader2 className="h-4 w-4 animate-spin text-tenant-foreground" />
                 Đang tải sản phẩm...
               </div>
             ) : results.length === 0 ? (
               <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
-                <span className="text-sm font-medium text-tenant-foreground">
+                <span className="max-w-full break-words text-sm font-medium text-tenant-foreground max-sm:text-base">
                   {products.length === 0
                     ? "Cửa hàng chưa có sản phẩm để tìm kiếm."
                     : `Không tìm thấy sản phẩm cho “${query}”.`}
                 </span>
                 {products.length > 0 && (
-                  <span className="text-xs sf-muted">
+                  <span className="max-w-full break-words text-xs sf-muted max-sm:text-sm">
                     Thử tìm {SUGGESTIONS.map((term) => `“${term}”`).join(", ")}.
                   </span>
                 )}
               </div>
             ) : (
               <>
-                <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider sf-muted">
+                <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider sf-muted max-sm:text-sm">
                   {query.trim() ? "Kết quả tìm kiếm" : "Sản phẩm"}
                 </p>
                 <ul id={listId} role="listbox" aria-label="Kết quả tìm kiếm sản phẩm">
@@ -217,7 +217,7 @@ export default function HeaderSearch() {
                           aria-selected={isActive}
                           onMouseEnter={() => setActiveIndex(index)}
                           onClick={() => goToProduct(product)}
-                          className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                          className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                             isActive
                               ? "bg-tenant-primary text-tenant-primary-foreground"
                               : "text-tenant-foreground hover:bg-tenant-background"
@@ -233,16 +233,16 @@ export default function HeaderSearch() {
                             <Package className="h-4 w-4" />
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate text-sm font-medium">{product.name}</span>
+                            <span className="truncate text-sm font-medium max-sm:text-base">{product.name}</span>
                             <span
-                              className={`truncate text-xs ${
+                              className={`truncate text-xs max-sm:text-sm ${
                                 isActive ? "text-tenant-primary-foreground/80" : "sf-muted"
                               }`}
                             >
                               {product.category?.name || product.brand || "Sản phẩm"}
                             </span>
                           </span>
-                          <span className="shrink-0 text-xs font-semibold">
+                          <span className="shrink-0 text-xs font-semibold max-sm:text-sm">
                             {formatPrice(Number(product.base_price))}
                           </span>
                         </button>
@@ -254,7 +254,7 @@ export default function HeaderSearch() {
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-tenant-foreground/10 bg-tenant-background/70 px-3 py-2 text-[11px] sf-muted">
+          <div className="flex items-center justify-between border-t border-tenant-foreground/10 bg-tenant-background/70 px-3 py-2 text-[11px] sf-muted max-sm:hidden">
             <span className="flex items-center gap-2">
               <kbd className="rounded border border-tenant-foreground/10 bg-tenant-surface px-1.5 py-0.5 font-sans shadow-sm">
                 ↑↓

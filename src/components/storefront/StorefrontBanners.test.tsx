@@ -58,6 +58,15 @@ describe("StorefrontBanners", () => {
       expect(screen.getByText(/Miễn phí vận chuyển/)).toBeTruthy();
       expect(screen.getByText("Mua")).toBeTruthy();
     });
+
+    const strip = screen.getByText(/Hôm nay/).closest("div");
+    expect(strip?.className).toContain("max-sm:min-h-11");
+    expect(strip?.className).toContain("max-sm:py-0");
+    expect(strip?.className).toContain("max-sm:text-sm");
+    const cta = screen.getByText("Mua");
+    expect(cta.className).toContain("max-sm:min-h-11");
+    expect(cta.className).toContain("max-sm:min-w-11");
+    expect(cta.className).not.toContain("max-sm:px-2");
   });
 
   it("filters category banners by slug", async () => {

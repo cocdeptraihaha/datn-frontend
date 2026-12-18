@@ -80,4 +80,33 @@ describe("StoreHeader", () => {
       "text-tenant-foreground",
     );
   });
+
+  it("uses mobile-friendly touch targets and label sizes", () => {
+    render(
+      <StoreHeader
+        tenantName="Nếp Nhà"
+        categories={[{ id: 1, name: "Áo thun", slug: "ao-thun" }]}
+      />,
+    );
+
+    const menuButton = screen.getByRole("button", { name: "Mở menu" });
+    expect(menuButton.className).toContain("max-sm:h-11");
+    expect(menuButton.className).toContain("max-sm:w-11");
+
+    expect(screen.getByTitle("Giỏ hàng").className).toContain("max-sm:h-11");
+
+    fireEvent.click(menuButton);
+
+    const mobileLogin = screen.getAllByRole("button", { name: "Đăng nhập" })[1];
+    expect(mobileLogin.className).toContain("min-h-12");
+    expect(mobileLogin.className).toContain("text-base");
+
+    const chip = screen
+      .getAllByRole("button", { name: "Tất cả" })
+      .find((button) => button.className.includes("min-h-11"));
+    expect(chip).toBeTruthy();
+    expect(chip?.className).toContain("text-sm");
+    expect(chip?.className).toContain("break-words");
+    expect(screen.getByText("Danh mục").className).toContain("text-sm");
+  });
 });

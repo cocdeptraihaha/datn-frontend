@@ -147,7 +147,7 @@ export default function StorefrontBanners({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-sm:space-y-3">
       {filtered.map((banner) => (
         <div key={banner.id}>
           <BannerContent slide={banner.content} align="center" tenantStyle />
@@ -181,9 +181,9 @@ function StickyBanner({ banner, shop, onDismiss }: StorefrontBannerPopupProps) {
             onDismiss(banner.id);
           }}
           aria-label="Đóng"
-          className="absolute -right-1 -top-1 z-10 rounded-full bg-tenant-surface p-1.5 text-tenant-foreground/60 shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+          className="absolute -right-1 -top-1 z-10 rounded-full bg-tenant-surface p-1.5 text-tenant-foreground/60 shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:flex max-sm:h-11 max-sm:w-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:p-0"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-3.5 w-3.5 max-sm:h-5 max-sm:w-5" />
         </button>
         <BannerContent slide={banner.content} align="center" tenantStyle />
       </div>
@@ -236,23 +236,23 @@ function StorefrontBannerPopup({ banner, shop, onDismiss }: StorefrontBannerPopu
               prior.focus({ preventScroll: true });
             }
           }}
-          className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 p-4 text-tenant-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95"
+          className="fixed left-1/2 top-1/2 z-[100] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 p-4 text-tenant-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95 max-sm:p-0"
         >
-          <div className="relative max-h-[calc(100vh-4rem)] overflow-auto rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-xl shadow-tenant-foreground/10">
+          <div className="relative max-h-[calc(100vh-4rem)] overflow-auto rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-xl shadow-tenant-foreground/10 max-sm:max-h-[calc(100dvh-2rem)]">
             <Dialog.Close asChild>
               <button
                 type="button"
                 aria-label="Đóng"
-                className="absolute -right-2 -top-2 z-10 rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-lg ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                className="absolute -right-2 -top-2 z-10 rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-lg ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:right-1 max-sm:top-1 max-sm:flex max-sm:h-11 max-sm:w-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:p-0"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
               </button>
             </Dialog.Close>
             <div className="sr-only">
               <Dialog.Title>Thông báo</Dialog.Title>
               <Dialog.Description>Chi tiết chương trình khuyến mãi</Dialog.Description>
             </div>
-            <div className="p-4">
+            <div className="p-4 max-sm:p-2 max-sm:pt-12">
               <BannerContent slide={banner.content} align="center" tenantStyle />
             </div>
           </div>

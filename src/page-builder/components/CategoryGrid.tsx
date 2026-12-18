@@ -93,9 +93,9 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
     "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-tenant-foreground/10 bg-tenant-surface/95 text-tenant-foreground/70 shadow-lg shadow-tenant-foreground/10 backdrop-blur transition-colors hover:border-tenant-foreground/20 hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
 
   return (
-    <section className="space-y-5">
+    <section className="space-y-5 max-sm:space-y-3">
       {title ? (
-        <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
+        <h2 className="break-words text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
       ) : null}
 
       {loading ? (
@@ -111,7 +111,7 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
           ))}
         </div>
       ) : categories.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 sf-muted">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 px-4 py-10 text-center sf-muted">
           <FolderTree className="h-7 w-7" />
           <p className="text-sm">Chưa có danh mục để hiển thị.</p>
         </div>
@@ -156,7 +156,7 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
                     <FolderTree className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
                 )}
-                <span className="line-clamp-2 text-xs font-semibold text-tenant-foreground underline-offset-4 group-hover:underline sm:text-sm">
+                <span className="line-clamp-2 max-w-full break-words text-xs font-semibold text-tenant-foreground underline-offset-4 group-hover:underline sm:text-sm max-sm:text-sm">
                   {category.name}
                 </span>
               </Link>

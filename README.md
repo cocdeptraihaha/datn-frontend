@@ -20,9 +20,14 @@ Frontend Next.js cho nền tảng thương mại điện tử đa tenant. Cùng 
 
 | Host | Chức năng |
 |---|---|
-| `localhost:3000` | Marketing, `/auth/*`, `/auth/create-store`, `/admin/*` |
-| `platform.localhost:3000` | `/auth/login` superadmin, `/superadmin/*` |
-| `<shop>.localhost:3000` | Storefront, `/cart`, `/checkout`, `/account`, sản phẩm, collection, trang nội dung |
+| `tenantify.id.vn` | Marketing, `/auth/*`, `/auth/create-store`, `/admin/*` |
+| `platform.tenantify.id.vn` | `/auth/login` superadmin, `/superadmin/*` |
+| `<shop>.tenantify.id.vn` | Storefront, `/cart`, `/checkout`, `/account`, sản phẩm, collection, trang nội dung |
+| `localhost:3000` (mode Local) | Marketing, `/auth/*`, `/auth/create-store`, `/admin/*` |
+| `platform.localhost:3000` (mode Local) | `/auth/login` superadmin, `/superadmin/*` |
+| `<shop>.localhost:3000` (mode Local) | Storefront, `/cart`, `/checkout`, `/account`, sản phẩm, collection, trang nội dung |
+
+Chế độ VPS gọi API qua `https://api.tenantify.id.vn/api`, không cần SSH tunnel 18000. Chế độ Local dùng backend `http://localhost:8000` với API `http://localhost:8000/api`, root `localhost` và platform `platform.localhost`.
 
 Middleware tự redirect sai host:
 
@@ -93,14 +98,25 @@ cd frontend
 npm install
 ```
 
-Tạo `.env.local` (mẫu đầy đủ ở `.env.example`):
+Tạo `.env.local` (mẫu ở `.env.example`). Mặc định domain thật, gọi API qua HTTPS và không dùng SSH tunnel 18000:
+
+```dotenv
+NEXT_PUBLIC_ROOT_DOMAIN=tenantify.id.vn
+NEXT_PUBLIC_PLATFORM_DOMAIN=platform.tenantify.id.vn
+NEXT_PUBLIC_API_BASE_URL=https://api.tenantify.id.vn/api
+BACKEND_API_URL=https://api.tenantify.id.vn/api
+```
+
+Chế độ Local (backend chạy trên máy) dùng:
 
 ```dotenv
 NEXT_PUBLIC_ROOT_DOMAIN=localhost
 NEXT_PUBLIC_PLATFORM_DOMAIN=platform.localhost
 NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api
-BACKEND_API_URL=http://127.0.0.1:8000/api
+BACKEND_API_URL=http://localhost:8000/api
 ```
+
+Ở Windows, `start-dev.bat` có bộ chọn Local/VPS: mode VPS ghi API HTTPS, root `tenantify.id.vn`, platform `platform.tenantify.id.vn` và chỉ chạy frontend; mode Local ghi API `http://localhost:8000/api`, root `localhost`, platform `platform.localhost` và chạy DB tunnel + backend + frontend. Đổi mode sẽ dừng và khởi động lại frontend để đọc env mới.
 
 Chạy dev:
 
@@ -110,9 +126,8 @@ npm run dev
 
 Mở:
 
-- Merchant/admin: `http://localhost:3000`
-- Superadmin: `http://platform.localhost:3000`
-- Storefront mẫu: `http://lshop.localhost:3000`
+- VPS/domain thật: merchant/admin `tenantify.id.vn` (dev local có thể dùng `localhost:3000` cho admin), superadmin `platform.tenantify.id.vn`, storefront `<shop>.tenantify.id.vn`
+- Local: merchant/admin `http://localhost:3000`, superadmin `http://platform.localhost:3000`, storefront mẫu `http://lshop.localhost:3000`
 
 ## Scripts
 
@@ -136,7 +151,7 @@ Mở:
 ## API client và xác thực
 
 - `src/lib/api.ts`:
-  - Base URL theo host hiện tại: `protocol//<hostname>:8000/api`.
+  - Base URL lấy từ `NEXT_PUBLIC_API_BASE_URL` (fallback `http://localhost:8000/api`). Trên `platform.*.localhost` khi API base là loopback, hostname được đổi sang platform host để khớp host scope backend; với domain thật (`https://api.tenantify.id.vn/api`) URL giữ nguyên.
   - Gắn `Authorization: Bearer <token>` từ localStorage.
   - Gắn `X-Tenant-Id` cho request `/admin/*` để backend chọn đúng tenant; không gửi
     `X-Support-Session` hay mã phiên hỗ trợ sang origin khác (workspace hỗ trợ nằm trên platform origin).

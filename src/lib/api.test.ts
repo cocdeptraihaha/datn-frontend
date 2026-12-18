@@ -12,6 +12,12 @@ import {
   getStorefrontSuspensionNotice,
 } from "./storefront-suspension";
 
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_ROOT_DOMAIN = "localhost";
+  process.env.NEXT_PUBLIC_PLATFORM_DOMAIN = "platform.localhost";
+  delete process.env.NEXT_PUBLIC_API_BASE_URL;
+});
+
 const originalLocation = window.location;
 
 const setHostname = (hostname: string) => {
@@ -102,6 +108,41 @@ describe("getApiBaseUrl host routing", () => {
     const { getApiBaseUrl: getFreshApiBaseUrl } = await import("./api");
     setHostname("platform.localhost");
     expect(getFreshApiBaseUrl()).toBe("http://platform.localhost:9000/api/v2");
+  });
+});
+
+describe("domain-based configuration", () => {
+  afterEach(() => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("uses the configured HTTPS API base and real domain hosts without rewriting", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "tenantify.id.vn");
+    vi.stubEnv("NEXT_PUBLIC_PLATFORM_DOMAIN", "platform.tenantify.id.vn");
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.tenantify.id.vn/api");
+    const fresh = await import("./api");
+
+    expect(fresh.getRootDomain()).toBe("tenantify.id.vn");
+    expect(fresh.getPlatformHost()).toBe("platform.tenantify.id.vn");
+
+    setHostname("platform.tenantify.id.vn");
+    expect(fresh.isPlatformHost()).toBe(true);
+    expect(fresh.getApiBaseUrl()).toBe("https://api.tenantify.id.vn/api");
+
+    setHostname("shop-a.tenantify.id.vn");
+    expect(fresh.isTenantHost()).toBe(true);
+    expect(fresh.isPlatformHost()).toBe(false);
+    expect(fresh.getApiBaseUrl()).toBe("https://api.tenantify.id.vn/api");
+
+    setHostname("tenantify.id.vn");
+    expect(fresh.isTenantHost()).toBe(false);
+    expect(fresh.getApiBaseUrl()).toBe("https://api.tenantify.id.vn/api");
   });
 });
 

@@ -54,8 +54,6 @@ export default function RegisterPage() {
 
       toast.success("Đăng ký thành công! Vui lòng đăng nhập.");
 
-      // Đăng ký xong quay về trang đăng nhập; người dùng tự đăng nhập
-      // rồi mới được chuyển tới trang tạo cửa hàng.
       setTimeout(() => router.push("/auth/login"), 1200);
     } catch (error: unknown) {
       const info = readApiError(error);

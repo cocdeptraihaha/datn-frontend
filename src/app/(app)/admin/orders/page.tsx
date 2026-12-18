@@ -22,7 +22,6 @@ import { FINANCIAL_STATUS, FULFILLMENT_STATUS } from "@/lib/orderStatus";
 import { formatMoney } from "@/lib/format";
 import type { OrderItem, OrderStatusUpdate } from "@/components/admin/OrderDetailDialog";
 
-// The detail modal is only downloaded when a merchant opens an order.
 const OrderDetailDialog = dynamic(() => import("@/components/admin/OrderDetailDialog"), {
   ssr: false,
 });
@@ -84,12 +83,9 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
   const [fulfillmentFilter, setFulfillmentFilter] = useState("");
   const [page, setPage] = useState(1);
 
-  // Modal Detail & Update Status State
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
 
-  // The API paginates orders and filters on each status axis independently.
-  // Page 1 is left out of the params so the key matches the hover prefetch.
   const params: Record<string, string | number> = {};
   if (page > 1) params.page = page;
   if (activeTab !== "all") params.status = activeTab;
@@ -253,7 +249,6 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
         <p role="status" className="text-sm text-[var(--app-muted-foreground)]">Đang tải chi tiết đơn hàng…</p>
       ) : null}
 
-      {/* Tabs: order lifecycle */}
       <div className="flex border-b border-[var(--app-border)] gap-2 overflow-x-auto">
         {ORDER_TABS.map((tab) => (
           <button
@@ -282,7 +277,6 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
         ))}
       </div>
 
-      {/* Filters: search + payment status + shipping status */}
       <div className="admin-card p-4 flex flex-col lg:flex-row lg:items-center gap-3">
         <form onSubmit={handleSearchSubmit} className="w-full lg:max-w-md relative">
           <Search className="h-4 w-4 text-[var(--app-muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -354,7 +348,6 @@ function AdminOrdersContent({ tenantId, canView, accessLoading }: {
         </div>
       </div>
 
-      {/* Orders Table */}
       <div className="admin-card overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3">

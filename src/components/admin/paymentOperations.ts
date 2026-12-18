@@ -2,11 +2,6 @@ import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 export type AdminAccessLike = ReturnType<typeof useAdminAccess>;
 
-/**
- * Order detail surfaces also render in isolated tests without an access
- * provider; treat a missing provider as no granted permissions instead of
- * crashing the whole dialog.
- */
 export function useOptionalAdminAccess(): AdminAccessLike | null {
   try {
     return useAdminAccess();

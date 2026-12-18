@@ -30,7 +30,6 @@ export default function OrderDetailPage() {
   const router = useRouter();
   const [rmaFiles, setRmaFiles] = useState<Array<{ file: File; preview: string }>>([]);
   const rmaInputRef = useRef<HTMLInputElement>(null);
-  // Which COD evidence event the shared dialog is recording; null means closed.
   const [codDialog, setCodDialog] = useState<CodEvidenceKind | null>(null);
 
   const orderQuery = useQuery({
@@ -43,7 +42,6 @@ export default function OrderDetailPage() {
   const invalidateAdmin = useAdminInvalidate();
   const order: unknown = orderQuery.data ?? null;
   const loading = orderQuery.isLoading;
-  // Declared before the handlers so they can read the current order safely.
   const typedOrder = (order ?? {}) as Record<string, unknown>;
   const allowedActions: string[] = Array.isArray(typedOrder.allowed_actions)
     ? (typedOrder.allowed_actions as string[])
@@ -84,8 +82,6 @@ export default function OrderDetailPage() {
     kind: CodEvidenceKind,
     payload: CodEvidenceConfirmPayload,
   ): Promise<void> => {
-    // A rejection (e.g. a 422) propagates to the dialog, which keeps the
-    // entered values and maps the server message onto the field.
     await api.post(`/admin/orders/${identifier}/cod/${kind}`, {
       reference: payload.reference,
       amount_dong: payload.amountDong,
@@ -144,9 +140,6 @@ export default function OrderDetailPage() {
         status: 'restocked',
         image_media_ids: imageMediaIds,
       });
-
-      // Backend ReturnService đã set fulfillment_status='returned' và
-      // status='cancelled' cùng transaction, không cần gọi thêm.
 
       rmaFiles.forEach((image) => URL.revokeObjectURL(image.preview));
       setRmaFiles([]);
@@ -212,7 +205,6 @@ export default function OrderDetailPage() {
   return (
     <>
     <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-4">
           <button
@@ -357,10 +349,8 @@ export default function OrderDetailPage() {
       ) : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content - Left Column */}
         <div className="lg:col-span-2 space-y-6">
 
-          {/* Items Table */}
           <div className="bg-[var(--app-card)] shadow rounded-lg overflow-hidden border border-[var(--app-border)]">
             <div className="px-6 py-4 border-b border-[var(--app-border)]">
               <h2 className="text-lg font-medium text-[var(--app-card-foreground)] flex items-center gap-2">
@@ -440,7 +430,6 @@ export default function OrderDetailPage() {
             </div>
           ) : null}
 
-          {/* Financial Summary */}
           <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
             <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-[var(--app-muted-foreground)]" />
@@ -470,10 +459,8 @@ export default function OrderDetailPage() {
           <OrderRefundPanel order={typedOrder as unknown as RefundOrderLike} />
         </div>
 
-        {/* Sidebar - Right Column */}
         <div className="space-y-6">
 
-          {/* Customer Info */}
           <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
             <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
               <User className="w-5 h-5 text-[var(--app-muted-foreground)]" />
@@ -488,7 +475,6 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* Shipping Info */}
           <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
             <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-[var(--app-muted-foreground)]" />
@@ -514,7 +500,6 @@ export default function OrderDetailPage() {
             </div>
           </div>
 
-          {/* Payment Method */}
           <div className="bg-[var(--app-card)] shadow rounded-lg border border-[var(--app-border)] p-6">
             <h2 className="text-lg font-medium text-[var(--app-card-foreground)] mb-4 flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-[var(--app-muted-foreground)]" />

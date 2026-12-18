@@ -2,8 +2,6 @@ import axios from "axios";
 import { getApiBaseUrl, getRequestedTenantHost } from "@/lib/api";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
 
-// Customer sessions are per storefront host; sessionStorage avoids persisted
-// localStorage tokens and keeps each shop's session independent.
 const tokenKey = () => `customer_token:${window.location.hostname}`;
 
 export const getCustomerToken = (): string | null => {

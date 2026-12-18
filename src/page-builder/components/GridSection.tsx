@@ -17,7 +17,6 @@ export type GridSectionRenderProps = {
   align?: "start" | "center" | "end" | "stretch";
   maxWidth?: "full" | "wide" | "normal" | "narrow";
   activeColumns?: number;
-  /** Injected by Puck; used to show editor drop targets vs. render all public slots. */
   puck?: { isEditing?: boolean };
   spans?: Partial<Record<GridSlotName, GridColumnSpan>>;
   stickyColumn?: GridStickyColumn;
@@ -111,10 +110,6 @@ export default function GridSection({
   column4,
 }: GridSectionRenderProps) {
   const renderers = [column1, column2, column3, column4];
-  // The editor only shows the preset/active columns as drop targets. On the
-  // public storefront every named slot is rendered so content written straight
-  // to the API (without a computed activeColumns) is never hidden; empty
-  // columns collapse through the `:empty` rule in the stylesheet below.
   const isEditing = Boolean(puck?.isEditing);
   const editingColumns = Math.min(Math.max(activeColumns ?? presetColumnCount(preset), 1), 4);
   const columns = isEditing ? editingColumns : 4;

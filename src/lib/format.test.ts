@@ -11,13 +11,11 @@ describe("parseVndAmount", () => {
   });
 
   it("rejects negatives instead of coercing them to positive", () => {
-    // The old regex stripped '-' and turned "-1" into 1.
     expect(parseVndAmount("-1")).toBeNull();
     expect(parseVndAmount("-360000")).toBeNull();
   });
 
   it("rejects decimals instead of concatenating them", () => {
-    // The old regex turned "360000.50" into 36000050.
     expect(parseVndAmount("360000.50")).toBeNull();
     expect(parseVndAmount("10.5")).toBeNull();
   });

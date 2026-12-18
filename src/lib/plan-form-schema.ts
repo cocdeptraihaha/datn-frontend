@@ -1,18 +1,5 @@
 import { z } from "zod";
 
-/**
- * Shared client-side contract for the Super Admin SaaS plan form. Rules mirror
- * the Laravel `StorePlanRequest` / `UpdatePlanRequest`:
- * - `name` required, string, max 255;
- * - `slug` optional, max 255 (uniqueness is server-only);
- * - `price` required, numeric, min 0;
- * - `interval` one of `month` | `year`;
- * - `trial_days` numeric >= 0 when present (mở rộng A4);
- * - `limits.*` numeric >= 0 when present;
- * - `features` an optional list of strings;
- * - `is_active` a boolean.
- */
-
 export const PLAN_NAME_MAX = 255;
 export const PLAN_SLUG_MAX = 255;
 
@@ -80,7 +67,6 @@ function nonNegativeAmountField(requiredMessage?: string) {
   });
 }
 
-/** Split the comma-separated features input into trimmed, non-empty entries. */
 export const parsePlanFeatures = (raw: string): string[] =>
   raw
     .split(",")
@@ -93,12 +79,6 @@ const toNumberOrUndefined = (raw: string): number | undefined => {
   return Number(trimmed);
 };
 
-/**
- * Build the request body. Mirrors the UI contract:
- * - an empty slug is omitted so the backend derives it from the name;
- * - limits and price are sent as numbers (blank becomes 0, as before);
- * - trial_days/limits mở rộng được backend bỏ qua nếu chưa khai báo rule.
- */
 export const buildPlanPayload = (values: PlanFormValues) => ({
   name: values.name,
   slug: values.slug || undefined,
@@ -137,7 +117,6 @@ const PLAN_FIELD_MAP: Record<string, keyof PlanFormValues> = {
   is_active: "isActive",
 };
 
-/** Map a Laravel 422 onto the plan form fields. */
 export const mapPlanApiErrors = (
   errors: Record<string, string[] | string> | undefined,
 ): MappedPlanApiErrors => {

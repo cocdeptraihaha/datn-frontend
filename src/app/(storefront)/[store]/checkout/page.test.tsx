@@ -20,8 +20,6 @@ vi.mock("@/components/storefront/StoreHeader", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
-// The address picker is exercised by its own tests; here it is a controlled stub
-// that lets the test drive street/province/ward selection and show server errors.
 vi.mock("@/components/address/AddressFields", () => ({
   default: ({
     value,
@@ -189,7 +187,6 @@ describe("storefront checkout validation", () => {
 
     expect(await screen.findByText("Địa chỉ không hợp lệ.")).toBeTruthy();
     expect(screen.getByText("Phường/xã không hợp lệ.")).toBeTruthy();
-    // Entered values survive the failed submit.
     expect((screen.getByLabelText(/Số điện thoại/) as HTMLInputElement).value).toBe("090 123 4567");
   });
 
@@ -225,7 +222,6 @@ describe("storefront checkout validation", () => {
     fillValidForm();
     submit();
 
-    // The stale notice shows with readable status backing and no navigation happened yet.
     const reprice = await screen.findByTestId("checkout-reprice");
     expect(reprice.className).toContain("bg-amber-50");
     expect(reprice.className).toContain("text-amber-900");
@@ -247,7 +243,6 @@ describe("storefront checkout validation", () => {
     expect(secondHeaders?.headers?.["Idempotency-Key"]).not.toBe(
       firstHeaders?.headers?.["Idempotency-Key"],
     );
-    // The second submit carries the refreshed quote token.
     expect((orderCalls[1][1] as { quote_token: string }).quote_token).toBe("quote-token-2");
   });
 

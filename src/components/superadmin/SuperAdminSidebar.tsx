@@ -270,7 +270,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
   },
 ];
 
-/** Giữ icon FileClock được dùng cho mốc lịch sử nếu cần mở rộng. */
 export const NAV_TIMESTAMP_ICON = FileClock;
 
 export default function SuperAdminSidebar() {

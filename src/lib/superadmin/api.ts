@@ -28,7 +28,6 @@ export const firstFieldError = (errors: ApiFieldErrors, field: string): string |
   return typeof value === "string" ? value : undefined;
 };
 
-/** 404/405/501 ở endpoint danh sách nghĩa là API chưa được triển khai. */
 export const isApiUnavailable = (error: unknown): boolean => {
   const status = getApiStatus(error);
   return status === 404 || status === 405 || status === 501;
@@ -38,7 +37,6 @@ export const isForbidden = (error: unknown): boolean => getApiStatus(error) === 
 
 export const isNotFound = (error: unknown): boolean => getApiStatus(error) === 404;
 
-/** Lỗi mà form nên giữ nguyên dữ liệu và hiển thị thông báo chung. */
 export const describeMutationError = (error: unknown, fallback: string): string => {
   const status = getApiStatus(error);
   if (isApiUnavailable(error)) {

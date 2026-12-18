@@ -1,11 +1,5 @@
 import { z } from "zod";
 
-/**
- * Client-side contract for renaming media (the `alt_text` field). Mirrors the
- * Laravel `UpdateMediaRequest`: `alt_text` is optional/nullable, string, max
- * 255. Uploads keep their own flow; this only covers the rename dialog.
- */
-
 export const MEDIA_ALT_TEXT_MAX = 255;
 
 export const mediaRenameSchema = z.object({

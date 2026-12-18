@@ -2,7 +2,6 @@ import axios, { isCancel } from "axios";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
 import { notifyStorefrontSuspensionFromError } from "@/lib/storefront-suspension";
 
-// Lỗi HTTP chỉ hiện toast, vẫn cần log đầy đủ để debug.
 const logRequestError = (source: string, error: unknown) => {
   if (isCancel(error)) return;
 
@@ -20,7 +19,6 @@ const logRequestError = (source: string, error: unknown) => {
   );
 };
 
-// Selected store for merchant admin requests made from the root host.
 export const TENANT_ID_KEY = "tenant_id";
 
 export const getRootDomain = () =>
@@ -29,7 +27,6 @@ export const getRootDomain = () =>
 export const getPlatformHost = () =>
   process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || `platform.${getRootDomain()}`;
 
-// Check if currently visiting a tenant storefront subdomain (e.g. store1.localhost:3000)
 export const isTenantHost = () => {
   if (typeof window === "undefined") return false;
   const hostname = window.location.hostname;
@@ -54,12 +51,8 @@ export const isPlatformHost = () => {
 };
 
 // API base URL comes from NEXT_PUBLIC_API_BASE_URL (e.g. https://example.com/api).
-// Local dev fallback keeps the monorepo working without extra env setup.
 const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api";
 
-// On the platform host, a loopback API hostname would make the browser send the
-// request to the local machine instead of the platform host the backend checks.
-// Only rewrite the hostname; everything else stays exactly as configured.
 export const getApiBaseUrl = () => {
   if (typeof window === "undefined") return configuredApiBaseUrl;
   if (!isPlatformHost()) return configuredApiBaseUrl;
@@ -83,7 +76,6 @@ export const getApiBaseUrl = () => {
   }
 };
 
-/** Hostname of the storefront the browser is on, used by the backend to pick a tenant. */
 export const getRequestedTenantHost = (): string | null =>
   typeof window === "undefined" ? null : window.location.hostname || null;
 
@@ -109,16 +101,12 @@ attachNetworkRetry(api);
 
 api.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    // 1. Base URL stays env-driven; the tenant is selected by a header instead
-    // of rewriting the host into the URL.
     config.baseURL = getApiBaseUrl();
     const tenantHost = getRequestedTenantHost();
     if (tenantHost) {
       config.headers["X-Tenant-Host"] = tenantHost;
     }
 
-    // 2. Attach cart session id unless the caller passed an explicit one
-    // (buy-now uses a throwaway session and must not touch the shopper's cart).
     const cartSessionId = getCartSessionId();
     if (cartSessionId && !config.headers["X-Cart-Session"]) {
       config.headers["X-Cart-Session"] = cartSessionId;
@@ -133,7 +121,6 @@ api.interceptors.request.use((config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    // 4. Merchant admin on the root host selects the store explicitly.
     if ((config.url ?? "").startsWith("/admin")) {
       const tenantId = localStorage.getItem(TENANT_ID_KEY);
       if (tenantId && !config.headers.has("X-Tenant-Id")) {
@@ -152,7 +139,6 @@ api.interceptors.response.use(
     const isMerchantAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
     const isSuperAdminPage = isPlatformHost() && (pathname === "/superadmin" || pathname.startsWith("/superadmin/"));
 
-    // Logout already handles redirecting even when the session has expired.
     if (
       error.response?.status === 401 &&
       !error.config?.url?.includes("/auth/logout") &&
@@ -169,7 +155,6 @@ api.interceptors.response.use(
   }
 );
 
-// Interceptor của instance `api` không áp dụng cho các trang gọi `axios` trực tiếp (auth).
 attachNetworkRetry(axios);
 axios.interceptors.response.use(
   (response) => response,

@@ -42,7 +42,6 @@ export function PreviewThemeProvider({
   return <PreviewThemeContext.Provider value={style}>{children}</PreviewThemeContext.Provider>;
 }
 
-/** Rendered inside Puck's iframe portal; applies the storefront/light scope only to content. */
 export function EditorPreviewIframe({ children }: { children: ReactNode }) {
   const style = useContext(PreviewThemeContext);
 
@@ -57,7 +56,6 @@ export function EditorPreviewIframe({ children }: { children: ReactNode }) {
   );
 }
 
-/** Stable child that exposes Puck's supported dispatch to the external viewport buttons. */
 export function ViewportDispatchBridge({
   onReady,
 }: {

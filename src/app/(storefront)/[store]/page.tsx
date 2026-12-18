@@ -7,10 +7,6 @@ import { getPublishedSitePage } from "@/page-builder/services/site-pages-server"
 
 type SiteBlock = SitePageData["content"][number];
 
-/**
- * Merchandising rule for the shop home: the category rail always sits directly
- * above the featured products, whatever order the page builder saved.
- */
 function categoriesBeforeProducts(content: SiteBlock[]): SiteBlock[] {
   const productIndex = content.findIndex((block) => block.type === "ProductGrid");
   const categoryIndex = content.findIndex((block) => block.type === "CategoryGrid");

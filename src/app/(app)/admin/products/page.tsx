@@ -27,8 +27,6 @@ export default function AdminProductsPage() {
   const [page, setPage] = useState(1);
 
   const categoriesQuery = useAdminListQuery("categories");
-  // The API paginates products; only the current page is fetched and rendered.
-  // Page 1 is left out of the params so the key matches the hover prefetch.
   const params = {
     ...(page > 1 ? { page } : {}),
     ...(search ? { search } : {}),
@@ -53,7 +51,6 @@ export default function AdminProductsPage() {
     try {
       await mutateProduct(id, removeAdminRow(id), () => api.delete(`/admin/products/${id}`));
       toast.success("Xóa sản phẩm thành công");
-      // Deleting the only row on a later page would leave an empty table.
       if (products.length === 1 && page > 1) {
         setPage((currentPage) => currentPage === page ? page - 1 : currentPage);
       }
@@ -81,7 +78,6 @@ export default function AdminProductsPage() {
       </div>
 
       <div className="admin-card overflow-hidden">
-        {/* Filters */}
         <div className="p-4 border-b border-[var(--app-border)] flex flex-col sm:flex-row gap-3 items-center justify-between">
           <div className="relative w-full sm:max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--app-muted-foreground)]" />
@@ -116,7 +112,6 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
-        {/* Table */}
         {loading && products.length === 0 ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="h-8 w-8 text-[var(--app-accent-foreground)] animate-spin" />

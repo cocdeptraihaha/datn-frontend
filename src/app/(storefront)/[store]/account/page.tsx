@@ -339,9 +339,6 @@ function AccountContent({
 
   const address = useWatch({ control: addressForm.control, name: "address" });
 
-  // Addresses saved before the 2-level model may only have a text label.
-  // Parse it right-to-left against the API once to preselect province/ward;
-  // anything unmatched ends up in the street field.
   useEffect(() => {
     const stored = customer.default_address as unknown as StoredAddress | null;
     if (!stored) return;

@@ -34,7 +34,6 @@ export function useCustomerLogin(): CustomerLoginContextValue {
 
 const fallbackLogin: CustomerLoginContextValue = { openLogin: () => {} };
 
-/** Same hook for previews that render outside the storefront provider. */
 export function useOptionalCustomerLogin(): CustomerLoginContextValue {
   return useContext(CustomerLoginContext) ?? fallbackLogin;
 }

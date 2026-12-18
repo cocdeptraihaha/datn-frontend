@@ -75,8 +75,6 @@ export default function AdminReconciliationsPage() {
     );
   }
 
-  // Remount per shop so pagination and filter state (and its cached page) can
-  // never carry from one store to another.
   return <ReconciliationTenantScope key={tenantId} tenantId={tenantId} />;
 }
 
@@ -96,8 +94,6 @@ function ReconciliationTenantScope({ tenantId }: { tenantId: string }) {
   if (/^\d+$/.test(trimmedOrderId) && Number(trimmedOrderId) > 0) params.order_id = Number(trimmedOrderId);
 
   const query = useQuery({
-    // Tenant is part of the key; without it a shop switch would reuse another
-    // shop's cached exceptions.
     queryKey: ["admin", "payment-reconciliations", tenantId, params],
     queryFn: async ({ signal }) =>
       (
@@ -201,8 +197,6 @@ function ReconciliationTenantScope({ tenantId }: { tenantId: string }) {
             Đang tải…
           </p>
         ) : query.isError ? (
-          // Never render an empty list on error: "no exceptions" would be a lie
-          // when the request failed (network, 403, etc.).
           <div role="alert" className="p-5 text-sm text-[var(--app-danger)]">
             <p className="font-semibold">Không tải được danh sách đối soát.</p>
             <p className="mt-1 text-[var(--app-danger)]">

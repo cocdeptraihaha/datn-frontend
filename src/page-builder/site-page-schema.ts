@@ -1,20 +1,5 @@
 import { z } from "zod";
 
-/**
- * Client-side structural validation for the Puck draft payload sent to
- * `PUT /admin/site-pages/{slug}/draft` and gated again before publish.
- *
- * The deterministic parts of Laravel `SaveSitePageDraftRequest` and
- * `SitePageService::validatePayload` are expressed declaratively with Zod:
- * the root/content/zones envelope, block type allowlist, props/readOnly shape,
- * grid slots and spans. A small tree walk remains only for constraints that
- * span the whole tree (total block count, nesting, link format, depth, size).
- *
- * It deliberately does NOT check server-only concerns (media existence/types,
- * tenant rules, WCAG contrast) and never rewrites the serialized draft, so an
- * invalid draft stays in the editor while the backend stays the source of truth.
- */
-
 export const PRODUCT_BLOCK_TYPES = [
   "ProductGallery",
   "ProductHeading",
@@ -75,7 +60,6 @@ export const SITE_PAGE_MAX_PAYLOAD_BYTES = 1_048_576;
 export const SITE_PAGE_MAX_DEPTH = 12;
 export const SITE_PAGE_MAX_ID_LENGTH = 120;
 
-/** Reusable HEX input rule shared with the storefront palette field. */
 export const hexColorSchema = z
   .string()
   .trim()
@@ -99,7 +83,6 @@ const HREF_PATTERN = /^(\/|https?:\/\/)/i;
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Component props are arbitrary, but must be an object like on the server. */
 const blockPropsSchema = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())], {
   error: "Block thiếu props hợp lệ.",
 });
@@ -180,8 +163,6 @@ export const sitePageBlockSchema: z.ZodType<BlockShape> = z
   .strictObject(
     {
       type: componentTypeSchema,
-      // Optional here so a missing `props` reports the same Vietnamese message
-      // as a non-object one; the server requires it to be present.
       props: z.unknown().optional(),
       id: idSchema.optional(),
       readOnly: readOnlySchema.optional(),
@@ -381,10 +362,6 @@ const collectLinkIssues = (value: unknown, path: (string | number)[], push: Issu
 
 type GridEntry = { type?: string; props?: unknown };
 
-/**
- * Cross-tree checks only: one shared block counter, grid nesting, link format,
- * depth and payload size. Per-node primitives are handled by the schemas above.
- */
 const collectCrossTreeIssues = (data: Record<string, unknown>): SitePageIssue[] => {
   const issues: SitePageIssue[] = [];
   const push: IssueSink = (path, message) => issues.push({ path, message });
@@ -492,7 +469,6 @@ const locationLabels: Record<string, string> = {
   rows: "Danh sách thông số",
 };
 
-/** Human-readable Vietnamese location, e.g. `Nội dung › #1 › Thuộc tính › title`. */
 export const formatSitePageIssueLocation = (path: (string | number)[]): string => {
   if (path.length === 0) {
     return "Trang";

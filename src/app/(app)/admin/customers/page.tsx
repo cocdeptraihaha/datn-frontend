@@ -18,8 +18,6 @@ import { TablePagination } from "@/components/admin/TablePagination";
 import { AdminCard, EmptyState, PageHeader, StatCard } from "@/components/admin/AdminUI";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 
-// The detail dialog (Radix Dialog + extra icons) is only needed when a
-// merchant opens a customer, so it ships as its own chunk.
 const CustomerDetailDialog = dynamic(
   () => import("@/components/admin/CustomerDetailDialog"),
   { ssr: false },
@@ -52,8 +50,6 @@ export default function CustomersPage() {
   const [page, setPage] = useState(1);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
 
-  // The API paginates customers; only the current page is fetched and rendered.
-  // Page 1 is left out of the params so the key matches the hover prefetch.
   const customersQuery = useAdminListQuery("customers", {
     ...(page > 1 ? { page } : {}),
     ...(search ? { search } : {}),

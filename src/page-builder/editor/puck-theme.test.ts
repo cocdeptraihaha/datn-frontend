@@ -66,7 +66,6 @@ describe("Puck editor theme CSS", () => {
     expect(source).not.toMatch(/\brgba?\(|\bhsla?\(/);
     expect(source).toMatch(/var\(--app-primary\)/);
     expect(source).toMatch(/color-mix\(in srgb, var\(--app-primary\)/);
-    // No storefront/tenant palette colors leak into the editor chrome.
     expect(source).not.toMatch(/--tenant-/);
     expect(source).not.toMatch(/\.storefront-layout/);
   });
@@ -148,7 +147,6 @@ describe("Puck editor theme CSS", () => {
     expect(css).toMatch(/::selection/);
     expect(css).toContain("select option");
     expect(css).toContain(':not([data-puck-preview] *)');
-    // Search/filter inputs in the external field modal inherit the same tokens.
     expect(css).toContain("#puck-portal-root :is(textarea, select, input");
   });
 
@@ -160,11 +158,9 @@ describe("Puck editor theme CSS", () => {
     expect(css).toMatch(
       /--puck-color-border-inverse:\s*color-mix\(in srgb,\s*var\(--puck-color-text-inverse\)/,
     );
-    // Action bar keeps its explicit sidebar pair.
     expect(css).toContain("--puck-actionbar-color-bg: var(--app-sidebar);");
     expect(css).toContain("--puck-actionbar-color-text: var(--app-sidebar-foreground);");
     expect(css).toContain("--puck-actionbar-color-separator: color-mix(in srgb, var(--app-sidebar-foreground) 25%, transparent);");
-    // Inline rich-text menu is bound to the action bar pair, not text-inverse.
     expect(css).toMatch(
       /\[class\*="RichTextMenu--inline"\] \[class\*="RichTextMenu-group"\][\s\S]*?color:\s*var\(--puck-actionbar-color-text\)/,
     );

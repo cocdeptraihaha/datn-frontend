@@ -218,7 +218,6 @@ export default function AdminProductDetailPage() {
         api.get("/admin/categories", headers),
       ]);
 
-      // A newer request (route or tenant changed) owns the UI now.
       if (requestId !== requestIdRef.current) return;
 
       const product = unwrapData<AdminProduct>(productRes.data);
@@ -252,7 +251,6 @@ export default function AdminProductDetailPage() {
     };
     load();
     return () => {
-      // Unmount/tenant switch: ignore any response still in flight.
       requestIdRef.current += 1;
     };
   }, [identifier, fetchData]);
@@ -414,7 +412,6 @@ export default function AdminProductDetailPage() {
           const failed = await persistVariantImages({ productId: Number(id), savedVariants, drafts, altText: values.name, tenantId });
           if (failed.length > 0) {
             toast.warning(`Không thể cập nhật ảnh cho: ${failed.join(", ")}`);
-            // Only the gallery changed; keep the merchant's in-progress form edits.
             await refreshImages(Number(id));
             return;
           }
@@ -486,7 +483,6 @@ export default function AdminProductDetailPage() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-        {/* 1. Thông tin chung */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[var(--app-border)] pb-3">
             <Package className="h-5 w-5 text-[var(--app-accent-foreground)]" />
@@ -495,7 +491,6 @@ export default function AdminProductDetailPage() {
             </h2>
           </div>
 
-          {/* Ảnh sản phẩm */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {productImages
@@ -682,7 +677,6 @@ export default function AdminProductDetailPage() {
           </div>
         </div>
 
-        {/* 2. Thông số kỹ thuật động (Specs JSON) */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <div className="flex items-center gap-2">
@@ -735,7 +729,6 @@ export default function AdminProductDetailPage() {
           </ProductSpecTemplateControls>
         </div>
 
-        {/* 3. Quản lý biến thể SKU */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <div className="flex items-center gap-2">
@@ -853,7 +846,6 @@ export default function AdminProductDetailPage() {
                     </div>
                   </div>
 
-                  {/* Attributes selection for this variant */}
                   {attributes.length > 0 && (
                     <div>
                       <label className="block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1">
@@ -861,7 +853,6 @@ export default function AdminProductDetailPage() {
                       </label>
                       <div className="flex flex-wrap gap-2">
                         {attributes.map((attr) => {
-                          // Find selected value for this attribute if any
                           const selectedVal = variant.attribute_value_ids.find(id => attr.values.some(v => v.id === id));
 
                           return (
@@ -908,7 +899,6 @@ export default function AdminProductDetailPage() {
           )}
         </div>
 
-        {/* Submit action */}
         <div className="flex justify-end gap-3">
           <Link
             href="/admin/products"

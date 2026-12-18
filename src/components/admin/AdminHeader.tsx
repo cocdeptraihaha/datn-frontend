@@ -75,11 +75,9 @@ export default function AdminHeader() {
     if (loggingOut) return;
     setLoggingOut(true);
 
-    // Thu hồi token phía server trước khi xóa phiên cục bộ.
     try {
       await api.post("/auth/logout");
     } catch {
-      // Token có thể đã hết hạn — vẫn tiếp tục đăng xuất phía client.
     }
 
     localStorage.removeItem("access_token");

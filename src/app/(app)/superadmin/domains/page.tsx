@@ -184,7 +184,6 @@ export default function SuperAdminDomainsPage() {
       void list.refetch();
     } catch (error: unknown) {
       if (kind === "verify" && getApiStatus(error) === 409) {
-        // 409 = DNS chưa khớp; không phải lỗi hệ thống, hiển thị trạng thái pending.
         toast.warning(getApiErrorMessage(error, "DNS chưa khớp bản ghi TXT; tên miền vẫn chờ xác minh."));
         setActionTarget(null);
         void list.refetch();

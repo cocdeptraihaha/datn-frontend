@@ -190,8 +190,6 @@ export default function DiscountsPage() {
       toast.success("Tạo mã giảm giá thành công");
       reset(emptyForm);
     } catch (error: unknown) {
-      // Keep the dialog open with the entered values so the merchant can fix
-      // just the rejected field instead of re-typing the whole form.
       setIsCreateModalOpen(true);
 
       const data = (error as {

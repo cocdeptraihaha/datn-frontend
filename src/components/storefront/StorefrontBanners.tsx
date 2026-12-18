@@ -35,7 +35,6 @@ function safeSessionSet(shop: string, id: string) {
   try {
     window.sessionStorage.setItem(popupKey(shop, id), "1");
   } catch {
-    // ignore storage errors
   }
 }
 
@@ -72,7 +71,6 @@ export default function StorefrontBanners({
     });
 
     return next;
-    // dismissedVersion is intentionally included to force re-read after a dismiss.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [banners, shop, isClient, dismissedVersion]);
 

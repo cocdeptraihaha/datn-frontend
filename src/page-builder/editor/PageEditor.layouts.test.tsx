@@ -683,7 +683,6 @@ describe("PageEditor layout features", () => {
     expect(puckProps.current.overrides?.header).toBeTypeOf("function");
     expect(puckProps.current.overrides?.headerActions).toBeUndefined();
 
-    // Secondary controls and guidance live in the overflow, not in reserved rows.
     expect(screen.queryByRole("button", { name: /Mẫu bố cục/ })).toBeNull();
     expect(screen.queryByLabelText("Xem trước sản phẩm")).toBeNull();
     expect(screen.queryByText(/Chỉ nội dung đã xuất bản/)).toBeNull();

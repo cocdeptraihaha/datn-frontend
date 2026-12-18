@@ -46,11 +46,6 @@ type LoginUser = {
 
 type Router = ReturnType<typeof useRouter>;
 
-/**
- * Tài khoản nền tảng gồm legacy `is_super_admin` và nhân sự nền tảng có
- * `platform_role` (`platform_viewer`, `platform_support`, ...). Nhân sự hạn chế
- * quyền vẫn vào cổng `/superadmin`; quyền từng màn hình do RBAC quyết định.
- */
 const isPlatformAccount = (user: LoginUser): boolean =>
   Boolean(
     user.is_platform_user ||
@@ -58,12 +53,6 @@ const isPlatformAccount = (user: LoginUser): boolean =>
       (typeof user.platform_role === "string" && user.platform_role.trim().length > 0),
   );
 
-/**
- * Đích đến sau khi xác thực theo host:
- * - platform: tài khoản nền tảng (kể cả vai trò hạn chế) vào /superadmin.
- * - root: tài khoản nền tảng không giữ token ở root mà được chuyển sang platform.
- * - tài khoản cửa hàng chỉ đăng nhập ở root; token không dùng chéo host.
- */
 const adminDestination = (user: LoginUser): { url: string; message?: string } => {
   const port = window.location.port ? `:${window.location.port}` : "";
   const originFor = (hostname: string) =>
@@ -94,11 +83,8 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
     };
   }
 
-  // Keep the remembered shop only while it is still one of this account's
-  // verified memberships; a single membership is selected automatically.
   writeRememberedTenant(resolveActiveTenantId(tenants, readRememberedTenant()));
 
-  // Two or more memberships always go through the merchant store chooser.
   if (tenants.length > 1) {
     return { url: "/admin/select-store" };
   }
@@ -110,10 +96,6 @@ const adminDestination = (user: LoginUser): { url: string; message?: string } =>
   return { url: "/admin" };
 };
 
-/**
- * Vào admin bằng replace: trang auth không nằm lại trong history, nên Back
- * từ Tổng quan sẽ rời ứng dụng thay vì quay về màn hình đăng nhập.
- */
 const enterAdmin = (router: Router, destination: string) => {
   if (destination.startsWith("/")) {
     router.replace(destination);
@@ -122,8 +104,6 @@ const enterAdmin = (router: Router, destination: string) => {
   }
 };
 
-// localStorage chỉ tồn tại ở client. Snapshot phía server luôn là false để
-// SSR và hydration khớp nhau, sau đó client tự cập nhật.
 const subscribeToStorage = () => () => {};
 
 const hasResumableSession = () => {
@@ -140,8 +120,6 @@ export default function LoginPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [sessionRejected, setSessionRejected] = useState(false);
-  // Once this tab has authenticated, the freshly stored token must not trigger
-  // the resume/redirect effect again before navigation unmounts the page.
   const [loginCompleted, setLoginCompleted] = useState(false);
   const rawResumableSession = useSyncExternalStore(
     subscribeToStorage,
@@ -149,8 +127,6 @@ export default function LoginPage() {
     noSessionOnServer,
   );
   const canResumeSession = !loginCompleted && rawResumableSession;
-  // Đang xác minh token cũ: hiển thị trạng thái chuyển trang thay vì form
-  // đăng nhập — người đã đăng nhập không phải thấy lại màn hình login.
   const checkingSession = canResumeSession && !sessionRejected;
 
   const {
@@ -166,9 +142,6 @@ export default function LoginPage() {
   });
 
   useEffect(() => {
-    // Còn token nghĩa là phiên đăng nhập vẫn sống: xác minh rồi vào thẳng
-    // Tổng quan thay vì bắt đăng nhập lại. `?switch=1` (đổi tài khoản) đã
-    // được loại trừ trong canResumeSession.
     if (!canResumeSession) return;
 
     const token = localStorage.getItem("access_token");
@@ -188,7 +161,6 @@ export default function LoginPage() {
       })
       .catch(() => {
         if (!active) return;
-        // Token hết hạn/bị thu hồi: dọn sạch để form đăng nhập hiển thị lại.
         localStorage.removeItem("access_token");
         setSessionRejected(true);
       });
@@ -214,11 +186,8 @@ export default function LoginPage() {
 
       localStorage.setItem("access_token", token);
 
-      // A different account may log in on this tab: drop cached roles/data of
-      // the preceding account before any provider reads them.
       queryClient.clear();
 
-      // Stop the resume effect from re-validating the token we just stored.
       setLoginCompleted(true);
 
       toast.success("Đăng nhập thành công!");

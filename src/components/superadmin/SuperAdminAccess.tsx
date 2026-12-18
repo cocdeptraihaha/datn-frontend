@@ -120,7 +120,6 @@ export function SuperAdminAccessProvider({
   initialAccess,
 }: {
   children: ReactNode;
-  /** Dùng cho test; bỏ qua truy vấn mạng khi được truyền. */
   initialAccess?: SuperAdminAccessState;
 }) {
   const queryClient = useQueryClient();

@@ -187,7 +187,6 @@ async function installMocks(page: Page, state: State) {
       const notice = state.notices.find((item) => item.id === id);
       if (!notice) return json(route, { message: "Not found." }, 404);
       state.readIds.push(id);
-      // Mirrors the backend: history stays history, only post-cutoff rows flip.
       if (notice.is_unread) {
         notice.is_unread = false;
         notice.read_at = "2026-12-04T04:00:00.000Z";

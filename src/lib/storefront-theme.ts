@@ -1,9 +1,5 @@
 import type { CSSProperties } from "react";
 
-/**
- * Storefront palette stored at `data.root.props.theme` of the published home
- * page. Only these five keys are supported; anything else is ignored.
- */
 export type StorefrontTheme = {
   primary?: string;
   accent?: string;
@@ -40,11 +36,6 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 export const isHexColor = (value: unknown): value is string =>
   typeof value === "string" && HEX_COLOR.test(value.trim());
 
-/**
- * Validates a palette read from Puck data. Unknown keys and values that are not
- * `#RRGGBB` are dropped. A palette without any valid key becomes `null`, which
- * callers treat as "use the defaults".
- */
 export const parseStorefrontTheme = (value: unknown): StorefrontTheme | null => {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return null;
@@ -79,7 +70,6 @@ const relativeLuminance = (hex: string): number => {
   return 0.2126 * linearChannel(r) + 0.7152 * linearChannel(g) + 0.0722 * linearChannel(b);
 };
 
-/** WCAG 2.1 contrast ratio between two `#RRGGBB` colors. */
 export const contrastRatio = (a: string, b: string): number => {
   const first = relativeLuminance(a);
   const second = relativeLuminance(b);
@@ -89,15 +79,8 @@ export const contrastRatio = (a: string, b: string): number => {
   return (lighter + 0.05) / (darker + 0.05);
 };
 
-/** WCAG 2.1 minimum contrast for normal text. */
 export const MIN_CONTRAST = 4.5;
 
-/**
- * Picks the readable foreground for `background`: white first, then the dark
- * ink. Mid-tone backgrounds where neither reaches 4.5:1 fall back to true black,
- * which is the best available (and every mid-tone above ~#949494 still clears
- * the threshold with it).
- */
 export const readableOn = (background: string): string => {
   if (contrastRatio(background, "#ffffff") >= MIN_CONTRAST) {
     return "#ffffff";
@@ -110,15 +93,6 @@ export const readableOn = (background: string): string => {
   return "#000000";
 };
 
-/**
- * CSS custom properties applied to the storefront wrapper (and the editor
- * preview canvas) so chrome, commerce routes and Puck blocks share one palette.
- *
- * Always emits the full token set: a partial palette is merged over the
- * defaults, so a missing token falls back to the baseline instead of leaking
- * another shop's value. Returns `undefined` when the value is not a usable
- * palette, which lets the `:root` defaults in globals.css apply unchanged.
- */
 export const getStorefrontThemeStyle = (
   theme?: StorefrontTheme | null,
 ): CSSProperties | undefined => {

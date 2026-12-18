@@ -20,7 +20,6 @@ const tenantHostCheck = vi.mocked(isTenantHost);
 
 const originalLocation = window.location;
 
-// jsdom của môi trường test hiện tại không cung cấp localStorage.
 const storage = new Map<string, string>();
 const localStorageMock = {
   getItem: (key: string) => storage.get(key) ?? null,

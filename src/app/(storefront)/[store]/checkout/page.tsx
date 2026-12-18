@@ -46,8 +46,6 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Buy-now navigates here with ?buy_session=..., pointing at a throwaway cart
-  // that contains only the selected item (the shopper's cart stays untouched).
   const buySession = searchParams.get("buy_session");
 
   const cartQuery = useCartQuery(true, buySession ?? undefined);
@@ -60,12 +58,8 @@ function CheckoutContent() {
   const items: CartItemData[] = unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = cartQuery.isLoading;
   const submitting = checkoutMutation.isPending;
-  // Buy-now seeds the cart with a temporary row so this page paints at once;
-  // the row turns real (positive id) when the add-to-cart request settles.
   const syncing = items.some((item) => item.id < 0);
 
-  // The cascading address picker owns its own combobox behavior and stays
-  // controlled here; checkoutSchema validates only the delivery text fields.
   const [shipAddress, setShipAddress] = useState<AddressValue>(emptyAddress());
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [addressErrors, setAddressErrors] = useState<CheckoutAddressErrors>({});
@@ -110,7 +104,7 @@ function CheckoutContent() {
     0
   );
 
-  const shippingFee = 0; // Currently free shipping
+  const shippingFee = 0;
   const total = subtotal + shippingFee;
 
   // Fetch the live quote whenever the real cart is ready or the coupon changes,
@@ -146,7 +140,6 @@ function CheckoutContent() {
     return () => {
       cancelled = true;
     };
-    // Re-quote when the cart, coupon, or session changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartReady, couponCode, buySession, salesBlocked]);
 
@@ -216,7 +209,6 @@ function CheckoutContent() {
         };
       }).response?.data;
 
-      // Repriced: adopt the fresh server quote and require explicit confirmation.
       if (data?.code === "quote_stale" && data.data) {
         setQuote(data.data);
         setRepriceNotice(
@@ -239,7 +231,6 @@ function CheckoutContent() {
         return;
       }
 
-      // Laravel 422: map nested keys back onto the fields and keep entered values.
       if (data?.errors) {
         const mapped = mapCheckoutValidationErrors(data.errors);
         let mappedAny = false;
@@ -282,8 +273,6 @@ function CheckoutContent() {
       setFormError(suspensionMessage);
       return;
     }
-    // Wait for the buy-now cart to exist on the server (Enter can submit the
-    // form even while the button below is disabled).
     if (syncing || submitting) return;
 
     setFormError(null);
@@ -305,7 +294,6 @@ function CheckoutContent() {
       return;
     }
 
-    // Leading zeros are preserved by the normalized digits the server stores.
     const normalizedPhone = normalizePhone(values.phone);
 
     await placeOrder(activeQuote, {
@@ -398,9 +386,7 @@ function CheckoutContent() {
         ) : null}
 
         <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-sm:gap-6">
-          {/* Shipping and Payment Info */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Customer Info Card */}
             <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-4 max-sm:space-y-5">
               <h2 className="text-lg font-bold text-tenant-foreground">1. Thông tin giao hàng</h2>
 
@@ -507,7 +493,6 @@ function CheckoutContent() {
               </div>
             </div>
 
-            {/* Payment Method Card */}
             <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-4 max-sm:space-y-5">
               <h2 className="text-lg font-bold text-tenant-foreground">2. Phương thức thanh toán</h2>
 
@@ -567,7 +552,6 @@ function CheckoutContent() {
             </div>
           </div>
 
-          {/* Order Summary & Submit */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-6 sticky top-24">
               <div className="space-y-1">
@@ -663,7 +647,6 @@ function CheckoutContent() {
                     value={couponCode}
                     onChange={(e) => {
                       setCouponCode(e.target.value.toUpperCase());
-                      // Applying a code changes the price, so the previous quote is stale.
                       setQuote(null);
                     }}
                     placeholder="VD: SAVE10"

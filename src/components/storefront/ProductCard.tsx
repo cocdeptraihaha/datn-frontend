@@ -40,7 +40,6 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
   const identifier = product.slug || product.id;
   const productHref = `/products/${identifier}`;
 
-  // Warm the detail query on hover so the product page paints from cache.
   const prefetchProduct = () => {
     if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) return;
     void queryClient.prefetchQuery({
@@ -50,8 +49,6 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
     });
   };
 
-  // Prefer the saved thumbnail, then the first gallery image. Products without
-  // any saved media get a neutral empty state instead of a remote placeholder.
   const imageUrl =
     product.thumbnail?.media?.url || product.images?.[0]?.media?.url || null;
 
@@ -148,7 +145,6 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
             className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary px-2.5 text-xs font-semibold text-tenant-primary-foreground transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface max-sm:h-11 max-sm:min-h-11 max-sm:w-full max-sm:justify-center max-sm:px-3 max-sm:text-sm"
           >
             <ShoppingCart className="h-4 w-4" />
-            {/* The label only appears once the card is wide enough for it. */}
             <span className="hidden @[13.5rem]:inline max-sm:inline">Chọn mua</span>
           </Link>
         </div>

@@ -29,8 +29,6 @@ export default function StorefrontPageChrome({
 
   const { banners } = useStorefrontTheme();
 
-  // Shared with the drawer and header badge so a single request keeps the
-  // whole page shell in sync.
   const cartQuery = useCartQuery();
   const cartCount: number = (unwrapData<{ items?: { quantity: number }[] }>(cartQuery.data)?.items ?? []).reduce(
     (total: number, item: { quantity: number }) => total + item.quantity,

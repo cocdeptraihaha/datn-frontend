@@ -57,7 +57,6 @@ describe("UnpublishedChanges", () => {
 
     render(<UnpublishedChanges changes={changes} data={data} onSelect={onSelect} />);
 
-    // Only ! is visible; the count stays in the accessible name.
     const summary = screen.getByLabelText("Có 3 thay đổi chưa xuất bản");
     expect(summary).toBeTruthy();
     expect(summary.className).toContain("--app-warning");

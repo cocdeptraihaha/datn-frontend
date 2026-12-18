@@ -61,11 +61,9 @@ describe("OrderDetailDialog status actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
     expect(onUpdateStatus).toHaveBeenLastCalledWith(11, { status: "confirmed" });
 
-    // COD has no bare "mark paid" click: collection records evidence instead.
     expect(screen.queryByRole("button", { name: "Xác nhận đã thanh toán" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
 
-    // The shared evidence dialog opens with the order total pre-filled.
     const dialog = await screen.findByRole("dialog");
     expect((within(dialog).getByLabelText("Số tiền khách đã trả (VND)") as HTMLInputElement).value).toBe(
       "360.000",
@@ -108,7 +106,6 @@ describe("OrderDetailDialog status actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Shop đã nhận tiền" }));
 
     const dialog = await screen.findByRole("dialog");
-    // Remittance defaults to what was actually collected.
     expect((within(dialog).getByLabelText("Số tiền shop đã nhận (VND)") as HTMLInputElement).value).toBe(
       "360.000",
     );
@@ -207,7 +204,6 @@ describe("OrderDetailDialog status actions", () => {
   it("shows the three status axes side by side", () => {
     renderDialog({ status: "confirmed", financial_status: "paid", fulfillment_status: "fulfilled" });
 
-    // The order badge appears in the header and again in the status rows.
     expect(screen.getAllByText("Đã xác nhận").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Đã thanh toán").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Đang giao").length).toBeGreaterThan(0);

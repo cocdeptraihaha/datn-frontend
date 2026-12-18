@@ -27,7 +27,6 @@ import {
   type CreateStoreFormValues,
 } from "@/lib/auth-storefront-schema";
 
-/** Lowercase, strip diacritics and collapse anything non-alphanumeric. */
 const slugifyStoreName = (value: string) =>
   value
     .toLowerCase()
@@ -57,7 +56,6 @@ export default function CreateStorePage() {
 
   const domain = useWatch({ control, name: "domain" }) ?? "";
 
-  // Only logged-in accounts with a live plan may open this page.
   const subscriptionQuery = useQuery({
     queryKey: queryKeys.subscriptionState,
     queryFn: async () =>
@@ -86,10 +84,8 @@ export default function CreateStorePage() {
     localStorage.removeItem("access_token");
     toast.error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
     router.replace("/auth/login");
-    // Không kiểm tra được vì lỗi khác thì để lần submit xử lý tiếp.
   }, [subscriptionQuery.isError, subscriptionQuery.error, router]);
 
-  // Typing a store name keeps the subdomain in sync, as before.
   const { onChange: onStoreNameChange, ...storeNameField } = register("store_name");
   const { onChange: onDomainChange, ...domainField } = register("domain");
 
@@ -105,12 +101,10 @@ export default function CreateStorePage() {
 
       toast.success("Cửa hàng đã được tạo thành công!");
 
-      // Admin merchant chạy trên domain gốc, cùng origin với trang này.
       router.push("/admin");
     } catch (error: unknown) {
       const info = readApiError(error);
 
-      // Server chặn khi tài khoản chưa có gói cước còn hiệu lực.
       if (info.status === 402) {
         toast.error("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
         router.replace("/subscription");
@@ -119,7 +113,6 @@ export default function CreateStorePage() {
 
       const mapped = mapLaravelErrors(info.errors, CREATE_STORE_FIELD_MAP);
 
-      // A duplicate subdomain is the common 422 here; show it on the field.
       mapped.fields.forEach((field) => {
         setError(field.path as keyof CreateStoreFormValues, {
           type: "server",
@@ -206,7 +199,6 @@ export default function CreateStorePage() {
                 className={`${inputClass} rounded-r-none focus:relative focus:z-10`}
                 {...domainField}
                 onChange={(event) => {
-                  // Only lowercase letters, digits and dashes reach the field.
                   event.target.value = event.target.value
                     .toLowerCase()
                     .replace(/[^a-z0-9-]/g, "");

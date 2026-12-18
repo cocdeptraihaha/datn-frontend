@@ -45,7 +45,6 @@ export type CheckoutPayload = {
   couponCode?: string | null;
   /** Authoritative quote this submission is confirming (server rejects stale ones). */
   quoteToken?: string | null;
-  /** Stable identity for one submission; a repriced reconfirmation uses a fresh key. */
   idempotencyKey?: string | null;
   /** Client-only: set for a buy-now checkout so the shopper's cart is untouched. */
   buySession?: string | null;
@@ -159,17 +158,11 @@ export const useAuthMeQuery = (enabled = true) =>
     enabled,
   });
 
-/** Shared query options so prefetching and hooks always hit the same cache key. */
 export const adminListQueryOptions = (resource: string, params?: ListParams) => ({
   queryKey: queryKeys.adminList(resource, params),
   queryFn: async () => (await api.get(`/admin/${resource}`, { params })).data,
 });
 
-/**
- * Dashboard options are tenant-keyed. The tenants/measures differ per shop, so
- * a shared `["admin","dashboard"]` key would serve shop A's numbers after a
- * switch to shop B. Every caller must pass the current tenantId.
- */
 export const adminDashboardQueryOptions = (tenantId: string | null) => ({
   queryKey: [...queryKeys.adminDashboard, tenantId] as const,
   queryFn: async () =>
@@ -190,8 +183,6 @@ export const useAdminListQuery = (resource: string, params?: ListParams, enabled
   useQuery({
     ...adminListQueryOptions(resource, params),
     enabled,
-    // Keep the current rows on screen while the next page/filter loads, so
-    // paging does not blank the table.
     placeholderData: keepPreviousData,
   });
 
@@ -202,11 +193,6 @@ export type AdminPageInfo = {
   total: number;
 };
 
-/**
- * Pagination metadata of a Laravel paginator: either the paginator itself
- * (`{ data, current_page, last_page, … }`) or a custom envelope with `meta`
- * (the customers endpoint). Returns null for responses without pagination.
- */
 export const adminPageInfo = (data: unknown): AdminPageInfo | null => {
   const payload = data as
     | {
@@ -235,14 +221,8 @@ export const adminPageInfo = (data: unknown): AdminPageInfo | null => {
   };
 };
 
-/**
- * Warm the destination page's cache when its sidebar link is hovered/focused,
- * so admin screens paint immediately instead of waiting for a cold fetch.
- */
 export const useAdminPrefetch = () => {
   const queryClient = useQueryClient();
-  // Read the selected shop so prefetched tenant data lands under the same
-  // tenant-keyed cache entry the page will use.
   const { tenantId } = useAdminAccess();
   return useCallback(
     (href: string) => {
@@ -397,7 +377,6 @@ export const useCustomerOrderDetailQuery = (orderNumber: string | null) =>
     enabled: orderNumber !== null,
   });
 
-// Administrative data changes rarely; keep it in memory for a day.
 const ADMINISTRATIVE_STALE_TIME = 24 * 60 * 60 * 1000;
 
 export const useProvincesQuery = () =>
@@ -436,13 +415,11 @@ export const useSuperadminInvalidate = () => {
   );
 };
 
-/** Rows of an admin list response: `{ data: [...] }` or a bare array. */
 export const adminRows = <T,>(data: unknown): T[] => {
   const rows = (data as { data?: unknown } | undefined)?.data ?? data;
   return Array.isArray(rows) ? (rows as T[]) : [];
 };
 
-/** Invalidate admin list caches; pass `storefront` when the edit affects public pages. */
 export const useAdminInvalidate = () => {
   const queryClient = useQueryClient();
   return useCallback(
@@ -459,7 +436,6 @@ export const useAdminInvalidate = () => {
   );
 };
 
-/** Cache key of the throwaway cart backing a buy-now checkout. */
 export const cartSessionKey = (cartSession: string) => ["cart", "session", cartSession] as const;
 
 export const useCartQuery = (enabled = true, cartSession?: string) =>
@@ -473,10 +449,6 @@ export const useCartQuery = (enabled = true, cartSession?: string) =>
         )
       ).data,
     enabled,
-    // A buy-now cart is seeded from the product page snapshot and refreshed by
-    // the add-to-cart mutation. Refetching on mount would race that POST and
-    // blank the checkout with an empty cart, so the seeded entry stays fresh;
-    // a cold visit (page reload) still performs its first fetch.
     ...(cartSession ? { staleTime: Number.POSITIVE_INFINITY } : {}),
   });
 
@@ -514,10 +486,6 @@ export const useVnpayCallbackQuery = (params: Record<string, string> | null) =>
     },
   });
 
-// Cart mutations update the shared cache optimistically so the drawer, header
-// badge and cart page react immediately; the server snapshot replaces it when
-// the request settles and the previous snapshot is restored on failure.
-
 export interface CartItemLike {
   id: number;
   variant_id: number;
@@ -542,9 +510,7 @@ type CartData = { data?: { items?: CartItemLike[] } } | undefined;
 export interface AddCartItemInput {
   variant_id: number;
   quantity: number;
-  /** Variant snapshot used only to render the optimistic cart row. */
   variant?: Omit<CartItemLike["variant"], "id"> & { id?: number };
-  /** Throwaway cart session for buy-now; skips the shared cart cache entirely. */
   cartSession?: string;
 }
 
@@ -555,8 +521,6 @@ const withCartItems = (data: CartData, items: CartItemLike[]): CartData => ({
   data: { ...unwrapData<{ items?: CartItemLike[] }>(data), items },
 });
 
-// Temporary negative id marks an optimistic row so the drawer and checkout can
-// tell it apart until the server confirms it.
 export const optimisticCartItemId = () => -Date.now();
 
 export const useAddCartItemMutation = () => {
@@ -603,7 +567,6 @@ export const useAddCartItemMutation = () => {
     },
     onError: (_error, variables, context) => {
       if (variables.cartSession) {
-        // Drop the row the product page seeded into the buy-now checkout.
         queryClient.setQueryData(cartSessionKey(variables.cartSession), {
           meta: { session_id: variables.cartSession },
           data: { items: [] },
@@ -630,14 +593,6 @@ export type BuyNowItemInput = Omit<AddCartItemInput, "cartSession">;
 export const newBuyNowSession = () =>
   `buynow_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 
-/**
- * Buy-now checkout: opens a throwaway cart session, seeds its cache entry from
- * the product page snapshot so `/checkout?buy_session=…` paints immediately,
- * and lets the add-to-cart mutation swap it for the server cart (real item
- * ids, current prices) once the request settles.
- *
- * Returns the session synchronously so the caller can navigate right away.
- */
 export const useBuyNowCheckout = () => {
   const queryClient = useQueryClient();
   const { mutate } = useAddCartItemMutation();
@@ -755,8 +710,6 @@ export const useCheckoutMutation = () => {
 
       return (await api.post("/checkout", body, config)).data;
     },
-    // The backend clears the ordered cart. A buy-now cart is a throwaway
-    // session, so only its own cache entry is dropped.
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.customerOrders });
       if (variables.buySession) {

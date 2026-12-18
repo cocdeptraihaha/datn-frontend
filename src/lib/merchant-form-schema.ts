@@ -3,17 +3,6 @@ import { z } from "zod";
 import { nullableNumberInput } from "./product-form-schema";
 import { STAFF_PERMISSION_GROUPS, type StaffGroupKey } from "./staffPermissions";
 
-/**
- * Declarative schemas for the merchant business write forms. Primitive bounds
- * come from the tenant schema and the matching Laravel requests:
- * - `categories.name/slug` and `attributes.*` are varchar(255)
- * - `locations.code` is varchar(50)
- * - `discounts.value/min_requirement` is decimal(10,2)
- * - integer columns (usage_limit, stock, qty) are signed 32-bit
- * Server validation stays authoritative; these rules only surface the obvious
- * mistakes before a request is sent.
- */
-
 export const TEXT_MAX = 255;
 export const LOCATION_CODE_MAX = 50;
 export const DISCOUNT_MONEY_MAX = 99_999_999.99;
@@ -21,11 +10,6 @@ export const INTEGER_MAX = 2_147_483_647;
 
 export { nullableNumberInput };
 
-/**
- * A field that starts blank (null) but must be a number after validation.
- * The default value is therefore typed as `number | null` (z.input) while the
- * parsed value is `number` (z.output).
- */
 const requiredNumeric = (base: z.ZodNumber, requiredMessage: string) =>
   base
     .nullable()
@@ -34,10 +18,6 @@ const requiredNumeric = (base: z.ZodNumber, requiredMessage: string) =>
 
 const requiredText = (max: number, message: string, maxMessage: string) =>
   z.string().trim().min(1, message).max(max, maxMessage);
-
-// ---------------------------------------------------------------------------
-// Categories
-// ---------------------------------------------------------------------------
 
 export const categoryFormSchema = z.object({
   name: requiredText(
@@ -53,10 +33,6 @@ export const categoryFormSchema = z.object({
 });
 
 export type CategoryFormValues = z.infer<typeof categoryFormSchema>;
-
-// ---------------------------------------------------------------------------
-// Variant attributes and values
-// ---------------------------------------------------------------------------
 
 export const ATTRIBUTE_TYPES = ["select", "color", "text", "number"] as const;
 
@@ -86,10 +62,6 @@ export const attributeValueFormSchema = z.object({
 
 export type AttributeFormValues = z.infer<typeof attributeFormSchema>;
 export type AttributeValueFormValues = z.infer<typeof attributeValueFormSchema>;
-
-// ---------------------------------------------------------------------------
-// Locations
-// ---------------------------------------------------------------------------
 
 const requiredAdminCode = (message: string, invalidMessage: string) =>
   requiredNumeric(
@@ -125,10 +97,6 @@ export const locationFormSchema = z.object({
 export type LocationFormInput = z.input<typeof locationFormSchema>;
 export type LocationFormOutput = z.output<typeof locationFormSchema>;
 
-// ---------------------------------------------------------------------------
-// Inventory adjustment
-// ---------------------------------------------------------------------------
-
 export const inventoryAdjustSchema = z.object({
   type: z.enum(["add", "subtract"], { error: "Kiểu điều chỉnh không hợp lệ." }),
   qty: requiredNumeric(
@@ -143,10 +111,6 @@ export const inventoryAdjustSchema = z.object({
 
 export type InventoryAdjustFormInput = z.input<typeof inventoryAdjustSchema>;
 export type InventoryAdjustFormOutput = z.output<typeof inventoryAdjustSchema>;
-
-// ---------------------------------------------------------------------------
-// Discounts
-// ---------------------------------------------------------------------------
 
 export const DISCOUNT_TYPES = ["percentage", "fixed"] as const;
 
@@ -205,10 +169,6 @@ export const discountFormSchema = z
 export type DiscountFormInput = z.input<typeof discountFormSchema>;
 export type DiscountFormOutput = z.output<typeof discountFormSchema>;
 
-// ---------------------------------------------------------------------------
-// Staff
-// ---------------------------------------------------------------------------
-
 const STAFF_GROUP_KEYS = STAFF_PERMISSION_GROUPS.map(
   (group) => group.key,
 ) as [StaffGroupKey, ...StaffGroupKey[]];
@@ -237,10 +197,6 @@ export const staffPermissionSchema = z.object({ groups: staffGroupsSchema });
 export type StaffInviteFormValues = z.infer<typeof staffInviteSchema>;
 export type StaffPermissionFormValues = z.infer<typeof staffPermissionSchema>;
 
-// ---------------------------------------------------------------------------
-// Laravel 422 mapping
-// ---------------------------------------------------------------------------
-
 export type ApiValidationErrors = Record<string, string[] | string>;
 
 export type MerchantMappedErrors = {
@@ -251,10 +207,6 @@ export type MerchantMappedErrors = {
 const firstMessage = (value: string[] | string | undefined) =>
   Array.isArray(value) ? value[0] : typeof value === "string" ? value : undefined;
 
-/**
- * Map Laravel 422 keys to RHF paths using a page-supplied resolver. Returning
- * `null` keeps the message in `unmapped` for a form-level alert.
- */
 export const mapMerchantApiErrors = (
   errors: ApiValidationErrors | undefined,
   resolvePath: (path: string) => string | null,
@@ -278,7 +230,6 @@ export const pickFieldPaths =
   (path: string): string | null =>
     allowed.includes(path) ? path : null;
 
-/** `groups` and `groups.N` both belong to the group picker. */
 export const groupFieldPaths =
   (allowed: string[]) =>
   (path: string): string | null => {

@@ -56,10 +56,6 @@ export function useAdminListMutation<Row extends AdminRow>(resource: string, sto
       throw new Error("Thay đổi này đang được xử lý");
     }
 
-    // Project pending edits over server data. Removing one edit on failure
-    // leaves other requests and any newer server reads intact. Append with a
-    // functional update so two writes started close together cannot clobber
-    // each other's preview.
     queryClient.setQueryData<PendingEdit<Row>[]>(key, (edits) => [
       ...(edits ?? []),
       { id, edit: preview },

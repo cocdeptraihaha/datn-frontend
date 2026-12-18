@@ -17,9 +17,6 @@ const initialCategories = [
   { id: 2, name: "Quần", slug: "quan", parent_id: null },
 ];
 
-// Testing Library's auto cleanup is not registered under this Vitest setup, so
-// unmount explicitly; otherwise a previous test's table stays in the document
-// and queries/role lookups match the wrong tree.
 afterEach(cleanup);
 
 describe("optimistic category CRUD", () => {
@@ -75,8 +72,6 @@ describe("optimistic category CRUD", () => {
       fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
       await screen.findByRole("row", { name: /Áo mới/ });
 
-      // Freeze refetches again: the assertions below must reflect the committed
-      // delete plus rolling back the failed update, not a later list reload.
       vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
       await act(async () => deletion.resolve({ data: {} }));
       await act(async () => update.reject(new Error("Update rejected")));

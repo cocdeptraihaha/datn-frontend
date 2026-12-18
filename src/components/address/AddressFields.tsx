@@ -16,9 +16,7 @@ interface AddressFieldsProps {
   streetPlaceholder?: string;
   inputClassName?: string;
   labelClassName?: string;
-  /** Opt-in storefront styling and portal target that inherits tenant tokens. */
   storefront?: boolean;
-  /** Optional inline validation messages; omitted, the fields render as before. */
   errors?: {
     street?: string;
     province?: string;
@@ -37,12 +35,6 @@ const storefrontOption = "bg-tenant-surface text-tenant-foreground";
 const MAX_VISIBLE_WARDS = 100;
 const MENU_MAX_HEIGHT = 256;
 
-/**
- * Cascading address picker for the post-07/2025 two-level model:
- * Province/City -> Ward/Commune. The ward field is a single searchable combobox
- * (typing filters inside the dropdown). The dropdown is rendered in a portal so
- * `overflow-hidden` parents (modals, cards) never clip it.
- */
 export default function AddressFields({
   value,
   onChange,
@@ -85,8 +77,6 @@ export default function AddressFields({
     [provincesQuery.data],
   );
 
-  // While the field is untouched it shows the selected name and lists every
-  // ward; a different query narrows the list.
   const filterText = wardQuery === value.wardName ? "" : wardQuery;
   const wards = useMemo(() => {
     const list = wardsQuery.data ?? [];

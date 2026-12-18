@@ -8,17 +8,11 @@ export interface TablePaginationProps {
   lastPage: number;
   total: number;
   perPage: number;
-  /** Vietnamese noun for the rows, e.g. "sản phẩm". */
   itemLabel: string;
-  /** Another page is loading; keeps the buttons disabled and shows a spinner. */
   busy?: boolean;
   onPageChange: (page: number) => void;
 }
 
-/**
- * Compact page list: first, last and a window around the current page, with
- * gaps collapsed to "…".
- */
 export const pageWindow = (page: number, lastPage: number): Array<number | "gap"> => {
   const visible = new Set<number>([1, lastPage]);
   for (let candidate = page - 1; candidate <= page + 1; candidate += 1) {

@@ -11,13 +11,6 @@ type ApiTarget = {
   tenantHost?: string;
 };
 
-/**
- * Public storefront pages are fetched directly from the tenant API.
- * The tenant is resolved by the backend from the request host, so the
- * storefront hostname is preserved in the Host header.
- *
- * The backend origin comes from `BACKEND_API_URL` (no hardcoded host).
- */
 async function tenantApiTarget(): Promise<ApiTarget | null> {
   const configured = process.env.BACKEND_API_URL;
   if (!configured) {
@@ -89,7 +82,6 @@ async function fetchPublicJson<T>(
   return payload.data ?? null;
 }
 
-// `cache` deduplicates the page + metadata fetch within one server request.
 export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSitePage | null> => {
   try {
     const target = await tenantApiTarget();
@@ -107,11 +99,6 @@ export const getPublishedSitePage = cache(async (slug: string): Promise<PublicSi
   }
 });
 
-/**
- * Published product layout for a product identifier (id or slug), with the
- * backend resolving product > category > shop > null. The tenant is resolved
- * from the request host, exactly like the public product endpoint.
- */
 export const getPublishedProductLayout = cache(
   async (identifier: string): Promise<PublicSitePage | null> => {
     try {

@@ -53,7 +53,6 @@ export default function SuperAdminHeader() {
     try {
       window.localStorage.removeItem("access_token");
     } catch {
-      // Storage may be blocked; navigation must still happen.
     }
     router.push("/auth/login");
   };

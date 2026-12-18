@@ -5,13 +5,6 @@ import { validateSitePageDraftData } from "@/page-builder/site-page-schema";
 import { getStorefrontThemeStyle, parseStorefrontTheme } from "@/page-builder/theme";
 import type { SitePageData } from "@/page-builder/types";
 
-/**
- * Public renderer. Uses Puck's server-capable `<Render>` with a render-safe
- * config: every block keeps its slot fields and client blocks are wrapped so
- * the editor bundle (and Puck's editor-only `puck` prop) never reach the
- * storefront. The published palette is applied as CSS variables around the
- * rendered page.
- */
 export default function SitePageRenderer({ data }: { data: SitePageData }) {
   const validation = validateSitePageDraftData(data);
   if (!validation.valid) {

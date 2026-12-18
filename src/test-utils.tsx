@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { SuperAdminAccessState } from "@/components/superadmin/SuperAdminAccess";
 import { ALL_PERMISSIONS } from "@/lib/superadmin/contract";
 
-/** Retry is off so tests fail fast instead of waiting on backoff delays. */
 export const createTestQueryClient = () =>
   new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },

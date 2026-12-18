@@ -33,7 +33,6 @@ export default function AdminReviewsPage() {
   const updateStatus = async (id: number, newStatus: Review["status"]) => {
     const preview = updateAdminRow(id, (row: Review) => ({ ...row, status: newStatus }), matchesStatus);
     try {
-      // Only approved reviews are public, so refresh storefront review lists too.
       await mutateReview(id, preview, () => api.put(`/admin/reviews/${id}/status`, { status: newStatus }), (response) => {
         const saved = unwrapEntity<Partial<Review>>(response.data);
         return saved ? updateAdminRow(id, (row: Review) => ({ ...row, ...saved }), matchesStatus) : undefined;

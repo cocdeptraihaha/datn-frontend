@@ -75,10 +75,6 @@ const productAvailability = (product: ProductItem): "in" | "out" | null => {
   return total > 0 ? "in" : "out";
 };
 
-/**
- * Storefront search: a real input in the header whose remote suggestions drop
- * down below the field, so shoppers keep the page in view while they type.
- */
 export default function HeaderSearch() {
   const router = useRouter();
   const listId = useId();
@@ -91,7 +87,6 @@ export default function HeaderSearch() {
 
   const trimmedQuery = query.trim();
   const debouncedQuery = useDebouncedValue(trimmedQuery, SEARCH_DEBOUNCE_MS);
-  // Clearing the field should not wait for the debounce window.
   const effectiveQuery = trimmedQuery.length === 0 ? "" : debouncedQuery;
   const debouncing = trimmedQuery.length > 0 && trimmedQuery !== effectiveQuery;
   const hasSearch = effectiveQuery.length > 0;
@@ -121,7 +116,6 @@ export default function HeaderSearch() {
       : Math.min(activeIndex, products.length - 1);
   const activeResult = activeResultIndex >= 0 ? products[activeResultIndex] : undefined;
 
-  // ⌘K / Ctrl+K focuses the field from anywhere on the page.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -136,7 +130,6 @@ export default function HeaderSearch() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Clicking anywhere else closes the results panel.
   useEffect(() => {
     if (!open) return;
 

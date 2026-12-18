@@ -5,11 +5,6 @@ import { ArrowRight, Loader2, Lock } from "lucide-react";
 import { useStoreStatus } from "@/lib/useStoreStatus";
 import FirstStoreWelcome from "@/components/admin/FirstStoreWelcome";
 
-/**
- * Chặn toàn bộ khu vực quản trị khi người dùng chưa có cửa hàng hoặc không
- * thuộc cửa hàng đang mở. Dashboard và mọi trang con sẽ hiển thị trạng thái
- * phù hợp thay vì gọi các API tenant (vốn sẽ thất bại với 403).
- */
 export default function AdminStoreGate({
   children,
 }: {
@@ -37,8 +32,6 @@ export default function AdminStoreGate({
           đăng nhập bằng tài khoản thuộc cửa hàng để tiếp tục.
         </p>
         <Link
-          // ?switch=1: bỏ qua auto-redirect, để người dùng thật sự đổi được
-          // tài khoản dù token cũ vẫn còn.
           href="/auth/login?switch=1"
           className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-5 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2"
         >

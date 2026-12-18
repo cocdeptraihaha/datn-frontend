@@ -1,14 +1,11 @@
 @import "tailwindcss";
 
-/* Theme modes are opt-in through `data-app-theme` on <html> (Sáng/Tối for the
-   app shells). `light-dark()` tokens also need a matching `color-scheme`, which
-   the storefront and any light-pinned preview set back to light. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --tenant-primary: #2563eb; /* default blue-600 */
+  --tenant-primary: #2563eb;
   --tenant-primary-foreground: #ffffff;
   --tenant-accent: #d97706;
   --tenant-accent-foreground: #ffffff;
@@ -17,13 +14,6 @@
   --tenant-foreground: #0f172a;
 }
 
-/* ---------------------------------------------------------------------------
-   Neutral scales: one definition per shade, light value identical to Tailwind's
-   default so Sáng mode is pixel-identical. `color-scheme: dark` on <html>
-   resolves the same utilities to the inverted shade, which lets the existing
-   `bg-white` / `text-slate-900` markup of the admin screens follow the mode
-   without a per-file rewrite.
-   --------------------------------------------------------------------------- */
 @theme {
   --color-slate-50: light-dark(#f8fafc, #101a2b);
   --color-slate-100: light-dark(#f1f5f9, #16233a);
@@ -92,11 +82,6 @@
   --shadow-pop: 0 24px 60px -28px rgba(16, 24, 40, 0.35);
 }
 
-/* ---------------------------------------------------------------------------
-   Shared semantic app tokens. Values live in `--app-*` so one block per theme
-   flips cards, popovers, borders, forms, statuses and the sidebar; Tailwind
-   utilities (`bg-card`, `text-muted-foreground`, …) read the same values.
-   --------------------------------------------------------------------------- */
 @theme {
   --color-card: var(--app-card);
   --color-card-foreground: var(--app-card-foreground);
@@ -134,8 +119,6 @@
   --color-info-border: var(--app-info-border);
 }
 
-/* Default light palette. `.storefront-layout` and `.app-light` repeat it so the
-   storefront and any light-pinned preview never inherit a dark `<html>` mode. */
 :root,
 .storefront-layout,
 .app-light {
@@ -176,9 +159,6 @@
   color-scheme: light;
 }
 
-/* Dark palette. The attribute lives on <html>, so every portal (Merchant Admin,
-   Super Admin) inherits the same tokens; portal shells may still override the
-   subset they own. */
 html[data-app-theme="dark"] {
   --background: #0b1220;
   --foreground: #eef2f8;
@@ -217,11 +197,6 @@ html[data-app-theme="dark"] {
   color-scheme: dark;
 }
 
-/* These scopes must never follow the app's dark canvas, even inside a dark
-   `<html>`. `color-scheme: light` alone is not enough: the neutral scale above
-   uses `light-dark()`, which the CSS pipeline compiles into inherited toggle
-   variables. Pinning the shades to their light literals keeps the storefront
-   and the light-pinned preview identical to the Sáng baseline. */
 .storefront-layout,
 .app-light {
   color-scheme: light;
@@ -256,9 +231,6 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-/* ---------------------------------------------------------------------------
-   Storefront: bright canvas + tenant palette
-   --------------------------------------------------------------------------- */
 .storefront-layout {
   color-scheme: light;
   min-height: 100dvh;
@@ -310,15 +282,9 @@ body {
   display: none;
 }
 
-/* ---------------------------------------------------------------------------
-   Admin shell — floating cards, calm emerald accent on slate neutrals
-   --------------------------------------------------------------------------- */
 .admin-shell {
   background-color: var(--app-canvas);
   color: var(--app-card-foreground);
-  /* Keep the emerald utilities used by existing admin screens at 4.5:1 with
-     white button text. New work should prefer `--app-primary` and the other
-     shared semantic tokens above. */
   --color-emerald-600: #047857;
   --color-emerald-700: #065f46;
 }
@@ -347,15 +313,11 @@ body {
   scrollbar-color: var(--app-input) transparent;
 }
 
-/* App-shell input placeholders default to the readable muted ink so forms stay
-   consistent even when a field does not specify its own placeholder color. */
 .app-layout :where(input, textarea, select)::placeholder {
   color: var(--app-muted-foreground);
   opacity: 1;
 }
 
-/* Neutral table/dialog fallbacks live in the base layer so explicit utility
-   classes on a cell or overlay still win. */
 @layer base {
   .app-layout :where(table) {
     border-color: var(--app-border);
@@ -366,9 +328,6 @@ body {
   }
 }
 
-/* `bg-white` is the surface utility used across the admin screens; retarget it
-   to the theme surface in dark mode, scoped to the app portals so storefront,
-   marketing and preview surfaces never inherit the dark canvas. */
 html[data-app-theme="dark"] .app-layout .bg-white {
   background-color: var(--app-card);
 }
@@ -378,7 +337,6 @@ html[data-app-theme="dark"] .app-layout .bg-white {
   background-color: #ffffff;
 }
 
-/* Inverse chips (avatar/logo circles) stay readable in both modes. */
 .app-inverse {
   background-color: var(--app-card-foreground);
   color: var(--app-card);

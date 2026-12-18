@@ -33,11 +33,6 @@ const LAPSED_STATUS_LABELS: Record<string, string> = {
   suspended: "Tạm ngưng",
 };
 
-/**
- * Account-level subscription state shown next to the active store. Only
- * merchants with a paid plan or an active trial see the badge; expired plans
- * get a renewal prompt.
- */
 export default function SubscriptionStatusBadge() {
   const [subscription, setSubscription] = useState<SubscriptionState | null>(null);
 
@@ -50,7 +45,6 @@ export default function SubscriptionStatusBadge() {
         if (active) setSubscription(unwrapData<SubscriptionState>(response.data));
       })
       .catch(() => {
-        // No subscription info: keep the header free of noise.
       });
 
     return () => {

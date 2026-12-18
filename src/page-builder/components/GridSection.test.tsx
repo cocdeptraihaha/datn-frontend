@@ -48,7 +48,6 @@ describe("GridSection", () => {
       />,
     );
 
-    // API-written payloads may skip activeColumns; slot 3 must still render.
     expect(screen.getByText("ba")).toBeTruthy();
     expect(document.querySelector(".puck-grid")?.className).not.toContain("puck-grid--editing");
     expect(document.querySelector("style")?.textContent).toContain("@container (min-width: 640px)");

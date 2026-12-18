@@ -198,17 +198,11 @@ export default function PageEditor({ slug }: { slug: string }) {
     setValidationIssues(issues);
   }, []);
 
-  /** Validate a snapshot without notifying the merchant (used while loading). */
   const collectIssues = useCallback(
     (data: SitePageData): SitePageIssue[] => validateSitePageDraftData(data).issues,
     [],
   );
 
-  /**
-   * Validate before a write. Shows a concise Vietnamese message near the save
-   * controls and keeps the invalid draft in the editor so the merchant can fix
-   * the block instead of losing it to a failed request.
-   */
   const gateBeforeWrite = useCallback(
     (action: "save" | "publish"): boolean => {
       const data = dataRef.current;
@@ -262,8 +256,6 @@ export default function PageEditor({ slug }: { slug: string }) {
       versionRef.current = nextPage.draft_version;
       pendingRef.current = null;
 
-      // An old draft can already be invalid (legacy data). Surface it instead
-      // of silently saving later, but do not block opening the editor.
       const issues = collectIssues(normalizedData);
       applyValidation(issues);
       updateSaveState(issues.length > 0 ? "invalid" : "saved");
@@ -281,7 +273,6 @@ export default function PageEditor({ slug }: { slug: string }) {
       return;
     }
 
-    // Never send malformed local data; the draft stays in the editor to fix.
     if (!gateBeforeWrite("save")) {
       return;
     }
@@ -468,8 +459,6 @@ export default function PageEditor({ slug }: { slug: string }) {
         return;
       }
 
-      // Validate live so the merchant sees which block needs fixing, but never
-      // rewrite the data Puck is editing. An invalid draft stays local.
       const issues = collectIssues(nextData);
       applyValidation(issues);
 
@@ -571,8 +560,6 @@ export default function PageEditor({ slug }: { slug: string }) {
       return;
     }
 
-    // Re-check the local draft even when it was loaded as "saved": legacy data
-    // may be structurally invalid and must not reach the publish endpoint.
     if (!gateBeforeWrite("publish")) {
       return;
     }

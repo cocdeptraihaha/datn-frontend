@@ -54,10 +54,6 @@ const formatAddress = (address: Record<string, unknown> | null) => {
   return parts.length > 0 ? parts.join(", ") : "Chưa có địa chỉ";
 };
 
-/**
- * Lazy-loaded from the customers list: the Radix dialog and the detail query
- * are only downloaded when a merchant opens a customer.
- */
 export default function CustomerDetailDialog({
   customerId,
   onClose,

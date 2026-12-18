@@ -87,7 +87,6 @@ export const ALL_STAFF_PERMISSIONS: string[] = STAFF_PERMISSION_GROUPS.flatMap(
   (group) => group.permissions,
 );
 
-/** Suy ra các nhóm đang được cấp từ tập permission tường minh. */
 export const groupsForPermissions = (
   permissions: string[] | null | undefined,
 ): StaffGroupKey[] => {
@@ -100,7 +99,6 @@ export const groupsForPermissions = (
   ).map((group) => group.key);
 };
 
-/** Nhãn tiếng Việt của các nhóm đang được cấp. */
 export const groupLabelsFor = (permissions: string[] | null | undefined): string[] =>
   groupsForPermissions(permissions).map(
     (key) => STAFF_PERMISSION_GROUPS.find((group) => group.key === key)?.label ?? key,

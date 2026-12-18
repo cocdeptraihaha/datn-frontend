@@ -20,7 +20,6 @@ describe("AdminSidebar role access", () => {
 
   it("shows assigned staff sections including the page designer", async () => {
     apiGet.mockImplementation((path?: string) => {
-      // Vitest invokes the spy once without arguments during test cleanup.
       if (!path || path === "/admin/access-context") {
         return Promise.resolve({
           data: {
@@ -49,7 +48,6 @@ describe("AdminSidebar role access", () => {
     expect(aside?.className).toContain("text-[var(--app-sidebar-foreground)]");
     expect(aside?.className).not.toContain("app-chrome-dark");
 
-    // While loading, every section renders; wait until permissions have applied.
     await waitFor(() => expect(screen.queryByText("Tổng quan")).toBeNull());
     expect(screen.getByText("Đơn hàng")).toBeTruthy();
     expect(screen.getByText("Sản phẩm & Biến thể")).toBeTruthy();

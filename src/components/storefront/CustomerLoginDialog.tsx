@@ -64,8 +64,6 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
 
   const code = useWatch({ control: codeForm.control, name: "code" }) ?? "";
 
-  // Send (or resend) the login code. Resend reuses the address already verified
-  // on the email step so the user can't silently switch mailboxes mid-flow.
   const sendCode = async (email: string, resend: boolean) => {
     setSubmitting(true);
     setNotice("");

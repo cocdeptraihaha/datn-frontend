@@ -35,7 +35,6 @@ export default defineConfig({
         TENANCY_TEMPLATE_CONNECTION: "pgsql",
         PGCONNECT_TIMEOUT: "5",
         PGOPTIONS: "-c statement_timeout=20000 -c lock_timeout=5000",
-        // E2E reads the OTP from this log line instead of a real inbox.
         CUSTOMER_OTP_LOG: "true",
         MAIL_MAILER: "log",
       },

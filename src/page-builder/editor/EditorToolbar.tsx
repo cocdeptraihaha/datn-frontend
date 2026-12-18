@@ -117,11 +117,6 @@ export function EditorPuckBridgeProvider({
   );
 }
 
-/**
- * Invisible Puck header override. It captures the store dispatch/history and
- * reports sidebar/selection state to the external toolbar without adding a
- * second header bar or remounting Puck when toolbar state changes.
- */
 export function EditorHeaderBridge() {
   const bridge = useContext(EditorPuckBridgeContext);
   const { dispatch, appState, history } = usePuck();
@@ -197,10 +192,6 @@ export function EditorHeaderBridge() {
 
 const THEME_FIELD_LABEL = "Màu cửa hàng";
 
-/**
- * Opens the root fields panel and scrolls the storefront theme field into view
- * when available. Used by the home palette action and `?panel=theme` deep link.
- */
 export function revealRootThemeFields(dispatch: ((action: PuckAction) => void) | null) {
   dispatch?.({
     type: "setUi",

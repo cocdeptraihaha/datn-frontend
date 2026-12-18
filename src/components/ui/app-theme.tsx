@@ -11,11 +11,6 @@ import {
 import { Moon, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/**
- * Next.js "Preventing Flash Before Hydration": the server emits an executable
- * script while the client emits an inert text/plain copy with the same markup,
- * so hydration matches without losing the synchronous pre-paint execution.
- */
 export function AppThemeScript({ html }: { html: string }) {
   return (
     <script
@@ -28,7 +23,6 @@ export function AppThemeScript({ html }: { html: string }) {
 
 export type AppThemeMode = "light" | "dark";
 
-/** Per-browser preference for the admin shells (Merchant and Super Admin). */
 export const APP_THEME_STORAGE_KEY = "app-theme";
 
 const THEME_EVENT = "app-theme-change";
@@ -37,7 +31,6 @@ const systemPrefersDark = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-color-scheme: dark)").matches;
 
-/** Stored choice wins; otherwise follow the operating system. */
 export const resolveAppTheme = (): AppThemeMode => {
   if (typeof window === "undefined") return "light";
 
@@ -45,17 +38,11 @@ export const resolveAppTheme = (): AppThemeMode => {
     const stored = window.localStorage.getItem(APP_THEME_STORAGE_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
-    // Storage can be blocked (private mode); fall back to the system setting.
   }
 
   return systemPrefersDark() ? "dark" : "light";
 };
 
-/**
- * Applies the mode to `<html>`. The attribute drives the scoped dark token
- * layer in globals.css; it is also the only state the storefront and the Puck
- * preview read, so they can opt out with `data-app-theme-reset="light"`.
- */
 export const applyAppTheme = (mode: AppThemeMode) => {
   if (typeof document === "undefined") return;
   document.documentElement.setAttribute("data-app-theme", mode);
@@ -86,14 +73,7 @@ type AppThemeContextValue = {
 
 const AppThemeContext = createContext<AppThemeContextValue | null>(null);
 
-/**
- * Owns the Sáng/Tối preference for the app shells: persisted per browser,
- * falling back to the OS setting, and re-applied on client navigation because
- * the attribute lives on `<html>` and is never re-rendered by React.
- */
 export function AppThemeProvider({ children }: { children: ReactNode }) {
-  // `useSyncExternalStore` keeps SSR and the first client render on "light"
-  // (no hydration mismatch) and then adopts the stored/system value.
   const mode = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
 
   useEffect(() => {
@@ -104,7 +84,6 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     try {
       window.localStorage.setItem(APP_THEME_STORAGE_KEY, next);
     } catch {
-      // Persisting is best-effort; the session still switches immediately.
     }
     applyAppTheme(next);
     window.dispatchEvent(new Event(THEME_EVENT));
@@ -131,7 +110,6 @@ export function useAppTheme(): AppThemeContextValue {
   return context;
 }
 
-/** Accessible Sáng/Tối switch shown in the Merchant and Super Admin headers. */
 export function AppThemeToggle({ className }: { className?: string }) {
   const { mode, toggle } = useAppTheme();
   const isDark = mode === "dark";

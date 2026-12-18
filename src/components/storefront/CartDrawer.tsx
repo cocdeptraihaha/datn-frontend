@@ -95,7 +95,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
-      {/* Backdrop */}
       <div
         onClick={onClose}
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
@@ -103,7 +102,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
       <div className="fixed inset-y-0 right-0 flex max-w-full pl-10">
         <div className="flex w-screen max-w-md flex-col bg-tenant-surface shadow-2xl">
-          {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-tenant-foreground/10 p-4 sm:p-6">
             <div className="flex min-w-0 items-center gap-2 max-sm:gap-1.5">
               <ShoppingBag className="h-5 w-5 shrink-0 text-tenant-foreground" />
@@ -121,7 +119,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             </button>
           </div>
 
-          {/* Cart Items List */}
           <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
             {loading ? (
               <div className="flex h-full items-center justify-center">
@@ -142,7 +139,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 const img =
                   item.variant?.product?.thumbnail?.media?.url ||
                   "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=60";
-                // Negative ids are optimistic rows until the server confirms them.
                 const isPending = updatingId === item.id || item.id < 0;
 
                 return (
@@ -175,7 +171,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         </div>
                       </div>
 
-                      {/* Quantity Selector */}
                       <div className="mt-2 flex items-center justify-between max-sm:mt-0 max-sm:w-full max-sm:gap-2 max-sm:border-t max-sm:border-tenant-foreground/10 max-sm:pt-3">
                         <div className="flex items-center gap-1.5 max-sm:gap-2">
                           <div className="flex items-center overflow-hidden rounded-lg border border-tenant-foreground/10 bg-tenant-surface">
@@ -225,7 +220,6 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             )}
           </div>
 
-          {/* Footer & Checkout button */}
           {items.length > 0 && (
             <div className="space-y-4 border-t border-tenant-foreground/10 bg-tenant-background/70 p-4 sm:p-6 max-sm:space-y-3">
               <div className="flex items-center justify-between text-base font-medium text-tenant-foreground max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-3 max-sm:gap-y-1">

@@ -95,8 +95,6 @@ export default function ProductSpecTemplateControls({ specs, setSpecs, children 
         (saveFailure as { response?: { data?: { errors?: Record<string, string[] | string> } } })
           .response?.data?.errors,
       );
-      // This panel only owns the name field; any other server message is shown
-      // as a form-level error below.
       for (const field of mapped.fields) {
         if (field.path === "name") {
           setError("name", { type: "server", message: field.message });

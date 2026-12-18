@@ -12,12 +12,6 @@ type TenantSummary = {
   domains?: Array<{ domain?: string }>;
 };
 
-/**
- * Kiểm tra tài khoản hiện tại có phải thành viên của tenant trên host hiện tại
- * không. Trên subdomain của cửa hàng, host đã resolve ra tenant, nhưng người
- * dùng đang đăng nhập có thể không thuộc cửa hàng đó (ví dụ đăng nhập nhầm
- * trên subdomain).
- */
 export function belongsToCurrentHost(
   tenants: TenantSummary[],
   hostname: string,
@@ -52,17 +46,9 @@ export const writeRememberedTenant = (tenantId: string | null): void => {
       window.localStorage.removeItem(TENANT_ID_KEY);
     }
   } catch {
-    // localStorage can be unavailable in private or restricted contexts.
   }
 };
 
-/**
- * Chọn tenant mà phiên admin nên ghi nhớ:
- * - chỉ giữ cửa hàng đã nhớ khi nó vẫn còn trong danh sách membership đã xác minh;
- * - tài khoản chỉ có một cửa hàng thì chọn luôn cửa hàng đó;
- * - nhiều cửa hàng mà không có lựa chọn hợp lệ thì trả null, không tự gán vào
- *   cửa hàng đầu tiên.
- */
 export const resolveActiveTenantId = (
   tenants: TenantSummary[],
   remembered: string | null,
@@ -82,16 +68,6 @@ const tenantsOf = (data: unknown): TenantSummary[] | null => {
   return Array.isArray(raw) ? (raw as TenantSummary[]) : null;
 };
 
-/**
- * Kiểm tra người dùng hiện tại đã có cửa hàng (tenant) chưa.
- *
- * - Trên subdomain của cửa hàng: xác minh tài khoản đang đăng nhập là thành
- *   viên của cửa hàng đó, tránh gọi API admin của tenant và nhận 403.
- * - Trên host trung tâm: ghi nhớ tenant ID của cửa hàng để các API admin gửi
- *   kèm header X-Tenant-Id.
- * - Nếu không kiểm tra được (lỗi mạng...) thì trả về "has-store" để các trang
- *   tự xử lý như trước đây, tránh chặn nhầm.
- */
 export function useStoreStatus(): StoreStatus {
   const { data, isLoading, isError } = useAuthMeQuery();
 

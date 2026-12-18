@@ -1,27 +1,12 @@
-/**
- * Shared client-side primitives still used by the storefront: email/phone
- * normalization and mapping Laravel 422 `errors` onto checkout fields. These
- * mirror the Laravel request rules so obvious mistakes are caught before
- * submitting, while the server remains the source of truth for every write.
- * Form-level rules now live in the zod schema modules.
- */
-
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const isValidEmail = (value: string): boolean =>
   EMAIL_PATTERN.test(value.trim());
 
-/**
- * Normalize a phone number to an E.164-ish string while preserving leading
- * zeros. Spaces, dots, hyphens and parentheses are formatting only; any other
- * character (letters included) makes the number invalid. A single `+` is only
- * allowed at the very start.
- */
 export const normalizePhone = (raw: string): string | null => {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  // Only digits plus common formatting characters are accepted.
   if (/[^\d+\s().-]/.test(trimmed)) return null;
 
   const plusCount = (trimmed.match(/\+/g) ?? []).length;
@@ -52,11 +37,6 @@ const firstMessage = (value: string[] | string | undefined): string | undefined 
   return typeof value === "string" ? value : undefined;
 };
 
-/**
- * Map Laravel 422 `errors` keys (including nested `shipping_address.*`) onto
- * checkout fields. Anything that cannot be shown on a field is returned in
- * `unmapped` so the caller can surface it as a form-level message.
- */
 export const mapCheckoutValidationErrors = (
   errors?: Record<string, string[] | string>,
 ): {

@@ -37,10 +37,6 @@ const roleMeta = (role: string): RoleMeta => {
   };
 };
 
-/**
- * Nhãn nhóm quyền của một membership staff. `null` là membership cũ dùng
- * allowlist theo vai trò; `[]` là phạm vi tường minh rỗng.
- */
 const permissionChips = (store: AdminStoreOption): string[] => {
   if (store.role !== "staff") return [];
   if (store.groups == null) return ["Quyền mặc định"];

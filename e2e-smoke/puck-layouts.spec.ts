@@ -327,8 +327,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
   const frame = previewContent(page);
   await selectPreviewProduct(page, PRODUCT_A_NAME);
 
-  // All seven product-only presets render the real product with their
-  // distinct ProductSpecs presentation.
   for (const preset of PRODUCT_PRESETS) {
     await applyTemplate(page, preset.name);
     await expect(frame.getByRole("heading", { level: 1, name: PRODUCT_A_NAME })).toBeVisible({
@@ -337,12 +335,9 @@ test("merchant edits product layout with real catalog data, previews devices, pu
     await expectSpecsMode(frame, preset.specsMode);
   }
 
-  // Keep the basic layout (grouped specs) as the published baseline.
   await applyTemplate(page, "Cơ bản");
   await expectSpecsMode(frame, "grouped");
 
-  // Reorder ProductSpecs rows from the editor custom field and observe the
-  // preview order change with real product data.
   const specsSection = productSpecsSection(frame);
   await expect(specsSection).toBeVisible();
   await specsSection.locator("h3").first().click();
@@ -359,7 +354,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
     .poll(async () => await specsRows.allTextContents(), { timeout: 15_000 })
     .toEqual(["material", "origin", "warranty", "category"]);
 
-  // Edit the product heading eyebrow in the merchant editor.
   const heading = frame.getByRole("heading", { level: 1, name: PRODUCT_A_NAME });
   await expect(heading).toBeVisible();
   await heading.click();
@@ -372,7 +366,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
   await expectAutosaved(page);
   await expect(frame.getByText(DRAFT_EYEBROW, { exact: true })).toBeVisible();
 
-  // Reload preserves the saved draft.
   await page.reload();
   await expect(page.locator("h1").first()).toHaveText("Trang chi tiết sản phẩm", {
     timeout: 120_000,
@@ -383,7 +376,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
     timeout: 30_000,
   });
 
-  // Preview device switches update the preview viewport width.
   await page.getByRole("button", { name: "Máy tính bảng", exact: true }).click();
   await expect(previewFrame(page)).toHaveAttribute("data-preview-device", "tablet");
   await expectPreviewViewportWidth(page, 768);
@@ -394,7 +386,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
   await expect(previewFrame(page)).toHaveAttribute("data-preview-device", "desktop");
   await expectPreviewViewportWidth(page, 1280);
 
-  // Draft is not visible on the storefront before publishing.
   const storefront = await page.context().newPage();
   await storefront.goto(`${STORE_A}/products/${PRODUCT_A_SLUG}`);
   await expect(storefront.getByRole("heading", { level: 1 })).toContainText(PRODUCT_A_NAME, {
@@ -403,7 +394,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
   await expect(storefront.getByText(DRAFT_EYEBROW)).toHaveCount(0);
   await expect(storefront.locator('section:has(h3:text-is("Thông số kỹ thuật"))')).toHaveCount(0);
 
-  // Publish from the editor and verify the published layout + real data.
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   await expect(page.getByText("Đã xuất bản trang.")).toBeVisible({ timeout: 30_000 });
 
@@ -437,7 +427,6 @@ test("merchant edits product layout with real catalog data, previews devices, pu
     "category",
   ]);
 
-  // Mobile layout keeps the published content within the viewport.
   await storefront.setViewportSize({ width: 390, height: 844 });
   await storefront.reload();
   await expect(storefront.getByRole("heading", { level: 1, name: PRODUCT_A_NAME })).toBeVisible({
@@ -495,7 +484,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     '[data-puck-dropzone="root:default-zone"] > [data-puck-component]',
   );
 
-  // Drag a RichText block from the component drawer into the empty canvas.
   await dragDrawerItemIntoRoot(page, "RichTextSection");
   await expect(rootBlocks).toHaveCount(1, { timeout: 15_000 });
   await expect(frame.getByText("Giới thiệu", { exact: true }).first()).toBeVisible();
@@ -520,7 +508,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     frame.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.").first(),
   ).toBeVisible();
 
-  // Drag a second block into the root zone after the first one.
   await dragDrawerItemIntoRoot(page, "IconCard", "bottom");
   await expect(rootBlocks).toHaveCount(2, { timeout: 15_000 });
   const idsBefore = await rootBlocks.evaluateAll((elements) =>
@@ -528,7 +515,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   );
   expect(idsBefore.filter(Boolean)).toHaveLength(2);
 
-  // Reorder the second block above the first one by dragging the block.
   const blocksLocator = rootBlocks;
   await blocksLocator.nth(1).scrollIntoViewIfNeeded();
   const firstBox = await blocksLocator.nth(0).boundingBox();
@@ -555,7 +541,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     .toEqual([idsBefore[1], idsBefore[0]]);
   await expectAutosaved(page);
 
-  // Reload keeps the saved custom page draft and block order.
   await page.reload();
   await expect(page).toHaveURL(`${APP}/admin/online-store/pages/${CUSTOM_SLUG}`, {
     timeout: 120_000,
@@ -577,7 +562,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   await storefront.goto(`${STORE_A}/${CUSTOM_SLUG}`);
   await expect(storefront.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.")).toHaveCount(0);
 
-  // Publish the first version.
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   await expect(page.getByText("Đã xuất bản trang.")).toBeVisible({ timeout: 30_000 });
 
@@ -587,7 +571,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   });
   await expect(storefront.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.")).toBeVisible();
 
-  // Edit and publish a second version.
   await richTextBlock.click();
   await page
     .locator('input[title="Tiêu đề"]')
@@ -608,7 +591,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     timeout: 120_000,
   });
 
-  // Restore the oldest published version into the draft only.
   await page.getByRole("button", { name: "Lịch sử xuất bản" }).click();
   const history = page.locator('section[aria-label="Lịch sử xuất bản"]');
   await expect(history).toBeVisible();
@@ -630,7 +612,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     frame.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.").first(),
   ).toBeVisible({ timeout: 15_000 });
 
-  // Storefront stays on version 2 until the restored draft is published.
   await storefront.goto(`${STORE_A}/${CUSTOM_SLUG}`);
   await expect(storefront.getByText("Ưu đãi mùa đông 2026", { exact: true })).toBeVisible({
     timeout: 120_000,
@@ -646,7 +627,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   });
   await expect(storefront.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.")).toBeVisible();
 
-  // Shop B does not expose shop A's custom page.
   const storefrontB = await page.context().newPage();
   await storefrontB.goto(`${STORE_B}/${CUSTOM_SLUG}`);
   await expect(storefrontB.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.")).toHaveCount(0);
@@ -654,7 +634,6 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   await storefrontB.close();
   await storefront.close();
 
-  // The custom page keeps the title supplied when it was created.
   await expect(page.locator("h1").first()).toHaveText(CUSTOM_TITLE, { timeout: 15_000 });
 });
 
@@ -676,8 +655,6 @@ test("five home templates apply distinct themes in editor preview and publish th
     expect(vars?.background).toBe(theme.background);
   }
 
-  // The final template (food) is saved; publish it and verify the storefront
-  // reads the published palette from the same home page snapshot.
   const food = THEMES[THEMES.length - 1];
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   await expect(page.getByText("Đã xuất bản trang.")).toBeVisible({ timeout: 30_000 });

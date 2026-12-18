@@ -64,7 +64,6 @@ export type IconPreset =
 
 export type BenefitItem = {
   icon?: IconPreset | string;
-  /** Optional uploaded/library image that overrides the built-in icon. */
   iconImage?: MediaValue | null;
   title: string;
   description?: string;
@@ -198,7 +197,6 @@ export type BlockVisibility = {
   desktop?: boolean;
 };
 
-/** Shared per-block controls available on every product detail block. */
 export type BlockStyleProps = {
   spacing?: BlockSpacing;
   alignment?: BlockAlignment;
@@ -207,10 +205,6 @@ export type BlockStyleProps = {
   visibility?: BlockVisibility;
 };
 
-/**
- * Slot props are stored as arrays of child blocks. Puck converts them into
- * render callbacks for the editor and the server renderer.
- */
 export type GridSlot = ComponentData[];
 
 export type GridSectionProps = {
@@ -220,10 +214,8 @@ export type GridSectionProps = {
   padding?: "none" | "sm" | "md" | "lg";
   align?: "start" | "center" | "end" | "stretch";
   maxWidth?: "full" | "wide" | "normal" | "narrow";
-  /** Computed by resolveData: preset columns plus any inactive slot that still has content. */
   activeColumns?: number;
   spans?: Partial<Record<GridSlotName, GridColumnSpan>>;
-  /** Keep the second column sticky on desktop only. */
   stickyColumn?: GridStickyColumn;
   column1?: GridSlot;
   column2?: GridSlot;
@@ -231,7 +223,6 @@ export type GridSectionProps = {
   column4?: GridSlot;
 };
 
-/** Partial storefront palette stored at `root.props.theme` on the home page. */
 export type StorefrontThemeValue = Partial<
   Record<"primary" | "accent" | "background" | "surface" | "foreground", string>
 >;
@@ -345,12 +336,6 @@ export type SitePageVersion = {
   published_at: string | null;
 };
 
-/**
- * Block names owned by the extra content-blocks worker. Their concrete prop
- * types are exported as `ExtraProps` from `src/page-builder/extra`; keeping
- * this loose placeholder in the base types avoids a types -> extra -> types
- * import cycle while still letting presets type-check.
- */
 export type ExtraContentBlockKeys =
   | "StorySection"
   | "TeamSection"

@@ -48,11 +48,6 @@ export default function StoreHeader({
     }
   };
 
-  // Pages that render the header on their own (product, cart, checkout) do not
-  // know the tenant name; the shared tenant query resolves it once per stale
-  // window and reuses the same cache entry as the page chrome.
-  // The shared tenant query also carries `status`/`open_for_sales`/`notice`
-  // so the suspension banner is visible on every storefront page.
   const infoQuery = useTenantInfoQuery();
   const info = unwrapData<{ name?: string; store_name?: string }>(infoQuery.data);
   const resolvedName: string = info?.name || info?.store_name || "";
@@ -76,8 +71,6 @@ export default function StoreHeader({
             <span className="max-w-[130px] min-w-0 truncate sm:max-w-[220px] max-sm:max-w-full">{storeName}</span>
           </Link>
 
-          {/* Search stays in the header flow on every breakpoint; on phones it
-              wraps to its own full-width row under the brand. */}
           <div className="order-last w-full md:order-none md:min-w-0 md:flex-1">
             <div className="md:mx-auto md:max-w-xl">
               <HeaderSearch />

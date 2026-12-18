@@ -12,8 +12,4 @@ const getSnapshot = () =>
 
 const getServerSnapshot = () => null;
 
-/**
- * Reads the merchant access token without setState-in-effect; server snapshot
- * is null so hydration stays consistent.
- */
 export const useAccessToken = () => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);

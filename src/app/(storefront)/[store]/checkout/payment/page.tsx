@@ -164,7 +164,6 @@ function PaymentStatusContent() {
       return response.status;
     },
     onSuccess: () => {
-      // Pull a fresh status right away; polling continues while it is pending.
       void statusQuery.refetch();
     },
     onError: (error) => {

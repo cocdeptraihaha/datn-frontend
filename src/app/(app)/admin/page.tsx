@@ -189,8 +189,6 @@ export default function AdminDashboardPage() {
     },
   ];
 
-  // This 30-day series is order value by created date, not cash received or
-  // handed-over goods; the chart labels it accordingly.
   const orderValueChartData = (data?.revenue_trend ?? []).map((point) => ({
     name: trendName(point.date),
     total: Number(point.revenue),

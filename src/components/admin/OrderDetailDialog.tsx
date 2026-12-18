@@ -106,13 +106,6 @@ function StatusRow({
   );
 }
 
-/**
- * Lazy-loaded from the orders list: the modal markup and its icons are only
- * downloaded the first time a merchant opens an order.
- *
- * Each action sends a single status axis, mirroring the backend contract:
- * cancelling is not a refund, and shipping progress is tracked separately.
- */
 export default function OrderDetailDialog({
   order,
   isUpdating,
@@ -133,12 +126,9 @@ export default function OrderDetailDialog({
   const allowed = order.allowed_actions ?? null;
   const can = (action: string) => (allowed ? allowed.includes(action) : true);
 
-  // The default differs by event: collection defaults to the order total, but
-  // remittance defaults to what was *actually collected* (they can differ).
   const codCollectedDong = Number(order.cod?.collected_dong ?? order.grand_total ?? 0);
   const codExpectedDong = Number(order.grand_total ?? 0);
 
-  // Which COD evidence event the shared dialog is recording; null means closed.
   const [codDialog, setCodDialog] = useState<CodEvidenceKind | null>(null);
 
   const handleCodConfirm = async (payload: CodEvidenceConfirmPayload) => {
@@ -173,7 +163,6 @@ export default function OrderDetailDialog({
           </p>
         </div>
 
-        {/* Customer & Shipping Details */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-[var(--app-muted)] border border-[var(--app-border)] text-xs">
           <div className="space-y-1.5">
             <div className="font-bold uppercase text-[var(--app-muted-foreground)] tracking-wider flex items-center gap-1.5 mb-1">
@@ -206,7 +195,6 @@ export default function OrderDetailDialog({
           </div>
         </div>
 
-        {/* Items Purchased */}
         <div>
           <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--app-muted-foreground)] mb-3">
             Sản Phẩm Đã Mua ({order.items?.length ?? 0} dòng)
@@ -248,7 +236,6 @@ export default function OrderDetailDialog({
           </dl>
         </div>
 
-        {/* The three status axes stay independent on purpose. */}
         <div className="rounded-xl border border-[var(--app-border)] overflow-hidden">
           <div className="bg-[var(--app-muted)] px-4 py-2.5 border-b border-[var(--app-border)]">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--app-popover-foreground)]">

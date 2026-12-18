@@ -1,7 +1,3 @@
-// jsdom của môi trường test hiện tại không cung cấp localStorage, trong khi
-// Node 26 có global localStorage nhưng chỉ hoạt động khi chạy với
-// --localstorage-file. Cấp một implementation in-memory để các test lưu token
-// chạy được.
 const storage = new Map<string, string>();
 
 const localStorageMock: Storage = {

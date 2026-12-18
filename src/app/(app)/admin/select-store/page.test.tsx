@@ -70,7 +70,6 @@ function renderChooser() {
   );
 }
 
-// Testing Library auto-cleanup is not registered in this Vitest setup.
 afterEach(cleanup);
 
 describe("store switch", () => {
@@ -138,7 +137,6 @@ describe("store switch", () => {
     expect(localStorage.getItem("tenant_id")).toBe("shop-a");
     expect(mockPush).not.toHaveBeenCalled();
 
-    // The chooser stays retryable for another selection.
     const otherShop = screen.getByRole("button", { name: /Shop C/ }) as HTMLButtonElement;
     expect(otherShop.disabled).toBe(false);
   });
@@ -162,7 +160,6 @@ describe("store switch", () => {
     expect(localStorage.getItem("tenant_id")).toBe("shop-a");
     expect(mockPush).not.toHaveBeenCalled();
 
-    // The cards are interactive again, so the user can pick another shop.
     const otherShop = screen.getByRole("button", { name: /Shop C/ }) as HTMLButtonElement;
     expect(otherShop.disabled).toBe(false);
   });

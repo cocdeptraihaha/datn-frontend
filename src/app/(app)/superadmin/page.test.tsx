@@ -62,7 +62,6 @@ describe("SuperAdminDashboardPage", () => {
     expect(screen.getByRole("link", { name: /Đang hoạt động/ }).getAttribute("href")).toBe("/superadmin/tenants?status=active");
     expect(screen.getByRole("link", { name: /Tạm khóa/ }).getAttribute("href")).toBe("/superadmin/tenants?status=suspended");
 
-    // API legacy chưa trả trial/expired/GMV/growth/alerts -> hiển thị rõ chưa có dữ liệu.
     expect(screen.getAllByText("Chưa có dữ liệu").length).toBeGreaterThanOrEqual(6);
     expect(screen.getByText(/Chưa có nguồn cảnh báo vận hành/)).toBeTruthy();
     expect(screen.getByText(/Chưa có dữ liệu tăng trưởng/)).toBeTruthy();

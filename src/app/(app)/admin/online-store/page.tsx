@@ -4,9 +4,6 @@ import { useState } from "react";
 import { ExternalLink, Globe, Loader2, RefreshCw } from "lucide-react";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
-/**
- * Trả về địa chỉ storefront của cửa hàng hiện tại từ domain tenant.
- */
 const getStorefrontUrl = (domain?: string | null): string | null => {
   if (typeof window === "undefined" || !domain) return null;
 

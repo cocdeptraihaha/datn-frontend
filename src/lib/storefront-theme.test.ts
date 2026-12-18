@@ -65,9 +65,7 @@ describe("contrast helpers", () => {
   });
 
   it("falls back to true black on mid-tones where white and slate fall short", () => {
-    // #008000 reaches ~5.1:1 with white, so white still wins.
     expect(readableOn("#008000")).toBe("#ffffff");
-    // #7f7f7f is ~4.0:1 with white and ~3.9:1 with slate ink: true black wins.
     expect(readableOn("#7f7f7f")).toBe("#000000");
     expect(contrastRatio("#7f7f7f", "#000000")).toBeGreaterThan(MIN_CONTRAST);
   });

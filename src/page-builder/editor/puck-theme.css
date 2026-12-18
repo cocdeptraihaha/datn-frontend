@@ -1,12 +1,3 @@
-/* Puck editor chrome theme.
- *
- * Scoped to the merchant editor wrapper and to Puck's portaled surfaces
- * (#puck-portal-root, overlay portals, Radix popper content). Public storefront
- * pages never render `.puck-editor-surface`, and the preview iframe lives in a
- * separate document with its own `.storefront-layout` / `.app-light` scope.
- * Every color is derived from the shared `--app-*` tokens (light and dark).
- */
-
 html .puck-editor-surface,
 html:has(.puck-editor-surface) #puck-portal-root,
 html:has(.puck-editor-surface) [data-puck-overlay-portal],
@@ -41,8 +32,6 @@ html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] {
   --puck-color-surface: var(--app-card);
   --puck-color-surface-muted: var(--app-muted);
   --puck-color-surface-subtle: var(--app-canvas);
-  /* Inverse surface pairs with --puck-color-text-inverse (primary foreground),
-     never with the white-light / navy-dark sidebar surface. */
   --puck-color-surface-inverse: var(--app-card-foreground);
   --puck-color-border: var(--app-border);
   --puck-color-border-hover: var(--app-primary);
@@ -62,8 +51,6 @@ html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] {
   --puck-color-interactive-soft: var(--app-accent);
   --puck-color-interactive-soft-hover: var(--app-accent);
   --puck-color-interactive-neutral-hover: var(--app-accent);
-  /* Inverse-surface hover/active icons and borders: accent clears 4.5:1 against
-     --app-card-foreground in both modes. */
   --puck-color-interactive-inverse-hover: var(--app-accent);
   --puck-color-interactive-inverse-active: var(--app-accent);
   --puck-color-focus-ring: var(--app-focus);
@@ -175,7 +162,6 @@ html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] {
   --puck-slot-component-color-placeholder: var(--app-primary);
 }
 
-/* Base chrome surfaces */
 html .puck-editor-surface {
   background-color: var(--app-canvas);
   color: var(--app-card-foreground);
@@ -187,11 +173,6 @@ html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] {
   color: var(--app-popover-foreground);
 }
 
-/* The inline rich-text menu renders inside the action bar (sidebar surface)
-   but its built-in rule hardcodes --puck-color-text-inverse, which belongs to
-   the inverse surface. Bind it to the action bar's explicit text/separator
-   pair. Installed class names are CSS-module-hashed, so match their stable
-   semantic prefix (`RichTextMenu--inline`, `RichTextMenu-group`). */
 html .puck-editor-surface [class*="RichTextMenu--inline"] [class*="RichTextMenu-group"],
 html:has(.puck-editor-surface) #puck-portal-root [class*="RichTextMenu--inline"] [class*="RichTextMenu-group"] {
   color: var(--puck-actionbar-color-text);
@@ -208,8 +189,6 @@ html .puck-editor-surface #puck-canvas-root {
   color: var(--app-card-foreground);
 }
 
-/* Native form controls inside Puck chrome and portaled dialogs. The preview
-   subtree is excluded so nothing leaks even if the iframe is disabled. */
 html .puck-editor-surface :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])):not([data-puck-preview] *),
 html:has(.puck-editor-surface) #puck-portal-root :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])),
 html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] :is(textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])) {
@@ -238,21 +217,18 @@ html:has(.puck-editor-surface) #puck-portal-root :is(input[type="checkbox"], inp
   accent-color: var(--app-primary);
 }
 
-/* Focus visibility for Puck controls */
 html .puck-editor-surface :focus-visible:not([data-puck-preview] *),
 html:has(.puck-editor-surface) #puck-portal-root :focus-visible,
 html:has(.puck-editor-surface) [data-radix-popper-content-wrapper] :focus-visible {
   outline-color: var(--app-focus);
 }
 
-/* Text selection in editor chrome (not the preview document) */
 html .puck-editor-surface *:not([data-puck-preview] *)::selection,
 html:has(.puck-editor-surface) #puck-portal-root *::selection {
   background: color-mix(in srgb, var(--app-primary) 22%, transparent);
   color: var(--app-card-foreground);
 }
 
-/* Scrollbars */
 html .puck-editor-surface,
 html .puck-editor-surface *:not([data-puck-preview] *),
 html:has(.puck-editor-surface) #puck-portal-root,

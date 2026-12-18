@@ -48,7 +48,6 @@ const themeApiTarget = async (): Promise<ThemeApiTarget | null> => {
   return { baseUrl: baseUrl.replace(/\/$/, ""), tenantHost };
 };
 
-/** GET with an explicit `Host` header and no caching. */
 function requestJson(url: string, tenantHost: string): Promise<JsonResponse> {
   const target = new URL(url);
   const transport = target.protocol === "https:" ? https : http;

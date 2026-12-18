@@ -86,7 +86,6 @@ function AdminAttributesContent() {
     mode: "onTouched",
   });
 
-  // Value inline modal
   const [valueModalId, setValueModalId] = useState<number | null>(null);
   const valueModalAttr = attributes.find((attribute) => attribute.id === valueModalId);
   const [submittingValue, setSubmittingValue] = useState(false);
@@ -363,7 +362,6 @@ function AdminAttributesContent() {
         )}
       </div>
 
-      {/* Modal Add/Edit Attribute */}
       {modalOpen && (
         <ModalOverlay onClose={() => setModalOpen(false)} className="bg-[var(--app-overlay)]">
           <div className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
@@ -447,7 +445,6 @@ function AdminAttributesContent() {
         </ModalOverlay>
       )}
 
-      {/* Modal Manage Values */}
       {valueModalAttr && (
         <ModalOverlay onClose={() => setValueModalId(null)} className="bg-[var(--app-overlay)]">
           <div className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-xl shadow-xl max-w-lg w-full p-6 space-y-4">
@@ -466,7 +463,6 @@ function AdminAttributesContent() {
               </button>
             </div>
 
-            {/* List existing values */}
             <div className="space-y-2 max-h-56 overflow-y-auto">
               <span className="text-xs font-semibold uppercase text-[var(--app-muted-foreground)]">
                 Các giá trị hiện có ({valueModalAttr.values?.length || 0})
@@ -497,7 +493,6 @@ function AdminAttributesContent() {
               </div>
             </div>
 
-            {/* Add new value form */}
             <form
               onSubmit={handleValueSubmit(onAddValue)}
               noValidate

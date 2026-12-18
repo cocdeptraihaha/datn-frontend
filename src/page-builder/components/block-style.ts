@@ -97,7 +97,6 @@ const sizeClass: Record<BlockSize, string> = {
   lg: "text-lg [zoom:1.1]",
 };
 
-/** Tints use the shop palette CSS variables resolved on the storefront/preview root. */
 const colorClass: Record<BlockColor, string> = {
   default: "",
   primary: "bg-tenant-primary/10",
@@ -127,10 +126,6 @@ const visibilityClass = (visibility?: BlockVisibility): string => {
   return classes.join(" ");
 };
 
-/**
- * Resolves the shared per-block controls into Tailwind classes. Defaults render
- * no extra classes so existing product detail blocks keep their current look.
- */
 export const blockStyleClassName = (props?: BlockStyleProps | null): string => {
   if (!props) {
     return "";

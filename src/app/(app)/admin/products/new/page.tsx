@@ -93,7 +93,6 @@ export default function AdminNewProductPage() {
   const watchedVariants = useWatch({ control, name: "variants" }) ?? [];
   const watchedSpecs = useWatch({ control, name: "specs" }) ?? [];
 
-  // Product gallery (uploaded to R2 via /admin/media)
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [images, setImages] = useState<Array<{ file: File; preview: string }>>([]);
   const imagesRef = useRef<Array<{ file: File; preview: string }>>([]);
@@ -307,7 +306,6 @@ export default function AdminNewProductPage() {
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
-        {/* 1. Thông tin chung */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center gap-2 border-b border-[var(--app-border)] pb-3">
             <Package className="h-5 w-5 text-[var(--app-accent-foreground)]" />
@@ -466,7 +464,6 @@ export default function AdminNewProductPage() {
           </div>
         </div>
 
-        {/* 2. Thông số kỹ thuật động (Specs JSON) */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <div className="flex items-center gap-2">
@@ -519,7 +516,6 @@ export default function AdminNewProductPage() {
           </ProductSpecTemplateControls>
         </div>
 
-        {/* 3. Quản lý biến thể SKU */}
         <div className="admin-card p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
             <div className="flex items-center gap-2">
@@ -636,7 +632,6 @@ export default function AdminNewProductPage() {
                     </div>
                   </div>
 
-                  {/* Attributes selection for this variant */}
                   {attributes.length > 0 && (
                     <div>
                       <label className="block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1">
@@ -686,7 +681,6 @@ export default function AdminNewProductPage() {
           )}
         </div>
 
-        {/* Submit action */}
         <div className="flex justify-end gap-3">
           <Link
             href="/admin/products"

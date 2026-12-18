@@ -1,17 +1,6 @@
 import { z } from "zod";
 import { EMAIL_PATTERN, normalizePhone } from "./form-validation";
 
-/**
- * Client-side contracts for the merchant auth pages, the storefront customer
- * account and review forms, and storefront checkout. Rules mirror the Laravel
- * requests (`LoginRequest`, `RegisterRequest`, `StaffInvitationAcceptRequest`,
- * `ForgotPasswordRequest`, `ResetPasswordRequest`, `StoreCreationRequest`,
- * `UpdateCustomerProfileRequest`, `UpdateCustomerAddressesRequest`,
- * `PlaceOrderRequest`, `StoreReviewRequest`) so obvious mistakes are caught
- * before submitting; the server stays the source of truth for every write.
- * Names are only trimmed/length-checked, never pattern-restricted.
- */
-
 export const NAME_MAX = 255;
 export const EMAIL_MAX = 255;
 export const PASSWORD_MIN = 8;
@@ -51,10 +40,6 @@ const passwordText = (emptyMessage: string, minimum: number) =>
         .string()
         .min(1, emptyMessage)
         .min(minimum, `Mật khẩu tối thiểu ${minimum} ký tự.`);
-
-// ---------------------------------------------------------------------------
-// Merchant auth
-// ---------------------------------------------------------------------------
 
 export const loginSchema = z.object({
   email: emailText("Vui lòng nhập email."),
@@ -169,7 +154,6 @@ export const resetPasswordSchema = z
 
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
-/** Laravel `alpha_dash` after the UI lowercase/sanitize step. */
 const DOMAIN_PATTERN = /^[a-z0-9_-]+$/;
 
 export const createStoreSchema = z.object({
@@ -208,10 +192,6 @@ export const createStoreSchema = z.object({
 });
 
 export type CreateStoreFormValues = z.infer<typeof createStoreSchema>;
-
-// ---------------------------------------------------------------------------
-// Storefront customer account
-// ---------------------------------------------------------------------------
 
 export const customerProfileSchema = z.object({
   name: requiredText(
@@ -262,10 +242,6 @@ export const customerAddressFormSchema = z.object({
 
 export type CustomerAddressFormValues = z.infer<typeof customerAddressFormSchema>;
 
-// ---------------------------------------------------------------------------
-// Storefront checkout (delivery text fields only; the picker narrows at submit)
-// ---------------------------------------------------------------------------
-
 export const checkoutSchema = z.object({
   name: requiredText(
     "Vui lòng nhập họ và tên.",
@@ -286,10 +262,6 @@ export const checkoutSchema = z.object({
 });
 
 export type CheckoutFormValues = z.infer<typeof checkoutSchema>;
-
-// ---------------------------------------------------------------------------
-// Storefront customer login (OTP) and product reviews
-// ---------------------------------------------------------------------------
 
 export const customerOtpEmailSchema = z.object({
   email: emailText("Vui lòng nhập email."),
@@ -332,10 +304,6 @@ export const productReviewSchema = z.object({
 
 export type ProductReviewFormValues = z.infer<typeof productReviewSchema>;
 
-// ---------------------------------------------------------------------------
-// Laravel 422 mapping
-// ---------------------------------------------------------------------------
-
 export type LaravelValidationErrors = Record<string, string[] | string>;
 
 export type MappedFieldError = { path: string; message: string };
@@ -351,8 +319,6 @@ export type ApiErrorInfo = {
   errors?: LaravelValidationErrors;
 };
 
-/** Read the status/message/errors of an axios failure without touching the
- * request body (credentials must never reach the console). */
 export const readApiError = (error: unknown): ApiErrorInfo => {
   const response = (
     error as {

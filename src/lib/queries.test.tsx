@@ -27,7 +27,6 @@ vi.mock("@/lib/customerApi", () => ({
   default: { get: vi.fn(), post: vi.fn() },
   getCustomerToken: vi.fn(),
 }));
-// useAdminPrefetch reads the selected shop; stub the provider for unit tests.
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => ({ tenantId: "tenant-test" }),
 }));
@@ -169,7 +168,6 @@ describe("queries", () => {
       }),
     );
 
-    // Keep the unobserved cart entry alive for the duration of the assertion.
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
@@ -267,8 +265,6 @@ describe("queries", () => {
       { headers: { "X-Cart-Session": "buynow_x" } },
     );
     expect(queryClient.getQueryData(queryKeys.cart)).toEqual(existing);
-    // The checkout's seeded row is replaced by the server cart, so the price
-    // shown there comes from the backend once the add settles.
     expect(queryClient.getQueryData(cartSessionKey("buynow_x"))).toEqual({
       meta: { session_id: "buynow_x" },
       data: { items: [] },
@@ -283,7 +279,6 @@ describe("queries", () => {
       }),
     );
 
-    // Keep the unobserved checkout entry alive for the duration of the test.
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
     });
@@ -307,7 +302,6 @@ describe("queries", () => {
       });
     });
 
-    // The checkout can navigate (and paint) before the request finishes.
     expect(cartSession).toMatch(/^buynow_/);
     const seeded = queryClient.getQueryData<{
       data: { items: Array<{ id: number; variant_id: number; quantity: number; variant: { price: number } }> };
@@ -317,7 +311,6 @@ describe("queries", () => {
     expect(seeded?.data.items[0].id).toBeLessThan(0);
     expect(seeded?.data.items[0].variant.price).toBe(150000);
 
-    // The server response replaces the seeded row with authoritative numbers.
     await act(async () => {
       resolvePost({
         data: {

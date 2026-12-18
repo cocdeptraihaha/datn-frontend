@@ -110,7 +110,6 @@ export type SuperAdminPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS
 
 export const ALL_PERMISSIONS: SuperAdminPermission[] = [...new Set(Object.values(PERMISSIONS))];
 
-/** Quyền của `platform_viewer` (chỉ đọc) theo config backend. */
 export const READ_ONLY_PERMISSIONS: SuperAdminPermission[] = ALL_PERMISSIONS.filter(
   (p) => p.endsWith(".view") && p !== PERMISSIONS.appsView,
 );
@@ -177,7 +176,6 @@ export const describePermission = (key: string): { group: string; label: string 
   };
 };
 
-/** Wildcard matching: backend có thể trả `*`, `tenants.*` hoặc `.view`. */
 export const permissionMatches = (granted: string, required: string): boolean => {
   if (granted === "*" || granted === required) return true;
   if (granted.endsWith("*")) return required.startsWith(granted.slice(0, -1));
@@ -234,7 +232,6 @@ export type SuperAdminAccessPayload = {
   support_access?: SupportAccessSession | null;
 };
 
-/** Chuẩn hoá danh sách quyền từ API (chuỗi hoặc object). */
 export const normalizePermissions = (value: SuperAdminAccessPayload["permissions"]): string[] => {
   if (!Array.isArray(value)) return [];
   const result: string[] = [];

@@ -45,16 +45,12 @@
   border-radius: 10px;
 }
 
-/* ---------- Shell ---------- */
-
 .shell {
   width: 100%;
   max-width: 1320px;
   margin-inline: auto;
   padding-inline: 64px;
 }
-
-/* ---------- Header ---------- */
 
 .header {
   position: relative;
@@ -185,8 +181,6 @@
   flex: 0 0 auto;
 }
 
-/* ---------- Hero ---------- */
-
 .hero {
   position: relative;
   isolation: isolate;
@@ -302,8 +296,6 @@
   color: var(--lime);
 }
 
-/* ---------- Hero stage / preview ---------- */
-
 .heroStage {
   position: relative;
   min-width: 0;
@@ -403,7 +395,6 @@
   font-weight: 600;
 }
 
-/* Floating order card — anchored inside the stage geometry */
 .orderCard {
   position: absolute;
   right: 22px;
@@ -457,8 +448,6 @@
   background: var(--lime);
   box-shadow: 0 0 0 3px rgba(200, 250, 118, 0.18);
 }
-
-/* ---------- Features ---------- */
 
 .features {
   position: relative;
@@ -540,8 +529,6 @@
   height: 22px;
 }
 
-/* ---------- Steps ---------- */
-
 .steps {
   position: relative;
   padding-block: 96px;
@@ -604,8 +591,6 @@
   color: var(--ink-muted);
 }
 
-/* ---------- Closing ---------- */
-
 .closing {
   display: flex;
   flex-wrap: wrap;
@@ -650,8 +635,6 @@
   color: var(--lime);
 }
 
-/* ---------- Footer ---------- */
-
 .footer {
   border-top: 1px solid var(--line);
   padding-block: 34px;
@@ -684,8 +667,6 @@
   padding: 0;
   list-style: none;
 }
-
-/* ---------- Responsive ---------- */
 
 @media (max-width: 1080px) {
   .shell {

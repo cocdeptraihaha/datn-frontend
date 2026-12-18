@@ -67,11 +67,6 @@ const renderGridSpansField = {
   },
 };
 
-/**
- * Server-safe config for `<Render>`. Client blocks are wrapped so Puck's
- * editor-only `puck` prop (which contains functions) never crosses the
- * server/client boundary, and the editor config keeps the rich fields.
- */
 export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps> = {
   components: {
     ...(extraRenderComponents as unknown as Config<SitePageRenderProps, SitePageRootProps>["components"]),

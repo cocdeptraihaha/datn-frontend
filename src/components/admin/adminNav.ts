@@ -31,9 +31,7 @@ export type AdminNavItem = {
   description: string;
   ownerOnly?: boolean;
   ownerOfAnyStore?: boolean;
-  /** Hiển thị cho mọi thành viên admin (backend không chặn theo permission). */
   public?: boolean;
-  /** Match the path exactly instead of by prefix (used for parent routes). */
   exact?: boolean;
 };
 

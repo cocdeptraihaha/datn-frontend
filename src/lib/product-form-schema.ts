@@ -1,13 +1,5 @@
 import { z } from "zod";
 
-/**
- * Shared client-side contract for the merchant product create/edit forms and
- * the product spec template editor. Rules mirror the Laravel requests
- * (`StoreProductRequest`, `UpdateProductRequest`, `ProductSpecTemplateController`)
- * so obvious mistakes are caught before submitting; the server stays the
- * source of truth for every write.
- */
-
 export const PRODUCT_NAME_MAX = 255;
 export const PRODUCT_SLUG_MAX = 255;
 export const PRODUCT_BRAND_MAX = 255;
@@ -17,12 +9,9 @@ export const SPEC_TEMPLATE_NAME_MAX = 100;
 export const SPEC_TEMPLATE_LABELS_MAX = 50;
 export const SPEC_TEMPLATE_LABEL_MAX = 160;
 
-/** `decimal(14,2)` in the tenant schema: 12 integer digits. */
 export const MONEY_MAX = 999_999_999_999.99;
-/** `product_variants.stock_quantity` is a signed 32-bit integer. */
 export const STOCK_MAX = 2_147_483_647;
 
-/** `register(..., { setValueAs })` helper: blank inputs stay blank (null). */
 export const nullableNumberInput = (value: unknown): number | null =>
   value === "" || value === null || value === undefined ? null : Number(value);
 
@@ -85,10 +74,6 @@ const textField = ({
     : base;
 };
 
-/**
- * Prices are bound by the tenant schema, not by an arbitrary client rule:
- * `decimal(14,2)` allows 0 .. 999,999,999,999.99.
- */
 const moneyField = ({
   required,
   label,
@@ -106,7 +91,6 @@ const moneyField = ({
   return required ? base : base.nullable();
 };
 
-/** Optional integer stock bound to the signed 32-bit column. */
 const stockField = z
   .number({ error: "Tồn kho phải là số nguyên không âm." })
   .int("Tồn kho phải là số nguyên không âm.")
@@ -165,8 +149,6 @@ export const productFormSchema = z
     is_active: z.boolean(),
     hasVariants: z.boolean(),
     specs: z.array(z.object({ key: z.string(), value: z.string() })),
-    // Rows are validated in the refinement below so that hidden rows (toggle
-    // off) and logically deleted rows never block a submit.
     variants: z.array(z.any()),
   })
   .superRefine((values, ctx) => {
@@ -214,11 +196,6 @@ export type ProductVariantPayload = {
   attribute_value_ids: number[];
 };
 
-/**
- * Build the `variants` payload. Keeps the existing contract:
- * - a simple product gets one derived default variant (stock 100);
- * - a variant product sends its active rows (including `id` when persisted).
- */
 export const buildVariantPayloads = (
   values: ProductFormValues,
 ): ProductVariantPayload[] => {
@@ -246,11 +223,6 @@ export const buildVariantPayloads = (
   ];
 };
 
-/**
- * Map a submitted `variants.N` payload index back to the form row index.
- * Hidden (`isDeleted`) rows are not submitted, so the server indexes only
- * active rows while RHF still holds the deleted ones in between.
- */
 export const mapVariantPayloadIndexes = (
   values: ProductFormValues,
 ): number[] => {
@@ -261,7 +233,6 @@ export const mapVariantPayloadIndexes = (
   }, []);
 };
 
-/** Collapse spec rows into the JSON object the API expects. */
 export const specsToRecord = (
   rows: ProductSpecFormValue[],
 ): Record<string, string> => {
@@ -274,17 +245,8 @@ export const specsToRecord = (
   return specs;
 };
 
-// ---------------------------------------------------------------------------
-// Spec template labels
-// ---------------------------------------------------------------------------
-
 export type SpecTemplateLabelsResult = { labels: string[]; error: string | null };
 
-/**
- * Labels are newline-delimited; colons are part of the label and are never
- * treated as a separator. Blank lines are only tolerated after the last
- * label, matching the previous editor behaviour.
- */
 export const parseSpecTemplateLabels = (
   raw: string,
 ): SpecTemplateLabelsResult => {
@@ -346,16 +308,10 @@ export const specTemplateSchema = z.object({
 
 export type SpecTemplateFormValues = z.infer<typeof specTemplateSchema>;
 
-// ---------------------------------------------------------------------------
-// Laravel 422 mapping
-// ---------------------------------------------------------------------------
-
 export type LaravelValidationErrors = Record<string, string[] | string>;
 
 export type MappedApiErrors = {
-  /** RHF-compatible paths (dotted indexes included) with the first message. */
   fields: Array<{ path: string; message: string }>;
-  /** Messages that cannot be attached to a visible field. */
   unmapped: string[];
 };
 
@@ -375,10 +331,6 @@ const PRODUCT_FIELDS = new Set([
 const VARIANT_FIELD = /^variants\.(\d+)\.(sku|price|compare_at_price|stock_quantity|attribute_value_ids)(?:\.\d+)?$/;
 const SPEC_FIELD = /^specs\.\d+\.(key|value)$/;
 
-/**
- * Normalize `variants.0.attribute_value_ids.2` to its row-level field and,
- * when a payload→form index map is supplied, point at the visible RHF row.
- */
 const normalizeProductPath = (
   path: string,
   variantIndexMap?: number[],

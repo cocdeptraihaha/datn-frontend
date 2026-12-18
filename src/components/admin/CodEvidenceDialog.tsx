@@ -41,12 +41,6 @@ const COPY: Record<
   },
 };
 
-/**
- * Shared evidence dialog for the two separate COD money events (customer ->
- * courier collection, courier -> shop remittance). Replaces the duplicated
- * `window.prompt` flow so the amount and reference are validated inline and a
- * 422 keeps the dialog open with the entered values.
- */
 export default function CodEvidenceDialog({
   kind,
   defaultAmountDong,

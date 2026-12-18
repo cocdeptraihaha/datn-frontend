@@ -5,8 +5,6 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react
 import { Store, Loader2, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 
-/* ---------- Brand marks ---------- */
-
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 48 48" className="h-[18px] w-[18px]" aria-hidden="true">
@@ -53,8 +51,6 @@ function WhatsAppIcon() {
     </svg>
   );
 }
-
-/* ---------- Shell ---------- */
 
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
@@ -126,8 +122,6 @@ export function AuthHeading({
     </div>
   );
 }
-
-/* ---------- Form primitives ---------- */
 
 export const inputClass =
   "h-11 w-full rounded-lg border border-ml-hairline bg-ml-canvas px-3.5 text-sm text-ml-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-ml-muted focus:border-ml-mint focus:shadow-[inset_0_0_0_1px_var(--color-ml-mint)] sm:h-10";
@@ -203,8 +197,6 @@ export function OrDivider() {
     </div>
   );
 }
-
-/* ---------- OAuth ---------- */
 
 const PROVIDERS = [
   { name: "Google", icon: <GoogleIcon /> },

@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 
-// Puck is a large editor bundle; load it only when the editor route mounts.
 const PageEditor = dynamic(() => import("@/page-builder/editor/PageEditor"), {
   ssr: false,
   loading: () => (

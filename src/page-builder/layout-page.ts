@@ -10,11 +10,6 @@ const hasZonesContent = (zones: unknown): boolean => {
   );
 };
 
-/**
- * A published layout is usable only when it has at least one block (content or
- * zones) and passes the same structural checks as the editor. Anything else
- * falls back to the hardcoded storefront page instead of breaking the route.
- */
 export const isUsableLayoutPage = (page: PublicSitePage | null): boolean => {
   if (!page || !page.published_data) {
     return false;

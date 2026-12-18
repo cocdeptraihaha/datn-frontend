@@ -7,11 +7,6 @@ import { getPublishedStorefrontTheme } from "@/lib/storefront-theme-server";
 import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
 import StorefrontOverlayHost from "@/components/storefront/StorefrontOverlayHost";
 
-/**
- * The published palette and storefront banners are resolved on the server from
- * the request host and applied to the storefront wrapper, so the chrome,
- * commerce routes and Puck blocks share them from the first paint.
- */
 export default async function StorefrontLayout({
   children,
 }: Readonly<{

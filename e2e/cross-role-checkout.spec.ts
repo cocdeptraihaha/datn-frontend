@@ -145,12 +145,8 @@ test("owner opens the store selector and switches the active store", async ({ pa
     { id: "shop-a", name: "Fashion Store", domain: "fashion.localhost", role: "owner", groups: null },
     { id: "shop-b", name: "Tech Accessories", domain: "tech.localhost", role: "staff", groups: ["orders"] },
   ];
-  // Match the API regardless of whether the dev server points at localhost or
-  // 127.0.0.1, so this mock scenario does not depend on local env values.
   const apiRoot = "**/api";
 
-  // The header badge requests this on mount; a real 401 would trip the shared
-  // interceptor and redirect the whole admin page to /auth/login.
   await page.route(`${apiRoot}/subscription`, (route) => route.fulfill({
     json: { data: null },
   }));

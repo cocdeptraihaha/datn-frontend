@@ -239,7 +239,6 @@ function CodSettlementTenantScope({ tenantId }: { tenantId: string }) {
     return () => {
       cancelled = true;
     };
-    // `headers` is recreated per render; the tenant id is the real dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId]);
 
@@ -346,7 +345,6 @@ function CodSettlementTenantScope({ tenantId }: { tenantId: string }) {
           mapped.form ??
           "Không thể ghi nhận đối soát COD.",
       );
-      // Surface field-level payload for debugging without changing the user message.
       console.error("[admin-cod-settlements] validation payload", getApiErrorPayload(submitError));
     } finally {
       setSubmitting(false);

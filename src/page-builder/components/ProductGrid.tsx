@@ -15,7 +15,6 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
   // storefront endpoints are served on tenant hosts only.
   const isAdminPreview = (usePathname() ?? "").startsWith("/admin");
 
-  // shortcut: "featured" uses the latest catalog because the API has no featured flag.
   const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 24);
   const categoryFilter = source === "category" ? categorySlug || undefined : undefined;
   const params = isAdminPreview
@@ -28,7 +27,6 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
       (await api.get(isAdminPreview ? "/admin/products" : "/products", { params })).data,
   });
 
-  // Cả hai endpoint đều trả {data: [...]} nay; chỉ khác nguồn.
   const products: ProductData[] = unwrapList<ProductData>(query.data).slice(0, safeLimit);
   const loading = query.isPending;
 

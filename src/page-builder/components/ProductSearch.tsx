@@ -45,7 +45,6 @@ export default function ProductSearch({
   const [term, setTerm] = useState("");
   const trimmedTerm = term.trim();
   const debouncedTerm = useDebouncedValue(trimmedTerm, isAdminPreview ? 300 : 400);
-  // Clearing the field should not keep showing the previous query for 400ms.
   const effectiveTerm = trimmedTerm.length === 0 ? "" : debouncedTerm;
   const debouncing = trimmedTerm.length > 0 && trimmedTerm !== effectiveTerm;
   const safeLimit = Math.min(Math.max(Number(limit) || 6, 1), 24);

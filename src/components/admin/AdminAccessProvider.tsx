@@ -15,14 +15,12 @@ export type AdminStoreOption = {
   name: string;
   domain: string | null;
   role: TenantRole;
-  /** Group keys of this membership; null = legacy role default, [] = explicit none. */
   groups?: string[] | null;
 };
 
 export type RefreshAccessResult = {
   isError: boolean;
   error: unknown;
-  /** Tenant reported by the refetched context, so callers can confirm a switch. */
   tenantId: string | null;
 };
 
@@ -80,14 +78,6 @@ const isAccessContextBody = (value: unknown): value is AccessContextResponse => 
   );
 };
 
-/**
- * Authenticated access-context arrives in one of two shapes:
- *   - envelope `{ data: { tenant, ... } }` (local ApiResponse work)
- *   - flat `{ tenant, ... }` (committed controller)
- *
- * The envelope is read with the shared strict `unwrapData`; the flat body is a
- * narrow fallback for the committed controller. Anything else stays undefined.
- */
 const readAccessContext = (payload: unknown): AccessContextResponse | undefined => {
   const envelopeBody = unwrapData<unknown>(payload);
   if (isAccessContextBody(envelopeBody)) return envelopeBody;
@@ -123,7 +113,6 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   const switchLockRef = useRef(false);
   const [switchingStoreId, setSwitchingStoreId] = useState<string | null>(null);
 
-  // Mirror the tenant id for admin requests made from the root host.
   useEffect(() => {
     if (isSuccess) {
       recoveredStaleTenant.current = false;
@@ -135,9 +124,6 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
 
     const status = (error as { response?: { status?: number } } | null)?.response?.status;
 
-    // A stale or revoked remembered tenant makes the backend reject X-Tenant-Id.
-    // Clear it and retry once without the header so the first valid membership
-    // is used instead of leaving the admin shell stuck on a 403.
     if (status === 403 && !recoveredStaleTenant.current && readRememberedTenant()) {
       recoveredStaleTenant.current = true;
       writeRememberedTenant(null);
@@ -177,7 +163,6 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
 
     try {
       const sessionToken = window.localStorage.getItem("access_token");
-      // Confirm membership before changing the header of any other admin request.
       const response = await api.get("/admin/access-context", {
         headers: { "X-Tenant-Id": storeId },
         timeout: 15000,
@@ -196,7 +181,6 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
       }
       changedTenant = true;
 
-      // Keep the mounted context and account observers. All shop data must be fetched again.
       const cache = queryClient.getQueryCache();
       const contextQuery = cache.find({ queryKey: queryKeys.accessContext });
       const accountQuery = cache.find({ queryKey: queryKeys.authMe });

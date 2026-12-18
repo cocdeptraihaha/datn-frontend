@@ -207,13 +207,11 @@ describe("PageEditor validation", () => {
 
     await waitFor(() => expect(screen.getByText("Giới thiệu")).toBeTruthy());
 
-    // Puck reports a structurally invalid block.
     puckOnChange.current?.({ content: [{ type: "ScriptBlock", props: {} }], root: { props: {} } });
 
     expect(await screen.findByText("Cần sửa dữ liệu")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("Block không được phép: ScriptBlock");
 
-    // The manual save is a no-op because the editor never sends the bad payload.
     fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
 
     await waitFor(() => expect(screen.getByText("Cần sửa dữ liệu")).toBeTruthy());

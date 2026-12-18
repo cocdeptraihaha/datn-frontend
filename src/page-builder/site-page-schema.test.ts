@@ -131,7 +131,6 @@ describe("sitePageDraftDataSchema — structural rejections", () => {
       issueKeys({ content: [], root: { props: {}, readOnly: 42 } }),
     ).toContain("root.readOnly:Trường readOnly phải là object hoặc boolean.");
 
-    // Laravel's `is_array` accepts arrays, matching `readOnly: { ... }` maps.
     expect(issueKeys({ content: [], root: { props: {}, readOnly: [] } })).toEqual([]);
   });
 
@@ -167,7 +166,6 @@ describe("sitePageDraftDataSchema — structural rejections", () => {
     });
 
     expect(paths).toContain("content.0.props.preset:GridSection có preset không hợp lệ.");
-    // An unknown slot key or breakpoint is rejected at the spans/column level.
     expect(paths).toContain("content.1.props.spans:GridSection spans không hợp lệ.");
     expect(paths).toContain("content.1.props.spans.column1:GridSection spans không hợp lệ.");
     expect(paths).toContain(
@@ -222,7 +220,6 @@ describe("sitePageDraftDataSchema — structural rejections", () => {
   });
 
   it("rejects data nested deeper than the server limit", () => {
-    // The block itself is valid; only the root props are nested too deeply.
     let nested: unknown = { leaf: true };
     for (let index = 0; index < 14; index += 1) {
       nested = { nested };

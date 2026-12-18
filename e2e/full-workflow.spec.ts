@@ -40,7 +40,6 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
   const shopSlug = `e2e${stamp}`;
   const shopOrigin = `http://${shopSlug}.localhost:3000`;
 
-  // 1. Merchant đăng ký
   await page.goto("/auth/register");
   await page.locator("#name").fill("E2E Merchant");
   await page.locator("#email").fill(merchantEmail);
@@ -49,13 +48,11 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await page.waitForURL("**/auth/login", { timeout: 90_000 });
 
-  // 2. Đăng nhập merchant
   await page.locator("#email").fill(merchantEmail);
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.waitForURL("**/admin", { timeout: 90_000 });
 
-  // 3. Tạo shop qua frontend
   await page.goto("/auth/create-store");
   await page.locator("#store_name").fill(`E2E Shop ${stamp}`);
   await page.locator("#domain").fill(shopSlug);
@@ -65,7 +62,6 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
     page.getByRole("heading", { name: "Tổng quan cửa hàng" }),
   ).toBeVisible({ timeout: 120_000 });
 
-  // 4. Khách đăng nhập storefront bằng OTP email (không mật khẩu)
   await page.goto(`${shopOrigin}/`);
   await page.getByRole("button", { name: "Đăng nhập" }).first().click();
 
@@ -86,7 +82,6 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
     page.getByRole("heading", { name: "Tài khoản của tôi" }),
   ).toBeVisible({ timeout: 120_000 });
 
-  // 5. Mua sản phẩm mẫu
   await page.goto(`${shopOrigin}/products/san-pham-mau`);
   await expect(
     page.getByRole("heading", { name: "Sản phẩm mẫu" }),
@@ -94,7 +89,6 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
   await page.getByRole("button", { name: "Mua ngay" }).click();
   await page.waitForURL("**/checkout", { timeout: 120_000 });
 
-  // 6. Đặt hàng COD
   await page.getByPlaceholder("Nguyễn Văn A").fill("E2E Customer");
   await page.getByPlaceholder("0912345678").fill("0909123456");
   await page.getByPlaceholder("example@gmail.com").fill(customerEmail);
@@ -110,7 +104,6 @@ test("merchant tạo shop, khách đăng nhập OTP, đặt hàng và đơn hoà
   expect(orderNumber).toMatch(/^ORD-/);
   await expect(page.getByText("Đặt hàng thành công!")).toBeVisible();
 
-  // 7. Merchant duyệt và hoàn tất đơn
   await page.goto("http://127.0.0.1:3000/admin/orders");
   const orderRow = page.locator("tr", { hasText: orderNumber! });
   await expect(orderRow).toBeVisible({ timeout: 120_000 });

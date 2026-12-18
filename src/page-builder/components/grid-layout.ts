@@ -50,7 +50,7 @@ export const normalizePreset = (preset?: string): GridPreset =>
   preset && preset in presetSpans ? (preset as GridPreset) : "one";
 
 export const presetColumnCount = (preset?: string): number =>
-  presetSpans[normalizePreset(preset)].length;/** Falls back to a full-width column so content in an extra slot is not clipped. */
+  presetSpans[normalizePreset(preset)].length;
 export const spanFor = (
   preset: string | undefined,
   index: number,

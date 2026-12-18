@@ -86,7 +86,6 @@ export const mediaField = {
   placeholder: "Chọn ảnh JPEG, PNG hoặc WebP",
   showSearch: true,
   fetchList: async ({ query }: { query: string }) => {
-    // shortcut: one page up to 100 items; add pagination if the library grows.
     const res = await api.get("/admin/media", {
       params: { per_page: 100, search: query || undefined },
     });

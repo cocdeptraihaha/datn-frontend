@@ -141,7 +141,6 @@ export default function AdminMediaPage() {
       toast.success("Đã cập nhật tên ảnh");
       setRenameTarget(null);
     } catch (err: unknown) {
-      // Keep the dialog open with the entered value so a 422 can be corrected.
       const data = (err as {
         response?: { data?: { message?: string; errors?: Record<string, string[] | string> } };
       }).response?.data;
@@ -274,7 +273,6 @@ export default function AdminMediaPage() {
                     </button>
                   </div>
 
-                  {/* Copy link overlay button */}
                   <button
                     onClick={() => copyUrl(media.url, media.id)}
                     disabled={isPending(media.id)}

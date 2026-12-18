@@ -75,8 +75,6 @@ export default function AdminInventoryPage() {
   const inventoryQuery = useAdminListQuery("inventory/levels", params);
   const mutateLevel = useAdminListMutation<InventoryLevel>("inventory/levels", true);
   const { rows: levels, isPending } = useOptimisticAdminRows<InventoryLevel>("inventory/levels", inventoryQuery.data, params);
-  // Backend không trả kèm danh sách location trong /admin/inventory/levels;
-  // vẫn giữ đọc meta để không vỡ nếu sau này được bổ sung.
   const locations: Location[] = (unwrapMeta(inventoryQuery.data).locations as Location[]) ?? [];
   const loading = inventoryQuery.isLoading;
 
@@ -171,7 +169,6 @@ export default function AdminInventoryPage() {
         </button>
       </div>
 
-      {/* Toolbar */}
       <div className="admin-card p-4 flex flex-col md:flex-row items-center gap-4">
         <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
           <MapPin className="h-4 w-4 text-[var(--app-muted-foreground)] hidden md:block" />
@@ -201,7 +198,6 @@ export default function AdminInventoryPage() {
         </form>
       </div>
 
-      {/* Table */}
       <div className="admin-card overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3">
@@ -275,7 +271,6 @@ export default function AdminInventoryPage() {
         )}
       </div>
 
-      {/* Adjust Modal */}
       {adjustModal && (
         <ModalOverlay onClose={() => setAdjustModal(null)} className="bg-[var(--app-overlay)] backdrop-blur-sm">
           <div className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[var(--app-border)] relative animate-in fade-in zoom-in-95 duration-150">

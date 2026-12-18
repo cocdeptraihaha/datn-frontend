@@ -1,5 +1,4 @@
 .shell {
-  /* Fixed Super Admin token interface (dark defaults). */
   --sa-bg: #07100d;
   --sa-panel: #0d1915;
   --sa-panel-raised: #12211b;
@@ -12,7 +11,6 @@
   --sa-warning: #f6b970;
   --sa-danger: #ff9a9a;
 
-  /* Semantic bridge: surfaces map to panels, foregrounds map to text. */
   --app-canvas: var(--sa-bg);
   --app-card: var(--sa-panel);
   --app-card-foreground: var(--sa-text);
@@ -39,7 +37,6 @@
   background-color: var(--sa-bg);
 }
 
-/* Near-black canvas: restrained green glow fading over a top grid. */
 .shell::before {
   content: "";
   position: absolute;

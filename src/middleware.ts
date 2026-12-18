@@ -3,13 +3,6 @@ import type { NextRequest } from 'next/server';
 
 export const config = {
   matcher: [
-    /*
-     * Match all paths except for:
-     * 1. /api routes
-     * 2. /_next (Next.js internals)
-     * 3. /_static (inside /public)
-     * 4. all root files inside /public (e.g. /favicon.ico)
-     */
     '/((?!api/|_next/|_static/|_vercel|[\\w-]+\\.\\w+).*)',
   ],
 };
@@ -67,9 +60,6 @@ export default function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL(path, originFor(root)));
     }
 
-    // Storefront subdomain -> /[store]/... (the dynamic segment receives the hostname).
-    // Avoid a trailing slash on the tenant root; Next would answer /store/ with a
-    // 308 to /store, which then rewrites again.
     const destination = url.pathname === '/'
       ? `/${hostname}${url.search}`
       : `/${hostname}${path}`;

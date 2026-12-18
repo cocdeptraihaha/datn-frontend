@@ -216,7 +216,6 @@ export default function SubscriptionPage() {
             ) : null}
 
             <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
-              {/* Trial */}
               <section
                 aria-labelledby="trial-plan-title"
                 className="flex flex-col rounded-2xl border border-ml-hairline bg-ml-canvas p-7 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
@@ -274,7 +273,6 @@ export default function SubscriptionPage() {
                 </div>
               </section>
 
-              {/* Paid */}
               <section
                 aria-labelledby="paid-plan-title"
                 className="relative flex flex-col overflow-hidden rounded-2xl bg-ml-ink p-7 text-white shadow-[0_18px_40px_rgba(15,15,14,0.18)]"

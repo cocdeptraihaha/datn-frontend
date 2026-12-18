@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 
 const subscribe = () => () => {};
 
-/** Dựng URL storefront ở client để không lệch hydration do cổng chỉ có trên trình duyệt. */
 export default function StorefrontLink({ domain }: { domain: string }) {
   const href = useSyncExternalStore(
     subscribe,

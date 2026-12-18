@@ -116,7 +116,6 @@ export default function CartPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Items Table / List */}
             <div className="lg:col-span-2 space-y-4">
               <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm overflow-hidden divide-y divide-tenant-foreground/10">
                 {items.map((item) => {
@@ -184,7 +183,6 @@ export default function CartPage() {
                         </div>
                       </div>
 
-                      {/* Quantity control */}
                       <div className="flex flex-col items-end gap-3 max-sm:w-full max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:border-t max-sm:border-tenant-foreground/10 max-sm:pt-3">
                         <div className="flex items-center border border-tenant-foreground/10 rounded-xl overflow-hidden bg-tenant-surface">
                           <button
@@ -224,7 +222,6 @@ export default function CartPage() {
               </div>
             </div>
 
-            {/* Order Summary Card */}
             <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 space-y-6 h-fit sticky top-24 max-sm:p-5 max-sm:space-y-4">
               <h3 className="font-bold text-lg text-tenant-foreground">Tóm tắt đơn hàng</h3>
 

@@ -63,7 +63,6 @@ describe("CampaignBanner", () => {
     fireEvent.keyDown(carousel, { key: "ArrowLeft" });
     expect(screen.getByText("Slide 2")).toBeTruthy();
 
-    // Global arrow keys should not affect the carousel.
     fireEvent.keyDown(document, { key: "ArrowRight" });
     expect(container.querySelector("[style*=\"translateX(-100%)\"]")).toBeTruthy();
   });

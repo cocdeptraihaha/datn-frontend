@@ -2,12 +2,6 @@ import { isCancel, type AxiosError, type AxiosInstance, type InternalAxiosReques
 
 type RetryableConfig = InternalAxiosRequestConfig & { __retryCount?: number };
 
-/**
- * `php artisan serve` on Windows is single-threaded and resets some concurrent
- * connections (the browser loads several API endpoints at once), so retry
- * idempotent GET requests that failed without any response. Register this
- * before error-logging interceptors so only the final failure is logged.
- */
 export const attachNetworkRetry = (instance: AxiosInstance, maxRetries = 2) => {
   instance.interceptors.response.use(undefined, async (error: AxiosError) => {
     if (isCancel(error)) return Promise.reject(error);

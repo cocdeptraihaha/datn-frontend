@@ -1,18 +1,6 @@
 import { z } from "zod";
 import { parseVndAmount } from "./format";
 
-/**
- * Shared client-side contract for recording COD money evidence (customer
- * collection and shop remittance). Rules mirror the Laravel
- * `RecordCodCollectionRequest` used by both endpoints:
- * - `amount_dong` is an optional integer >= 0 defaulted by the backend;
- * - `reference` is an optional string up to 120 characters.
- *
- * The amount field keeps a readable, grouped VND string (e.g. "360.000") and
- * accepts only whole đồng, so a cancelled or malformed entry never posts a
- * monetary event.
- */
-
 export const COD_REFERENCE_MAX = 120;
 
 export type CodEvidenceKind = "collection" | "remittance";
@@ -33,11 +21,9 @@ export const codEvidenceSchema = z.object({
 
 export type CodEvidenceFormValues = z.infer<typeof codEvidenceSchema>;
 
-/** Expand a shorthand amount into the readable, grouped input default. */
 export const formatCodAmountInput = (amountDong: number): string =>
   Number(amountDong).toLocaleString("vi-VN");
 
-/** Build the confirm payload; an empty reference becomes `null`. */
 export const buildCodEvidencePayload = (values: CodEvidenceFormValues) => ({
   reference: values.reference.trim() || null,
   amountDong: parseVndAmount(values.amount) as number,
@@ -52,7 +38,6 @@ export type MappedCodApiErrors = {
 const firstMessage = (value: string[] | string | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : typeof value === "string" ? value : undefined;
 
-/** Map a Laravel 422 onto the COD dialog fields. */
 export const mapCodApiErrors = (
   errors: Record<string, string[] | string> | undefined,
 ): MappedCodApiErrors => {

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
 import { buildSpecRows, groupSpecRows } from "@/page-builder/product/product-specs";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductSpecsMode, ProductSpecsProps } from "@/page-builder/types";
 
 const modes = ["grouped", "tabs", "accordion", "highlights"] as const;
@@ -27,13 +28,19 @@ export default function ProductSpecs({
   emptyText = "Chưa có thông số kỹ thuật cho sản phẩm này.",
   highlightKeys,
   rows: rowSettings,
+  spacing,
+  alignment,
+  size,
+  color,
+  visibility,
 }: ProductSpecsProps) {
   const { product, loading, error, isAdminPreview } = useProductLayoutContext();
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
     return (
-      <div className="space-y-2">
+      <div className={`space-y-2 ${blockClass}`.trim()}>
         <div className="h-5 w-40 animate-pulse rounded-full bg-tenant-background" />
         <div className="h-24 w-full animate-pulse rounded-2xl bg-tenant-background" />
       </div>
@@ -42,7 +49,7 @@ export default function ProductSpecs({
 
   if (error || !product) {
     return (
-      <p className="text-sm sf-muted">
+      <p className={`text-sm sf-muted ${blockClass}`.trim()}>
         {error ? "Không tải được thông số sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị thông số." : "Chưa có sản phẩm."}
       </p>
     );
@@ -61,7 +68,7 @@ export default function ProductSpecs({
 
   if (displayRows.length === 0) {
     return (
-      <section className="space-y-3">
+      <section className={`space-y-3 ${blockClass}`.trim()}>
         {title ? <h3 className="text-lg font-bold text-tenant-foreground">{title}</h3> : null}
         <p className="rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 px-4 py-5 text-sm sf-muted">
           {emptyText}
@@ -75,7 +82,7 @@ export default function ProductSpecs({
   const selectedRows = groups.find((group) => group.group === selectedGroup)?.rows ?? [];
 
   return (
-    <section className="space-y-4">
+    <section className={`space-y-4 ${blockClass}`.trim()}>
       {title ? <h3 className="text-lg font-bold text-tenant-foreground">{title}</h3> : null}
 
       {resolvedMode === "grouped" ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductPriceProps } from "@/page-builder/types";
 
 const formatPrice = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format;
@@ -16,15 +17,20 @@ export default function ProductPrice({
   showCompareAt = true,
   showDiscountBadge = true,
   showTaxNote = false,
+  spacing,
+  size,
+  color,
+  visibility,
 }: ProductPriceProps) {
   const { product, loading, error, selectedVariant, variants } = useProductLayoutContext();
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
-    return <div className="h-10 w-48 animate-pulse rounded-lg bg-tenant-background" />;
+    return <div className={`h-10 w-48 animate-pulse rounded-lg bg-tenant-background ${blockClass}`.trim()} />;
   }
 
   if (error || !product) {
-    return <p className="text-sm sf-muted">{error ? "Không tải được giá sản phẩm." : "Chưa có sản phẩm."}</p>;
+    return <p className={`text-sm sf-muted ${blockClass}`.trim()}>{error ? "Không tải được giá sản phẩm." : "Chưa có sản phẩm."}</p>;
   }
 
   const needsVariant = variants.length > 0 && !selectedVariant;
@@ -40,7 +46,7 @@ export default function ProductPrice({
       : null;
 
   return (
-    <div className={`flex flex-col gap-1.5 ${alignClass[alignment] ?? alignClass.left}`}>
+    <div className={`flex flex-col gap-1.5 ${alignClass[alignment] ?? alignClass.left} ${blockClass}`.trim()}>
       <div className="flex flex-wrap items-baseline gap-3">
         {needsVariant ? (
           <span className="text-lg font-semibold sf-muted">Chọn phiên bản để xem giá</span>

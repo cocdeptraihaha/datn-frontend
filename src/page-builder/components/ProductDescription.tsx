@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductDescriptionProps } from "@/page-builder/types";
 
 export default function ProductDescription({
@@ -10,13 +11,19 @@ export default function ProductDescription({
   collapsible = false,
   defaultExpanded = true,
   emptyText = "Chưa có mô tả chi tiết cho sản phẩm này.",
+  spacing,
+  alignment,
+  size,
+  color,
+  visibility,
 }: ProductDescriptionProps) {
   const { product, loading, error, isAdminPreview } = useProductLayoutContext();
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
     return (
-      <div className="space-y-2">
+      <div className={`space-y-2 ${blockClass}`.trim()}>
         <div className="h-5 w-40 animate-pulse rounded-full bg-tenant-background" />
         <div className="h-3 w-full animate-pulse rounded-full bg-tenant-background" />
         <div className="h-3 w-2/3 animate-pulse rounded-full bg-tenant-background" />
@@ -26,7 +33,7 @@ export default function ProductDescription({
 
   if (error || !product) {
     return (
-      <p className="text-sm sf-muted">
+      <p className={`text-sm sf-muted ${blockClass}`.trim()}>
         {error ? "Không tải được mô tả sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị mô tả." : "Chưa có sản phẩm."}
       </p>
     );
@@ -37,7 +44,7 @@ export default function ProductDescription({
   const clamped = collapsible && !expanded;
 
   return (
-    <section className="space-y-3">
+    <section className={`space-y-3 ${blockClass}`.trim()}>
       {title ? <h3 className="text-lg font-bold text-tenant-foreground">{title}</h3> : null}
       <div
         className="prose prose-sm whitespace-pre-line leading-relaxed sf-muted"

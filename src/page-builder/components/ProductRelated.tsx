@@ -8,6 +8,7 @@ import { unwrapList } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/queries";
 import ProductCard, { type ProductData } from "@/components/storefront/ProductCard";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductRelatedProps } from "@/page-builder/types";
 
 const gridColumns: Record<number, string> = {
@@ -23,8 +24,14 @@ export default function ProductRelated({
   limit = 8,
   columns = 4,
   showPrice = true,
+  spacing,
+  alignment,
+  size,
+  color,
+  visibility,
 }: ProductRelatedProps) {
   const { product, loading: productLoading, isAdminPreview: contextAdmin } = useProductLayoutContext();
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
   const pathname = usePathname() ?? "";
   const isAdminPreview = contextAdmin || pathname.startsWith("/admin");
   const safeLimit = Math.min(Math.max(Number(limit) || 8, 1), 24);
@@ -50,7 +57,7 @@ export default function ProductRelated({
   const loading = productLoading || query.isPending;
 
   return (
-    <section className="space-y-5">
+    <section className={`space-y-5 ${blockClass}`.trim()}>
       {title ? <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2> : null}
 
       {loading ? (

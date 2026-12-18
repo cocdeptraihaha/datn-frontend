@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductHeadingProps } from "@/page-builder/types";
 
 const alignClass: Record<string, string> = {
@@ -18,13 +19,18 @@ export default function ProductHeading({
   showBrand = true,
   showRating = true,
   showSku = false,
+  spacing,
+  size,
+  color,
+  visibility,
 }: ProductHeadingProps) {
   const { product, loading, error, isAdminPreview, selectedVariant, variants } =
     useProductLayoutContext();
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className={`space-y-3 ${blockClass}`.trim()}>
         <div className="h-4 w-24 animate-pulse rounded-full bg-tenant-background" />
         <div className="h-8 w-2/3 animate-pulse rounded-lg bg-tenant-background" />
       </div>
@@ -32,12 +38,12 @@ export default function ProductHeading({
   }
 
   if (error) {
-    return <p className="text-sm sf-muted">Không tải được thông tin sản phẩm.</p>;
+    return <p className={`text-sm sf-muted ${blockClass}`.trim()}>Không tải được thông tin sản phẩm.</p>;
   }
 
   if (!product) {
     return (
-      <p className="flex items-center gap-2 text-sm sf-muted">
+      <p className={`flex items-center gap-2 text-sm sf-muted ${blockClass}`.trim()}>
         {isAdminPreview ? <Loader2 className="h-4 w-4" /> : null}
         {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị tiêu đề." : "Chưa có sản phẩm."}
       </p>
@@ -50,7 +56,7 @@ export default function ProductHeading({
   const category = product.category;
 
   return (
-    <div className={`flex flex-col gap-2 ${alignClass[alignment] ?? alignClass.left}`}>
+    <div className={`flex flex-col gap-2 ${alignClass[alignment] ?? alignClass.left} ${blockClass}`.trim()}>
       <div className="flex flex-wrap items-center gap-2">
         {topText ? (
           <span className="rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RotateCcw, ShieldCheck, ShoppingBag, ShoppingCart, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import {
 } from "@/lib/queries";
 import { useProductLayoutContext, variantStockQuantity } from "@/page-builder/product/product-context";
 import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductPurchaseProps } from "@/page-builder/types";
 
 export default function ProductPurchase({
@@ -19,8 +21,14 @@ export default function ProductPurchase({
   showAddToCart = true,
   showBuyNow = true,
   stickyMobile = false,
+  spacing,
+  alignment,
+  size,
+  color,
+  visibility,
 }: ProductPurchaseProps) {
   const router = useRouter();
+  const quantityId = useId();
   const {
     product,
     loading,
@@ -35,10 +43,11 @@ export default function ProductPurchase({
   const { suspended, openForSales } = useStorefrontSuspension(!isAdminPreview);
   const cartBlocked = suspended || !openForSales;
   const addingToCart = addToCartMutation.isPending;
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className={`space-y-3 ${blockClass}`.trim()}>
         <div className="h-10 w-32 animate-pulse rounded-xl bg-tenant-background" />
         <div className="h-12 w-full animate-pulse rounded-2xl bg-tenant-background" />
       </div>
@@ -47,7 +56,7 @@ export default function ProductPurchase({
 
   if (error || !product) {
     return (
-      <p className="text-sm sf-muted">
+      <p className={`text-sm sf-muted ${blockClass}`.trim()}>
         {error ? "Không tải được thông tin mua hàng." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị nút mua hàng." : "Chưa có sản phẩm."}
       </p>
     );
@@ -117,16 +126,16 @@ export default function ProductPurchase({
     <div
       className={`space-y-4 ${
         stickyMobile
-          ? "sticky bottom-0 z-20 -mx-4 border-t border-tenant-foreground/10 bg-tenant-surface/95 p-4 shadow-lg backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none"
+          ? "sticky bottom-0 z-20 border-t border-tenant-foreground/10 bg-tenant-surface/95 p-4 shadow-lg backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none"
           : ""
-      }`}
+      } ${blockClass}`.trim()}
     >
       {showQuantity ? (
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider sf-muted" htmlFor="product-layout-quantity">
+          <label className="text-xs font-bold uppercase tracking-wider sf-muted" htmlFor={quantityId}>
             Số lượng
           </label>
-          <div className="flex w-32 overflow-hidden rounded-xl border border-tenant-foreground/10">
+          <div className="flex w-32 max-w-full overflow-hidden rounded-xl border border-tenant-foreground/10">
             <button
               type="button"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -137,7 +146,7 @@ export default function ProductPurchase({
               -
             </button>
             <input
-              id="product-layout-quantity"
+              id={quantityId}
               type="number"
               min={1}
               max={stock > 0 ? stock : undefined}

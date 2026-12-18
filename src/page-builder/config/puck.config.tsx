@@ -25,7 +25,8 @@ import ProductReviews from "@/page-builder/components/ProductReviews";
 import ProductRelated from "@/page-builder/components/ProductRelated";
 import CollectionListing from "@/page-builder/components/CollectionListing";
 import { iconPresetOptions } from "@/page-builder/components/IconGlyph";
-import { activeColumnCount, gridPresetOptions } from "@/page-builder/components/grid-layout";
+import { activeColumnCount, gridPresetOptions, gridStickyColumnOptions } from "@/page-builder/components/grid-layout";
+import { blockStyleDefaults, blockStyleFields } from "@/page-builder/components/block-style";
 import IconImageField from "@/page-builder/fields/iconImageField";
 import ThemeField from "@/page-builder/fields/themeField";
 import { GridColumnSpanField } from "@/page-builder/fields/gridSpansField";
@@ -635,6 +636,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductGallery: {
       label: "Thư viện ảnh sản phẩm",
       fields: {
+        ...blockStyleFields,
         title: { type: "text", label: "Tiêu đề" },
         layout: {
           type: "select",
@@ -659,6 +661,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         showZoom: { type: "select", label: "Hiệu ứng phóng nhẹ khi rê chuột", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         title: "",
         layout: "carousel",
         aspectRatio: "square",
@@ -670,16 +673,8 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductHeading: {
       label: "Tiêu đề sản phẩm",
       fields: {
+        ...blockStyleFields,
         eyebrow: { type: "text", label: "Nhãn nhỏ phía trên" },
-        alignment: {
-          type: "select",
-          label: "Căn chỉnh",
-          options: [
-            { label: "Trái", value: "left" },
-            { label: "Giữa", value: "center" },
-            { label: "Phải", value: "right" },
-          ],
-        },
         headingLevel: {
           type: "select",
           label: "Cấp tiêu đề",
@@ -693,6 +688,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         showSku: { type: "select", label: "Hiện mã SKU", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         eyebrow: "",
         alignment: "left",
         headingLevel: "h1",
@@ -705,20 +701,13 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductPrice: {
       label: "Giá sản phẩm",
       fields: {
-        alignment: {
-          type: "select",
-          label: "Căn chỉnh",
-          options: [
-            { label: "Trái", value: "left" },
-            { label: "Giữa", value: "center" },
-            { label: "Phải", value: "right" },
-          ],
-        },
+        ...blockStyleFields,
         showCompareAt: { type: "select", label: "Hiện giá so sánh", options: yesNoOptions },
         showDiscountBadge: { type: "select", label: "Hiện nhãn phần trăm giảm", options: yesNoOptions },
         showTaxNote: { type: "select", label: "Hiện ghi chú giá", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         alignment: "left",
         showCompareAt: true,
         showDiscountBadge: true,
@@ -729,6 +718,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductVariants: {
       label: "Chọn biến thể",
       fields: {
+        ...blockStyleFields,
         title: { type: "text", label: "Nhãn nhóm lựa chọn" },
         selectorStyle: {
           type: "select",
@@ -742,6 +732,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         showLabels: { type: "select", label: "Hiện nhãn thuộc tính", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         title: "Phân loại",
         selectorStyle: "buttons",
         showStock: true,
@@ -752,6 +743,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductPurchase: {
       label: "Mua hàng",
       fields: {
+        ...blockStyleFields,
         ctaLabel: { type: "text", label: "Nhãn thêm vào giỏ" },
         buyNowLabel: { type: "text", label: "Nhãn mua ngay" },
         note: { type: "textarea", label: "Ghi chú dưới nút" },
@@ -761,6 +753,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         stickyMobile: { type: "select", label: "Ghim thanh mua hàng trên điện thoại", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         ctaLabel: "Thêm vào giỏ",
         buyNowLabel: "Mua ngay",
         note: "",
@@ -774,12 +767,14 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductDescription: {
       label: "Mô tả sản phẩm",
       fields: {
+        ...blockStyleFields,
         title: { type: "text", label: "Tiêu đề" },
         maxLines: { type: "number", label: "Số dòng rút gọn", min: 1, max: 100 },
         collapsible: { type: "select", label: "Cho phép thu gọn", options: yesNoOptions },
         defaultExpanded: { type: "select", label: "Mở rộng mặc định", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         title: "Mô tả sản phẩm",
         maxLines: 6,
         collapsible: false,
@@ -790,6 +785,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductSpecs: {
       label: "Thông số kỹ thuật",
       fields: {
+        ...blockStyleFields,
         title: { type: "text", label: "Tiêu đề" },
         mode: {
           type: "select",
@@ -805,6 +801,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         rows: productSpecRowsField,
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         title: "Thông số kỹ thuật",
         mode: "grouped",
         emptyText: "Chưa có thông số kỹ thuật cho sản phẩm này.",
@@ -815,12 +812,14 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductReviews: {
       label: "Đánh giá sản phẩm",
       fields: {
+        ...blockStyleFields,
         title: { type: "text", label: "Tiêu đề" },
         limit: { type: "number", label: "Số đánh giá hiển thị", min: 1, max: 50 },
         showSummary: { type: "select", label: "Hiện điểm trung bình", options: yesNoOptions },
         showForm: { type: "select", label: "Cho phép viết đánh giá", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         title: "Đánh giá sản phẩm",
         limit: 10,
         showSummary: true,
@@ -831,6 +830,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductRelated: {
       label: "Sản phẩm liên quan",
       fields: {
+        ...blockStyleFields,
         title: { type: "text", label: "Tiêu đề" },
         source: {
           type: "select",
@@ -846,6 +846,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         showPrice: { type: "select", label: "Hiện giá", options: yesNoOptions },
       },
       defaultProps: {
+        ...blockStyleDefaults(),
         title: "Sản phẩm liên quan",
         source: "same_category",
         limit: 8,
@@ -932,6 +933,11 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
           ],
         },
         spans: gridSpansField,
+        stickyColumn: {
+          type: "select",
+          label: "Ghim cột trên máy tính",
+          options: gridStickyColumnOptions,
+        },
         column1: gridSlotField("Cột 1"),
         column2: gridSlotField("Cột 2"),
         column3: gridSlotField("Cột 3"),

@@ -86,10 +86,23 @@ type ResolveResult = { props: Record<string, unknown> };
 type GridSectionConfigLike = {
   label?: string;
   fields?: Record<string, FieldLike>;
+  defaultProps?: Record<string, unknown>;
   resolveData?: (data: { props: Record<string, unknown> }, params: { trigger: string; lastData?: ResolveResult }) => ResolveResult;
 };
 
 const componentFields = puckConfig.components as unknown as Record<string, GridSectionConfigLike>;
+
+const productDetailBlockTypes = [
+  "ProductGallery",
+  "ProductHeading",
+  "ProductPrice",
+  "ProductVariants",
+  "ProductPurchase",
+  "ProductDescription",
+  "ProductSpecs",
+  "ProductReviews",
+  "ProductRelated",
+];
 
 describe("puckConfig blocks", () => {
   it("registers every new block", () => {
@@ -191,6 +204,63 @@ describe("puckConfig blocks", () => {
 
     expect(benefitItems?.arrayFields?.iconImage?.type).toBe("custom");
     expect(iconCardFields.iconImage?.type).toBe("custom");
+  });
+
+  it("adds shared block style controls and defaults to every product detail block", () => {
+    for (const type of productDetailBlockTypes) {
+      const fields = componentFields[type]?.fields ?? {};
+
+      for (const key of ["spacing", "alignment", "size", "color", "visibility"]) {
+        expect(fields[key], `${type}.${key}`).toBeTruthy();
+      }
+
+      expect(componentFields[type]?.defaultProps).toMatchObject({
+        spacing: "none",
+        alignment: "left",
+        size: "md",
+        color: "default",
+        visibility: { mobile: true, tablet: true, desktop: true },
+      });
+    }
+  });
+
+  it("forwards block style props identically in editor and public render configs", () => {
+    type RenderComponent = {
+      render?: (props: Record<string, unknown>) => { props?: Record<string, unknown> } | null;
+    };
+    const editorComponents = puckConfig.components as unknown as Record<string, RenderComponent>;
+    const renderComponents = sitePageRenderConfig.components as unknown as Record<
+      string,
+      RenderComponent
+    >;
+    const sample = {
+      spacing: "lg",
+      alignment: "right",
+      size: "sm",
+      color: "accent",
+      visibility: { mobile: false, tablet: true, desktop: false },
+    };
+
+    for (const type of productDetailBlockTypes) {
+      for (const components of [editorComponents, renderComponents]) {
+        const element = components[type]?.render?.(sample);
+        expect(element?.props, type).toMatchObject(sample);
+      }
+    }
+  });
+
+  it("offers stickyColumn on GridSection in both configs", () => {
+    const editorField = componentFields.GridSection.fields?.stickyColumn;
+    const renderComponents = sitePageRenderConfig.components as unknown as Record<
+      string,
+      GridSectionConfigLike
+    >;
+    const renderField = renderComponents.GridSection.fields?.stickyColumn;
+
+    expect(editorField?.type).toBe("select");
+    expect(renderField?.type).toBe("select");
+    expect(JSON.stringify(editorField)).toContain("column2");
+    expect(JSON.stringify(renderField)).toContain("column2");
   });
 });
 

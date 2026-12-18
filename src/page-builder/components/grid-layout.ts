@@ -1,6 +1,14 @@
-import type { GridColumnSpan, GridPreset, GridSlotName } from "@/page-builder/types";
+import type { GridColumnSpan, GridPreset, GridSlotName, GridStickyColumn } from "@/page-builder/types";
 
 export const gridSlotNames: GridSlotName[] = ["column1", "column2", "column3", "column4"];
+
+export const gridStickyColumnOptions: { label: string; value: "" | GridStickyColumn }[] = [
+  { label: "Không ghim", value: "" },
+  { label: "Ghim cột 2 trên máy tính", value: "column2" },
+];
+
+export const isStickyColumn = (stickyColumn: GridStickyColumn | undefined, index: number): boolean =>
+  stickyColumn === "column2" && index === 1;
 
 export const gridPresetOptions: { value: GridPreset; label: string }[] = [
   { value: "one", label: "Một cột" },

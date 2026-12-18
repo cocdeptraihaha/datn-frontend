@@ -1,6 +1,6 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { normalizePreset, presetColumnCount, spanFor } from "./grid-layout";
-import type { GridColumnSpan, GridPreset, GridSlotName } from "@/page-builder/types";
+import { isStickyColumn, normalizePreset, presetColumnCount, spanFor } from "./grid-layout";
+import type { GridColumnSpan, GridPreset, GridSlotName, GridStickyColumn } from "@/page-builder/types";
 
 type SlotRenderProps = {
   className?: string;
@@ -20,6 +20,7 @@ export type GridSectionRenderProps = {
   /** Injected by Puck; used to show editor drop targets vs. render all public slots. */
   puck?: { isEditing?: boolean };
   spans?: Partial<Record<GridSlotName, GridColumnSpan>>;
+  stickyColumn?: GridStickyColumn;
   column1?: SlotRender;
   column2?: SlotRender;
   column3?: SlotRender;
@@ -28,9 +29,9 @@ export type GridSectionRenderProps = {
 
 const gapClass: Record<string, string> = {
   none: "gap-0",
-  sm: "gap-3",
-  md: "gap-5",
-  lg: "gap-8",
+  sm: "puck-grid-gap-sm",
+  md: "puck-grid-gap-md",
+  lg: "puck-grid-gap-lg",
 };
 
 const paddingClass: Record<string, string> = {
@@ -58,7 +59,10 @@ const gridStyleSheet = `
 /* The grid is its own inline-size container so breakpoints follow the actual
    canvas/storefront width. */
 .puck-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); container-type: inline-size; }
-.puck-grid > .puck-grid-col { grid-column: span var(--puck-col-mobile, 12); min-width: 0; position: relative; }
+.puck-grid.puck-grid-gap-sm { row-gap: 0.75rem; column-gap: min(0.75rem, 4%); }
+.puck-grid.puck-grid-gap-md { row-gap: 1.25rem; column-gap: min(1.25rem, 4%); }
+.puck-grid.puck-grid-gap-lg { row-gap: 2rem; column-gap: min(2rem, 4%); }
+.puck-grid > .puck-grid-col { grid-column: span var(--puck-col-mobile, 12); min-width: 0; position: relative; overflow-wrap: anywhere; }
 /* Empty slots collapse only on the storefront; editor slots stay droppable. */
 .puck-grid:not(.puck-grid--editing) > .puck-grid-col:empty { display: none; }
 .puck-grid--editing > .puck-grid-col:empty {
@@ -88,6 +92,7 @@ const gridStyleSheet = `
 }
 @container (min-width: 1024px) {
   .puck-grid > .puck-grid-col { grid-column: span var(--puck-col-desktop, var(--puck-col-tablet, var(--puck-col-mobile, 12))); }
+  .puck-grid > .puck-grid-col--sticky { position: sticky; top: 1.5rem; align-self: start; }
 }
 `;
 export default function GridSection({
@@ -99,6 +104,7 @@ export default function GridSection({
   activeColumns,
   puck,
   spans,
+  stickyColumn,
   column1,
   column2,
   column3,
@@ -125,6 +131,7 @@ export default function GridSection({
           }
 
           const span = spanFor(normalizePreset(preset), index, spans);
+          const sticky = isStickyColumn(stickyColumn, index);
           const style = {
             "--puck-col-mobile": span.mobile,
             "--puck-col-tablet": span.tablet,
@@ -134,7 +141,7 @@ export default function GridSection({
           return (
             <Fragment key={index}>
               {render({
-                className: "puck-grid-col",
+                className: sticky ? "puck-grid-col puck-grid-col--sticky" : "puck-grid-col",
                 style,
                 "data-puck-column": String(index + 1),
               })}

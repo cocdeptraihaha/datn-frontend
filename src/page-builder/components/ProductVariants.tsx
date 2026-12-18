@@ -2,6 +2,7 @@
 
 import { Check, AlertCircle } from "lucide-react";
 import { useProductLayoutContext, variantStockQuantity } from "@/page-builder/product/product-context";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductVariantsProps } from "@/page-builder/types";
 
 export default function ProductVariants({
@@ -9,6 +10,11 @@ export default function ProductVariants({
   selectorStyle = "buttons",
   showStock = true,
   showLabels = true,
+  spacing,
+  alignment,
+  size,
+  color,
+  visibility,
 }: ProductVariantsProps) {
   const {
     product,
@@ -23,10 +29,11 @@ export default function ProductVariants({
     clearSelection,
     isAdminPreview,
   } = useProductLayoutContext();
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className={`space-y-3 ${blockClass}`.trim()}>
         <div className="h-4 w-28 animate-pulse rounded-full bg-tenant-background" />
         <div className="flex gap-2">
           <div className="h-9 w-20 animate-pulse rounded-xl bg-tenant-background" />
@@ -38,7 +45,7 @@ export default function ProductVariants({
 
   if (error || !product) {
     return (
-      <p className="text-sm sf-muted">
+      <p className={`text-sm sf-muted ${blockClass}`.trim()}>
         {error ? "Không tải được biến thể sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị biến thể." : "Chưa có sản phẩm."}
       </p>
     );
@@ -49,7 +56,7 @@ export default function ProductVariants({
 
   if (groupEntries.length === 0) {
     return (
-      <div className="space-y-2 text-sm sf-muted">
+      <div className={`space-y-2 text-sm sf-muted ${blockClass}`.trim()}>
         <p>{variants.length === 0 ? "Sản phẩm này chưa có biến thể." : "Sản phẩm có một phiên bản."}</p>
         {showStock && selectedVariant ? (
           <p className={`flex items-center gap-1 text-xs font-semibold ${(stock ?? 0) > 0 ? "text-emerald-600" : "text-rose-600"}`}>
@@ -62,7 +69,7 @@ export default function ProductVariants({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${blockClass}`.trim()}>
       <div className="flex items-center justify-between gap-2">
         {showLabels ? (
           <span className="text-xs font-bold uppercase tracking-wider sf-muted">{title}</span>

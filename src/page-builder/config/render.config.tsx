@@ -22,6 +22,8 @@ import ProductSpecs from "@/page-builder/components/ProductSpecs";
 import ProductReviews from "@/page-builder/components/ProductReviews";
 import ProductRelated from "@/page-builder/components/ProductRelated";
 import CollectionListing from "@/page-builder/components/CollectionListing";
+import { gridStickyColumnOptions } from "@/page-builder/components/grid-layout";
+import { blockStyleFields } from "@/page-builder/components/block-style";
 import {
   extraRenderComponents,
   type ExtraProps,
@@ -153,6 +155,11 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
     GridSection: {
       fields: {
         spans: renderGridSpansField,
+        stickyColumn: {
+          type: "select",
+          label: "Ghim cột trên máy tính",
+          options: gridStickyColumnOptions,
+        },
         column1: { type: "slot" },
         column2: { type: "slot" },
         column3: { type: "slot" },
@@ -161,17 +168,35 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
       render: (props) => <GridSection {...props} />,
     },
     ProductGallery: {
-      render: ({ title, layout, aspectRatio, showThumbnails, showZoom }: ProductGalleryProps) => (
+      fields: { ...blockStyleFields },
+      render: ({
+        title,
+        layout,
+        aspectRatio,
+        showThumbnails,
+        showZoom,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
+      }: ProductGalleryProps) => (
         <ProductGallery
           title={title}
           layout={layout}
           aspectRatio={aspectRatio}
           showThumbnails={showThumbnails}
           showZoom={showZoom}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductHeading: {
+      fields: { ...blockStyleFields },
       render: ({
         eyebrow,
         alignment,
@@ -179,6 +204,10 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
         showBrand,
         showRating,
         showSku,
+        spacing,
+        size,
+        color,
+        visibility,
       }: ProductHeadingProps) => (
         <ProductHeading
           eyebrow={eyebrow}
@@ -187,30 +216,65 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
           showBrand={showBrand}
           showRating={showRating}
           showSku={showSku}
+          spacing={spacing}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductPrice: {
-      render: ({ alignment, showCompareAt, showDiscountBadge, showTaxNote }: ProductPriceProps) => (
+      fields: { ...blockStyleFields },
+      render: ({
+        alignment,
+        showCompareAt,
+        showDiscountBadge,
+        showTaxNote,
+        spacing,
+        size,
+        color,
+        visibility,
+      }: ProductPriceProps) => (
         <ProductPrice
           alignment={alignment}
           showCompareAt={showCompareAt}
           showDiscountBadge={showDiscountBadge}
           showTaxNote={showTaxNote}
+          spacing={spacing}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductVariants: {
-      render: ({ title, selectorStyle, showStock, showLabels }: ProductVariantsProps) => (
+      fields: { ...blockStyleFields },
+      render: ({
+        title,
+        selectorStyle,
+        showStock,
+        showLabels,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
+      }: ProductVariantsProps) => (
         <ProductVariants
           title={title}
           selectorStyle={selectorStyle}
           showStock={showStock}
           showLabels={showLabels}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductPurchase: {
+      fields: { ...blockStyleFields },
       render: ({
         ctaLabel,
         buyNowLabel,
@@ -219,6 +283,11 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
         showAddToCart,
         showBuyNow,
         stickyMobile,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
       }: ProductPurchaseProps) => (
         <ProductPurchase
           ctaLabel={ctaLabel}
@@ -228,53 +297,119 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
           showAddToCart={showAddToCart}
           showBuyNow={showBuyNow}
           stickyMobile={stickyMobile}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductDescription: {
+      fields: { ...blockStyleFields },
       render: ({
         title,
         maxLines,
         collapsible,
         defaultExpanded,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
       }: ProductDescriptionProps) => (
         <ProductDescription
           title={title}
           maxLines={maxLines}
           collapsible={collapsible}
           defaultExpanded={defaultExpanded}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductSpecs: {
-      render: ({ title, mode, emptyText, highlightKeys, rows }: ProductSpecsProps) => (
+      fields: { ...blockStyleFields },
+      render: ({
+        title,
+        mode,
+        emptyText,
+        highlightKeys,
+        rows,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
+      }: ProductSpecsProps) => (
         <ProductSpecs
           title={title}
           mode={mode}
           emptyText={emptyText}
           highlightKeys={highlightKeys}
           rows={rows}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductReviews: {
-      render: ({ title, limit, showSummary, showForm }: ProductReviewsProps) => (
+      fields: { ...blockStyleFields },
+      render: ({
+        title,
+        limit,
+        showSummary,
+        showForm,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
+      }: ProductReviewsProps) => (
         <ProductReviews
           title={title}
           limit={limit}
           showSummary={showSummary}
           showForm={showForm}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },
     ProductRelated: {
-      render: ({ title, source, limit, columns, showPrice }: ProductRelatedProps) => (
+      fields: { ...blockStyleFields },
+      render: ({
+        title,
+        source,
+        limit,
+        columns,
+        showPrice,
+        spacing,
+        alignment,
+        size,
+        color,
+        visibility,
+      }: ProductRelatedProps) => (
         <ProductRelated
           title={title}
           source={source}
           limit={limit}
           columns={columns}
           showPrice={showPrice}
+          spacing={spacing}
+          alignment={alignment}
+          size={size}
+          color={color}
+          visibility={visibility}
         />
       ),
     },

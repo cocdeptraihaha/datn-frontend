@@ -170,10 +170,41 @@ export type GridPreset = "one" | "halves" | "third-left" | "third-right" | "thir
 
 export type GridSlotName = "column1" | "column2" | "column3" | "column4";
 
+export type GridStickyColumn = "column2";
+
 export type GridColumnSpan = {
   mobile?: number;
   tablet?: number;
   desktop?: number;
+};
+
+export type BlockSpacing = "none" | "sm" | "md" | "lg";
+
+export type BlockAlignment = "left" | "center" | "right";
+
+export type BlockSize = "sm" | "md" | "lg";
+
+export type BlockColor =
+  | "default"
+  | "primary"
+  | "accent"
+  | "background"
+  | "surface"
+  | "foreground";
+
+export type BlockVisibility = {
+  mobile?: boolean;
+  tablet?: boolean;
+  desktop?: boolean;
+};
+
+/** Shared per-block controls available on every product detail block. */
+export type BlockStyleProps = {
+  spacing?: BlockSpacing;
+  alignment?: BlockAlignment;
+  size?: BlockSize;
+  color?: BlockColor;
+  visibility?: BlockVisibility;
 };
 
 /**
@@ -192,6 +223,8 @@ export type GridSectionProps = {
   /** Computed by resolveData: preset columns plus any inactive slot that still has content. */
   activeColumns?: number;
   spans?: Partial<Record<GridSlotName, GridColumnSpan>>;
+  /** Keep the second column sticky on desktop only. */
+  stickyColumn?: GridStickyColumn;
   column1?: GridSlot;
   column2?: GridSlot;
   column3?: GridSlot;
@@ -203,7 +236,7 @@ export type StorefrontThemeValue = Partial<
   Record<"primary" | "accent" | "background" | "surface" | "foreground", string>
 >;
 
-export type ProductGalleryProps = {
+export type ProductGalleryProps = BlockStyleProps & {
   id?: string;
   title?: string;
   layout?: "grid" | "carousel" | "stacked";
@@ -212,7 +245,7 @@ export type ProductGalleryProps = {
   showZoom?: boolean;
 };
 
-export type ProductHeadingProps = {
+export type ProductHeadingProps = BlockStyleProps & {
   id?: string;
   eyebrow?: string;
   alignment?: "left" | "center" | "right";
@@ -222,7 +255,7 @@ export type ProductHeadingProps = {
   showSku?: boolean;
 };
 
-export type ProductPriceProps = {
+export type ProductPriceProps = BlockStyleProps & {
   id?: string;
   alignment?: "left" | "center" | "right";
   showCompareAt?: boolean;
@@ -230,7 +263,7 @@ export type ProductPriceProps = {
   showTaxNote?: boolean;
 };
 
-export type ProductVariantsProps = {
+export type ProductVariantsProps = BlockStyleProps & {
   id?: string;
   title?: string;
   selectorStyle?: "buttons" | "dropdown";
@@ -238,7 +271,7 @@ export type ProductVariantsProps = {
   showLabels?: boolean;
 };
 
-export type ProductPurchaseProps = {
+export type ProductPurchaseProps = BlockStyleProps & {
   id?: string;
   ctaLabel?: string;
   buyNowLabel?: string;
@@ -249,7 +282,7 @@ export type ProductPurchaseProps = {
   stickyMobile?: boolean;
 };
 
-export type ProductDescriptionProps = {
+export type ProductDescriptionProps = BlockStyleProps & {
   id?: string;
   title?: string;
   maxLines?: number;
@@ -267,7 +300,7 @@ export type ProductSpecRowSetting = {
   group?: string;
 };
 
-export type ProductSpecsProps = {
+export type ProductSpecsProps = BlockStyleProps & {
   id?: string;
   title?: string;
   mode?: ProductSpecsMode;
@@ -276,7 +309,7 @@ export type ProductSpecsProps = {
   rows?: ProductSpecRowSetting[];
 };
 
-export type ProductReviewsProps = {
+export type ProductReviewsProps = BlockStyleProps & {
   id?: string;
   title?: string;
   limit?: number;
@@ -284,7 +317,7 @@ export type ProductReviewsProps = {
   showForm?: boolean;
 };
 
-export type ProductRelatedProps = {
+export type ProductRelatedProps = BlockStyleProps & {
   id?: string;
   title?: string;
   limit?: number;

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ImageOff } from "lucide-react";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
+import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductGalleryProps } from "@/page-builder/types";
 
 const ratioClass: Record<string, string> = {
@@ -18,6 +19,11 @@ export default function ProductGallery({
   aspectRatio = "square",
   showThumbnails = true,
   showZoom = false,
+  spacing,
+  alignment,
+  size,
+  color,
+  visibility,
 }: ProductGalleryProps) {
   const {
     product,
@@ -29,10 +35,11 @@ export default function ProductGallery({
     selectImage,
     isAdminPreview,
   } = useProductLayoutContext();
+  const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
 
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className={`space-y-3 ${blockClass}`.trim()}>
         <div className={`w-full animate-pulse rounded-2xl bg-tenant-background ${ratioClass[aspectRatio] ?? ratioClass.square}`} />
         <div className="flex gap-2">
           {Array.from({ length: 3 }).map((_, index) => (
@@ -45,7 +52,7 @@ export default function ProductGallery({
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted">
+      <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted ${blockClass}`.trim()}>
         <ImageOff className="h-6 w-6" />
         Không tải được ảnh sản phẩm.
       </div>
@@ -54,7 +61,7 @@ export default function ProductGallery({
 
   if (!product) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted">
+      <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted ${blockClass}`.trim()}>
         <ImageOff className="h-6 w-6" />
         {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị ảnh." : "Chưa có ảnh sản phẩm."}
       </div>
@@ -78,7 +85,7 @@ export default function ProductGallery({
 
   if (layout === "grid") {
     return (
-      <section>
+      <section className={blockClass}>
         {header}
         {allUrls.length === 0 ? (
           <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted ${ratioValue}`}>
@@ -86,7 +93,13 @@ export default function ProductGallery({
             Chưa có ảnh sản phẩm.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div
+            className={
+              allUrls.length === 1
+                ? "grid grid-cols-1 gap-3"
+                : "grid grid-cols-2 gap-3 sm:grid-cols-3"
+            }
+          >
             {allUrls.map((url) => (
               <button
                 key={url}
@@ -102,7 +115,7 @@ export default function ProductGallery({
                   alt={product.name}
                   fill
                   unoptimized
-                  sizes="(min-width: 640px) 33vw, 50vw"
+                  sizes={allUrls.length === 1 ? "100vw" : "(min-width: 640px) 33vw, 50vw"}
                   className={`object-cover ${zoomClass}`}
                 />
               </button>
@@ -117,7 +130,7 @@ export default function ProductGallery({
     const first = allUrls[0] ?? activeUrl;
     const rest = allUrls.slice(1);
     return (
-      <section>
+      <section className={blockClass}>
         {header}
         <div className="space-y-3">
           {first ? (
@@ -160,7 +173,7 @@ export default function ProductGallery({
   }
 
   return (
-    <section>
+    <section className={blockClass}>
       {header}
       <div className="space-y-4">
         <div className={`relative w-full overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-background ${ratioValue}`}>

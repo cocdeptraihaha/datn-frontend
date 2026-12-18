@@ -174,4 +174,34 @@ describe("GridSection", () => {
     expect(second.style.getPropertyValue("--puck-col-tablet")).toBe("6");
     expect(second.style.getPropertyValue("--puck-col-desktop")).toBe("8");
   });
+
+  it("sticks only column 2 on desktop and leaves mobile unaffected", () => {
+    render(
+      <GridSection
+        preset="halves"
+        stickyColumn="column2"
+        column1={slot("mot")}
+        column2={slot("hai")}
+      />,
+    );
+
+    expect(screen.getByText("mot").className).not.toContain("puck-grid-col--sticky");
+    expect(screen.getByText("hai").className).toContain("puck-grid-col--sticky");
+    expect(screen.getByText("hai").style.getPropertyValue("--puck-col-mobile")).toBe("12");
+
+    const css = document.querySelector("style")?.textContent ?? "";
+    const desktop = css.indexOf("@container (min-width: 1024px)");
+    const sticky = css.indexOf(".puck-grid > .puck-grid-col--sticky");
+    expect(desktop).toBeGreaterThan(-1);
+    expect(sticky).toBeGreaterThan(desktop);
+    expect(css).toContain("position: sticky");
+  });
+
+  it("does not mark any column sticky without stickyColumn", () => {
+    render(
+      <GridSection preset="halves" column1={slot("mot")} column2={slot("hai")} />,
+    );
+
+    expect(document.querySelectorAll(".puck-grid-col--sticky")).toHaveLength(0);
+  });
 });

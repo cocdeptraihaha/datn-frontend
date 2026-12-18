@@ -1,0 +1,183 @@
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryWrapper } from "@/test-utils";
+import ProductGallery from "./ProductGallery";
+import ProductHeading from "./ProductHeading";
+import ProductPrice from "./ProductPrice";
+import ProductVariants from "./ProductVariants";
+import ProductPurchase from "./ProductPurchase";
+import ProductDescription from "./ProductDescription";
+import ProductSpecs from "./ProductSpecs";
+import ProductReviews from "./ProductReviews";
+import ProductRelated from "./ProductRelated";
+
+vi.mock("@/page-builder/product/product-context", () => {
+  const variant = {
+    id: 11,
+    sku: "SP1",
+    price: 100000,
+    stock_quantity: 5,
+    options_summary: { "Màu sắc": "Đen" },
+  };
+  const product = {
+    id: 1,
+    name: "Sản phẩm thử",
+    slug: "san-pham-thu",
+    brand: "Thương hiệu",
+    base_price: 100000,
+    description: "Mô tả sản phẩm",
+    specs: { "Màu sắc": "Đen" },
+    category: { id: 2, name: "Danh mục", slug: "danh-muc" },
+    thumbnail: { media: { url: "/thumb.jpg" } },
+    images: [{ media: { url: "/thumb.jpg" } }],
+    variants: [variant],
+  };
+
+  return {
+    variantStockQuantity: (entry: { stock_quantity?: number }) => entry.stock_quantity ?? 0,
+    useProductLayoutContext: () => ({
+      mode: "editor",
+      isAdminPreview: true,
+      product,
+      loading: false,
+      error: false,
+      variants: [variant],
+      attributeGroups: { "Màu sắc": ["Đen"] },
+      selectedOptions: { "Màu sắc": "Đen" },
+      selectedVariant: variant,
+      isOptionAvailable: () => true,
+      selectOption: () => {},
+      clearSelection: () => {},
+      quantity: 1,
+      setQuantity: () => {},
+      selectedImage: null,
+      galleryUrls: ["/thumb.jpg"],
+      showGalleryThumbs: true,
+      selectImage: () => {},
+    }),
+  };
+});
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/admin/online-store/pages/product-layout",
+}));
+
+vi.mock("next/link", () => ({
+  default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a {...props}>{children}</a>
+  ),
+}));
+
+vi.mock("next/image", () => ({
+  default: ({ alt }: { alt?: string }) => <span data-testid="mock-image" data-alt={alt} />,
+}));
+
+vi.mock("@/lib/api", () => ({
+  default: { get: vi.fn(async () => ({ data: { data: [] } })) },
+}));
+
+vi.mock("@/lib/queries", () => ({
+  queryKeys: {
+    adminProducts: (params: unknown) => ["admin-products", params],
+    products: (params: unknown) => ["products", params],
+  },
+  useAddCartItemMutation: () => ({ isPending: false, mutateAsync: vi.fn(async () => undefined) }),
+  useBuyNowCheckout: () => vi.fn(() => "buy-session"),
+  useTenantInfoQuery: () => ({
+    data: { data: { status: "active", open_for_sales: true, notice: null } },
+  }),
+}));
+
+vi.mock("@/components/storefront/useStorefrontSuspension", () => ({
+  useStorefrontSuspension: () => ({ suspended: false, openForSales: true }),
+}));
+
+vi.mock("@/components/storefront/ProductCard", () => ({
+  default: () => null,
+}));
+
+vi.mock("@/components/storefront/ProductReviews", () => ({
+  ProductReviews: () => <div data-testid="reviews" />,
+}));
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const styleProps = {
+  spacing: "sm",
+  alignment: "center",
+  size: "lg",
+  color: "primary",
+  visibility: { mobile: false, tablet: false, desktop: false },
+} as const;
+
+const expectedClasses = [
+  "p-3",
+  "text-center",
+  "text-lg",
+  "bg-tenant-primary/10",
+  "max-sm:hidden",
+  "sm:max-lg:hidden",
+  "lg:hidden",
+];
+
+describe("product detail blocks apply shared style controls", () => {
+  afterEach(() => cleanup());
+
+  it("applies spacing, alignment, size, palette color and visibility on every block", () => {
+    const cases: Array<[string, () => React.ReactElement]> = [
+      ["ProductGallery", () => <ProductGallery {...styleProps} />],
+      ["ProductHeading", () => <ProductHeading {...styleProps} />],
+      ["ProductPrice", () => <ProductPrice {...styleProps} />],
+      ["ProductVariants", () => <ProductVariants {...styleProps} />],
+      ["ProductPurchase", () => <ProductPurchase {...styleProps} />],
+      ["ProductDescription", () => <ProductDescription {...styleProps} />],
+      ["ProductSpecs", () => <ProductSpecs {...styleProps} />],
+      ["ProductReviews", () => <ProductReviews {...styleProps} />],
+      ["ProductRelated", () => <ProductRelated {...styleProps} />],
+    ];
+
+    for (const [name, element] of cases) {
+      const { container, unmount } = render(element(), { wrapper: QueryWrapper });
+      const rootClass = container.firstElementChild?.className ?? "";
+
+      for (const expected of expectedClasses) {
+        expect(rootClass, `${name} missing ${expected}`).toContain(expected);
+      }
+
+      unmount();
+    }
+  });
+
+  it("renders product blocks with no extra classes when style controls are omitted", () => {
+    const cases: Array<[string, () => React.ReactElement]> = [
+      ["ProductGallery", () => <ProductGallery />],
+      ["ProductHeading", () => <ProductHeading />],
+      ["ProductPrice", () => <ProductPrice />],
+      ["ProductVariants", () => <ProductVariants />],
+      ["ProductPurchase", () => <ProductPurchase stickyMobile />],
+      ["ProductDescription", () => <ProductDescription />],
+      ["ProductSpecs", () => <ProductSpecs />],
+      ["ProductReviews", () => <ProductReviews />],
+      ["ProductRelated", () => <ProductRelated />],
+    ];
+
+    for (const [name, element] of cases) {
+      const { container, unmount } = render(element(), { wrapper: QueryWrapper });
+      const rootClass = container.firstElementChild?.className ?? "";
+
+      expect(rootClass, name).not.toContain("p-3");
+      expect(rootClass, name).not.toContain("text-center");
+      expect(rootClass, name).not.toContain("bg-tenant-primary/10");
+      expect(rootClass, name).not.toContain("max-sm:hidden");
+
+      if (name === "ProductPurchase") {
+        expect(rootClass).toContain("sticky");
+      }
+
+      unmount();
+    }
+  });
+});

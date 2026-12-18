@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   activeColumnCount,
   gridPresetOptions,
+  gridStickyColumnOptions,
+  isStickyColumn,
   presetColumnCount,
   spanFor,
 } from "./components/grid-layout";
@@ -54,5 +56,12 @@ describe("grid layout", () => {
       tablet: 6,
       desktop: 4,
     });
+  });
+
+  it("marks only the second column as sticky when stickyColumn is column2", () => {
+    expect(isStickyColumn("column2", 1)).toBe(true);
+    expect(isStickyColumn("column2", 0)).toBe(false);
+    expect(isStickyColumn(undefined, 1)).toBe(false);
+    expect(gridStickyColumnOptions.map((option) => option.value)).toContain("column2");
   });
 });

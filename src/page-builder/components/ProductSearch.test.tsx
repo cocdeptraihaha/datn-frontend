@@ -33,7 +33,7 @@ describe("ProductSearch data source", () => {
     pathState.path = "/admin/online-store/pages/home";
   });
 
-  it("queries the admin catalog inside the editor", async () => {
+  it("queries the admin catalog inside the editor without changing its behavior", async () => {
     render(<ProductSearch title="Tìm" />, { wrapper: QueryWrapper });
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ao" } });
@@ -41,22 +41,78 @@ describe("ProductSearch data source", () => {
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith(
         "/admin/products",
-        expect.objectContaining({ params: expect.objectContaining({ search: "ao" }) }),
+        expect.objectContaining({ params: { per_page: 6, search: "ao" } }),
       ),
     );
   });
 
-  it("queries the tenant catalog on the storefront", async () => {
+  it("debounces storefront remote search by 400ms and uses relevance sort", async () => {
     pathState.path = "/lshop";
     render(<ProductSearch title="Tìm" />, { wrapper: QueryWrapper });
 
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "quan" } });
+    const input = screen.getByRole("searchbox");
+    fireEvent.change(input, { target: { value: "quan" } });
+
+    expect(apiGet).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain("Đang tìm sản phẩm...");
 
     await waitFor(() =>
       expect(apiGet).toHaveBeenCalledWith(
         "/products",
-        expect.objectContaining({ params: expect.objectContaining({ search: "quan" }) }),
+        expect.objectContaining({
+          params: { per_page: 6, search: "quan", sort: "relevance" },
+        }),
       ),
+    );
+  });
+
+  it("hides stale results while typing a new term and renders the new matches", async () => {
+    pathState.path = "/lshop";
+    apiGet.mockImplementation(
+      async (url: string, config?: { params?: Record<string, unknown> }) => {
+        if (url !== "/products") throw new Error(`unexpected GET ${url}`);
+        const name = config?.params?.search === "quan" ? "Quần mới" : "Áo cũ";
+        return {
+          data: { data: [{ id: 1, name, slug: "sp-1", base_price: 100000, variants: [] }] },
+        };
+      },
+    );
+
+    render(<ProductSearch title="Tìm" />, { wrapper: QueryWrapper });
+    const input = screen.getByRole("searchbox");
+
+    fireEvent.change(input, { target: { value: "ao" } });
+    expect(await screen.findByText("Áo cũ", {}, { timeout: 1500 })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "quan" } });
+    expect(screen.queryByText("Áo cũ")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("Đang tìm sản phẩm...");
+
+    expect(await screen.findByText("Quần mới", {}, { timeout: 1500 })).toBeTruthy();
+    expect(screen.queryByText("Áo cũ")).toBeNull();
+  });
+
+  it("shows empty and error statuses for storefront search", async () => {
+    pathState.path = "/lshop";
+    const { unmount } = render(<ProductSearch title="Tìm" />, { wrapper: QueryWrapper });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "khong" } });
+
+    await waitFor(
+      () => expect(screen.getByRole("status").textContent).toContain("Không có sản phẩm phù hợp."),
+      { timeout: 1500 },
+    );
+    unmount();
+
+    apiGet.mockRejectedValue(new Error("network"));
+    render(<ProductSearch title="Tìm" />, { wrapper: QueryWrapper });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "loi" } });
+
+    await waitFor(
+      () =>
+        expect(screen.getByRole("status").textContent).toContain(
+          "Không tìm được sản phẩm. Vui lòng thử lại.",
+        ),
+      { timeout: 1500 },
     );
   });
 });

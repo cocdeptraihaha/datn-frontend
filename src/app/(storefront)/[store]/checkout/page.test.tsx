@@ -225,8 +225,10 @@ describe("storefront checkout validation", () => {
     fillValidForm();
     submit();
 
-    // The stale notice shows and no navigation happened yet.
-    expect(await screen.findByTestId("checkout-reprice")).toBeTruthy();
+    // The stale notice shows with readable status backing and no navigation happened yet.
+    const reprice = await screen.findByTestId("checkout-reprice");
+    expect(reprice.className).toContain("bg-amber-50");
+    expect(reprice.className).toContain("text-amber-900");
     expect(push).not.toHaveBeenCalled();
     expect(orderAttempts).toBe(1);
 
@@ -247,5 +249,50 @@ describe("storefront checkout validation", () => {
     );
     // The second submit carries the refreshed quote token.
     expect((orderCalls[1][1] as { quote_token: string }).quote_token).toBe("quote-token-2");
+  });
+
+  it("keeps payment choices accessible and uses tenant palette tokens", async () => {
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === "/checkout/sepay-bank-hub") {
+        return Promise.resolve({ data: { data: { available: true } } });
+      }
+      if (url === "/cart") {
+        return Promise.resolve({ data: cart });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    const { container } = render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+
+    const cod = screen.getByRole("radio", { name: /Thanh toán khi nhận hàng \(COD\)/ });
+    const banking = await screen.findByRole("radio", {
+      name: /Chuyển khoản ngân hàng \(SePay\)/,
+    });
+    expect((cod as HTMLInputElement).checked).toBe(true);
+    expect((banking as HTMLInputElement).checked).toBe(false);
+
+    const codCard = cod.closest("label");
+    expect(codCard?.className).toContain("border-tenant-primary");
+    expect(codCard?.className).toContain("bg-tenant-background");
+
+    fireEvent.click(banking);
+    expect((banking as HTMLInputElement).checked).toBe(true);
+    const bankingCard = banking.closest("label");
+    expect(bankingCard?.className).toContain("border-tenant-primary");
+    expect(bankingCard?.className).toContain("bg-tenant-background");
+
+    const back = screen.getByRole("link", { name: /Quay lại giỏ hàng/ });
+    expect(back.className).toContain("text-tenant-foreground");
+    expect(back.className).toContain("hover:underline");
+    expect(back.className).not.toContain("hover:text-tenant-primary");
+
+    const submitButton = screen.getByRole("button", { name: /Hoàn tất đặt hàng/ });
+    expect(submitButton.className).toContain("bg-tenant-primary");
+    expect(submitButton.className).toContain("text-tenant-primary-foreground");
+
+    expect(container.innerHTML).not.toMatch(
+      /\b(?:bg|text|border|divide|ring)-(?:white|gray|slate|blue)(?:-\d+)?\b/,
+    );
   });
 });

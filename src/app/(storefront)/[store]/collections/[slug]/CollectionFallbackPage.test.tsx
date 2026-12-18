@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CollectionFallbackPage from "./CollectionFallbackPage";
 
@@ -6,14 +6,35 @@ const state = vi.hoisted(() => ({
   categories: [] as Array<{ id: number; name: string; slug: string }>,
   products: [] as Array<Record<string, unknown>>,
   pending: false,
+  error: false,
+  meta: undefined as Record<string, unknown> | undefined,
+  lastParams: undefined as Record<string, unknown> | undefined,
+  refetchMock: vi.fn(),
+}));
+
+const navigation = vi.hoisted(() => ({
+  pushMock: vi.fn(),
+  path: "/lshop/collections/ao",
+  search: "",
+}));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.path,
+  useRouter: () => ({ push: navigation.pushMock }),
+  useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 
 vi.mock("@/lib/queries", () => ({
   useCategoriesQuery: () => ({ data: { data: state.categories } }),
-  useProductsQuery: () => ({
-    data: { data: state.products },
-    isPending: state.pending,
-  }),
+  useProductsQuery: (params: Record<string, unknown>) => {
+    state.lastParams = params;
+    return {
+      data: state.meta ? { data: state.products, meta: state.meta } : { data: state.products },
+      isPending: state.pending,
+      isError: state.error,
+      refetch: state.refetchMock,
+    };
+  },
 }));
 
 vi.mock("@/components/storefront/StorefrontPageChrome", () => ({
@@ -39,6 +60,13 @@ describe("CollectionFallbackPage", () => {
     ];
     state.products = [{ id: 1, name: "Áo thun", slug: "ao-thun", base_price: 100000 }];
     state.pending = false;
+    state.error = false;
+    state.meta = undefined;
+    state.lastParams = undefined;
+    state.refetchMock.mockReset();
+    navigation.pushMock.mockReset();
+    navigation.path = "/lshop/collections/ao";
+    navigation.search = "";
   });
 
   afterEach(() => cleanup());
@@ -100,5 +128,92 @@ describe("CollectionFallbackPage", () => {
     expect(emptyCard?.className).toContain("bg-tenant-surface/70");
     expect(emptyCard?.className).toContain("sf-muted");
     expect(empty.container.innerHTML).not.toMatch(staticNeutralPattern);
+  });
+
+  it("renders URL-driven search results with count, filters and pagination", () => {
+    navigation.path = "/lshop/collections/all";
+    navigation.search = "search=chao&sort=price_asc&page=2";
+    state.meta = { total: 25, last_page: 3 };
+    state.products = [{ id: 1, name: "Chảo chống dính", slug: "chao", base_price: 100000 }];
+
+    render(<CollectionFallbackPage store="lshop" slug="all" />);
+
+    expect(screen.getByRole("heading", { name: "Kết quả tìm kiếm" })).toBeTruthy();
+    expect(screen.getByText("25 kết quả tìm kiếm cho “chao”").className).toContain("sf-muted");
+    expect(state.lastParams).toEqual(
+      expect.objectContaining({ search: "chao", sort: "price_asc", page: 2, per_page: 24 }),
+    );
+
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    expect(select.value).toBe("price_asc");
+    expect(Array.from(select.options).map((option) => option.value)).toEqual([
+      "relevance",
+      "price_asc",
+      "price_desc",
+    ]);
+
+    const allLink = screen.getByRole("link", { name: "Tất cả sản phẩm" });
+    expect(allLink.getAttribute("href")).toBe("/collections/all?search=chao&sort=price_asc");
+
+    expect(screen.getByText("Trang 2 / 3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(navigation.pushMock).toHaveBeenLastCalledWith(
+      "/lshop/collections/all?search=chao&sort=price_asc&page=3",
+    );
+  });
+
+  it("defaults search sorting to relevance and writes sort changes to the URL", () => {
+    navigation.path = "/lshop/collections/all";
+    navigation.search = "search=chao";
+    state.meta = { total: 2, last_page: 1 };
+
+    render(<CollectionFallbackPage store="lshop" slug="all" />);
+
+    expect(state.lastParams).toEqual(
+      expect.objectContaining({ search: "chao", sort: "relevance", page: 1 }),
+    );
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    expect(select.value).toBe("relevance");
+
+    fireEvent.change(select, { target: { value: "price_desc" } });
+    expect(navigation.pushMock).toHaveBeenLastCalledWith(
+      "/lshop/collections/all?search=chao&sort=price_desc",
+    );
+  });
+
+  it("reflects URL changes for back/forward navigation", () => {
+    navigation.path = "/lshop/collections/all";
+    navigation.search = "search=chao&page=2";
+    state.meta = { total: 25, last_page: 3 };
+
+    const { rerender } = render(<CollectionFallbackPage store="lshop" slug="all" />);
+    expect(state.lastParams).toEqual(
+      expect.objectContaining({ search: "chao", page: 2, sort: "relevance" }),
+    );
+
+    navigation.search = "search=chao";
+    rerender(<CollectionFallbackPage store="lshop" slug="all" />);
+    expect(state.lastParams).toEqual(
+      expect.objectContaining({ search: "chao", page: 1, sort: "relevance" }),
+    );
+  });
+
+  it("shows search empty and error states", () => {
+    navigation.path = "/lshop/collections/all";
+    navigation.search = "search=khong";
+    state.products = [];
+
+    const first = render(<CollectionFallbackPage store="lshop" slug="all" />);
+    expect(screen.getByText("Không tìm thấy sản phẩm cho “khong”.")).toBeTruthy();
+    expect(screen.getByText("Hãy thử từ khóa khác hoặc chọn danh mục khác.")).toBeTruthy();
+    first.unmount();
+
+    state.error = true;
+    render(<CollectionFallbackPage store="lshop" slug="all" />);
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Không thể tải sản phẩm. Vui lòng thử lại.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(state.refetchMock).toHaveBeenCalledTimes(1);
   });
 });

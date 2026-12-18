@@ -300,7 +300,7 @@ describe("storefront checkout validation", () => {
     render(<CheckoutPage />, { wrapper: QueryWrapper });
     await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
 
-    const nameInput = screen.getByLabelText(/Họ và tên/);
+    const nameInput = screen.getByLabelText<HTMLInputElement>(/Họ và tên/);
     expect(nameInput.className).toContain("max-sm:text-base");
     expect(nameInput.className).toContain("max-sm:min-h-12");
     expect(nameInput.labels?.[0]?.className).toContain("max-sm:text-sm");

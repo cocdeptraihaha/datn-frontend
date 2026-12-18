@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CustomerLoginDialog } from "./CustomerLoginDialog";
 
-const { authMock } = vi.hoisted(() => ({
+const { authMock, themeState } = vi.hoisted(() => ({
   authMock: {
     account: null,
     customer: null,
@@ -12,10 +12,23 @@ const { authMock } = vi.hoisted(() => ({
     logout: vi.fn(),
     refresh: vi.fn(),
   },
+  themeState: {
+    theme: null as null | {
+      primary?: string;
+      accent?: string;
+      background?: string;
+      surface?: string;
+      foreground?: string;
+    },
+  },
 }));
 
 vi.mock("./CustomerAuthProvider", () => ({
   useCustomerAuth: () => authMock,
+}));
+
+vi.mock("./StorefrontThemeProvider", () => ({
+  useStorefrontTheme: () => ({ theme: themeState.theme, banners: [] }),
 }));
 
 vi.mock("sonner", () => ({
@@ -26,6 +39,7 @@ describe("CustomerLoginDialog", () => {
   beforeEach(() => {
     authMock.requestOtp.mockResolvedValue(undefined);
     authMock.verifyOtp.mockResolvedValue(undefined);
+    themeState.theme = null;
   });
 
   afterEach(() => {
@@ -89,5 +103,26 @@ describe("CustomerLoginDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
 
     expect(await screen.findByText("Mã đăng nhập không chính xác.")).toBeTruthy();
+  });
+
+  it("applies the tenant palette to the portalled dialog", () => {
+    themeState.theme = {
+      primary: "#0f766e",
+      surface: "#fffdf8",
+      foreground: "#111827",
+    };
+
+    render(<CustomerLoginDialog open onOpenChange={vi.fn()} />);
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.style.getPropertyValue("--tenant-primary")).toBe("#0f766e");
+    expect(dialog.style.getPropertyValue("--tenant-primary-foreground")).toBe("#ffffff");
+    expect(dialog.style.getPropertyValue("--tenant-surface")).toBe("#fffdf8");
+    expect(dialog.style.getPropertyValue("--tenant-foreground")).toBe("#111827");
+
+    expect(screen.getByLabelText("Email").className).toContain("text-tenant-foreground");
+    expect(screen.getByRole("button", { name: "Gửi mã đăng nhập" }).className).toContain(
+      "bg-tenant-primary",
+    );
   });
 });

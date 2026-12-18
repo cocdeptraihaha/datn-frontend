@@ -23,12 +23,12 @@ export default async function StorefrontLayout({
   return (
     <div className="storefront-layout" style={themeStyle}>
       <CustomerAuthProvider>
-        <CustomerLoginProvider>
-          <StorefrontThemeProvider theme={theme} banners={banners}>
+        <StorefrontThemeProvider theme={theme} banners={banners}>
+          <CustomerLoginProvider>
             {children}
             <StorefrontOverlayHost />
-          </StorefrontThemeProvider>
-        </CustomerLoginProvider>
+          </CustomerLoginProvider>
+        </StorefrontThemeProvider>
       </CustomerAuthProvider>
       <Toaster richColors position="top-center" />
     </div>

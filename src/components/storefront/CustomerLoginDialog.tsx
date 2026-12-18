@@ -3,7 +3,15 @@
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowRight, KeyRound, Loader2, LogIn, Mail } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  LogIn,
+  Mail,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -12,8 +20,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AuthField, AuthNotice, authPrimaryButtonClass } from "./AuthFields";
+import { AuthField, authPrimaryButtonClass } from "./AuthFields";
 import { useCustomerAuth } from "./CustomerAuthProvider";
+import { useStorefrontTheme } from "./StorefrontThemeProvider";
+import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
 import {
   customerOtpCodeSchema,
   customerOtpEmailSchema,
@@ -34,6 +44,7 @@ interface CustomerLoginDialogProps {
 
 export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogProps) {
   const { requestOtp, verifyOtp } = useCustomerAuth();
+  const { theme } = useStorefrontTheme();
   const [step, setStep] = useState<"email" | "code">("email");
   const [confirmedEmail, setConfirmedEmail] = useState("");
   const [notice, setNotice] = useState("");
@@ -117,7 +128,10 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-[2rem] border-slate-200/70 bg-tenant-surface p-6 shadow-xl shadow-slate-900/[0.08] sm:p-8">
+      <DialogContent
+        style={getStorefrontThemeStyle(theme)}
+        className="sf-hairline max-w-md rounded-[2rem] bg-tenant-surface p-6 text-tenant-foreground shadow-xl shadow-slate-900/[0.08] sm:p-8 [&>button]:text-tenant-foreground! [&_label]:text-tenant-foreground"
+      >
         <DialogHeader>
           <span className="sf-tint mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl text-tenant-primary ring-1 ring-tenant-primary/10">
             {step === "email" ? <LogIn className="h-5 w-5" /> : <KeyRound className="h-5 w-5" />}
@@ -125,7 +139,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
           <DialogTitle className="text-2xl font-black tracking-tight text-tenant-foreground">
             {step === "email" ? "Đăng nhập" : "Nhập mã xác minh"}
           </DialogTitle>
-          <DialogDescription className="text-sm leading-relaxed text-slate-500">
+          <DialogDescription className="sf-muted text-sm leading-relaxed">
             {step === "email"
               ? "Nhập email để nhận mã đăng nhập. Không cần mật khẩu."
               : `Nhập mã 6 số đã gửi tới ${confirmedEmail}.`}
@@ -172,7 +186,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
               </button>
             </div>
 
-            <p className="text-center text-xs leading-relaxed text-slate-500">
+            <p className="sf-muted text-center text-xs leading-relaxed">
               Chưa có tài khoản? Tài khoản được tạo tự động ở lần đăng nhập đầu tiên.
             </p>
           </form>
@@ -204,7 +218,15 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
               )}
             />
 
-            {notice ? <AuthNotice tone="success">{notice}</AuthNotice> : null}
+            {notice ? (
+              <div
+                role="status"
+                className="sf-tint flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm text-tenant-foreground"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-tenant-primary" />
+                <p className="leading-snug">{notice}</p>
+              </div>
+            ) : null}
 
             <div className="pt-1">
               <button
@@ -234,7 +256,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
                   codeForm.reset({ code: "" });
                   setNotice("");
                 }}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded text-slate-500 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                className="sf-muted inline-flex cursor-pointer items-center gap-1.5 rounded hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Đổi email

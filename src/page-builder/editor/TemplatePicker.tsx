@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, LayoutTemplate, X } from "lucide-react";
 import { extraPresets } from "@/page-builder/extra";
+import { productLayouts } from "@/page-builder/extra/product-layouts";
 import type { SitePageData } from "@/page-builder/types";
 
 export type TemplatePickerTarget = "home" | "product" | "collection";
@@ -37,9 +38,11 @@ export default function TemplatePicker({
   onClose: () => void;
 }) {
   const presets = useMemo<PresetLike[]>(() => {
-    const source = (extraPresets ?? []) as unknown as PresetLike[];
+    const source = (target === "product" ? productLayouts : extraPresets) as unknown as
+      | PresetLike[]
+      | undefined;
     return Array.isArray(source) ? source : [];
-  }, []);
+  }, [target]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -54,6 +57,7 @@ export default function TemplatePicker({
       return;
     }
     const title = currentData?.root?.props?.title;
+    const theme = target === "product" ? currentData?.root?.props?.theme : undefined;
     const next: SitePageData = {
       ...data,
       root: {
@@ -61,6 +65,7 @@ export default function TemplatePicker({
         props: {
           ...(data.root?.props ?? {}),
           ...(title === undefined ? {} : { title }),
+          ...(theme === undefined ? {} : { theme }),
         },
       },
     };
@@ -145,7 +150,9 @@ export default function TemplatePicker({
           confirming ? (
             <>
               <span className="min-w-0 break-words text-xs font-medium text-[var(--app-warning)]">
-                Thay thế toàn bộ nội dung bản nháp bằng mẫu “{selected.name}”?
+                {target === "product"
+                  ? `Thay thế toàn bộ nội dung bản nháp bằng mẫu “${selected.name}”? Tiêu đề và bảng màu hiện tại được giữ nguyên.`
+                  : `Thay thế toàn bộ nội dung bản nháp bằng mẫu “${selected.name}”?`}
               </span>
               <button
                 type="button"

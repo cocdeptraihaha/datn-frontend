@@ -48,11 +48,14 @@ export default function CollectionFallbackPage({
 
   return (
     <StorefrontPageChrome tenantName={store}>
-      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-1.5 text-xs text-slate-500">
-        <Link href="/" className="transition-colors hover:text-tenant-primary">
+      <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-1.5 text-xs sf-muted">
+        <Link
+          href="/"
+          className="transition-colors hover:text-tenant-foreground hover:underline underline-offset-2"
+        >
           Trang chủ
         </Link>
-        <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
+        <ChevronRight className="h-3.5 w-3.5 sf-muted" />
         <span className="font-medium capitalize text-tenant-foreground">{title}</span>
       </nav>
 
@@ -60,15 +63,15 @@ export default function CollectionFallbackPage({
         <h1 className="text-2xl font-black capitalize tracking-tight text-tenant-foreground sm:text-3xl">
           {title}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm sf-muted">
           {loading ? "Đang tải sản phẩm..." : `${products.length} sản phẩm`}
         </p>
       </div>
 
       <div className="flex flex-col gap-8 lg:flex-row">
         <aside className="w-full shrink-0 lg:w-56">
-          <div className="rounded-2xl border border-slate-200/70 bg-tenant-surface p-4 shadow-sm shadow-slate-900/[0.02]">
-            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-4 shadow-sm shadow-tenant-foreground/[0.02]">
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider sf-muted">
               Danh mục
             </h2>
             <ul className="space-y-1">
@@ -77,8 +80,8 @@ export default function CollectionFallbackPage({
                   href={categoryLink("all")}
                   className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                     slug === "all"
-                      ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
-                      : "text-slate-600 hover:bg-slate-50 hover:text-tenant-foreground"
+                      ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
+                      : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
                   }`}
                 >
                   Tất cả sản phẩm
@@ -90,8 +93,8 @@ export default function CollectionFallbackPage({
                     href={categoryLink(category.slug)}
                     className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                       slug === category.slug
-                        ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-tenant-foreground"
+                        ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
+                        : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
                     }`}
                   >
                     {category.name}
@@ -110,12 +113,12 @@ export default function CollectionFallbackPage({
             categorySlug={slug}
           />
           <div className="mb-5 flex justify-end">
-            <label className="flex items-center gap-2 text-sm text-slate-500">
+            <label className="flex items-center gap-2 text-sm sf-muted">
               <span className="hidden sm:inline">Sắp xếp</span>
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value)}
-                className="cursor-pointer rounded-xl border border-slate-200 bg-tenant-surface px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:border-slate-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                className="cursor-pointer rounded-xl border border-tenant-foreground/10 bg-tenant-surface px-3 py-2 text-sm font-medium text-tenant-foreground shadow-sm transition-colors hover:border-tenant-foreground/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >
                 <option value="latest">Mới nhất</option>
                 <option value="price_asc">Giá tăng dần</option>
@@ -129,20 +132,20 @@ export default function CollectionFallbackPage({
               {Array.from({ length: 8 }).map((_, index) => (
                 <div
                   key={index}
-                  className="overflow-hidden rounded-3xl border border-slate-200/70 bg-tenant-surface shadow-sm"
+                  className="overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm"
                 >
-                  <div className="aspect-square w-full animate-pulse bg-slate-100" />
+                  <div className="aspect-square w-full animate-pulse bg-tenant-background" />
                   <div className="space-y-2 p-4">
-                    <div className="h-3 w-2/3 animate-pulse rounded-full bg-slate-100" />
-                    <div className="h-4 w-1/2 animate-pulse rounded-full bg-slate-100" />
+                    <div className="h-3 w-2/3 animate-pulse rounded-full bg-tenant-background" />
+                    <div className="h-4 w-1/2 animate-pulse rounded-full bg-tenant-background" />
                   </div>
                 </div>
               ))}
             </div>
           ) : products.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-200 bg-tenant-surface/70 py-20 text-center text-slate-400">
+            <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-20 text-center sf-muted">
               <ShoppingBag className="h-10 w-10" />
-              <p className="text-sm font-medium text-slate-600">Chưa có sản phẩm nào</p>
+              <p className="text-sm font-medium sf-muted">Chưa có sản phẩm nào</p>
               <p className="text-xs">Hãy thử chọn một danh mục khác.</p>
             </div>
           ) : (

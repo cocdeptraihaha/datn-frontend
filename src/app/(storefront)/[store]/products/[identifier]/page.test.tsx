@@ -76,9 +76,9 @@ const buildProduct = (items: Variant[]) => ({
   variants: items,
 });
 
-const renderPage = async (items: Variant[]) => {
+const renderPageWithProduct = async (product: Record<string, unknown>) => {
   (useProductQuery as Mock).mockReturnValue({
-    data: { data: buildProduct(items) },
+    data: { data: product },
     isLoading: false,
   });
   (useCartQuery as Mock).mockReturnValue({ data: { data: { items: [] } } });
@@ -88,10 +88,15 @@ const renderPage = async (items: Variant[]) => {
   });
   (useBuyNowCheckout as Mock).mockReturnValue(buyNowMock);
 
+  let result: ReturnType<typeof render> | undefined;
   await act(async () => {
-    render(<ProductDetailFallback identifier="test-phone" />);
+    result = render(<ProductDetailFallback identifier="test-phone" />);
   });
+  return result as ReturnType<typeof render>;
 };
+
+const renderPage = async (items: Variant[]) =>
+  renderPageWithProduct(buildProduct(items) as unknown as Record<string, unknown>);
 
 const byRole = (name: string) => screen.getByRole('button', { name });
 
@@ -167,5 +172,74 @@ describe('ProductDetailPage', () => {
     expect(mutateAsyncMock).not.toHaveBeenCalled();
     expect(buyNowMock).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('uses tenant palette tokens for product detail surfaces, actions and links', async () => {
+    const product = {
+      ...buildProduct(variants),
+      brand: 'Test Brand',
+      category: { id: 7, name: 'Điện thoại', slug: 'dien-thoai' },
+      description: 'Mô tả chi tiết',
+      specs: { 'Bảo hành': '12 tháng' },
+      images: [{ media: { url: '/test-2.jpg' } }],
+    };
+    const { container } = await renderPageWithProduct(product);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    const html = container.innerHTML;
+    expect(html).not.toMatch(/\b(?:slate|gray|zinc|neutral|blue)-\d+/);
+    expect(html).not.toMatch(/\b(?:bg-white|text-white|bg-black|text-black)\b/);
+    expect(container.querySelector('.sf-canvas')).toBeTruthy();
+
+    const brand = screen.getByText('Test Brand');
+    expect(brand.className).toContain('bg-tenant-primary');
+    expect(brand.className).toContain('text-tenant-primary-foreground');
+
+    const homeLink = screen.getByRole('link', { name: /Trang chủ/ });
+    expect(homeLink.className).toContain('hover:text-tenant-foreground');
+    expect(homeLink.className).toContain('hover:underline');
+    expect(homeLink.className).not.toContain('hover:text-tenant-primary');
+
+    const addButton = byRole('Thêm vào giỏ');
+    expect(addButton.className).toContain('bg-tenant-primary/10');
+    expect(addButton.className).toContain('text-tenant-foreground');
+    expect(addButton.className).not.toContain('text-tenant-primary');
+
+    const buyButton = byRole('Mua ngay');
+    expect(buyButton.className).toContain('bg-tenant-primary');
+    expect(buyButton.className).toContain('text-tenant-primary-foreground');
+
+    const stock = container.querySelector('.bg-emerald-50');
+    expect(stock?.className).toContain('text-emerald-700');
+
+    expect(container.querySelector('.prose')?.className).toContain('sf-muted');
+    expect(screen.getByText('Bảo hành:').className).toContain('sf-muted');
+  });
+
+  it('keeps loading and not-found states on tenant tokens with readable status backing', async () => {
+    (useProductQuery as Mock).mockReturnValue({ data: undefined, isLoading: true });
+    (useCartQuery as Mock).mockReturnValue({ data: { data: { items: [] } } });
+    (useAddCartItemMutation as Mock).mockReturnValue({
+      isPending: false,
+      mutateAsync: mutateAsyncMock,
+    });
+    (useBuyNowCheckout as Mock).mockReturnValue(buyNowMock);
+
+    const loading = render(<ProductDetailFallback identifier="test-phone" />);
+    const spinner = loading.container.querySelector('.animate-spin');
+    expect(spinner?.getAttribute('class')).toContain('text-tenant-foreground');
+    expect(loading.container.innerHTML).not.toMatch(/\b(?:slate|gray|zinc|neutral|blue)-\d+/);
+    loading.unmount();
+
+    (useProductQuery as Mock).mockReturnValue({ data: { data: null }, isLoading: false });
+    const empty = render(<ProductDetailFallback identifier="test-phone" />);
+    expect(empty.container.innerHTML).not.toMatch(/\b(?:slate|gray|zinc|neutral|blue)-\d+/);
+    expect(screen.getByText(/Sản phẩm có thể đã bị xóa/).className).toContain('sf-muted');
+    expect(empty.container.querySelector('.bg-rose-50')?.getAttribute('class')).toContain(
+      'text-rose-600',
+    );
+    const backLink = screen.getByRole('link', { name: 'Quay lại cửa hàng' });
+    expect(backLink.className).toContain('bg-tenant-primary');
+    expect(backLink.className).toContain('text-tenant-primary-foreground');
   });
 });

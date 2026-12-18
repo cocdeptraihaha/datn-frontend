@@ -1,18 +1,29 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Package, Search, X } from "lucide-react";
+import { ArrowRight, Package, Search, X } from "lucide-react";
 import { unwrapList } from "@/lib/apiEnvelope";
 import { useProductsQuery } from "@/lib/queries";
+
+interface ProductVariantItem {
+  price?: string | number;
+  stock_quantity?: number;
+  available?: number;
+}
 
 interface ProductItem {
   id: number;
   name: string;
-  slug: string;
+  slug?: string;
   brand?: string | null;
   base_price: string | number;
   category?: { id: number; name: string; slug: string } | null;
+  thumbnail?: { media?: { url?: string } } | null;
+  images?: Array<{ media?: { url?: string } }>;
+  variants?: ProductVariantItem[];
 }
 
 const formatPrice = new Intl.NumberFormat("vi-VN", {
@@ -20,11 +31,53 @@ const formatPrice = new Intl.NumberFormat("vi-VN", {
   currency: "VND",
 }).format;
 
+const SEARCH_DEBOUNCE_MS = 400;
+const MAX_SUGGESTIONS = 8;
 const SUGGESTIONS = ["Áo thun", "Giày", "Phụ kiện"];
 
+const useDebouncedValue = (value: string, delay: number) => {
+  const [debounced, setDebounced] = useState(value);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+
+  return debounced;
+};
+
+const productImageUrl = (product: ProductItem): string | null =>
+  product.thumbnail?.media?.url || product.images?.[0]?.media?.url || null;
+
+const productPrice = (product: ProductItem): number => {
+  const prices = (product.variants ?? [])
+    .map((variant) => Number(variant.price))
+    .filter((price) => Number.isFinite(price));
+
+  return prices.length > 0 ? Math.min(...prices) : Number(product.base_price);
+};
+
+const productAvailability = (product: ProductItem): "in" | "out" | null => {
+  if (!product.variants || product.variants.length === 0) return null;
+
+  const supportsStock = product.variants.some(
+    (variant) =>
+      typeof variant.available === "number" || typeof variant.stock_quantity === "number",
+  );
+  if (!supportsStock) return null;
+
+  const total = product.variants.reduce(
+    (sum, variant) => sum + Number(variant.available ?? variant.stock_quantity ?? 0),
+    0,
+  );
+
+  return total > 0 ? "in" : "out";
+};
+
 /**
- * Storefront search: a real input in the header whose results drop down below
- * the field, so shoppers keep the page in view while they type.
+ * Storefront search: a real input in the header whose remote suggestions drop
+ * down below the field, so shoppers keep the page in view while they type.
  */
 export default function HeaderSearch() {
   const router = useRouter();
@@ -34,29 +87,39 @@ export default function HeaderSearch() {
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
-  // Fetch on first open; reopening within the stale window reuses the cache.
-  const productsQuery = useProductsQuery({ per_page: 50 }, open);
-  const products = useMemo<ProductItem[]>(
-    () => unwrapList<ProductItem>(productsQuery.data),
-    [productsQuery.data],
+  const trimmedQuery = query.trim();
+  const debouncedQuery = useDebouncedValue(trimmedQuery, SEARCH_DEBOUNCE_MS);
+  // Clearing the field should not wait for the debounce window.
+  const effectiveQuery = trimmedQuery.length === 0 ? "" : debouncedQuery;
+  const debouncing = trimmedQuery.length > 0 && trimmedQuery !== effectiveQuery;
+  const hasSearch = effectiveQuery.length > 0;
+
+  const searchParams = useMemo(
+    () =>
+      hasSearch
+        ? { per_page: MAX_SUGGESTIONS, search: effectiveQuery, sort: "relevance" }
+        : { per_page: MAX_SUGGESTIONS },
+    [effectiveQuery, hasSearch],
   );
-  const loading = open && productsQuery.isPending;
 
-  const results = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return products.slice(0, 8);
+  const productsQuery = useProductsQuery(searchParams, open);
+  const showError = open && !debouncing && productsQuery.isError;
+  const loading = open && !showError && (debouncing || productsQuery.isPending);
+  const settled = open && !debouncing && !productsQuery.isPending && !productsQuery.isError;
 
-    return products
-      .filter(
-        (product) =>
-          product.name.toLowerCase().includes(term) ||
-          (product.brand ?? "").toLowerCase().includes(term) ||
-          (product.category?.name ?? "").toLowerCase().includes(term),
-      )
-      .slice(0, 8);
-  }, [products, query]);
+  const products = useMemo<ProductItem[]>(() => {
+    if (!settled) return [];
+
+    return unwrapList<ProductItem>(productsQuery.data).slice(0, MAX_SUGGESTIONS);
+  }, [productsQuery.data, settled]);
+
+  const activeResultIndex =
+    activeIndex === null || products.length === 0
+      ? -1
+      : Math.min(activeIndex, products.length - 1);
+  const activeResult = activeResultIndex >= 0 ? products[activeResultIndex] : undefined;
 
   // ⌘K / Ctrl+K focuses the field from anywhere on the page.
   useEffect(() => {
@@ -64,6 +127,7 @@ export default function HeaderSearch() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         inputRef.current?.focus();
+        setActiveIndex(null);
         setOpen(true);
       }
     };
@@ -79,6 +143,7 @@ export default function HeaderSearch() {
     const onPointerDown = (event: MouseEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) {
         setOpen(false);
+        setActiveIndex(null);
       }
     };
 
@@ -89,23 +154,30 @@ export default function HeaderSearch() {
   const goToProduct = (product: ProductItem) => {
     setOpen(false);
     setQuery("");
+    setActiveIndex(null);
     inputRef.current?.blur();
     router.push(`/products/${product.slug || product.id}`);
   };
 
+  const goToAllResults = (term: string) =>
+    `/collections/all${term ? `?search=${encodeURIComponent(term)}` : ""}`;
+
   const submit = () => {
-    if (results[activeIndex]) {
-      goToProduct(results[activeIndex]);
+    if (activeResult) {
+      goToProduct(activeResult);
       return;
     }
 
     setOpen(false);
-    router.push("/collections/all");
+    setActiveIndex(null);
+    inputRef.current?.blur();
+    router.push(goToAllResults(trimmedQuery));
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
       setOpen(false);
+      setActiveIndex(null);
       inputRef.current?.blur();
       return;
     }
@@ -113,15 +185,24 @@ export default function HeaderSearch() {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!open) setOpen(true);
-      setActiveIndex((index) => (results.length === 0 ? 0 : (index + 1) % results.length));
+      setActiveIndex((index) => {
+        if (products.length === 0) return null;
+        if (index === null) return 0;
+        const current = Math.min(index, products.length - 1);
+        return (current + 1) % products.length;
+      });
       return;
     }
 
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveIndex((index) =>
-        results.length === 0 ? 0 : (index - 1 + results.length) % results.length,
-      );
+      if (!open) setOpen(true);
+      setActiveIndex((index) => {
+        if (products.length === 0) return null;
+        if (index === null) return products.length - 1;
+        const current = Math.min(index, products.length - 1);
+        return (current - 1 + products.length) % products.length;
+      });
       return;
     }
 
@@ -143,9 +224,12 @@ export default function HeaderSearch() {
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setActiveIndex(0);
+            setActiveIndex(null);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            setOpen(true);
+            setActiveIndex(null);
+          }}
           onKeyDown={onKeyDown}
           placeholder="Tìm kiếm sản phẩm, thương hiệu..."
           aria-label="Tìm kiếm sản phẩm"
@@ -154,7 +238,7 @@ export default function HeaderSearch() {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={
-            showPanel && results[activeIndex] ? `${listId}-${results[activeIndex].id}` : undefined
+            showPanel && activeResult ? `${listId}-${activeResult.id}` : undefined
           }
           autoComplete="off"
           className="h-11 w-full rounded-full border border-tenant-foreground/10 bg-tenant-background/90 pl-11 pr-24 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 transition-colors hover:border-tenant-foreground/20 focus:border-tenant-primary/40 focus:bg-tenant-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary/30 [&::-webkit-search-cancel-button]:hidden max-sm:h-12 max-sm:pr-14 max-sm:text-base"
@@ -164,6 +248,7 @@ export default function HeaderSearch() {
             type="button"
             onClick={() => {
               setQuery("");
+              setActiveIndex(null);
               inputRef.current?.focus();
             }}
             aria-label="Xóa nội dung tìm kiếm"
@@ -181,32 +266,61 @@ export default function HeaderSearch() {
       {showPanel && (
         <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-surface shadow-xl shadow-tenant-foreground/10">
           <div className="max-h-[min(60vh,26rem)] overflow-y-auto p-2">
-            {loading ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-sm sf-muted max-sm:text-base">
-                <Loader2 className="h-4 w-4 animate-spin text-tenant-foreground" />
-                Đang tải sản phẩm...
+            {showError ? (
+              <div role="alert" className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+                <span className="max-w-full break-words text-sm font-medium text-tenant-foreground max-sm:text-base">
+                  Không tìm được sản phẩm. Vui lòng thử lại.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void productsQuery.refetch?.();
+                  }}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-tenant-background px-4 text-sm font-semibold text-tenant-foreground transition-colors hover:bg-tenant-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                >
+                  Thử lại
+                </button>
               </div>
-            ) : results.length === 0 ? (
+            ) : loading ? (
+              <div role="status" aria-live="polite" className="p-1">
+                <span className="sr-only">Đang tải sản phẩm...</span>
+                <div aria-hidden="true" className="space-y-1">
+                  {Array.from({ length: 3 }).map((_, index) => (
+                    <div key={index} className="flex animate-pulse items-center gap-3 px-2 py-2.5">
+                      <div className="h-9 w-9 shrink-0 rounded-lg bg-tenant-background" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="h-3 w-2/3 rounded-full bg-tenant-background" />
+                        <div className="h-2.5 w-1/3 rounded-full bg-tenant-background" />
+                      </div>
+                      <div className="h-3 w-14 shrink-0 rounded-full bg-tenant-background" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : products.length === 0 ? (
               <div className="flex flex-col items-center gap-1.5 px-4 py-8 text-center">
                 <span className="max-w-full break-words text-sm font-medium text-tenant-foreground max-sm:text-base">
-                  {products.length === 0
-                    ? "Cửa hàng chưa có sản phẩm để tìm kiếm."
-                    : `Không tìm thấy sản phẩm cho “${query}”.`}
+                  {hasSearch
+                    ? `Không tìm thấy sản phẩm cho “${effectiveQuery}”.`
+                    : "Cửa hàng chưa có sản phẩm để tìm kiếm."}
                 </span>
-                {products.length > 0 && (
+                {hasSearch ? (
                   <span className="max-w-full break-words text-xs sf-muted max-sm:text-sm">
                     Thử tìm {SUGGESTIONS.map((term) => `“${term}”`).join(", ")}.
                   </span>
-                )}
+                ) : null}
               </div>
             ) : (
               <>
                 <p className="px-3 pb-1.5 pt-2 text-[11px] font-semibold uppercase tracking-wider sf-muted max-sm:text-sm">
-                  {query.trim() ? "Kết quả tìm kiếm" : "Sản phẩm"}
+                  {hasSearch ? "Kết quả tìm kiếm" : "Sản phẩm"}
                 </p>
                 <ul id={listId} role="listbox" aria-label="Kết quả tìm kiếm sản phẩm">
-                  {results.map((product, index) => {
-                    const isActive = index === activeIndex;
+                  {products.map((product, index) => {
+                    const isActive = index === activeResultIndex;
+                    const imageUrl = productImageUrl(product);
+                    const availability = productAvailability(product);
+                    const price = productPrice(product);
 
                     return (
                       <li key={product.id}>
@@ -224,26 +338,52 @@ export default function HeaderSearch() {
                           }`}
                         >
                           <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
                               isActive
                                 ? "bg-tenant-surface/20 text-tenant-primary-foreground"
                                 : "bg-tenant-background text-tenant-foreground/60"
                             }`}
                           >
-                            <Package className="h-4 w-4" />
+                            {imageUrl ? (
+                              <Image
+                                src={imageUrl}
+                                alt=""
+                                width={36}
+                                height={36}
+                                unoptimized
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Package className="h-4 w-4" />
+                            )}
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate text-sm font-medium max-sm:text-base">{product.name}</span>
-                            <span
-                              className={`truncate text-xs max-sm:text-sm ${
-                                isActive ? "text-tenant-primary-foreground/80" : "sf-muted"
-                              }`}
-                            >
-                              {product.category?.name || product.brand || "Sản phẩm"}
+                            <span className="truncate text-sm font-medium max-sm:text-base">
+                              {product.name}
+                            </span>
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                className={`truncate text-xs max-sm:text-sm ${
+                                  isActive ? "text-tenant-primary-foreground/80" : "sf-muted"
+                                }`}
+                              >
+                                {product.category?.name || product.brand || "Sản phẩm"}
+                              </span>
+                              {availability ? (
+                                <span
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                                    isActive
+                                      ? "bg-tenant-surface/20 text-tenant-primary-foreground"
+                                      : "bg-tenant-background text-tenant-foreground/70"
+                                  }`}
+                                >
+                                  {availability === "out" ? "Hết hàng" : "Còn hàng"}
+                                </span>
+                              ) : null}
                             </span>
                           </span>
                           <span className="shrink-0 text-xs font-semibold max-sm:text-sm">
-                            {formatPrice(Number(product.base_price))}
+                            {Number.isFinite(price) ? formatPrice(price) : "Liên hệ"}
                           </span>
                         </button>
                       </li>
@@ -253,6 +393,22 @@ export default function HeaderSearch() {
               </>
             )}
           </div>
+
+          {trimmedQuery ? (
+            <Link
+              href={goToAllResults(trimmedQuery)}
+              onClick={() => {
+                setOpen(false);
+                inputRef.current?.blur();
+              }}
+              className="flex min-h-11 items-center gap-2 border-t border-tenant-foreground/10 px-3 py-2 text-sm font-semibold text-tenant-primary underline-offset-4 transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+            >
+              <span className="min-w-0 flex-1 truncate">
+                Xem tất cả kết quả cho “{trimmedQuery}”
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </Link>
+          ) : null}
 
           <div className="flex items-center justify-between border-t border-tenant-foreground/10 bg-tenant-background/70 px-3 py-2 text-[11px] sf-muted max-sm:hidden">
             <span className="flex items-center gap-2">

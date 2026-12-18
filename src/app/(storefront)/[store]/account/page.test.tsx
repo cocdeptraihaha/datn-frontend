@@ -5,7 +5,7 @@ import { parseStoredAddress } from "@/lib/provinces";
 import { QueryWrapper } from "@/test-utils";
 import AccountPage from "./page";
 
-const { authMock } = vi.hoisted(() => ({
+const { authMock, ordersMock, routerMock } = vi.hoisted(() => ({
   authMock: {
     account: { id: 1, name: "Buyer", email: "buyer@example.test" },
     customer: {
@@ -26,8 +26,13 @@ const { authMock } = vi.hoisted(() => ({
     requestOtp: vi.fn(),
     verifyOtp: vi.fn(),
   },
+  ordersMock: { orders: [] as Array<Record<string, unknown>> },
+  routerMock: { push: vi.fn() },
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => routerMock,
+}));
 vi.mock("@/components/storefront/CustomerAuthProvider", () => ({
   useCustomerAuth: () => authMock,
 }));
@@ -35,7 +40,7 @@ vi.mock("@/components/storefront/CustomerLoginProvider", () => ({
   useCustomerLogin: () => ({ openLogin: vi.fn() }),
 }));
 vi.mock("@/lib/customerApi", () => ({
-  default: { put: vi.fn() },
+  default: { put: vi.fn(), get: vi.fn(), post: vi.fn() },
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -45,7 +50,7 @@ vi.mock("@/lib/queries", async () => {
   return {
     ...actual,
     useCustomerOrderHistoryQuery: () => ({
-      data: { orders: [], pageInfo: null },
+      data: { orders: ordersMock.orders, pageInfo: null },
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -92,6 +97,7 @@ vi.mock("@/components/address/AddressFields", () => ({
 }));
 
 const put = customerApi.put as unknown as ReturnType<typeof vi.fn>;
+const get = customerApi.get as unknown as ReturnType<typeof vi.fn>;
 
 const renderAccount = () =>
   render(
@@ -105,6 +111,7 @@ afterEach(cleanup);
 describe("account page", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    ordersMock.orders = [];
     authMock.refresh.mockResolvedValue(undefined);
     (parseStoredAddress as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       street: "",
@@ -224,5 +231,73 @@ describe("account page", () => {
 
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text|border)-(?:slate|gray)-\d/);
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-white\b/);
+  });
+
+  it("renders resume and paid-only receipt actions for matching orders", () => {
+    ordersMock.orders = [
+      {
+        id: 42,
+        order_number: "ORD-42",
+        status: "open",
+        financial_status: "pending",
+        fulfillment_status: "unfulfilled",
+        payment_method: "banking",
+        grand_total: 240000,
+        created_at: "2026-12-18T10:00:00Z",
+        items: [{ id: 1, product_name: "Trà", quantity: 1, total: 240000 }],
+      },
+      {
+        id: 43,
+        order_number: "ORD-43",
+        status: "completed",
+        financial_status: "paid",
+        fulfillment_status: "delivered",
+        payment_method: "banking",
+        grand_total: 180000,
+        created_at: "2026-12-17T10:00:00Z",
+        items: [{ id: 2, product_name: "Bánh", quantity: 1, total: 180000 }],
+      },
+    ];
+
+    renderAccount();
+
+    expect(
+      screen.getByRole("button", { name: "Tiếp tục thanh toán" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Tải biên nhận A4" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Tải biên nhận K80" }),
+    ).toBeTruthy();
+  });
+
+  it("opens the payment notices tab and loads notices", async () => {
+    get.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 1,
+            type: "payment_paid",
+            message: "Đã nhận tiền",
+            order_number: "ORD-1",
+            read_at: null,
+          },
+        ],
+      },
+    });
+
+    renderAccount();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Thông báo thanh toán" }),
+    );
+
+    expect(
+      await screen.findByText("Thanh toán thành công"),
+    ).toBeTruthy();
+    expect(get).toHaveBeenCalledWith(
+      "/customer/payment-notices",
+      expect.objectContaining({ signal: expect.anything() }),
+    );
   });
 });

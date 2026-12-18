@@ -1,12 +1,20 @@
 "use client";
 
-import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FlaskConical, Loader2 } from "lucide-react";
 
+import { PaymentExpiryCountdown } from "@/components/storefront/PaymentExpiryCountdown";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 
@@ -22,7 +30,7 @@ const vndFormatter = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 0,
 });
 
-type PaymentStatus = "pending" | "paid" | "cancelled";
+type PaymentStatus = "pending" | "paid" | "cancelled" | "expired";
 
 type SepayBankHubStatus = {
   order_number: string;
@@ -34,6 +42,7 @@ type SepayBankHubStatus = {
   account_holder: string;
   transfer_code: string;
   can_simulate: boolean;
+  expires_at?: string | null;
 };
 
 type CopyState = "idle" | "copied" | "error";
@@ -81,6 +90,15 @@ function PaymentStatusContent() {
   const token = usePaymentToken(orderNumber || null);
 
   const [copyState, setCopyState] = useState<CopyState>("idle");
+  const [expiredForOrder, setExpiredForOrder] = useState<string | null>(null);
+  const simulateInFlightRef = useRef(false);
+
+  const handleExpire = useCallback(() => {
+    setExpiredForOrder(orderNumber);
+  }, [orderNumber]);
+
+  const clientExpired =
+    orderNumber !== "" && expiredForOrder === orderNumber;
 
   const statusQuery = useQuery({
     queryKey: ["checkout", "sepay-bank-hub", "status", orderNumber],
@@ -115,8 +133,17 @@ function PaymentStatusContent() {
     retryDelay: (attemptIndex) =>
       Math.min(1_000 * 2 ** attemptIndex, POLL_INTERVAL_MS),
     staleTime: 0,
-    refetchInterval: ({ state }) =>
-      state.data?.status === "pending" ? POLL_INTERVAL_MS : false,
+    refetchInterval: ({ state }) => {
+      if (state.data?.status !== "pending") return false;
+      const rawExpiry = state.data.expires_at;
+      if (rawExpiry) {
+        const expiryMs = Date.parse(rawExpiry);
+        if (Number.isFinite(expiryMs) && Date.now() >= expiryMs) {
+          return false;
+        }
+      }
+      return POLL_INTERVAL_MS;
+    },
     refetchIntervalInBackground: false,
   });
 
@@ -140,7 +167,37 @@ function PaymentStatusContent() {
       // Pull a fresh status right away; polling continues while it is pending.
       void statusQuery.refetch();
     },
+    onError: (error) => {
+      const status = (
+        error as { response?: { status?: unknown } } | null
+      )?.response?.status;
+      console.error(
+        "sepay bank hub simulation request failed",
+        typeof status === "number"
+          ? `status ${status}`
+          : error instanceof Error
+            ? error.message
+            : "unknown error",
+      );
+    },
   });
+
+  const handleSimulate = () => {
+    if (!orderNumber || !token) return;
+    if (
+      simulateInFlightRef.current ||
+      simulateMutation.isPending ||
+      simulateMutation.isSuccess
+    ) {
+      return;
+    }
+    simulateInFlightRef.current = true;
+    simulateMutation.mutate(undefined, {
+      onSettled: () => {
+        simulateInFlightRef.current = false;
+      },
+    });
+  };
 
   const refetch = statusQuery.refetch;
 
@@ -200,11 +257,16 @@ function PaymentStatusContent() {
     return <PaymentLoading label="Đang tải thông tin thanh toán..." />;
   }
 
+  const isExpired =
+    data.status === "expired" ||
+    (data.status === "pending" && clientExpired);
+  const showPending = data.status === "pending" && !isExpired;
+
   return (
     <section aria-labelledby="payment-title" className="flex flex-col gap-6">
       <SandboxIndicator />
 
-      {data.status === "pending" ? (
+      {showPending ? (
         <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-6 max-sm:p-4 shadow-sm shadow-tenant-foreground/[0.03]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -231,6 +293,14 @@ function PaymentStatusContent() {
             Quét mã VietQR hoặc chuyển khoản đúng số tiền và nội dung bên dưới.
             Trạng thái sẽ tự cập nhật khi SePay xác nhận giao dịch.
           </p>
+          {data.expires_at ? (
+            <div className="mt-3">
+              <PaymentExpiryCountdown
+                expiresAt={data.expires_at}
+                onExpire={handleExpire}
+              />
+            </div>
+          ) : null}
           <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
             <div className="flex flex-col items-center gap-2">
               {data.qr_url ? (
@@ -339,7 +409,7 @@ function PaymentStatusContent() {
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => simulateMutation.mutate()}
+                    onClick={handleSimulate}
                     disabled={
                       simulateMutation.isPending || simulateMutation.isSuccess
                     }
@@ -368,6 +438,28 @@ function PaymentStatusContent() {
           <p className="mt-6 text-xs leading-5 sf-muted max-sm:text-sm">
             Vui lòng giữ nguyên nội dung chuyển khoản để hệ thống đối soát thanh
             toán. Trang tự động kiểm tra mỗi 4 giây khi đang mở.
+          </p>
+        </div>
+      ) : null}
+
+      {isExpired ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-6 max-sm:p-4 text-amber-900"
+        >
+          <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 max-sm:text-sm">
+            Hết thời gian thanh toán
+          </p>
+          <h1 id="payment-title" className="mt-1 text-2xl font-semibold">
+            Đã hết hạn thanh toán
+          </h1>
+          <p className="mt-3 text-sm leading-6 max-sm:text-base">
+            Đơn hàng{" "}
+            <span className="font-mono font-semibold break-all">
+              {data.order_number}
+            </span>{" "}
+            đã hết thời gian giữ chỗ thanh toán. Vui lòng quay lại đơn hàng hoặc
+            đặt đơn mới.
           </p>
         </div>
       ) : null}
@@ -421,7 +513,7 @@ function PaymentStatusContent() {
         >
           Về trang chủ
         </Link>
-        {data.status === "pending" ? (
+        {showPending ? (
           <button
             type="button"
             onClick={() => void refetch()}

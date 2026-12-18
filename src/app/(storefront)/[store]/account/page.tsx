@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Loader2, LogIn, LogOut, MapPin, Package, User } from "lucide-react";
+import { ArrowLeft, Bell, Loader2, LogIn, LogOut, MapPin, Package, User } from "lucide-react";
 import {
   CustomerAccount,
   TenantCustomer,
@@ -12,6 +12,13 @@ import {
 import { useCustomerLogin } from "@/components/storefront/CustomerLoginProvider";
 import AddressFields from "@/components/address/AddressFields";
 import { OrderHistoryTable } from "@/components/storefront/OrderHistoryTable";
+import { OrderReceiptActions } from "@/components/storefront/OrderReceiptActions";
+import {
+  OrderResumePaymentButton,
+  type CustomerOrderWithPayment,
+} from "@/components/storefront/OrderResumePaymentButton";
+import { PaymentNoticesPanel } from "@/components/storefront/PaymentNoticesPanel";
+import { getRequestedTenantHost } from "@/lib/api";
 import customerApi from "@/lib/customerApi";
 import {
   isCustomerOrderAccessError,
@@ -147,7 +154,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
 const inputClass =
   "w-full rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-2 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 read-only:bg-tenant-background focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary/20";
 
-type Tab = "orders" | "profile" | "address";
+type Tab = "orders" | "profile" | "address" | "notices";
 
 const addressFromStored = (stored: StoredAddress | null): AddressValue => ({
   street: stored?.street ?? stored?.address ?? "",
@@ -228,6 +235,7 @@ function AccountContent({
   onLogout: () => Promise<void>;
   onRefresh: () => Promise<void>;
 }) {
+  const tenantKey = getRequestedTenantHost() ?? "";
   const [activeTab, setActiveTab] = useState<Tab>("orders");
   const [ordersPage, setOrdersPage] = useState(1);
   const [orderSearchDraft, setOrderSearchDraft] = useState("");
@@ -435,6 +443,7 @@ function AccountContent({
           <nav className="space-y-1">
             {[
               { key: "orders" as Tab, label: "Lịch sử đơn hàng", icon: Package },
+              { key: "notices" as Tab, label: "Thông báo thanh toán", icon: Bell },
               { key: "address" as Tab, label: "Địa chỉ giao hàng", icon: MapPin },
               { key: "profile" as Tab, label: "Hồ sơ", icon: User },
             ].map(({ key, label, icon: Icon }) => (
@@ -660,24 +669,30 @@ function AccountContent({
                 <OrderHistoryTable
                   orders={orders}
                   renderAction={(order) => (
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <button
-                          type="button"
-                          className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                        >
-                          Chi tiết
-                        </button>
-                      </DialogTrigger>
-                      <DialogContent className="app-light max-h-[85dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto bg-tenant-surface text-tenant-foreground">
-                        <DialogHeader>
-                          <DialogTitle>Chi tiết đơn hàng</DialogTitle>
-                          <DialogDescription className="text-tenant-foreground/70">Mã đơn {order.order_number}</DialogDescription>
-                        </DialogHeader>
-                        <OrderStatuses order={order} />
-                        <OrderDetail orderNumber={order.order_number} />
-                      </DialogContent>
-                    </Dialog>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <button
+                            type="button"
+                            className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                          >
+                            Chi tiết
+                          </button>
+                        </DialogTrigger>
+                        <DialogContent className="app-light max-h-[85dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto bg-tenant-surface text-tenant-foreground">
+                          <DialogHeader>
+                            <DialogTitle>Chi tiết đơn hàng</DialogTitle>
+                            <DialogDescription className="text-tenant-foreground/70">Mã đơn {order.order_number}</DialogDescription>
+                          </DialogHeader>
+                          <OrderStatuses order={order} />
+                          <OrderDetail orderNumber={order.order_number} />
+                        </DialogContent>
+                      </Dialog>
+                      <OrderResumePaymentButton
+                        order={order as CustomerOrderWithPayment}
+                      />
+                      <OrderReceiptActions order={order} />
+                    </div>
                   )}
                 />
                 {pageInfo && pageInfo.lastPage > 1 && (
@@ -744,6 +759,14 @@ function AccountContent({
                 {saving ? "Đang lưu..." : "Lưu địa chỉ"}
               </button>
             </form>
+          )}
+
+          {activeTab === "notices" && (
+            <PaymentNoticesPanel
+              tenantKey={tenantKey}
+              customerId={customer.id}
+              accountId={account?.id ?? null}
+            />
           )}
 
           {activeTab === "profile" && (

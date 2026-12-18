@@ -10,8 +10,11 @@ import {
   PaymentStatusBadge,
 } from "@/components/admin/OrderStatusBadges";
 import CodEvidenceDialog, { type CodEvidenceConfirmPayload } from "@/components/admin/CodEvidenceDialog";
+import OrderInvoicePanel from "@/components/admin/OrderInvoicePanel";
+import OrderRefundPanel from "@/components/admin/OrderRefundPanel";
 import { formatMoney } from "@/lib/format";
 import type { CodEvidenceKind } from "@/lib/payment-form-schema";
+import type { OrderInvoice, OrderRefundRow } from "@/components/admin/paymentOperations";
 
 export interface OrderItem {
   id: number;
@@ -47,6 +50,10 @@ export interface OrderItem {
     pending_remittance: boolean;
   } | null;
   allowed_actions?: string[] | null;
+  invoice?: OrderInvoice | null;
+  invoices?: OrderInvoice[] | null;
+  refunds?: OrderRefundRow[] | null;
+  returns?: Array<{ id: number; reason?: string; status?: string }>;
   items?: Array<{
     id: number;
     product_name: string;
@@ -312,11 +319,6 @@ export default function OrderDetailDialog({
                   Shop đã nhận tiền
                 </button>
               )}
-              {order.payment_method !== "cod" && !order.uses_bank_hub && order.financial_status === "paid" && (
-                <span className="text-[11px] text-[var(--app-muted-foreground)]">
-                  Hoàn tiền cho đơn đã thanh toán thuộc quy trình P3 (chưa mở).
-                </span>
-              )}
             </StatusRow>
 
             {order.cod && (order.cod.collected_at || order.cod.remitted_at) ? (
@@ -363,6 +365,11 @@ export default function OrderDetailDialog({
               )}
             </StatusRow>
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4">
+          <OrderInvoicePanel order={order} />
+          <OrderRefundPanel order={order} />
         </div>
       </div>
     </ModalOverlay>

@@ -7,6 +7,9 @@ import api from '@/lib/api';
 import { unwrapData, unwrapEntity } from '@/lib/apiEnvelope';
 import { queryKeys, useAdminInvalidate } from '@/lib/queries';
 import CodEvidenceDialog, { type CodEvidenceConfirmPayload } from '@/components/admin/CodEvidenceDialog';
+import OrderInvoicePanel from '@/components/admin/OrderInvoicePanel';
+import OrderRefundPanel from '@/components/admin/OrderRefundPanel';
+import type { InvoiceOrderLike, RefundOrderLike } from '@/components/admin/paymentOperations';
 import type { CodEvidenceKind } from '@/lib/payment-form-schema';
 import {
   ArrowLeft,
@@ -462,6 +465,9 @@ export default function OrderDetailPage() {
               </div>
             </div>
           </div>
+
+          <OrderInvoicePanel order={typedOrder as unknown as InvoiceOrderLike} />
+          <OrderRefundPanel order={typedOrder as unknown as RefundOrderLike} />
         </div>
 
         {/* Sidebar - Right Column */}

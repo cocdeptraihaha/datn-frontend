@@ -8,6 +8,7 @@ import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import {
   isApiUnavailable,
+  useSuperAdminList,
   useSuperAdminSingleton,
 } from "@/lib/superadmin/api";
 import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
@@ -29,6 +30,7 @@ import {
   SA_LABEL,
   SA_MUTED,
   SA_SELECT,
+  SaPagination,
   StatusBadge,
   type ResourceColumn,
 } from "@/components/superadmin/ui";
@@ -85,6 +87,36 @@ type PaymentOverview = {
   generated_at?: string | null;
   partial?: boolean;
   tenants?: TenantPaymentRow[] | null;
+};
+
+type UnmatchedPaymentRow = {
+  id: number;
+  source?: string | null;
+  transaction_id?: string | null;
+  transfer_type?: string | null;
+  issue?: string | null;
+  transfer_code?: string | null;
+  expected_dong?: number | null;
+  received_dong?: number | null;
+  account_matches_shop?: boolean | null;
+  received_account_last4?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+};
+
+const UNMATCHED_ISSUE_LABEL: Record<string, string> = {
+  duplicate: "Giao dịch trùng",
+  late: "Thanh toán muộn",
+  underpaid: "Thiếu tiền",
+  overpaid: "Thừa tiền",
+  unmatched_reference: "Sai mã/tài khoản",
+  order_not_pending: "Đơn không còn chờ thanh toán",
+};
+
+const UNMATCHED_STATUS_LABEL: Record<string, string> = {
+  open: "Đang mở",
+  resolved: "Đã xử lý",
+  dismissed: "Đã bỏ qua",
 };
 
 const dateTime = (value?: string | null): string => {
@@ -241,6 +273,80 @@ export default function SuperAdminPaymentsPage() {
       ) ?? null,
     enabled: Boolean(detailTarget?.tenant?.id),
   });
+
+  const [unmatchedStatus, setUnmatchedStatus] = useState("open");
+  const [unmatchedIssue, setUnmatchedIssue] = useState("");
+  const [unmatchedPage, setUnmatchedPage] = useState(1);
+  const unmatchedParams: Record<string, string | number> = {
+    status: unmatchedStatus,
+    page: unmatchedPage,
+  };
+  if (unmatchedIssue) unmatchedParams.issue = unmatchedIssue;
+  const unmatched = useSuperAdminList<UnmatchedPaymentRow>(
+    "payments/unmatched",
+    unmatchedParams,
+    canView,
+  );
+
+  const unmatchedColumns: ResourceColumn<UnmatchedPaymentRow>[] = [
+    {
+      key: "issue",
+      header: "Vấn đề",
+      render: (row) => (
+        <div>
+          <p className="font-medium">{row.issue ? UNMATCHED_ISSUE_LABEL[row.issue] ?? row.issue : "—"}</p>
+          <p className={cn("mt-0.5 text-xs", SA_MUTED)}>{row.source || "—"}</p>
+        </div>
+      ),
+    },
+    {
+      key: "transaction",
+      header: "Mã giao dịch",
+      render: (row) => (
+        <div className="font-mono text-xs">
+          <p>{row.transaction_id || row.transfer_code || "—"}</p>
+          {row.transfer_type ? <p className={cn("mt-0.5", SA_MUTED)}>{row.transfer_type}</p> : null}
+        </div>
+      ),
+    },
+    {
+      key: "amounts",
+      header: "Dự kiến / Thực nhận",
+      render: (row) => (
+        <div className="text-xs tabular-nums">
+          <p>{row.expected_dong === null || row.expected_dong === undefined ? "—" : formatMoney(row.expected_dong)}</p>
+          <p className="font-semibold">
+            {row.received_dong === null || row.received_dong === undefined ? "—" : formatMoney(row.received_dong)}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "account",
+      header: "Tài khoản",
+      render: (row) =>
+        row.account_matches_shop === false
+          ? `Không khớp${row.received_account_last4 ? ` (…${row.received_account_last4})` : ""}`
+          : row.account_matches_shop === true
+            ? "Khớp"
+            : "—",
+    },
+    {
+      key: "status",
+      header: "Trạng thái",
+      render: (row) => (
+        <StatusBadge
+          status={row.status || "open"}
+          label={row.status ? UNMATCHED_STATUS_LABEL[row.status] ?? row.status : undefined}
+        />
+      ),
+    },
+    {
+      key: "created_at",
+      header: "Thời điểm",
+      render: (row) => <span className="text-xs">{dateTime(row.created_at)}</span>,
+    },
+  ];
 
   if (!canView) {
     return (
@@ -437,6 +543,94 @@ export default function SuperAdminPaymentsPage() {
           minWidth={1120}
         />
       )}
+
+      <Panel
+        title="Giao dịch chưa khớp (toàn nền tảng)"
+        description="Hàng đợi giao dịch chưa gắn cửa hàng, chỉ người có quyền vận hành xem. Dữ liệu đã che thông tin tài khoản nhạy cảm."
+        className="bg-[var(--sa-panel-raised)]"
+      >
+        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="unmatched-status" className={SA_LABEL}>Trạng thái</label>
+            <select
+              id="unmatched-status"
+              value={unmatchedStatus}
+              onChange={(event) => {
+                setUnmatchedStatus(event.target.value);
+                setUnmatchedPage(1);
+              }}
+              className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+            >
+              <option value="open">Đang mở</option>
+              <option value="resolved">Đã xử lý</option>
+              <option value="dismissed">Đã bỏ qua</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="unmatched-issue" className={SA_LABEL}>Loại vấn đề</label>
+            <select
+              id="unmatched-issue"
+              value={unmatchedIssue}
+              onChange={(event) => {
+                setUnmatchedIssue(event.target.value);
+                setUnmatchedPage(1);
+              }}
+              className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+            >
+              <option value="">Tất cả</option>
+              {Object.entries(UNMATCHED_ISSUE_LABEL).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {unmatched.isLoading ? (
+          <LoadingBlock label="Đang tải giao dịch chưa khớp…" />
+        ) : unmatched.isError ? (
+          isApiUnavailable(unmatched.error) ? (
+            <ApiUnavailableBlock
+              endpoint="GET /superadmin/payments/unmatched"
+              onRetry={() => void unmatched.refetch()}
+              retrying={unmatched.isFetching}
+            />
+          ) : (
+            <ErrorBlock
+              error={unmatched.error}
+              title="Không tải được giao dịch chưa khớp"
+              onRetry={() => void unmatched.refetch()}
+              retrying={unmatched.isFetching}
+            />
+          )
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-[var(--sa-border)]">
+            <ResourceTable
+              label="Danh sách giao dịch chưa khớp"
+              rows={unmatched.rows}
+              columns={unmatchedColumns}
+              rowKey={(row) => String(row.id)}
+              loading={false}
+              error={null}
+              isFetching={unmatched.isFetching}
+              onRetry={() => void unmatched.refetch()}
+              itemLabel="giao dịch"
+              emptyMessage="Không có giao dịch chưa khớp."
+              minWidth={900}
+            />
+            {unmatched.pageInfo ? (
+              <SaPagination
+                page={unmatched.pageInfo.page}
+                lastPage={unmatched.pageInfo.lastPage}
+                total={unmatched.pageInfo.total}
+                perPage={unmatched.pageInfo.perPage}
+                itemLabel="giao dịch"
+                busy={unmatched.isFetching}
+                onPageChange={setUnmatchedPage}
+              />
+            ) : null}
+          </div>
+        )}
+      </Panel>
 
       {detailTarget ? (
         <Modal

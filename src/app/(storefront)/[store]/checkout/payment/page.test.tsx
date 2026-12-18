@@ -344,4 +344,65 @@ describe("CheckoutPaymentPage simulation", () => {
     expect(home.className).toContain("max-sm:min-h-12");
     expect(home.className).toContain("max-sm:text-base");
   });
+
+  it("renders the expired state and hides simulation for an expired order", async () => {
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ status: "expired", can_simulate: true }) },
+    });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Đã hết hạn thanh toán");
+    expect(screen.queryByText("Chờ thanh toán")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Mô phỏng thanh toán" }),
+    ).toBeNull();
+    expect(screen.getByRole("alert").className).toContain("bg-amber-50");
+  });
+
+  it("shows a countdown from expires_at and expires locally once the deadline passes", async () => {
+    const future = new Date(Date.now() + 60_000).toISOString();
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ expires_at: future, can_simulate: false }) },
+    });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    const timer = await screen.findByRole("timer");
+    expect(timer.textContent).toContain("Thời gian còn lại");
+    expect(timer.textContent).toMatch(/\d{2}:\d{2}/);
+    cleanup();
+
+    getRequest.mockResolvedValue({
+      data: {
+        data: pendingStatus({
+          expires_at: new Date(Date.now() - 1_000).toISOString(),
+          can_simulate: true,
+        }),
+      },
+    });
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Đã hết hạn thanh toán");
+    expect(screen.queryByText("Chờ thanh toán")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Mô phỏng thanh toán" }),
+    ).toBeNull();
+  });
+
+  it("ignores repeated simulation clicks while the request is in flight", async () => {
+    getRequest.mockResolvedValue({ data: { data: pendingStatus() } });
+    postRequest.mockReturnValue(new Promise(() => {}));
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    const button = await screen.findByRole("button", {
+      name: "Mô phỏng thanh toán",
+    });
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => expect(postRequest).toHaveBeenCalledTimes(1));
+    expect(postRequest).toHaveBeenCalledTimes(1);
+  });
 });

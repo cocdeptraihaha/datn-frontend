@@ -1,8 +1,11 @@
+import { resolveAllData } from "@puckeditor/core/rsc";
+import type { Config } from "@puckeditor/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import api from "@/lib/api";
 import type { CampaignSlide } from "@/page-builder/types";
 import { mediaField, puckConfig } from "./puck.config";
+import { sitePageRenderConfig } from "./render.config";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn() },
@@ -73,14 +76,20 @@ describe("mediaField", () => {
 
 type FieldLike = {
   type?: string;
+  label?: string;
   disallow?: string[];
   arrayFields?: Record<string, FieldLike>;
+  objectFields?: Record<string, FieldLike>;
 };
 
-const componentFields = puckConfig.components as unknown as Record<
-  string,
-  { fields?: Record<string, FieldLike> }
->;
+type ResolveResult = { props: Record<string, unknown> };
+type GridSectionConfigLike = {
+  label?: string;
+  fields?: Record<string, FieldLike>;
+  resolveData?: (data: { props: Record<string, unknown> }, params: { trigger: string; lastData?: ResolveResult }) => ResolveResult;
+};
+
+const componentFields = puckConfig.components as unknown as Record<string, GridSectionConfigLike>;
 
 describe("puckConfig blocks", () => {
   it("registers every new block", () => {
@@ -97,12 +106,83 @@ describe("puckConfig blocks", () => {
   });
 
   it("declares named grid slots and rejects nested grids", () => {
-    const fields = componentFields.GridSection.fields ?? {};
+    const gridFields = componentFields.GridSection.fields ?? {};
+
+    for (const [index, column] of ["column1", "column2", "column3", "column4"].entries()) {
+      expect(gridFields[column]?.type).toBe("slot");
+      expect(gridFields[column]?.label).toBe(`Cột ${index + 1}`);
+      expect(gridFields[column]?.disallow).toContain("GridSection");
+    }
+  });
+
+  it("gives GridSection a useful Vietnamese label and isolated spans object fields", () => {
+    const spans = componentFields.GridSection.fields?.spans;
+    const renderComponents = sitePageRenderConfig.components as unknown as Record<
+      string,
+      GridSectionConfigLike
+    >;
+    const renderSpans = renderComponents.GridSection.fields?.spans;
+
+    expect(componentFields.GridSection.label).toBe("Lưới bố cục nhiều cột");
+    expect(spans?.type).toBe("object");
+    expect(renderSpans?.type).toBe("object");
 
     for (const column of ["column1", "column2", "column3", "column4"]) {
-      expect(fields[column]?.type).toBe("slot");
-      expect(fields[column]?.disallow).toContain("GridSection");
+      expect(spans?.objectFields?.[column]?.type).not.toBe("slot");
+      expect(spans?.objectFields?.[column]?.type).toBe("custom");
+      expect(renderSpans?.objectFields?.[column]?.type).toBe("object");
+      expect(renderSpans?.objectFields?.[column]?.objectFields?.desktop?.type).toBe("number");
     }
+  });
+
+  it("walks spans through real Puck field resolution without treating columns as slots", async () => {
+    const spans = { column1: { desktop: 4 }, column2: { desktop: 8 } };
+    const data = {
+      content: [
+        {
+          type: "GridSection",
+          props: {
+            id: "grid-1",
+            preset: "halves",
+            spans,
+            column1: [],
+            column2: [],
+            column3: [],
+            column4: [],
+          },
+        },
+      ],
+      root: { props: { title: "Trang" } },
+      zones: {},
+    };
+
+    const editorResult = await resolveAllData(
+      data as never,
+      puckConfig as unknown as Config,
+    );
+    const renderResult = await resolveAllData(
+      data as never,
+      sitePageRenderConfig as unknown as Config,
+    );
+
+    expect(editorResult.content[0]?.props.spans).toEqual(spans);
+    expect(renderResult.content[0]?.props.spans).toEqual(spans);
+  });
+
+  it("keeps content in later cells active when the preset shrinks", () => {
+    const resolveData = componentFields.GridSection.resolveData;
+    expect(resolveData).toBeTypeOf("function");
+
+    const column1 = [{ type: "IconCard", props: { id: "card-1", title: "Thẻ 1" } }];
+    const column4 = [{ type: "IconCard", props: { id: "card-4", title: "Thẻ 4" } }];
+    const result = resolveData?.(
+      { props: { preset: "one", column1, column4 } },
+      { trigger: "replace" },
+    );
+
+    expect(result?.props.activeColumns).toBe(4);
+    expect(result?.props.column1).toEqual(column1);
+    expect(result?.props.column4).toEqual(column4);
   });
 
   it("exposes the icon image field on benefits and icon cards", () => {
@@ -115,6 +195,32 @@ describe("puckConfig blocks", () => {
 });
 
 describe("puckConfig categories", () => {
+  it("makes Lưới bố cục the first category with only GridSection", () => {
+    const entries = Object.entries(puckConfig.categories ?? {});
+
+    expect(entries[0]?.[1]?.title).toBe("Lưới bố cục");
+    expect(entries[0]?.[1]?.components).toEqual(["GridSection"]);
+    expect(puckConfig.categories?.blocks?.components).not.toContain("GridSection");
+  });
+
+  it("does not duplicate categories or components across categories", () => {
+    const titles: string[] = [];
+    const placements = new Map<string, number>();
+
+    for (const category of Object.values(puckConfig.categories ?? {})) {
+      if (category.title) {
+        titles.push(category.title);
+      }
+      for (const component of category.components ?? []) {
+        placements.set(component, (placements.get(component) ?? 0) + 1);
+      }
+    }
+
+    expect(new Set(titles).size).toBe(titles.length);
+    expect([...placements.entries()].filter(([, count]) => count > 1)).toEqual([]);
+    expect(placements.get("GridSection")).toBe(1);
+  });
+
   it("places banner components in their own visible Banner category", () => {
     expect(puckConfig.categories?.banner?.components).toEqual(
       expect.arrayContaining(["HeroSection", "PromoBanner", "CampaignBanner"]),

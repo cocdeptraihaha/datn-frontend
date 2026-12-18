@@ -3,15 +3,36 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import GridSection from "./GridSection";
 
-type SlotProps = { className?: string; style?: CSSProperties };
+type SlotProps = {
+  className?: string;
+  style?: CSSProperties;
+  "data-puck-column"?: string;
+};
 
 const slot = (label: string) => {
   const Slot = (props?: SlotProps) => (
-    <div className={props?.className} style={props?.style} data-slot={label}>
+    <div
+      className={props?.className}
+      style={props?.style}
+      data-slot={label}
+      data-puck-column={props?.["data-puck-column"]}
+    >
       {label}
     </div>
   );
   Slot.displayName = `Slot-`;
+  return Slot;
+};
+
+const emptySlot = () => {
+  const Slot = (props?: SlotProps) => (
+    <div
+      className={props?.className}
+      style={props?.style}
+      data-puck-column={props?.["data-puck-column"]}
+    />
+  );
+  Slot.displayName = "EmptySlot";
   return Slot;
 };
 
@@ -67,5 +88,90 @@ describe("GridSection", () => {
     const column = screen.getByText("mot");
     expect(column.style.getPropertyValue("--puck-col-mobile")).toBe("12");
     expect(column.style.getPropertyValue("--puck-col-desktop")).toBe("6");
+  });
+
+  it("renders 1-4 editor drop targets matching the preset and labels them in Vietnamese", () => {
+    const callbacks = [slot("mot"), slot("hai"), slot("ba"), slot("bon")];
+    const expected: Array<[string, number]> = [
+      ["one", 1],
+      ["halves", 2],
+      ["thirds", 3],
+      ["quarters", 4],
+    ];
+
+    for (const [preset, count] of expected) {
+      const { unmount } = render(
+        <GridSection
+          preset={preset}
+          puck={{ isEditing: true }}
+          column1={callbacks[0]}
+          column2={callbacks[1]}
+          column3={callbacks[2]}
+          column4={callbacks[3]}
+        />,
+      );
+
+      const columns = document.querySelectorAll(".puck-grid-col");
+      expect(columns).toHaveLength(count);
+      expect(columns[0]?.getAttribute("data-puck-column")).toBe("1");
+      expect(columns[count - 1]?.getAttribute("data-puck-column")).toBe(String(count));
+      unmount();
+    }
+  });
+
+  it("shows obvious empty drop targets only in the editor", () => {
+    const { unmount } = render(
+      <GridSection
+        preset="halves"
+        puck={{ isEditing: true }}
+        column1={emptySlot()}
+        column2={emptySlot()}
+      />,
+    );
+
+    const css = document.querySelector("style")?.textContent ?? "";
+    expect(css).toContain(".puck-grid--editing > .puck-grid-col:empty::before");
+    expect(css).toContain('content: "Thả khối vào cột " attr(data-puck-column)');
+    expect(css).toContain(".puck-grid:not(.puck-grid--editing) > .puck-grid-col:empty { display: none; }");
+    expect(document.querySelectorAll(".puck-grid-col:empty")).toHaveLength(2);
+    unmount();
+
+    render(
+      <GridSection
+        preset="halves"
+        column1={emptySlot()}
+        column2={emptySlot()}
+        column3={emptySlot()}
+        column4={emptySlot()}
+      />,
+    );
+
+    const grid = document.querySelector(".puck-grid");
+    expect(grid?.className).not.toContain("puck-grid--editing");
+    expect(document.querySelectorAll(".puck-grid-col:empty")).toHaveLength(4);
+  });
+
+  it("applies per-breakpoint width overrides and keeps mobile single-column defaults", () => {
+    render(
+      <GridSection
+        preset="halves"
+        spans={{
+          column1: { mobile: 6, tablet: 12, desktop: 4 },
+          column2: { mobile: 6, desktop: 8 },
+        }}
+        column1={slot("mot")}
+        column2={slot("hai")}
+      />,
+    );
+
+    const first = screen.getByText("mot");
+    const second = screen.getByText("hai");
+
+    expect(first.style.getPropertyValue("--puck-col-mobile")).toBe("6");
+    expect(first.style.getPropertyValue("--puck-col-tablet")).toBe("12");
+    expect(first.style.getPropertyValue("--puck-col-desktop")).toBe("4");
+    expect(second.style.getPropertyValue("--puck-col-mobile")).toBe("6");
+    expect(second.style.getPropertyValue("--puck-col-tablet")).toBe("6");
+    expect(second.style.getPropertyValue("--puck-col-desktop")).toBe("8");
   });
 });

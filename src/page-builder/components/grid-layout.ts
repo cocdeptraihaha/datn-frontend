@@ -9,7 +9,9 @@ export const gridPresetOptions: { value: GridPreset; label: string }[] = [
   { value: "third-right", label: "2/3 - 1/3" },
   { value: "thirds", label: "Ba cột đều" },
   { value: "quarters", label: "Bốn cột đều" },
-];const presetSpans: Record<GridPreset, GridColumnSpan[]> = {
+];
+
+const presetSpans: Record<GridPreset, GridColumnSpan[]> = {
   one: [{ mobile: 12, tablet: 12, desktop: 12 }],
   halves: [
     { mobile: 12, tablet: 6, desktop: 6 },

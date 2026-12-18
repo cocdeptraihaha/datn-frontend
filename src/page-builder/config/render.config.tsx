@@ -44,6 +44,27 @@ import type {
 
 type SitePageRenderProps = SitePageProps & ExtraProps;
 
+const renderGridColumnSpanField = (label: string) => ({
+  type: "object" as const,
+  label,
+  objectFields: {
+    mobile: { type: "number" as const, label: "Điện thoại", min: 1, max: 12 },
+    tablet: { type: "number" as const, label: "Máy tính bảng", min: 1, max: 12 },
+    desktop: { type: "number" as const, label: "Máy tính", min: 1, max: 12 },
+  },
+});
+
+const renderGridSpansField = {
+  type: "object" as const,
+  label: "Độ rộng cột",
+  objectFields: {
+    column1: renderGridColumnSpanField("Cột 1"),
+    column2: renderGridColumnSpanField("Cột 2"),
+    column3: renderGridColumnSpanField("Cột 3"),
+    column4: renderGridColumnSpanField("Cột 4"),
+  },
+};
+
 /**
  * Server-safe config for `<Render>`. Client blocks are wrapped so Puck's
  * editor-only `puck` prop (which contains functions) never crosses the
@@ -131,6 +152,7 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
     },
     GridSection: {
       fields: {
+        spans: renderGridSpansField,
         column1: { type: "slot" },
         column2: { type: "slot" },
         column3: { type: "slot" },

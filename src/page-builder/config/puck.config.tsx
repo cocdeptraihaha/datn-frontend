@@ -28,7 +28,7 @@ import { iconPresetOptions } from "@/page-builder/components/IconGlyph";
 import { activeColumnCount, gridPresetOptions } from "@/page-builder/components/grid-layout";
 import IconImageField from "@/page-builder/fields/iconImageField";
 import ThemeField from "@/page-builder/fields/themeField";
-import GridSpansField from "@/page-builder/fields/gridSpansField";
+import { GridColumnSpanField } from "@/page-builder/fields/gridSpansField";
 import ImageListField from "@/page-builder/fields/imageListField";
 import StorefrontBannersField from "@/page-builder/fields/storefrontBannersField";
 import ProductSpecRowsField from "@/page-builder/fields/productSpecRowsField";
@@ -45,6 +45,7 @@ import type {
   CategoryGridProps,
   CollectionListingProps,
   FaqSectionProps,
+  GridColumnSpan,
   GridSectionProps,
   HeroProps,
   IconCardProps,
@@ -149,16 +150,28 @@ const storefrontBannersField: Field<SitePageRootProps["storefrontBanners"]> = {
   ),
 };
 
-const gridSpansField: Field<GridSectionProps["spans"]> = {
+const gridColumnSpanField = (label: string): Field<GridColumnSpan | undefined> => ({
   type: "custom",
-  label: "Độ rộng cột",
+  label,
   render: (props) => (
-    <GridSpansField
+    <GridColumnSpanField
+      label={label}
       value={props.value}
       onChange={(value) => props.onChange(value)}
       readOnly={props.readOnly}
     />
   ),
+});
+
+const gridSpansField: Field<NonNullable<GridSectionProps["spans"]>> = {
+  type: "object",
+  label: "Độ rộng cột",
+  objectFields: {
+    column1: gridColumnSpanField("Cột 1"),
+    column2: gridColumnSpanField("Cột 2"),
+    column3: gridColumnSpanField("Cột 3"),
+    column4: gridColumnSpanField("Cột 4"),
+  },
 };
 
 const imageListField: Field<MediaValue[]> = {
@@ -200,6 +213,10 @@ type SitePageConfigProps = SitePageProps & ExtraProps;
 
 export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
   categories: {
+    layout: {
+      title: "Lưới bố cục",
+      components: ["GridSection"],
+    },
     banner: {
       title: "Banner",
       components: ["HeroSection", "PromoBanner", "CampaignBanner"],
@@ -229,7 +246,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     },
     blocks: {
       title: "Khối bổ trợ",
-      components: ["BenefitsSection", "IconCard", "FaqSection", "GridSection"],
+      components: ["BenefitsSection", "IconCard", "FaqSection"],
     },
     extra: {
       title: "Nội dung mở rộng",
@@ -871,7 +888,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
       render: (props: CollectionListingProps) => <CollectionListing {...props} />,
     },
     GridSection: {
-      label: "Lưới bố cục",
+      label: "Lưới bố cục nhiều cột",
       fields: {
         preset: { type: "select", label: "Bố cục", options: gridPresetOptions },
         gap: {
@@ -886,7 +903,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         },
         padding: {
           type: "select",
-          label: "Padding",
+          label: "Khoảng đệm",
           options: [
             { label: "Không", value: "none" },
             { label: "Nhỏ", value: "sm" },

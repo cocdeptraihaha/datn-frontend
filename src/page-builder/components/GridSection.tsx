@@ -2,7 +2,13 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { normalizePreset, presetColumnCount, spanFor } from "./grid-layout";
 import type { GridColumnSpan, GridPreset, GridSlotName } from "@/page-builder/types";
 
-type SlotRender = (props?: { className?: string; style?: CSSProperties }) => ReactNode;
+type SlotRenderProps = {
+  className?: string;
+  style?: CSSProperties;
+  "data-puck-column"?: string;
+};
+
+type SlotRender = (props?: SlotRenderProps) => ReactNode;
 
 export type GridSectionRenderProps = {
   preset?: GridPreset | string;
@@ -50,11 +56,33 @@ const alignClass: Record<string, string> = {
 
 const gridStyleSheet = `
 /* The grid is its own inline-size container so breakpoints follow the actual
-   canvas/storefront width (Puck previews run with iframe disabled). */
+   canvas/storefront width. */
 .puck-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); container-type: inline-size; }
-.puck-grid > .puck-grid-col { grid-column: span var(--puck-col-mobile, 12); min-width: 0; }
+.puck-grid > .puck-grid-col { grid-column: span var(--puck-col-mobile, 12); min-width: 0; position: relative; }
 /* Empty slots collapse only on the storefront; editor slots stay droppable. */
 .puck-grid:not(.puck-grid--editing) > .puck-grid-col:empty { display: none; }
+.puck-grid--editing > .puck-grid-col:empty {
+  min-height: 8rem;
+  border-radius: 0.5rem;
+  background: var(--puck-slot-color-bg, var(--puck-color-selection-bg, color-mix(in srgb, currentColor 8%, transparent)));
+  outline: var(--puck-border-width-focus, 2px) dashed var(--puck-slot-color-border, var(--puck-color-selection-border, currentColor));
+  outline-offset: -2px;
+}
+.puck-grid--editing > .puck-grid-col:empty::before {
+  content: "Thả khối vào cột " attr(data-puck-column);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--puck-color-text-muted, currentColor);
+  pointer-events: none;
+}
 @container (min-width: 640px) {
   .puck-grid > .puck-grid-col { grid-column: span var(--puck-col-tablet, var(--puck-col-mobile, 12)); }
 }
@@ -105,7 +133,11 @@ export default function GridSection({
 
           return (
             <Fragment key={index}>
-              {render({ className: "puck-grid-col", style })}
+              {render({
+                className: "puck-grid-col",
+                style,
+                "data-puck-column": String(index + 1),
+              })}
             </Fragment>
           );
         })}

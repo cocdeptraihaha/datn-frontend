@@ -2,6 +2,14 @@
 
 Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án nằm ở `../context.md`; hướng dẫn vận hành nằm ở `../README.md`.
 
+## Mobile và tìm kiếm ngày 2026-12-18
+
+- **Mobile (`f45d41b..c01e241`)**: rà soát và sửa điều hướng, thẻ sản phẩm/danh mục, banner, hero, giỏ hàng, checkout và 7 mẫu trang sản phẩm bằng lớp `max-sm:` có mục tiêu; giữ nguyên tablet/desktop, màu tenant, ghi đè Puck, hành vi và API. Chữ chính và input 16px, chữ phụ/nhãn 14px, badge phụ 12px; touch target tối thiểu 44px (ưu tiên 48px khi đủ chỗ); lưới giữ 2 cột ở 320px, không tràn ngang và không dùng ẩn overflow toàn cục. Giữ gutter trang 16px.
+- **Tìm kiếm (`fd6697f`, `daedc96`, `835fa81`)**: `HeaderSearch` gọi endpoint sản phẩm sau debounce 400ms, bỏ hạn mức tải/lọc 50 sản phẩm phía client, hiển thị tối đa 8 gợi ý (kèm ảnh, giá, trạng thái còn hàng), có loading skeleton, empty/error, nút xem tất cả và bảo vệ kết quả cũ khi đổi từ khóa. Enter mặc định mở danh sách kết quả; `ArrowDown` bắt đầu ở kết quả đầu, `ArrowUp` ở kết quả cuối, Enter mở sản phẩm đã chọn; Escape/reopen/typing reset lựa chọn. `/collections/all?search=...` (cả fallback và Puck `CollectionListing`) đọc/ghi URL cho `search`, `sort` (`relevance` mặc định khi tìm; `price_asc`/`price_desc`), `page`; lọc danh mục theo slug bộ sưu tập, giữ từ khóa và sort khi đổi danh mục, hỗ trợ back/forward, hiển thị tổng kết quả và các trạng thái tải/trống/lỗi. `ProductSearch` của Puck dùng cùng endpoint từ xa trên storefront (debounce 400ms, chống phản hồi cũ), giữ `limit` merchant và giữ nguyên admin preview `/admin/products`.
+- **Hợp đồng API**: `GET /api/products?search=...&category_id=...&sort=relevance|price_asc|price_desc&page=...&per_page=...` trả nguyên envelope phân trang `{ data, meta, ... }` hiện có; hành vi khi không có `search` giữ nguyên. Collection hiện giữ thêm tham số slug danh mục tương thích contract cũ. Frontend phụ thuộc backend hybrid search và backend phải lên trước; không thay đổi Docker AI, tunnel hay thông tin đăng nhập.
+- **Kiểm chứng**: kiểm độc lập đạt **667/667 Vitest**, ESLint **56 file**, `tsc --noEmit` đạt. Chromium mô phỏng trên Apache và SQLite cô lập: 7 mẫu không tràn ngang tại 320, 360, 390, 430, 768 và 1440px; ô tìm kiếm mobile cao 48px, chữ 16px; Enter mặc định mở danh sách, chọn bằng mũi tên rồi Enter mở sản phẩm; tìm không dấu và back/forward đạt.
+- **Giới hạn còn ghi nhận**: kết nối API local có lúc bị reset khi kiểm trình duyệt; Next Image chặn ảnh demo từ IP nội bộ nên ảnh demo được kiểm bằng đường dẫn trực tiếp trong browser test và giữ nguyên cấu hình bảo vệ ảnh của ứng dụng. Vault còn ghi lỗi bố cục preview điện thoại/tablet từ mốc `2a56fef` là chưa đóng.
+
 ## Chuẩn hóa form ngày 2026-12-04
 
 - React Hook Form và Zod quản lý form ghi dữ liệu. Schema sản phẩm ở `src/lib/product-form-schema.ts`, schema Merchant ở `src/lib/merchant-form-schema.ts`, schema tài khoản và checkout ở `src/lib/auth-storefront-schema.ts`.

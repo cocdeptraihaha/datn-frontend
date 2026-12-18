@@ -15,7 +15,7 @@ export default function BenefitsSection({ title, items = [] }: BenefitsProps) {
             key={`${item.title}-${index}`}
             className="flex items-center gap-3 rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-4 shadow-sm shadow-tenant-foreground/[0.02]"
           >
-            <div className="sf-tint flex shrink-0 items-center justify-center rounded-xl p-2.5 text-tenant-primary ring-1 ring-tenant-primary/10">
+            <div className="flex shrink-0 items-center justify-center rounded-xl bg-tenant-primary p-2.5 text-tenant-primary-foreground">
               <IconMedia icon={item.icon} iconImage={item.iconImage} alt={item.title} className="h-5 w-5" />
             </div>
             <div className="min-w-0">

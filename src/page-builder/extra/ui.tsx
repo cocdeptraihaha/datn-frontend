@@ -80,7 +80,7 @@ export function SectionHeader({
       } ${className}`}
     >
       {eyebrow ? (
-        <p className="sf-tint inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-tenant-primary">
+        <p className="inline-flex items-center rounded-full bg-tenant-primary px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-tenant-primary-foreground">
           {eyebrow}
         </p>
       ) : null}

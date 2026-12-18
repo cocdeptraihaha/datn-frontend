@@ -53,11 +53,11 @@ export default function ProductHeading({
     <div className={`flex flex-col gap-2 ${alignClass[alignment] ?? alignClass.left}`}>
       <div className="flex flex-wrap items-center gap-2">
         {topText ? (
-          <span className="rounded-full bg-tenant-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary">
+          <span className="rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">
             {topText}
           </span>
         ) : showBrand && product.brand ? (
-          <span className="rounded-full bg-tenant-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary">
+          <span className="rounded-full bg-tenant-primary px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground">
             {product.brand}
           </span>
         ) : null}
@@ -66,7 +66,7 @@ export default function ProductHeading({
           category.slug ? (
             <Link
               href={`/collections/${category.slug}`}
-              className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold text-tenant-foreground/70 transition-colors hover:text-tenant-primary"
+              className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold text-tenant-foreground underline-offset-4 transition-colors hover:underline"
             >
               {category.name}
             </Link>

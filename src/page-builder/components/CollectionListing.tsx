@@ -127,7 +127,7 @@ export default function CollectionListing({
                       onClick={() => selectCategory("all")}
                       className={`block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                         activeSlug === "all"
-                          ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
+                          ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
                           : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
                       }`}
                     >
@@ -138,7 +138,7 @@ export default function CollectionListing({
                       href={categoryLink("all")}
                       className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                         activeSlug === "all"
-                          ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
+                          ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
                           : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
                       }`}
                     >
@@ -154,7 +154,7 @@ export default function CollectionListing({
                         onClick={() => selectCategory(category.slug)}
                         className={`block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                           activeSlug === category.slug
-                            ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
+                            ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
                             : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
                         }`}
                       >
@@ -165,7 +165,7 @@ export default function CollectionListing({
                         href={categoryLink(category.slug)}
                         className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                           activeSlug === category.slug
-                            ? "bg-tenant-primary/10 font-semibold text-tenant-primary"
+                            ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
                             : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
                         }`}
                       >

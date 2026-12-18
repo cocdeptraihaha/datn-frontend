@@ -164,7 +164,7 @@ export default function ProductPurchase({
             type="button"
             onClick={() => handleAddToCart(false)}
             disabled={disabled}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-tenant-primary/10 px-6 py-4 font-bold text-tenant-primary transition-colors hover:bg-tenant-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-tenant-primary/10 px-6 py-4 font-bold text-tenant-foreground transition-colors hover:bg-tenant-primary/20 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {addingToCart ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShoppingCart className="h-5 w-5" />}
             {addingToCart ? "Đang thêm..." : ctaLabel}

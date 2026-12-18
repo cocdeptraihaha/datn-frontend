@@ -51,13 +51,13 @@ export default function StorySection({
               <blockquote className="sf-tint relative rounded-2xl border-l-4 border-tenant-primary px-5 py-4">
                 <Quote
                   aria-hidden
-                  className="mb-2 h-5 w-5 text-tenant-primary"
+                  className="mb-2 h-5 w-5 text-tenant-foreground"
                 />
                 <p className="whitespace-pre-line break-words text-sm italic leading-7 text-tenant-foreground sm:text-base">
                   {quote}
                 </p>
                 {signature ? (
-                  <footer className="mt-3 text-xs font-bold uppercase tracking-[0.14em] text-tenant-primary">
+                  <footer className="mt-3 text-xs font-bold uppercase tracking-[0.14em] text-tenant-foreground">
                     {signature}
                   </footer>
                 ) : null}
@@ -86,7 +86,7 @@ export default function StorySection({
               className="object-cover"
             />
           ) : (
-            <div className="sf-tint relative flex h-full min-h-[15rem] items-center justify-center overflow-hidden text-tenant-primary">
+            <div className="sf-tint relative flex h-full min-h-[15rem] items-center justify-center overflow-hidden text-tenant-foreground">
               <StoryArtwork />
             </div>
           )}

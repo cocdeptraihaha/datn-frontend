@@ -69,7 +69,7 @@ export default function FaqCategories({
         <EmptyState>
           <HelpCircle
             aria-hidden
-            className="mx-auto mb-2 h-5 w-5 text-tenant-primary"
+            className="mx-auto mb-2 h-5 w-5 text-tenant-foreground"
           />
           Danh mục này chưa có câu hỏi.
         </EmptyState>
@@ -115,7 +115,7 @@ export default function FaqCategories({
         <EmptyState className="mt-5">
           <HelpCircle
             aria-hidden
-            className="mx-auto mb-2 h-6 w-6 text-tenant-primary"
+            className="mx-auto mb-2 h-6 w-6 text-tenant-foreground"
           />
           Chưa có danh mục câu hỏi nào.
         </EmptyState>
@@ -147,7 +147,7 @@ export default function FaqCategories({
                     className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 ${
                       selected
                         ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm"
-                        : "border border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground hover:border-tenant-primary/40 hover:text-tenant-primary"
+                        : "border border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground hover:border-tenant-foreground/20 hover:text-tenant-foreground"
                     }`}
                   >
                     {category.name || `Danh mục ${index + 1}`}

@@ -42,7 +42,7 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
         )}
         <Link
           href="/collections/all"
-          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-tenant-foreground/70 transition-colors hover:text-tenant-primary"
+          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-tenant-foreground underline-offset-4 transition-colors hover:underline"
         >
           Xem tất cả
           <ArrowRight className="h-4 w-4" />

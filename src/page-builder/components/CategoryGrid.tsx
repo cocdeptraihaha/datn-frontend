@@ -90,7 +90,7 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
   };
 
   const arrowClass =
-    "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-tenant-foreground/10 bg-tenant-surface/95 text-tenant-foreground/70 shadow-lg shadow-tenant-foreground/10 backdrop-blur transition-colors hover:border-tenant-primary/30 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
+    "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-tenant-foreground/10 bg-tenant-surface/95 text-tenant-foreground/70 shadow-lg shadow-tenant-foreground/10 backdrop-blur transition-colors hover:border-tenant-foreground/20 hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
 
   return (
     <section className="space-y-5">
@@ -152,11 +152,11 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
                     />
                   </div>
                 ) : (
-                  <div className="sf-tint flex h-16 w-16 items-center justify-center rounded-2xl text-tenant-primary ring-1 ring-tenant-primary/10 transition-transform duration-300 group-hover:scale-105 sm:h-20 sm:w-20">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-tenant-primary text-tenant-primary-foreground transition-transform duration-300 group-hover:scale-105 sm:h-20 sm:w-20">
                     <FolderTree className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
                 )}
-                <span className="line-clamp-2 text-xs font-semibold text-tenant-foreground transition-colors group-hover:text-tenant-primary sm:text-sm">
+                <span className="line-clamp-2 text-xs font-semibold text-tenant-foreground underline-offset-4 group-hover:underline sm:text-sm">
                   {category.name}
                 </span>
               </Link>

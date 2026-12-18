@@ -279,7 +279,7 @@ body {
 }
 
 .sf-muted {
-  color: color-mix(in oklab, var(--tenant-foreground) 62%, var(--tenant-surface));
+  color: color-mix(in oklab, var(--tenant-foreground) 80%, var(--tenant-surface));
 }
 
 .sf-hairline {

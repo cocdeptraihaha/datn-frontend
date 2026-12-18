@@ -45,7 +45,7 @@ export default function TeamSection({
 
       {safeMembers.length === 0 ? (
         <EmptyState>
-          <Users aria-hidden className="mx-auto mb-2 h-6 w-6 text-tenant-primary" />
+          <Users aria-hidden className="mx-auto mb-2 h-6 w-6 text-tenant-foreground" />
           Chưa có thành viên nào.
         </EmptyState>
       ) : (
@@ -81,7 +81,7 @@ export default function TeamSection({
                   ) : (
                     <div
                       aria-hidden
-                      className="flex h-full items-center justify-center text-3xl font-bold text-tenant-primary"
+                      className="flex h-full items-center justify-center text-3xl font-bold text-tenant-foreground"
                     >
                       {initialsOf(member.name)}
                     </div>
@@ -97,7 +97,7 @@ export default function TeamSection({
                     </h3>
                   ) : null}
                   {member.role ? (
-                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-tenant-primary">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-tenant-foreground">
                       {member.role}
                     </p>
                   ) : null}
@@ -109,7 +109,7 @@ export default function TeamSection({
                   {href ? (
                     <SmartLink
                       href={href}
-                      className="mt-auto inline-flex w-fit items-center gap-1 pt-3 text-xs font-semibold text-tenant-primary transition-colors hover:text-tenant-primary/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+                      className="mt-auto inline-flex w-fit items-center gap-1 pt-3 text-xs font-semibold text-tenant-foreground underline-offset-4 transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
                     >
                       Xem hồ sơ
                       <ArrowUpRight aria-hidden className="h-3.5 w-3.5" />

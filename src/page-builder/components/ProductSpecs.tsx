@@ -104,7 +104,7 @@ export default function ProductSpecs({
                   className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                     isActive
                       ? "bg-tenant-primary text-tenant-primary-foreground"
-                      : "bg-tenant-surface text-tenant-foreground/70 hover:text-tenant-primary"
+                      : "bg-tenant-surface text-tenant-foreground/70 hover:text-tenant-foreground"
                   }`}
                 >
                   {group.group}

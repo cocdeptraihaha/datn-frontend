@@ -33,7 +33,7 @@ export default function TimelineSection({
         <EmptyState>
           <History
             aria-hidden
-            className="mx-auto mb-2 h-6 w-6 text-tenant-primary"
+            className="mx-auto mb-2 h-6 w-6 text-tenant-foreground"
           />
           Chưa có mốc thời gian nào.
         </EmptyState>
@@ -89,7 +89,7 @@ export default function TimelineSection({
                 >
                   <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.03]">
                     {item.period ? (
-                      <p className="sf-tint inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold text-tenant-primary">
+                      <p className="inline-flex items-center rounded-full bg-tenant-primary px-2.5 py-0.5 text-xs font-bold text-tenant-primary-foreground">
                         {item.period}
                       </p>
                     ) : null}

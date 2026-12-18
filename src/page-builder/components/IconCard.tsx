@@ -7,12 +7,12 @@ import type { IconCardProps } from "@/page-builder/types";
 export default function IconCard({ icon, iconImage, title, description, href }: IconCardProps) {
   const safe = safeHref(href);
   const linkClass =
-    "mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-tenant-primary transition-colors hover:text-tenant-primary/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
+    "mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-tenant-foreground underline-offset-4 transition-colors hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.02] transition-shadow hover:shadow-md">
       <div
-        className="sf-tint mb-3 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-tenant-primary ring-1 ring-tenant-primary/10"
+        className="mb-3 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-tenant-primary text-tenant-primary-foreground"
         aria-hidden={!iconImage?.media?.url}
       >
         <IconMedia icon={icon} iconImage={iconImage} alt={title} className="h-6 w-6" />

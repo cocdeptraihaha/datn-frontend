@@ -58,7 +58,7 @@ export default function ProductDescription({
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
-          className="text-xs font-semibold text-tenant-primary hover:underline"
+          className="text-xs font-semibold text-tenant-foreground underline-offset-4 hover:underline"
         >
           {expanded ? "Thu gọn" : "Xem thêm"}
         </button>

@@ -122,7 +122,7 @@ export default function ProductSearch({
                   <span className="line-clamp-1 text-sm font-semibold text-tenant-foreground">
                     {product.name}
                   </span>
-                  <span className="shrink-0 text-sm font-bold text-tenant-primary">
+                  <span className="shrink-0 text-sm font-bold text-tenant-foreground">
                     {formatPrice(minPrice(product))}
                   </span>
                 </Link>

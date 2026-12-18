@@ -46,7 +46,7 @@ export default function ContactSection({
             headingStyle={headingStyle}
           />
           {hours ? (
-            <p className="sf-tint inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-tenant-primary">
+            <p className="inline-flex items-center gap-2 rounded-full bg-tenant-primary px-3 py-1.5 text-xs font-semibold text-tenant-primary-foreground">
               <Clock aria-hidden className="h-4 w-4" />
               <span>{hours}</span>
             </p>
@@ -79,7 +79,7 @@ export default function ContactSection({
                     key={`${channel.label || "channel"}-${index}`}
                     className="flex gap-3 rounded-2xl border border-tenant-foreground/10 bg-tenant-background/60 p-4"
                   >
-                    <span className="sf-tint flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-tenant-primary">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tenant-primary text-tenant-primary-foreground">
                       <ContentIcon
                         name={channel.icon}
                         className="h-5 w-5"
@@ -94,7 +94,7 @@ export default function ContactSection({
                       {href ? (
                         <SmartLink
                           href={href}
-                          className={`${valueClass} block underline decoration-tenant-primary/30 underline-offset-4 transition-colors hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2`}
+                          className={`${valueClass} block underline decoration-tenant-foreground/30 underline-offset-4 transition-colors hover:text-tenant-foreground hover:decoration-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2`}
                         >
                           {channel.value}
                         </SmartLink>

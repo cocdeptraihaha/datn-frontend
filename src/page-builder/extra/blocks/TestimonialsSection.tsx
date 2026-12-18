@@ -50,7 +50,7 @@ export default function TestimonialsSection({
         <EmptyState>
           <MessageSquareQuote
             aria-hidden
-            className="mx-auto mb-2 h-6 w-6 text-tenant-primary"
+            className="mx-auto mb-2 h-6 w-6 text-tenant-foreground"
           />
           Chưa có chia sẻ nào từ khách hàng.
         </EmptyState>
@@ -75,7 +75,7 @@ export default function TestimonialsSection({
                 <figure className="flex h-full flex-col gap-4">
                   <MessageSquareQuote
                     aria-hidden
-                    className="h-6 w-6 shrink-0 text-tenant-primary"
+                    className="h-6 w-6 shrink-0 text-tenant-foreground"
                   />
                   <blockquote
                     className={`flex-1 whitespace-pre-line break-words leading-7 text-tenant-foreground ${
@@ -106,7 +106,7 @@ export default function TestimonialsSection({
                     ) : (
                       <span
                         aria-hidden
-                        className="sf-tint flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-bold text-tenant-primary"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-tenant-primary text-xs font-bold text-tenant-primary-foreground"
                       >
                         {initialsOf(item.author)}
                       </span>

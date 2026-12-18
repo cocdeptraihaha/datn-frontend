@@ -63,7 +63,7 @@ function usePaymentToken(orderNumber: string | null) {
 
 export default function CheckoutPaymentPage() {
   return (
-    <main className="sf-canvas min-h-screen px-4 py-10 sm:px-6">
+    <main className="sf-canvas min-h-screen px-4 py-10 sm:px-6 max-sm:py-6">
       <div className="mx-auto w-full max-w-3xl">
         <Suspense
           fallback={<PaymentLoading label="Đang tải thông tin thanh toán..." />}
@@ -205,10 +205,10 @@ function PaymentStatusContent() {
       <SandboxIndicator />
 
       {data.status === "pending" ? (
-        <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-6 shadow-sm shadow-tenant-foreground/[0.03]">
+        <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-6 max-sm:p-4 shadow-sm shadow-tenant-foreground/[0.03]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide sf-muted">
+              <p className="text-xs font-semibold uppercase tracking-wide sf-muted max-sm:text-sm">
                 Thanh toán chuyển khoản
               </p>
               <h1
@@ -227,7 +227,7 @@ function PaymentStatusContent() {
             </span>
           </div>
 
-          <p className="mt-3 text-sm leading-6 sf-muted">
+          <p className="mt-3 text-sm leading-6 sf-muted max-sm:text-base">
             Quét mã VietQR hoặc chuyển khoản đúng số tiền và nội dung bên dưới.
             Trạng thái sẽ tự cập nhật khi SePay xác nhận giao dịch.
           </p>
@@ -249,18 +249,18 @@ function PaymentStatusContent() {
                   thông tin bên cạnh.
                 </div>
               )}
-              <p className="text-xs sf-muted">
+              <p className="text-xs sf-muted max-sm:text-sm">
                 Mã QR được cung cấp bởi SePay
               </p>
             </div>
 
-            <div className="flex-1">
-              <p className="text-sm sf-muted">Số tiền cần thanh toán</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm sf-muted max-sm:text-base">Số tiền cần thanh toán</p>
               <p className="mt-1 text-3xl font-semibold text-tenant-foreground">
                 {formatVnd(data.amount_vnd)}
               </p>
 
-              <dl className="mt-5 grid gap-3 text-sm">
+              <dl className="mt-5 grid gap-3 text-sm max-sm:text-base">
                 <BankDetailRow label="Ngân hàng" value={data.bank_name} />
                 <BankDetailRow
                   label="Số tài khoản"
@@ -273,17 +273,17 @@ function PaymentStatusContent() {
                 <BankDetailRow label="Mã đơn hàng" value={data.order_number} />
               </dl>
               <div className="mt-5 rounded-xl bg-tenant-background p-4 ring-1 ring-tenant-foreground/10">
-                <p className="text-sm font-medium text-tenant-foreground">
+                <p className="text-sm font-medium text-tenant-foreground max-sm:text-base">
                   Nội dung chuyển khoản
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <code className="select-all break-all rounded-lg bg-tenant-surface px-3 py-2 font-mono text-sm text-tenant-foreground ring-1 ring-tenant-foreground/10">
+                  <code className="select-all break-all rounded-lg bg-tenant-surface px-3 py-2 font-mono text-sm text-tenant-foreground ring-1 ring-tenant-foreground/10 max-sm:max-w-full max-sm:text-base">
                     {data.transfer_code}
                   </code>
                   <button
                     type="button"
                     onClick={() => void handleCopy(data.transfer_code)}
-                    className="inline-flex items-center rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
+                    className="inline-flex items-center rounded-lg bg-tenant-primary px-3 py-2 max-sm:min-h-12 max-sm:px-4 max-sm:text-base text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-background"
                   >
                     Sao chép
                   </button>
@@ -310,11 +310,11 @@ function PaymentStatusContent() {
                   aria-hidden="true"
                   className="mt-0.5 h-5 w-5 shrink-0 text-sky-700"
                 />
-                <div className="flex-1">
-                  <p className="text-sm font-semibold text-sky-900">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-sky-900 max-sm:text-base">
                     Mô phỏng thanh toán
                   </p>
-                  <p className="mt-1 text-sm leading-6 text-sky-800">
+                  <p className="mt-1 text-sm leading-6 text-sky-800 max-sm:text-base">
                     Tạo giao dịch mẫu trong SePay sandbox cho đúng đơn này. Đơn
                     chỉ chuyển sang đã thanh toán sau khi SePay gửi xác nhận,
                     không dùng tiền thật.
@@ -343,7 +343,7 @@ function PaymentStatusContent() {
                     disabled={
                       simulateMutation.isPending || simulateMutation.isSuccess
                     }
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-tenant-primary px-3 py-2 max-sm:min-h-12 max-sm:px-4 max-sm:text-base text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {simulateMutation.isPending ? (
                       <>
@@ -365,7 +365,7 @@ function PaymentStatusContent() {
               </div>
             </div>
           ) : null}
-          <p className="mt-6 text-xs leading-5 sf-muted">
+          <p className="mt-6 text-xs leading-5 sf-muted max-sm:text-sm">
             Vui lòng giữ nguyên nội dung chuyển khoản để hệ thống đối soát thanh
             toán. Trang tự động kiểm tra mỗi 4 giây khi đang mở.
           </p>
@@ -375,20 +375,20 @@ function PaymentStatusContent() {
       {data.status === "paid" ? (
         <div
           role="status"
-          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-900"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 max-sm:p-4 text-emerald-900"
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 max-sm:text-sm">
             Thanh toán hoàn tất
           </p>
           <h1 id="payment-title" className="mt-1 text-2xl font-semibold">
             Đã thanh toán
           </h1>
-          <p className="mt-3 text-sm leading-6">
+          <p className="mt-3 text-sm leading-6 max-sm:text-base">
             Đơn hàng{" "}
-            <span className="font-mono font-semibold">{data.order_number}</span>{" "}
+            <span className="font-mono font-semibold break-all">{data.order_number}</span>{" "}
             đã được thanh toán thành công.
           </p>
-          <p className="mt-2 text-sm">
+          <p className="mt-2 text-sm max-sm:text-base">
             Số tiền:{" "}
             <span className="font-semibold">{formatVnd(data.amount_vnd)}</span>
           </p>
@@ -398,17 +398,17 @@ function PaymentStatusContent() {
       {data.status === "cancelled" ? (
         <div
           role="alert"
-          className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900"
+          className="rounded-2xl border border-rose-200 bg-rose-50 p-6 max-sm:p-4 text-rose-900"
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700">
+          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 max-sm:text-sm">
             Giao dịch không thành công
           </p>
           <h1 id="payment-title" className="mt-1 text-2xl font-semibold">
             Đơn đã hủy
           </h1>
-          <p className="mt-3 text-sm leading-6">
+          <p className="mt-3 text-sm leading-6 max-sm:text-base">
             Đơn hàng{" "}
-            <span className="font-mono font-semibold">{data.order_number}</span>{" "}
+            <span className="font-mono font-semibold break-all">{data.order_number}</span>{" "}
             đã bị hủy hoặc giao dịch chuyển khoản không được xác nhận. Vui lòng
             quay lại cửa hàng để đặt đơn mới.
           </p>
@@ -417,7 +417,7 @@ function PaymentStatusContent() {
       <div className="flex flex-wrap items-center gap-3">
         <Link
           href="/"
-          className="inline-flex items-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-4 py-2 text-sm font-medium text-tenant-foreground transition hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
+          className="inline-flex items-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-4 py-2 max-sm:min-h-12 max-sm:text-base text-sm font-medium text-tenant-foreground transition hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
         >
           Về trang chủ
         </Link>
@@ -426,7 +426,7 @@ function PaymentStatusContent() {
             type="button"
             onClick={() => void refetch()}
             disabled={statusQuery.isFetching}
-            className="inline-flex items-center gap-2 rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-4 py-2 text-sm font-medium text-tenant-foreground transition hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-4 py-2 max-sm:min-h-12 max-sm:text-base text-sm font-medium text-tenant-foreground transition hover:bg-tenant-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface disabled:opacity-60"
           >
             {statusQuery.isFetching ? (
               <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
@@ -444,7 +444,7 @@ function PaymentLoading({ label }: { label: string }) {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-40 items-center justify-center rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-8 sf-muted shadow-sm shadow-tenant-foreground/[0.03]"
+      className="flex min-h-40 items-center justify-center rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-8 max-sm:p-4 sf-muted shadow-sm shadow-tenant-foreground/[0.03]"
     >
       <span className="inline-flex items-center gap-3">
         <span
@@ -467,13 +467,13 @@ function PaymentNotice({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-900"
+      className="rounded-2xl border border-amber-200 bg-amber-50 p-6 max-sm:p-4 text-amber-900"
     >
       <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="mt-2 text-sm leading-6">{description}</p>
+      <p className="mt-2 text-sm leading-6 max-sm:text-base">{description}</p>
       <Link
         href="/"
-        className="mt-4 inline-flex items-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50"
+        className="mt-4 inline-flex items-center rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 max-sm:min-h-12 max-sm:text-base text-sm font-medium text-amber-900 transition hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50"
       >
         Về trang chủ
       </Link>
@@ -494,14 +494,14 @@ function PaymentError({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900"
+      className="rounded-2xl border border-rose-200 bg-rose-50 p-6 max-sm:p-4 text-rose-900"
     >
       <h1 className="text-2xl font-semibold">
         {isMismatch
           ? "Thông tin thanh toán không khớp"
           : "Không thể tải trạng thái thanh toán"}
       </h1>
-      <p className="mt-3 text-sm leading-6">
+      <p className="mt-3 text-sm leading-6 max-sm:text-base">
         {isMismatch
           ? "Dữ liệu trả về không thuộc đơn hàng bạn đang xem. Vì lý do an toàn, thông tin thanh toán không được hiển thị."
           : "Kết nối tạm thời bị gián đoạn. Hệ thống đã tự thử lại nhưng chưa thành công."}
@@ -511,14 +511,14 @@ function PaymentError({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center rounded-lg bg-tenant-primary px-4 py-2 text-sm font-medium text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50"
+            className="inline-flex items-center rounded-lg bg-tenant-primary px-4 py-2 max-sm:min-h-12 max-sm:text-base text-sm font-medium text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50"
           >
             Thử lại
           </button>
         )}
         <Link
           href="/"
-          className="inline-flex items-center rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-900 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50"
+          className="inline-flex items-center rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 max-sm:min-h-12 max-sm:text-base text-sm font-medium text-rose-900 transition hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2 focus-visible:ring-offset-rose-50"
         >
           Về trang chủ
         </Link>
@@ -541,8 +541,8 @@ function SandboxIndicator() {
 function BankDetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-tenant-foreground/10 pb-2 last:border-b-0 last:pb-0">
-      <dt className="sf-muted">{label}</dt>
-      <dd className="text-right font-medium text-tenant-foreground">{value}</dd>
+      <dt className="shrink-0 sf-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-right font-medium text-tenant-foreground">{value}</dd>
     </div>
   );
 }

@@ -360,8 +360,8 @@ function CheckoutContent() {
       <div className="sf-canvas min-h-screen flex flex-col items-center justify-center p-6 text-center">
         <ShoppingBag className="w-12 h-12 text-tenant-foreground/30 mb-3" />
         <h2 className="text-xl font-bold text-tenant-foreground">Giỏ hàng của bạn đang trống</h2>
-        <p className="text-sm sf-muted mt-1 mb-6">Không có sản phẩm nào để tiến hành thanh toán.</p>
-        <Link href="/" className="px-6 py-2.5 bg-tenant-primary text-tenant-primary-foreground rounded-xl font-medium hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface">
+        <p className="text-sm sf-muted mt-1 mb-6 max-sm:text-base">Không có sản phẩm nào để tiến hành thanh toán.</p>
+        <Link href="/" className="px-6 py-2.5 max-sm:min-h-12 max-sm:inline-flex max-sm:items-center max-sm:text-base bg-tenant-primary text-tenant-primary-foreground rounded-xl font-medium hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface">
           Về trang chủ mua sắm
         </Link>
       </div>
@@ -372,11 +372,11 @@ function CheckoutContent() {
     <div className="sf-canvas min-h-screen flex flex-col">
       <StoreHeader />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center gap-2 text-xs sf-muted mb-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 max-sm:py-6">
+        <div className="flex items-center gap-2 text-xs sf-muted mb-6 max-sm:text-sm">
           <Link
             href="/cart"
-            className="text-tenant-foreground hover:underline underline-offset-2 flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+            className="text-tenant-foreground hover:underline underline-offset-2 flex items-center gap-1 rounded max-sm:min-h-11 max-sm:inline-flex max-sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Quay lại giỏ hàng
           </Link>
@@ -388,25 +388,25 @@ function CheckoutContent() {
           <div
             role="alert"
             data-testid="checkout-suspended"
-            className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 max-sm:text-base"
           >
             <p className="font-semibold">{suspensionMessage}</p>
-            <p className="mt-1 text-xs text-amber-900">
+            <p className="mt-1 text-xs text-amber-900 max-sm:text-sm">
               Thao tác thanh toán đang tạm khóa; giỏ hàng của bạn vẫn được giữ nguyên.
             </p>
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <form onSubmit={handleSubmit(onValidSubmit)} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-8 max-sm:gap-6">
           {/* Shipping and Payment Info */}
           <div className="lg:col-span-7 space-y-6">
             {/* Customer Info Card */}
-            <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 space-y-4">
+            <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-4 max-sm:space-y-5">
               <h2 className="text-lg font-bold text-tenant-foreground">1. Thông tin giao hàng</h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-sm:gap-5">
                 <div className="space-y-1.5">
-                  <label htmlFor="checkout-name" className="text-xs font-semibold text-tenant-foreground">
+                  <label htmlFor="checkout-name" className="text-xs font-semibold text-tenant-foreground max-sm:text-sm">
                     Họ và tên <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -417,18 +417,18 @@ function CheckoutContent() {
                     aria-required="true"
                     aria-invalid={errors.name ? true : undefined}
                     aria-describedby={errors.name ? "checkout-name-error" : undefined}
-                    className="w-full px-4 py-2.5 text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
+                    className="w-full px-4 py-2.5 max-sm:min-h-12 max-sm:text-base text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
                     {...register("name")}
                   />
                   {errors.name ? (
-                    <p id="checkout-name-error" role="alert" className="text-xs text-rose-600">
+                    <p id="checkout-name-error" role="alert" className="text-xs text-rose-600 max-sm:text-sm">
                       {errors.name.message}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="checkout-phone" className="text-xs font-semibold text-tenant-foreground">
+                  <label htmlFor="checkout-phone" className="text-xs font-semibold text-tenant-foreground max-sm:text-sm">
                     Số điện thoại <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -440,18 +440,18 @@ function CheckoutContent() {
                     aria-required="true"
                     aria-invalid={errors.phone ? true : undefined}
                     aria-describedby={errors.phone ? "checkout-phone-error" : undefined}
-                    className="w-full px-4 py-2.5 text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
+                    className="w-full px-4 py-2.5 max-sm:min-h-12 max-sm:text-base text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
                     {...register("phone")}
                   />
                   {errors.phone ? (
-                    <p id="checkout-phone-error" role="alert" className="text-xs text-rose-600">
+                    <p id="checkout-phone-error" role="alert" className="text-xs text-rose-600 max-sm:text-sm">
                       {errors.phone.message}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="checkout-email" className="text-xs font-semibold text-tenant-foreground">
+                  <label htmlFor="checkout-email" className="text-xs font-semibold text-tenant-foreground max-sm:text-sm">
                     Email (để nhận hóa đơn)
                   </label>
                   <input
@@ -461,11 +461,11 @@ function CheckoutContent() {
                     placeholder="example@gmail.com"
                     aria-invalid={errors.email ? true : undefined}
                     aria-describedby={errors.email ? "checkout-email-error" : undefined}
-                    className="w-full px-4 py-2.5 text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
+                    className="w-full px-4 py-2.5 max-sm:min-h-12 max-sm:text-base text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
                     {...register("email")}
                   />
                   {errors.email ? (
-                    <p id="checkout-email-error" role="alert" className="text-xs text-rose-600">
+                    <p id="checkout-email-error" role="alert" className="text-xs text-rose-600 max-sm:text-sm">
                       {errors.email.message}
                     </p>
                   ) : null}
@@ -486,7 +486,7 @@ function CheckoutContent() {
                 </div>
 
                 <div className="sm:col-span-2 space-y-1.5">
-                  <label htmlFor="checkout-notes" className="text-xs font-semibold text-tenant-foreground">
+                  <label htmlFor="checkout-notes" className="text-xs font-semibold text-tenant-foreground max-sm:text-sm">
                     Ghi chú đơn hàng
                   </label>
                   <textarea
@@ -495,11 +495,11 @@ function CheckoutContent() {
                     placeholder="Giao hàng trong giờ hành chính..."
                     aria-invalid={errors.notes ? true : undefined}
                     aria-describedby={errors.notes ? "checkout-notes-error" : undefined}
-                    className="w-full px-4 py-2 text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
+                    className="w-full px-4 py-2 max-sm:py-3 max-sm:text-base text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
                     {...register("notes")}
                   />
                   {errors.notes ? (
-                    <p id="checkout-notes-error" role="alert" className="text-xs text-rose-600">
+                    <p id="checkout-notes-error" role="alert" className="text-xs text-rose-600 max-sm:text-sm">
                       {errors.notes.message}
                     </p>
                   ) : null}
@@ -508,23 +508,23 @@ function CheckoutContent() {
             </div>
 
             {/* Payment Method Card */}
-            <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 space-y-4">
+            <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-4 max-sm:space-y-5">
               <h2 className="text-lg font-bold text-tenant-foreground">2. Phương thức thanh toán</h2>
 
               <div className="space-y-3">
                 <label
                   onClick={() => setPaymentMethod("cod")}
-                  className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                  className={`flex items-center justify-between gap-3 p-4 max-sm:min-h-12 rounded-2xl border cursor-pointer transition-all ${
                     paymentMethod === "cod"
                       ? "border-tenant-primary bg-tenant-background ring-2 ring-tenant-primary/30"
                       : "border-tenant-foreground/10 hover:border-tenant-foreground/25"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <Banknote className="w-5 h-5 text-tenant-foreground" />
-                    <div>
-                      <p className="text-sm font-semibold text-tenant-foreground">Thanh toán khi nhận hàng (COD)</p>
-                      <p className="text-xs sf-muted">Khách trả tiền mặt cho shipper khi nhận hàng</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Banknote className="w-5 h-5 shrink-0 text-tenant-foreground" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-tenant-foreground max-sm:text-base">Thanh toán khi nhận hàng (COD)</p>
+                      <p className="text-xs sf-muted max-sm:text-sm">Khách trả tiền mặt cho shipper khi nhận hàng</p>
                     </div>
                   </div>
                   <input
@@ -532,26 +532,26 @@ function CheckoutContent() {
                     name="payment"
                     checked={paymentMethod === "cod"}
                     onChange={() => setPaymentMethod("cod")}
-                    className="accent-tenant-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                    className="shrink-0 accent-tenant-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                   />
                 </label>
 
                 {sepayAvailable && (
                   <label
                     onClick={() => setPaymentMethod("banking")}
-                    className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition-all ${
+                    className={`flex items-center justify-between gap-3 p-4 max-sm:min-h-12 rounded-2xl border cursor-pointer transition-all ${
                       paymentMethod === "banking"
                         ? "border-tenant-primary bg-tenant-background ring-2 ring-tenant-primary/30"
                         : "border-tenant-foreground/10 hover:border-tenant-foreground/25"
                     }`}
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-tenant-primary text-tenant-primary-foreground flex items-center justify-center">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="w-8 h-8 shrink-0 rounded-lg bg-tenant-primary text-tenant-primary-foreground flex items-center justify-center">
                         <Landmark className="w-4 h-4" />
                       </div>
-                      <div>
-                        <p className="text-sm font-semibold text-tenant-foreground">Chuyển khoản ngân hàng (SePay)</p>
-                        <p className="text-xs sf-muted">Quét mã VietQR hoặc chuyển khoản đúng nội dung</p>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-tenant-foreground max-sm:text-base">Chuyển khoản ngân hàng (SePay)</p>
+                        <p className="text-xs sf-muted max-sm:text-sm">Quét mã VietQR hoặc chuyển khoản đúng nội dung</p>
                       </div>
                     </div>
                     <input
@@ -559,7 +559,7 @@ function CheckoutContent() {
                       name="payment"
                       checked={paymentMethod === "banking"}
                       onChange={() => setPaymentMethod("banking")}
-                      className="accent-tenant-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                      className="shrink-0 accent-tenant-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                     />
                   </label>
                 )}
@@ -569,11 +569,11 @@ function CheckoutContent() {
 
           {/* Order Summary & Submit */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 space-y-6 sticky top-24">
+            <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-6 sticky top-24">
               <div className="space-y-1">
                 <h2 className="text-lg font-bold text-tenant-foreground">Đơn hàng ({items.length} mặt hàng)</h2>
                 {syncing && (
-                  <p className="flex items-center gap-1.5 text-xs sf-muted" role="status">
+                  <p className="flex items-center gap-1.5 text-xs sf-muted max-sm:text-sm" role="status">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-tenant-foreground" />
                     Đang cập nhật giá từ cửa hàng...
                   </p>
@@ -595,15 +595,15 @@ function CheckoutContent() {
                       />
                     </div>
                     <div className="flex-1 min-w-0 text-xs">
-                      <p className="font-semibold text-tenant-foreground truncate">{item.variant?.product?.name}</p>
-                      <p className="sf-muted">
+                      <p className="font-semibold text-tenant-foreground truncate max-sm:text-base">{item.variant?.product?.name}</p>
+                      <p className="sf-muted max-sm:text-sm">
                         SL: {item.quantity} x{" "}
                         {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
                           Number(item.variant?.price || 0)
                         )}
                       </p>
                     </div>
-                    <div className="font-bold text-xs text-tenant-foreground shrink-0">
+                    <div className="font-bold text-xs text-tenant-foreground shrink-0 max-sm:text-base">
                       {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
                         Number(item.variant?.price || 0) * item.quantity
                       )}
@@ -612,7 +612,7 @@ function CheckoutContent() {
                 ))}
               </div>
 
-              <div className="space-y-3 text-sm divide-y divide-tenant-foreground/10 pt-4 border-t border-tenant-foreground/10">
+              <div className="space-y-3 text-sm divide-y divide-tenant-foreground/10 pt-4 border-t border-tenant-foreground/10 max-sm:text-base">
                 <div className="flex justify-between sf-muted pt-4">
                   <span>Tạm tính</span>
                   <span className="font-semibold text-tenant-foreground">
@@ -636,7 +636,7 @@ function CheckoutContent() {
                   </span>
                 </div>
 
-                <div className="flex justify-between text-base font-bold text-tenant-foreground pt-4">
+                <div className="flex justify-between text-base font-bold text-tenant-foreground pt-4 max-sm:flex-wrap max-sm:gap-x-3">
                   <span>Tổng thanh toán</span>
                   <span className="text-2xl text-tenant-foreground">
                     {formatVnd(activeQuote?.grand_total_dong ?? Math.round(total))}
@@ -644,7 +644,7 @@ function CheckoutContent() {
                 </div>
 
                 {activeQuote && (
-                  <p className="text-[11px] sf-muted pt-1" data-testid="checkout-seller">
+                  <p className="text-[11px] sf-muted pt-1 break-words max-sm:text-xs" data-testid="checkout-seller">
                     Người bán: <strong className="text-tenant-foreground">{activeQuote.seller.name}</strong>
                     {" · "}Chính sách vận chuyển: {activeQuote.shipping_policy.label}
                     {" · "}Thuế:{" "}
@@ -656,7 +656,7 @@ function CheckoutContent() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-tenant-foreground">Mã giảm giá</label>
+                <label className="text-xs font-semibold text-tenant-foreground max-sm:text-sm">Mã giảm giá</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -667,31 +667,31 @@ function CheckoutContent() {
                       setQuote(null);
                     }}
                     placeholder="VD: SAVE10"
-                    className="flex-1 px-3 py-2 text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
+                    className="min-w-0 flex-1 px-3 py-2 max-sm:min-h-12 max-sm:text-base text-sm bg-tenant-background rounded-xl border border-tenant-foreground/10 text-tenant-foreground placeholder:text-tenant-foreground/50 focus:bg-tenant-surface focus:border-tenant-primary outline-none focus:ring-2 focus:ring-tenant-primary/20"
                   />
                   <button
                     type="button"
                     onClick={() => void refreshQuote()}
                     disabled={quoteMutation.isPending || syncing || salesBlocked}
-                    className="px-4 py-2 text-xs font-semibold rounded-xl border border-tenant-foreground/10 text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                    className="shrink-0 px-4 py-2 max-sm:min-h-12 max-sm:px-5 max-sm:text-sm text-xs font-semibold rounded-xl border border-tenant-foreground/10 text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                   >
                     Áp dụng
                   </button>
                 </div>
                 {activeQuoteError && (
-                  <p role="alert" className="text-xs text-rose-600">
+                  <p role="alert" className="text-xs text-rose-600 max-sm:text-sm">
                     {activeQuoteError}
                   </p>
                 )}
                 {repriceNotice && (
-                  <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="checkout-reprice">
+                  <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 max-sm:text-sm" data-testid="checkout-reprice">
                     {repriceNotice}
                   </p>
                 )}
               </div>
 
               {formError ? (
-                <p role="alert" className="text-xs text-rose-600" data-testid="checkout-form-error">
+                <p role="alert" className="text-xs text-rose-600 max-sm:text-sm" data-testid="checkout-form-error">
                   {formError}
                 </p>
               ) : null}
@@ -699,7 +699,7 @@ function CheckoutContent() {
               <button
                 type="submit"
                 disabled={submitting || syncing || !activeQuote}
-                className="w-full py-4 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
+                className="w-full py-4 max-sm:min-h-14 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
               >
                 {salesBlocked ? (
                   "Cửa hàng tạm dừng nhận đơn"
@@ -714,17 +714,17 @@ function CheckoutContent() {
               </button>
 
               {!activeQuote && !activeQuoteError && (
-                <p role="status" className="text-[11px] text-center sf-muted">
+                <p role="status" className="text-[11px] text-center sf-muted max-sm:text-xs">
                   Đang tải giá chính thức từ cửa hàng…
                 </p>
               )}
               {activeQuoteError && (
-                <p role="alert" className="text-[11px] text-center text-rose-600">
+                <p role="alert" className="text-[11px] text-center text-rose-600 max-sm:text-xs">
                   {activeQuoteError}
                 </p>
               )}
 
-              <p className="text-[11px] text-center sf-muted flex items-center justify-center gap-1">
+              <p className="text-[11px] text-center sf-muted flex items-center justify-center gap-1 max-sm:text-xs">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
                 Bảo mật thông tin thanh toán 100%
               </p>

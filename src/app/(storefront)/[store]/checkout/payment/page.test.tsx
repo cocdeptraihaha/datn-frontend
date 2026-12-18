@@ -321,4 +321,27 @@ describe("CheckoutPaymentPage simulation", () => {
       /\b(?:text|bg|border|ring|divide|shadow)-(?:gray|slate)-\d/,
     );
   });
+
+  it("applies mobile-only readability and touch-target safeguards", async () => {
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ qr_url: "https://example.test/qr.png" }) },
+    });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Chờ thanh toán");
+
+    const description = screen.getByText(/Quét mã VietQR/);
+    expect(description.className).toContain("max-sm:text-base");
+
+    const copy = screen.getByRole("button", { name: "Sao chép" });
+    expect(copy.className).toContain("max-sm:min-h-12");
+    expect(copy.className).toContain("max-sm:text-base");
+
+    const simulate = screen.getByRole("button", { name: "Mô phỏng thanh toán" });
+    expect(simulate.className).toContain("max-sm:min-h-12");
+
+    const home = screen.getByRole("link", { name: "Về trang chủ" });
+    expect(home.className).toContain("max-sm:min-h-12");
+    expect(home.className).toContain("max-sm:text-base");
+  });
 });

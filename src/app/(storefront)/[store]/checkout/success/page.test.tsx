@@ -161,4 +161,31 @@ describe("CheckoutSuccessPage", () => {
       /\b(?:text|bg|border|ring|divide)-white\b/,
     );
   });
+
+  it("applies mobile-only typography, layout and touch-target safeguards", () => {
+    const { container } = render(<CheckoutSuccessPage />);
+
+    const heading = screen.getByText("Đặt hàng thành công!");
+    expect(heading.className).toContain("max-sm:text-2xl");
+    const card = heading.parentElement;
+    expect(card?.className).toContain("max-sm:p-4");
+
+    const copy = screen.getByRole("button");
+    expect(copy.className).toContain("max-sm:min-h-11");
+    expect(copy.className).toContain("max-sm:min-w-11");
+
+    const home = screen.getByRole("link", { name: /Về trang chủ/ });
+    expect(home.className).toContain("max-sm:min-h-14");
+
+    const trackOrder = screen.getByRole("link", {
+      name: /Theo dõi đơn hàng/,
+    });
+    expect(trackOrder.className).toContain("max-sm:min-h-12");
+
+    const orderNumber = screen.getByText("ORD-1");
+    expect(orderNumber.className).toContain("break-all");
+    expect(container.innerHTML).not.toMatch(
+      /\b(?:text|bg|border|ring|divide)-white\b/,
+    );
+  });
 });

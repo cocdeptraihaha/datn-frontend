@@ -30,8 +30,8 @@ const defaultInput =
   "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-blue-500 focus:bg-white";
 const defaultLabel = "text-xs font-semibold text-gray-700";
 const storefrontInput =
-  "w-full rounded-xl border border-tenant-foreground/10 bg-tenant-background px-4 py-2.5 text-sm text-tenant-foreground outline-none placeholder:text-tenant-foreground/50 focus:border-tenant-primary focus:bg-tenant-surface focus:ring-2 focus:ring-tenant-primary/20";
-const storefrontLabel = "text-xs font-semibold text-tenant-foreground";
+  "w-full rounded-xl border border-tenant-foreground/10 bg-tenant-background px-4 py-2.5 text-sm text-tenant-foreground outline-none placeholder:text-tenant-foreground/50 focus:border-tenant-primary focus:bg-tenant-surface focus:ring-2 focus:ring-tenant-primary/20 max-sm:min-h-12 max-sm:text-base";
+const storefrontLabel = "text-xs font-semibold text-tenant-foreground max-sm:text-sm";
 const storefrontOption = "bg-tenant-surface text-tenant-foreground";
 
 const MAX_VISIBLE_WARDS = 100;
@@ -59,10 +59,10 @@ export default function AddressFields({
   const resolvedInputClassName = inputClassName ?? (storefront ? storefrontInput : defaultInput);
   const resolvedLabelClassName = labelClassName ?? (storefront ? storefrontLabel : defaultLabel);
   const errorClassName = storefront
-    ? "rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs text-rose-700"
+    ? "rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs text-rose-700 max-sm:text-sm"
     : "text-xs text-rose-600";
   const retryClassName = storefront
-    ? "rounded text-xs font-medium text-tenant-foreground underline underline-offset-2 hover:text-tenant-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+    ? "rounded text-xs font-medium text-tenant-foreground underline underline-offset-2 hover:text-tenant-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:text-sm"
     : "text-xs font-medium text-blue-600 hover:underline";
   const iconClassName = storefront ? "text-tenant-foreground/50" : "text-gray-400";
   const provincesQuery = useProvincesQuery();
@@ -219,7 +219,7 @@ export default function AddressFields({
               <li
                 className={
                   storefront
-                    ? "px-4 py-3 text-sm text-tenant-foreground/60"
+                    ? "px-4 py-3 text-sm text-tenant-foreground/60 max-sm:text-base"
                     : "px-4 py-3 text-sm text-gray-500"
                 }
               >
@@ -235,6 +235,9 @@ export default function AddressFields({
                   : index === activeWard
                     ? "bg-blue-50 text-blue-700"
                     : "text-gray-700 hover:bg-gray-50";
+                const optionMobileClassName = storefront
+                  ? "max-sm:min-h-12 max-sm:text-base"
+                  : "";
                 return (
                   <li
                     key={ward.code}
@@ -248,7 +251,7 @@ export default function AddressFields({
                       onClick={() => selectWard(ward)}
                       className={`block w-full px-4 py-2 text-left text-sm transition-colors ${optionClassName} ${
                         selected ? "font-semibold" : ""
-                      }`}
+                      } ${optionMobileClassName}`.trim()}
                     >
                       {ward.name}
                     </button>
@@ -260,7 +263,7 @@ export default function AddressFields({
               <li
                 className={
                   storefront
-                    ? "px-4 py-2 text-xs text-tenant-foreground/60"
+                    ? "px-4 py-2 text-xs text-tenant-foreground/60 max-sm:text-sm"
                     : "px-4 py-2 text-xs text-gray-400"
                 }
               >
@@ -444,7 +447,13 @@ export default function AddressFields({
 
       {wardMenu}
 
-      <p className={storefront ? "text-[11px] text-tenant-foreground/60" : "text-[11px] text-gray-400"}>
+      <p
+        className={
+          storefront
+            ? "text-[11px] text-tenant-foreground/60 max-sm:text-sm"
+            : "text-[11px] text-gray-400"
+        }
+      >
         Đơn vị hành chính được cập nhật đến tháng 7/2025 (sau sáp nhập tỉnh/thành).
       </p>
     </div>

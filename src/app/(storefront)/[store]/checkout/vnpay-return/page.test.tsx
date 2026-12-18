@@ -174,4 +174,30 @@ describe("VNPayReturnPage", () => {
       /\b(?:text|bg|border|ring|divide|shadow)-(?:gray|slate)-\d/,
     );
   });
+
+  it("applies mobile-only layout and touch-target safeguards", () => {
+    const { container } = render(<VNPayReturnPage />);
+
+    const heading = screen.getByText("Thanh toán VNPAY thành công!");
+    const card = heading.parentElement;
+    expect(card?.className).toContain("max-sm:p-4");
+
+    const orderBox = screen
+      .getByText("Mã đơn hàng")
+      .closest("div.bg-tenant-background");
+    expect(orderBox?.className).toContain("max-sm:p-4");
+
+    const home = screen.getByRole("link", { name: /Về trang chủ/ });
+    expect(home.className).toContain("max-sm:min-h-14");
+
+    const details = screen.getByRole("link", {
+      name: /Xem chi tiết đơn hàng/,
+    });
+    expect(details.className).toContain("max-sm:min-h-12");
+
+    expect(screen.getByText("ORD-1").className).toContain("break-all");
+    expect(container.innerHTML).not.toMatch(
+      /\b(?:text|bg|border|ring|divide)-white\b/,
+    );
+  });
 });

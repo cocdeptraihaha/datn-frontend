@@ -128,4 +128,36 @@ describe("AddressFields ward combobox", () => {
     expect(activeOption.querySelector("button")?.className).toContain("bg-tenant-primary");
     expect(activeOption.querySelector("button")?.className).toContain("text-tenant-primary-foreground");
   });
+
+  it("applies mobile-only storefront typography and touch targets without changing admin defaults", () => {
+    render(
+      <div className="storefront-layout">
+        <AddressFields value={baseValue()} onChange={vi.fn()} storefront />
+      </div>,
+    );
+
+    const street = screen.getByLabelText("Địa chỉ chi tiết");
+    expect(street.className).toContain("max-sm:text-base");
+    expect(street.className).toContain("max-sm:min-h-12");
+
+    const province = screen.getByLabelText(/Tỉnh \/ Thành phố/);
+    expect(province.className).toContain("max-sm:text-base");
+    expect(province.className).toContain("max-sm:min-h-12");
+
+    const label = document.querySelector('label[for="address-street"]');
+    expect(label?.className).toContain("max-sm:text-sm");
+
+    fireEvent.focus(wardInput());
+    const optionButton = screen
+      .getByRole("option", { name: "Phường Bến Thành" })
+      .querySelector("button");
+    expect(optionButton?.className).toContain("max-sm:min-h-12");
+    expect(optionButton?.className).toContain("max-sm:text-base");
+    cleanup();
+
+    render(<AddressFields value={baseValue()} onChange={vi.fn()} />);
+    const adminStreet = screen.getByLabelText("Địa chỉ chi tiết");
+    expect(adminStreet.className).not.toContain("max-sm:text-base");
+    expect(adminStreet.className).not.toContain("max-sm:min-h-12");
+  });
 });

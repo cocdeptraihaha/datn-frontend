@@ -295,4 +295,30 @@ describe("storefront checkout validation", () => {
       /\b(?:bg|text|border|divide|ring)-(?:white|gray|slate|blue)(?:-\d+)?\b/,
     );
   });
+
+  it("applies mobile-only field, label and touch-target safeguards", async () => {
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+
+    const nameInput = screen.getByLabelText(/Họ và tên/);
+    expect(nameInput.className).toContain("max-sm:text-base");
+    expect(nameInput.className).toContain("max-sm:min-h-12");
+    expect(nameInput.labels?.[0]?.className).toContain("max-sm:text-sm");
+
+    const notes = screen.getByLabelText("Ghi chú đơn hàng");
+    expect(notes.className).toContain("max-sm:text-base");
+
+    const coupon = screen.getByPlaceholderText("VD: SAVE10");
+    expect(coupon.className).toContain("max-sm:text-base");
+    expect(coupon.className).toContain("max-sm:min-h-12");
+    expect(coupon.parentElement?.querySelector("button")?.className).toContain("max-sm:min-h-12");
+
+    const paymentLabel = screen
+      .getByRole("radio", { name: /Thanh toán khi nhận hàng \(COD\)/ })
+      .closest("label");
+    expect(paymentLabel?.className).toContain("max-sm:min-h-12");
+
+    const submitButton = screen.getByRole("button", { name: /Hoàn tất đặt hàng/ });
+    expect(submitButton.className).toContain("max-sm:min-h-14");
+  });
 });

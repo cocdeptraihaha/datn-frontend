@@ -30,15 +30,15 @@ export default function StatsSection({
       {safeItems.map((item, index) => (
         <div
           key={`${item.label || "stat"}-${index}`}
-          className={`flex min-w-0 flex-col-reverse gap-1.5 rounded-2xl border border-slate-200/70 p-5 ${
+          className={`flex min-w-0 flex-col-reverse gap-1.5 rounded-2xl border border-tenant-foreground/10 p-5 ${
             inline
               ? "border-0 bg-transparent p-2 shadow-none"
               : tinted
                 ? "bg-tenant-surface"
-                : "bg-tenant-surface shadow-sm shadow-slate-900/[0.03]"
+                : "bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.03]"
           }`}
         >
-          <dt className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+          <dt className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] sf-muted">
             {item.icon ? (
               <span className="sf-tint flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-tenant-primary">
                 <ContentIcon name={item.icon} className="h-3.5 w-3.5" />
@@ -87,7 +87,7 @@ export default function StatsSection({
           <div className="relative">{list}</div>
         </div>
       ) : inline ? (
-        <div className="rounded-3xl border border-slate-200/70 bg-tenant-surface p-5 shadow-sm shadow-slate-900/[0.03] sm:p-7">
+        <div className="rounded-3xl border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.03] sm:p-7">
           {list}
         </div>
       ) : (

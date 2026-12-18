@@ -36,13 +36,13 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
     <section className="space-y-5">
       <div className="flex items-end justify-between gap-4">
         {title ? (
-          <h2 className="text-2xl font-black tracking-tight text-slate-900">{title}</h2>
+          <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
         ) : (
           <span />
         )}
         <Link
           href="/collections/all"
-          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-slate-500 transition-colors hover:text-tenant-primary"
+          className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-tenant-foreground/70 transition-colors hover:text-tenant-primary"
         >
           Xem tất cả
           <ArrowRight className="h-4 w-4" />
@@ -54,18 +54,18 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
           {Array.from({ length: Math.min(Math.max(Number(limit) || 8, 1), 8) }).map((_, index) => (
             <div
               key={index}
-              className="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm"
+              className="overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm"
             >
-              <div className="aspect-square w-full animate-pulse bg-slate-100" />
+              <div className="aspect-square w-full animate-pulse bg-tenant-background" />
               <div className="space-y-2 p-4">
-                <div className="h-3 w-2/3 animate-pulse rounded-full bg-slate-100" />
-                <div className="h-4 w-1/2 animate-pulse rounded-full bg-slate-100" />
+                <div className="h-3 w-2/3 animate-pulse rounded-full bg-tenant-background" />
+                <div className="h-4 w-1/2 animate-pulse rounded-full bg-tenant-background" />
               </div>
             </div>
           ))}
         </div>
       ) : products.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 py-12 text-slate-400">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-12 sf-muted">
           <ShoppingBag className="h-8 w-8" />
           <p className="text-sm">Chưa có sản phẩm để hiển thị.</p>
         </div>

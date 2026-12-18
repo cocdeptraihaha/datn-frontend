@@ -82,13 +82,13 @@ export default function FaqCategories({
           <details
             key={`${item.question || "question"}-${index}`}
             open={openFirst && index === 0}
-            className="group rounded-2xl border border-slate-200/70 bg-tenant-surface shadow-sm shadow-slate-900/[0.02]"
+            className="group rounded-2xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.02]"
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-semibold text-tenant-foreground marker:content-none focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 [&::-webkit-details-marker]:hidden">
               <span className="break-words">{item.question}</span>
               <ChevronDown
                 aria-hidden
-                className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
+                className="h-4 w-4 shrink-0 sf-muted transition-transform duration-200 group-open:rotate-180"
               />
             </summary>
             <div className="sf-muted whitespace-pre-line break-words px-4 pb-4 text-sm leading-6">
@@ -103,7 +103,7 @@ export default function FaqCategories({
   return (
     <section
       id={id}
-      className="rounded-[2rem] border border-slate-200/70 bg-tenant-surface p-5 shadow-sm shadow-slate-900/[0.03] sm:p-8"
+      className="rounded-[2rem] border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.03] sm:p-8"
     >
       <SectionHeader
         title={title}
@@ -147,7 +147,7 @@ export default function FaqCategories({
                     className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 ${
                       selected
                         ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm"
-                        : "border border-slate-200/70 bg-tenant-surface text-tenant-foreground hover:border-tenant-primary/40 hover:text-tenant-primary"
+                        : "border border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground hover:border-tenant-primary/40 hover:text-tenant-primary"
                     }`}
                   >
                     {category.name || `Danh mục ${index + 1}`}

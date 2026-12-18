@@ -20,11 +20,11 @@ export default function ImageGallery({
   return (
     <section className="space-y-4">
       {title ? (
-        <h2 className="text-2xl font-black tracking-tight text-slate-900">{title}</h2>
+        <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
       ) : null}
 
       {safeImages.length === 0 ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-6 text-sm text-slate-400">
+        <div className="flex items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 px-4 py-6 text-sm sf-muted">
           <ImageIcon className="h-4 w-4" />
           Chưa có ảnh nào.
         </div>
@@ -42,7 +42,7 @@ export default function ImageGallery({
             return (
               <figure
                 key={`${image.mediaId}-${index}`}
-                className={`group relative overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-100 shadow-sm shadow-slate-900/[0.02] ${
+                className={`group relative overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-background shadow-sm shadow-tenant-foreground/[0.02] ${
                   ratioClass[ratio] ?? ratioClass.square
                 } ${isFeature ? "col-span-2 row-span-2" : ""}`}
               >

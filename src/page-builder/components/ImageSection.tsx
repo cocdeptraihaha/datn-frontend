@@ -6,9 +6,9 @@ export default function ImageSection({ image, caption }: ImageSectionProps) {
   const imageUrl = image?.media?.url;
 
   return (
-    <figure className="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm shadow-slate-900/[0.02]">
+    <figure className="overflow-hidden rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.02]">
       {imageUrl ? (
-        <div className="relative aspect-[16/9] bg-slate-100">
+        <div className="relative aspect-[16/9] bg-tenant-background">
           <Image
             src={imageUrl}
             alt={image?.alt || caption || ""}
@@ -19,12 +19,12 @@ export default function ImageSection({ image, caption }: ImageSectionProps) {
           />
         </div>
       ) : (
-        <div className="flex aspect-[16/9] items-center justify-center bg-slate-50 text-slate-300">
+        <div className="flex aspect-[16/9] items-center justify-center bg-tenant-background text-tenant-foreground/40">
           <ImageIcon className="h-10 w-10" />
         </div>
       )}
       {caption ? (
-        <figcaption className="px-4 py-3 text-xs text-slate-500">{caption}</figcaption>
+        <figcaption className="px-4 py-3 text-xs sf-muted">{caption}</figcaption>
       ) : null}
     </figure>
   );

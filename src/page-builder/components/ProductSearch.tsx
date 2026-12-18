@@ -74,9 +74,9 @@ export default function ProductSearch({
           ? "Không có sản phẩm phù hợp."
           : `${products.length} sản phẩm phù hợp.`;
   return (
-    <section className="rounded-3xl border border-slate-200/70 bg-white p-5 shadow-sm shadow-slate-900/[0.02] sm:p-6">
+    <section className="rounded-3xl border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.02] sm:p-6">
       {title ? (
-        <h2 className="text-2xl font-black tracking-tight text-slate-900">{title}</h2>
+        <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
       ) : null}
 
       <div role="search" className="mt-4">
@@ -84,27 +84,27 @@ export default function ProductSearch({
           {placeholder}
         </label>
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 sf-muted" />
           <input
             id={searchId}
             type="search"
             value={term}
             placeholder={placeholder}
             onChange={(event) => setTerm(event.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2.5 pl-9 pr-9 text-sm text-slate-800 shadow-sm outline-none transition focus:border-tenant-primary/40 focus:bg-white focus-visible:ring-2 focus-visible:ring-tenant-primary/30"
+            className="w-full rounded-xl border border-tenant-foreground/10 bg-tenant-background/60 py-2.5 pl-9 pr-9 text-sm text-tenant-foreground shadow-sm outline-none transition focus:border-tenant-primary/40 focus:bg-tenant-surface focus-visible:ring-2 focus-visible:ring-tenant-primary/30"
           />
           {term ? (
             <button
               type="button"
               onClick={() => setTerm("")}
               aria-label="Xóa từ khóa"
-              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+              className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-tenant-foreground/70 transition hover:bg-tenant-background hover:text-tenant-foreground"
             >
               <X className="h-4 w-4" />
             </button>
           ) : null}
         </div>
-        <p role="status" aria-live="polite" className="mt-3 text-xs text-slate-500">
+        <p role="status" aria-live="polite" className="mt-3 text-xs sf-muted">
           {query.isPending && hasQuery ? (
             <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" />
           ) : null}
@@ -112,14 +112,14 @@ export default function ProductSearch({
         </p>
 
         {hasQuery && products.length > 0 ? (
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-tenant-foreground/10">
             {products.map((product) => (
               <li key={product.id}>
                 <Link
                   href={`/products/${product.slug || product.id}`}
-                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                  className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
                 >
-                  <span className="line-clamp-1 text-sm font-semibold text-slate-800">
+                  <span className="line-clamp-1 text-sm font-semibold text-tenant-foreground">
                     {product.name}
                   </span>
                   <span className="shrink-0 text-sm font-bold text-tenant-primary">

@@ -25,19 +25,19 @@ export default function ProductHeading({
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className="h-4 w-24 animate-pulse rounded-full bg-slate-100" />
-        <div className="h-8 w-2/3 animate-pulse rounded-lg bg-slate-100" />
+        <div className="h-4 w-24 animate-pulse rounded-full bg-tenant-background" />
+        <div className="h-8 w-2/3 animate-pulse rounded-lg bg-tenant-background" />
       </div>
     );
   }
 
   if (error) {
-    return <p className="text-sm text-slate-500">Không tải được thông tin sản phẩm.</p>;
+    return <p className="text-sm sf-muted">Không tải được thông tin sản phẩm.</p>;
   }
 
   if (!product) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-400">
+      <p className="flex items-center gap-2 text-sm sf-muted">
         {isAdminPreview ? <Loader2 className="h-4 w-4" /> : null}
         {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị tiêu đề." : "Chưa có sản phẩm."}
       </p>
@@ -66,12 +66,12 @@ export default function ProductHeading({
           category.slug ? (
             <Link
               href={`/collections/${category.slug}`}
-              className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 transition-colors hover:text-tenant-primary"
+              className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold text-tenant-foreground/70 transition-colors hover:text-tenant-primary"
             >
               {category.name}
             </Link>
           ) : (
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+            <span className="rounded-full bg-tenant-background px-2.5 py-1 text-xs font-semibold sf-muted">
               {category.name}
             </span>
           )
@@ -83,8 +83,8 @@ export default function ProductHeading({
       </Heading>
 
       {showSku && sku ? (
-        <p className="font-mono text-xs text-slate-500">
-          SKU: <span className="font-semibold text-slate-700">{sku}</span>
+        <p className="font-mono text-xs sf-muted">
+          SKU: <span className="font-semibold text-tenant-foreground">{sku}</span>
         </p>
       ) : null}
     </div>

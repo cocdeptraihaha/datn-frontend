@@ -11,10 +11,10 @@ const resolveMode = (mode?: string): ProductSpecsMode =>
   mode && (modes as readonly string[]).includes(mode) ? (mode as ProductSpecsMode) : "grouped";
 
 const SpecTable = ({ rows }: { rows: { key: string; label: string; value: string }[] }) => (
-  <div className="divide-y divide-slate-200 text-xs">
+  <div className="divide-y divide-tenant-foreground/10 text-xs">
     {rows.map((row) => (
       <div key={row.key} className="flex justify-between gap-4 py-2">
-        <span className="font-medium text-slate-500">{row.label}</span>
+        <span className="font-medium sf-muted">{row.label}</span>
         <span className="text-right font-semibold text-tenant-foreground">{row.value || "—"}</span>
       </div>
     ))}
@@ -34,15 +34,15 @@ export default function ProductSpecs({
   if (loading) {
     return (
       <div className="space-y-2">
-        <div className="h-5 w-40 animate-pulse rounded-full bg-slate-100" />
-        <div className="h-24 w-full animate-pulse rounded-2xl bg-slate-100" />
+        <div className="h-5 w-40 animate-pulse rounded-full bg-tenant-background" />
+        <div className="h-24 w-full animate-pulse rounded-2xl bg-tenant-background" />
       </div>
     );
   }
 
   if (error || !product) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm sf-muted">
         {error ? "Không tải được thông số sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị thông số." : "Chưa có sản phẩm."}
       </p>
     );
@@ -63,7 +63,7 @@ export default function ProductSpecs({
     return (
       <section className="space-y-3">
         {title ? <h3 className="text-lg font-bold text-tenant-foreground">{title}</h3> : null}
-        <p className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-5 text-sm text-slate-400">
+        <p className="rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 px-4 py-5 text-sm sf-muted">
           {emptyText}
         </p>
       </section>
@@ -81,7 +81,7 @@ export default function ProductSpecs({
       {resolvedMode === "grouped" ? (
         <div className="space-y-4">
           {groups.map((group) => (
-            <div key={group.group} className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
+            <div key={group.group} className="rounded-2xl border border-tenant-foreground/10 bg-tenant-background/80 p-4">
               <h4 className="mb-2 text-sm font-bold text-tenant-foreground">{group.group}</h4>
               <SpecTable rows={group.rows} />
             </div>
@@ -90,7 +90,7 @@ export default function ProductSpecs({
       ) : null}
 
       {resolvedMode === "tabs" ? (
-        <div className="rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
+        <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-background/80 p-4">
           <div role="tablist" aria-label={title || "Thông số kỹ thuật"} className="no-scrollbar mb-3 flex gap-2 overflow-x-auto">
             {groups.map((group) => {
               const isActive = group.group === selectedGroup;
@@ -104,7 +104,7 @@ export default function ProductSpecs({
                   className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
                     isActive
                       ? "bg-tenant-primary text-tenant-primary-foreground"
-                      : "bg-white text-slate-600 hover:text-tenant-primary"
+                      : "bg-tenant-surface text-tenant-foreground/70 hover:text-tenant-primary"
                   }`}
                 >
                   {group.group}
@@ -124,11 +124,11 @@ export default function ProductSpecs({
             <details
               key={group.group}
               open={index === 0}
-              className="group rounded-2xl border border-slate-200/70 bg-slate-50/80"
+              className="group rounded-2xl border border-tenant-foreground/10 bg-tenant-background/80"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-bold text-tenant-foreground marker:content-none [&::-webkit-details-marker]:hidden">
                 {group.group}
-                <span aria-hidden className="text-slate-400 transition-transform group-open:rotate-180">⌄</span>
+                <span aria-hidden className="sf-muted transition-transform group-open:rotate-180">⌄</span>
               </summary>
               <div className="px-4 pb-4">
                 <SpecTable rows={group.rows} />
@@ -143,9 +143,9 @@ export default function ProductSpecs({
           {displayRows.map((row) => (
             <div
               key={row.key}
-              className="rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm shadow-slate-900/[0.02]"
+              className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-4 shadow-sm shadow-tenant-foreground/[0.02]"
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wider sf-muted">
                 {row.label}
               </p>
               <p className="mt-1 break-words text-sm font-bold text-tenant-foreground">

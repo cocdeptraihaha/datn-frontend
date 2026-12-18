@@ -90,12 +90,12 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
   };
 
   const arrowClass =
-    "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-lg shadow-slate-900/10 backdrop-blur transition-colors hover:border-tenant-primary/30 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
+    "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-tenant-foreground/10 bg-tenant-surface/95 text-tenant-foreground/70 shadow-lg shadow-tenant-foreground/10 backdrop-blur transition-colors hover:border-tenant-primary/30 hover:text-tenant-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
 
   return (
     <section className="space-y-5">
       {title ? (
-        <h2 className="text-2xl font-black tracking-tight text-slate-900">{title}</h2>
+        <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
       ) : null}
 
       {loading ? (
@@ -103,15 +103,15 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
           {Array.from({ length: Math.min(Math.max(Number(limit) || 6, 1), 6) }).map((_, index) => (
             <div
               key={index}
-              className={`flex flex-col items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 ${cardWidthClass}`}
+              className={`flex flex-col items-center gap-3 rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-4 ${cardWidthClass}`}
             >
-              <div className="h-16 w-16 animate-pulse rounded-2xl bg-slate-100 sm:h-20 sm:w-20" />
-              <div className="h-3 w-14 animate-pulse rounded-full bg-slate-100" />
+              <div className="h-16 w-16 animate-pulse rounded-2xl bg-tenant-background sm:h-20 sm:w-20" />
+              <div className="h-3 w-14 animate-pulse rounded-full bg-tenant-background" />
             </div>
           ))}
         </div>
       ) : categories.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 py-10 text-slate-400">
+        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 sf-muted">
           <FolderTree className="h-7 w-7" />
           <p className="text-sm">Chưa có danh mục để hiển thị.</p>
         </div>
@@ -139,10 +139,10 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
               <Link
                 key={category.id}
                 href={`/collections/${category.slug}`}
-                className={`group flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-slate-200/70 bg-white p-4 text-center shadow-sm shadow-slate-900/[0.02] transition-all hover:-translate-y-0.5 hover:border-tenant-primary/30 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${cardWidthClass}`}
+                className={`group flex cursor-pointer flex-col items-center gap-3 rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-4 text-center shadow-sm shadow-tenant-foreground/[0.02] transition-all hover:-translate-y-0.5 hover:border-tenant-primary/30 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${cardWidthClass}`}
               >
                 {category.media?.url ? (
-                  <div className="relative h-16 w-16 overflow-hidden rounded-2xl bg-slate-50 ring-1 ring-slate-900/5 sm:h-20 sm:w-20">
+                  <div className="relative h-16 w-16 overflow-hidden rounded-2xl bg-tenant-background ring-1 ring-tenant-foreground/5 sm:h-20 sm:w-20">
                     <Image
                       src={category.media.url}
                       alt={category.name}
@@ -156,7 +156,7 @@ export default function CategoryGrid({ title, limit = 6 }: CategoryGridProps) {
                     <FolderTree className="h-6 w-6 sm:h-7 sm:w-7" />
                   </div>
                 )}
-                <span className="line-clamp-2 text-xs font-semibold text-slate-700 transition-colors group-hover:text-tenant-primary sm:text-sm">
+                <span className="line-clamp-2 text-xs font-semibold text-tenant-foreground transition-colors group-hover:text-tenant-primary sm:text-sm">
                   {category.name}
                 </span>
               </Link>

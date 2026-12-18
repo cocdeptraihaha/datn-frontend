@@ -81,13 +81,14 @@ export default function BannerContent({
   const buttonClass = tenantStyle
     ? "bg-tenant-primary shadow-tenant-primary/25 focus-visible:ring-tenant-primary"
     : presetButton[preset] ?? presetButton.discount;
+  const buttonTextClass = tenantStyle ? "text-tenant-primary-foreground" : "text-white";
   const eyebrowClass = tenantStyle
     ? "bg-tenant-primary/10 text-tenant-primary"
     : presetEyebrow[preset] ?? presetEyebrow.discount;
 
   return (
     <div
-      className={`relative max-w-full overflow-hidden rounded-3xl border border-slate-200/70 ${containerClass}`}
+      className={`relative max-w-full overflow-hidden rounded-3xl border border-tenant-foreground/10 ${containerClass}`}
     >
       <div
         className={`relative z-10 flex flex-col gap-6 ${
@@ -107,17 +108,17 @@ export default function BannerContent({
             </span>
           ) : null}
           <h2
-            className={`font-black tracking-tight ${
-              tenantStyle ? "text-tenant-foreground" : "text-slate-900"
-            } ${isHero ? "text-3xl sm:text-5xl" : "text-xl sm:text-2xl"}`}
+            className={`font-black tracking-tight text-tenant-foreground ${
+              isHero ? "text-3xl sm:text-5xl" : "text-xl sm:text-2xl"
+            }`}
           >
             {slide.title || "Chiến dịch"}
           </h2>
           {slide.description ? (
             <p
-              className={`${
-                tenantStyle ? "text-tenant-foreground/80" : "text-slate-700"
-              } ${isHero ? "text-base sm:text-lg" : "text-sm"}`}
+              className={`text-tenant-foreground/80 ${
+                isHero ? "text-base sm:text-lg" : "text-sm"
+              }`}
             >
               {slide.description}
             </p>
@@ -129,7 +130,7 @@ export default function BannerContent({
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass}`}
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${buttonTextClass} shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass}`}
                 >
                   {slide.ctaLabel}
                   <ArrowRight className="h-4 w-4" />
@@ -137,7 +138,7 @@ export default function BannerContent({
               ) : (
                 <Link
                   href={href}
-                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass}`}
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold ${buttonTextClass} shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${buttonClass}`}
                 >
                   {slide.ctaLabel}
                   <ArrowRight className="h-4 w-4" />
@@ -149,7 +150,7 @@ export default function BannerContent({
 
         {hasDesktop ? (
           <div
-            className={`relative hidden w-full overflow-hidden bg-slate-100 sm:block ${
+            className={`relative hidden w-full overflow-hidden bg-tenant-background sm:block ${
               isHero
                 ? "lg:w-1/2 aspect-[16/9] lg:aspect-auto lg:h-full min-h-[320px]"
                 : `aspect-[21/9] ${ratioClass[ratio] ?? ratioClass.auto}`
@@ -174,7 +175,7 @@ export default function BannerContent({
         ) : null}
         {hasMobile ? (
           <div
-            className={`relative block w-full overflow-hidden bg-slate-100 sm:hidden ${
+            className={`relative block w-full overflow-hidden bg-tenant-background sm:hidden ${
               ratioClass[ratio] ?? "aspect-[16/9]"
             }`}
             style={ratio === "auto" ? { aspectRatio: autoAspectRatio(slide.mobileImage) } : undefined}

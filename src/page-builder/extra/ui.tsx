@@ -10,7 +10,7 @@ export const actionButtonClass =
   "inline-flex items-center justify-center gap-2 rounded-full bg-tenant-primary px-5 py-2.5 text-sm font-semibold text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25 transition hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2";
 
 export const cardClass =
-  "rounded-3xl border border-slate-200/70 bg-tenant-surface shadow-sm shadow-slate-900/[0.03]";
+  "rounded-3xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.03]";
 
 export function hasSafeHref(href?: string | null): boolean {
   return safeHref(href) !== null;
@@ -109,7 +109,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`rounded-2xl border border-dashed border-slate-300 bg-tenant-surface/60 px-4 py-6 text-center text-sm text-slate-500 ${className}`}
+      className={`rounded-2xl border border-dashed border-tenant-foreground/20 bg-tenant-surface/60 px-4 py-6 text-center text-sm sf-muted ${className}`}
     >
       {children}
     </div>

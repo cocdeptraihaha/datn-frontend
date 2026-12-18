@@ -68,7 +68,7 @@ export default function CampaignBanner({
 
   if (count === 0) {
     return (
-      <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
+      <div className="rounded-3xl border border-dashed border-tenant-foreground/10 bg-tenant-background px-4 py-8 text-center text-sm sf-muted">
         Banner chiến dịch chưa có slide nào.
       </div>
     );
@@ -114,7 +114,7 @@ export default function CampaignBanner({
               type="button"
               onClick={() => goTo(active - 1)}
               aria-label="Slide trước"
-              className="rounded-full bg-white p-2 text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -128,7 +128,7 @@ export default function CampaignBanner({
                   aria-label={`Chuyển đến slide ${index + 1}`}
                   onClick={() => goTo(index)}
                   className={`h-2 w-2 rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-                    index === active ? "bg-tenant-primary w-4" : "bg-slate-300 hover:bg-slate-400"
+                    index === active ? "bg-tenant-primary w-4" : "bg-tenant-foreground/20 hover:bg-tenant-foreground/40"
                   }`}
                 />
               ))}
@@ -137,7 +137,7 @@ export default function CampaignBanner({
               type="button"
               onClick={() => goTo(active + 1)}
               aria-label="Slide tiếp theo"
-              className="rounded-full bg-white p-2 text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="rounded-full bg-tenant-surface p-2 text-tenant-foreground shadow-sm ring-1 ring-tenant-foreground/10 transition hover:bg-tenant-background focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               <ChevronRight className="h-5 w-5" />
             </button>

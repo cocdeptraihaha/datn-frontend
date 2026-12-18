@@ -86,9 +86,9 @@ export default function TestimonialsSection({
                   >
                     {item.quote}
                   </blockquote>
-                  <figcaption className="flex items-center gap-3 border-t border-slate-200/70 pt-4">
+                  <figcaption className="flex items-center gap-3 border-t border-tenant-foreground/10 pt-4">
                     {avatarUrl ? (
-                      <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-slate-200/70 bg-tenant-background">
+                      <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-tenant-foreground/10 bg-tenant-background">
                         <Image
                           src={avatarUrl}
                           alt={

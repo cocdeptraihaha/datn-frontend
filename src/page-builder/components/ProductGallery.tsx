@@ -33,10 +33,10 @@ export default function ProductGallery({
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className={`w-full animate-pulse rounded-2xl bg-slate-100 ${ratioClass[aspectRatio] ?? ratioClass.square}`} />
+        <div className={`w-full animate-pulse rounded-2xl bg-tenant-background ${ratioClass[aspectRatio] ?? ratioClass.square}`} />
         <div className="flex gap-2">
           {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="h-16 w-16 animate-pulse rounded-xl bg-slate-100" />
+            <div key={index} className="h-16 w-16 animate-pulse rounded-xl bg-tenant-background" />
           ))}
         </div>
       </div>
@@ -45,7 +45,7 @@ export default function ProductGallery({
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 py-10 text-sm text-slate-400">
+      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted">
         <ImageOff className="h-6 w-6" />
         Không tải được ảnh sản phẩm.
       </div>
@@ -54,7 +54,7 @@ export default function ProductGallery({
 
   if (!product) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 py-10 text-sm text-slate-400">
+      <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted">
         <ImageOff className="h-6 w-6" />
         {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị ảnh." : "Chưa có ảnh sản phẩm."}
       </div>
@@ -81,7 +81,7 @@ export default function ProductGallery({
       <section>
         {header}
         {allUrls.length === 0 ? (
-          <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 text-sm text-slate-400 ${ratioValue}`}>
+          <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted ${ratioValue}`}>
             <ImageOff className="h-6 w-6" />
             Chưa có ảnh sản phẩm.
           </div>
@@ -92,8 +92,8 @@ export default function ProductGallery({
                 key={url}
                 type="button"
                 onClick={() => selectImage(url)}
-                className={`relative overflow-hidden rounded-2xl border bg-slate-50 ${
-                  activeUrl === url ? "border-tenant-primary ring-2 ring-tenant-primary/20" : "border-slate-200"
+                className={`relative overflow-hidden rounded-2xl border bg-tenant-background ${
+                  activeUrl === url ? "border-tenant-primary ring-2 ring-tenant-primary/20" : "border-tenant-foreground/10"
                 } ${ratioValue}`}
                 aria-label="Xem ảnh sản phẩm"
               >
@@ -121,7 +121,7 @@ export default function ProductGallery({
         {header}
         <div className="space-y-3">
           {first ? (
-            <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 ${ratioValue}`}>
+            <div className={`relative w-full overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-background ${ratioValue}`}>
               <Image
                 src={first}
                 alt={product.name}
@@ -132,7 +132,7 @@ export default function ProductGallery({
               />
             </div>
           ) : (
-            <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-white/70 text-sm text-slate-400 ${ratioValue}`}>
+            <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted ${ratioValue}`}>
               <ImageOff className="h-6 w-6" />
               Chưa có ảnh sản phẩm.
             </div>
@@ -144,8 +144,8 @@ export default function ProductGallery({
                   key={url}
                   type="button"
                   onClick={() => selectImage(url)}
-                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border bg-slate-50 ${
-                    activeUrl === url ? "border-tenant-primary ring-2 ring-tenant-primary/20" : "border-slate-200"
+                  className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border bg-tenant-background ${
+                    activeUrl === url ? "border-tenant-primary ring-2 ring-tenant-primary/20" : "border-tenant-foreground/10"
                   }`}
                   aria-label="Xem ảnh sản phẩm"
                 >
@@ -163,7 +163,7 @@ export default function ProductGallery({
     <section>
       {header}
       <div className="space-y-4">
-        <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 ${ratioValue}`}>
+        <div className={`relative w-full overflow-hidden rounded-2xl border border-tenant-foreground/10 bg-tenant-background ${ratioValue}`}>
           {activeUrl ? (
             <Image
               src={activeUrl}
@@ -175,7 +175,7 @@ export default function ProductGallery({
               priority
             />
           ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 sf-muted">
               <ImageOff className="h-8 w-8" />
               <span className="text-sm">Chưa có ảnh sản phẩm.</span>
             </div>
@@ -191,10 +191,10 @@ export default function ProductGallery({
                 onClick={() => selectImage(url)}
                 aria-label="Chọn ảnh sản phẩm"
                 aria-pressed={activeUrl === url}
-                className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-slate-50 transition-colors ${
+                className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 bg-tenant-background transition-colors ${
                   activeUrl === url
                     ? "border-tenant-primary ring-2 ring-tenant-primary/20"
-                    : "border-slate-200 hover:border-slate-300"
+                    : "border-tenant-foreground/10 hover:border-tenant-foreground/20"
                 }`}
               >
                 <Image src={url} alt={product.name} fill unoptimized sizes="80px" className="object-cover" />

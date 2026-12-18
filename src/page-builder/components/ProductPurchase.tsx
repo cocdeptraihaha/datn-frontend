@@ -39,15 +39,15 @@ export default function ProductPurchase({
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className="h-10 w-32 animate-pulse rounded-xl bg-slate-100" />
-        <div className="h-12 w-full animate-pulse rounded-2xl bg-slate-100" />
+        <div className="h-10 w-32 animate-pulse rounded-xl bg-tenant-background" />
+        <div className="h-12 w-full animate-pulse rounded-2xl bg-tenant-background" />
       </div>
     );
   }
 
   if (error || !product) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm sf-muted">
         {error ? "Không tải được thông tin mua hàng." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị nút mua hàng." : "Chưa có sản phẩm."}
       </p>
     );
@@ -117,22 +117,22 @@ export default function ProductPurchase({
     <div
       className={`space-y-4 ${
         stickyMobile
-          ? "sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-tenant-surface/95 p-4 shadow-lg backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none"
+          ? "sticky bottom-0 z-20 -mx-4 border-t border-tenant-foreground/10 bg-tenant-surface/95 p-4 shadow-lg backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none"
           : ""
       }`}
     >
       {showQuantity ? (
         <div className="space-y-2">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-600" htmlFor="product-layout-quantity">
+          <label className="text-xs font-bold uppercase tracking-wider sf-muted" htmlFor="product-layout-quantity">
             Số lượng
           </label>
-          <div className="flex w-32 overflow-hidden rounded-xl border border-slate-200">
+          <div className="flex w-32 overflow-hidden rounded-xl border border-tenant-foreground/10">
             <button
               type="button"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
               disabled={quantity <= 1}
               aria-label="Giảm số lượng"
-              className="flex h-10 w-10 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40"
             >
               -
             </button>
@@ -150,7 +150,7 @@ export default function ProductPurchase({
               onClick={() => setQuantity(quantity + 1)}
               disabled={!selectedVariant || quantity >= stock}
               aria-label="Tăng số lượng"
-              className="flex h-10 w-10 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40"
             >
               +
             </button>
@@ -184,23 +184,23 @@ export default function ProductPurchase({
         ) : null}
       </div>
 
-      {note?.trim() ? <p className="text-xs text-slate-500">{note}</p> : null}
+      {note?.trim() ? <p className="text-xs sf-muted">{note}</p> : null}
 
       {isAdminPreview ? (
-        <p className="text-xs text-slate-400">Chế độ xem trước: nút mua hàng hoạt động trên storefront.</p>
+        <p className="text-xs sf-muted">Chế độ xem trước: nút mua hàng hoạt động trên storefront.</p>
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-center text-[11px] text-slate-500">
+      <div className="grid grid-cols-3 gap-2 border-t border-tenant-foreground/10 pt-4 text-center text-[11px] sf-muted">
         <div className="flex flex-col items-center gap-1">
-          <Truck className="h-4 w-4 text-slate-400" />
+          <Truck className="h-4 w-4 sf-muted" />
           <span>Giao toàn quốc</span>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <RotateCcw className="h-4 w-4 text-slate-400" />
+          <RotateCcw className="h-4 w-4 sf-muted" />
           <span>Đổi trả 7 ngày</span>
         </div>
         <div className="flex flex-col items-center gap-1">
-          <ShieldCheck className="h-4 w-4 text-slate-400" />
+          <ShieldCheck className="h-4 w-4 sf-muted" />
           <span>Chính hãng 100%</span>
         </div>
       </div>

@@ -69,7 +69,7 @@ export default function TimelineSection({
               >
                 <span
                   aria-hidden
-                  className={`absolute top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border-4 border-white bg-tenant-primary text-[10px] font-bold text-tenant-primary-foreground shadow-sm ${
+                  className={`absolute top-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border-4 border-tenant-background bg-tenant-primary text-[10px] font-bold text-tenant-primary-foreground shadow-sm ${
                     alternating
                       ? "left-0 lg:left-1/2 lg:-translate-x-1/2"
                       : "left-0"
@@ -87,7 +87,7 @@ export default function TimelineSection({
                       : ""
                   }
                 >
-                  <div className="rounded-2xl border border-slate-200/70 bg-tenant-surface p-5 shadow-sm shadow-slate-900/[0.03]">
+                  <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.03]">
                     {item.period ? (
                       <p className="sf-tint inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold text-tenant-primary">
                         {item.period}
@@ -106,7 +106,7 @@ export default function TimelineSection({
                       </p>
                     ) : null}
                     {imageUrl ? (
-                      <div className="relative mt-4 aspect-video overflow-hidden rounded-xl border border-slate-200/70 bg-tenant-background">
+                      <div className="relative mt-4 aspect-video overflow-hidden rounded-xl border border-tenant-foreground/10 bg-tenant-background">
                         <Image
                           src={imageUrl}
                           alt={

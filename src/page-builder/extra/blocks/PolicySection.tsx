@@ -36,7 +36,7 @@ export default function PolicySection({
   return (
     <section
       id={id}
-      className="rounded-[2rem] border border-slate-200/70 bg-tenant-surface p-6 shadow-sm shadow-slate-900/[0.03] sm:p-8 lg:p-10"
+      className="rounded-[2rem] border border-tenant-foreground/10 bg-tenant-surface p-6 shadow-sm shadow-tenant-foreground/[0.03] sm:p-8 lg:p-10"
     >
       <div className="space-y-7">
         <div className="space-y-4">
@@ -68,7 +68,7 @@ export default function PolicySection({
           {showNav ? (
             <nav
               aria-label="Mục lục nội dung"
-              className="sf-tint h-fit rounded-2xl border border-slate-200/70 p-4 lg:sticky lg:top-24"
+              className="sf-tint h-fit rounded-2xl border border-tenant-foreground/10 p-4 lg:sticky lg:top-24"
             >
               <p className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-tenant-primary">
                 <ListTree aria-hidden className="h-4 w-4" />
@@ -106,7 +106,7 @@ export default function PolicySection({
                   <section
                     key={`${section.heading || "section"}-${index}`}
                     aria-labelledby={headingId}
-                    className="scroll-mt-24 border-b border-slate-200/70 pb-6 last:border-b-0 last:pb-0"
+                    className="scroll-mt-24 border-b border-tenant-foreground/10 pb-6 last:border-b-0 last:pb-0"
                   >
                     <div className="flex items-baseline gap-3">
                       <span
@@ -135,7 +135,7 @@ export default function PolicySection({
         </div>
 
         {contactNote || showContact ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/70 bg-tenant-background/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-tenant-foreground/10 bg-tenant-background/60 p-4 sm:flex-row sm:items-center sm:justify-between">
             {contactNote ? (
               <p className="sf-muted break-words text-sm leading-6">
                 {contactNote}

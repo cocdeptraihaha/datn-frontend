@@ -13,12 +13,12 @@ export default function ProductReviews({
   const { product, loading, error, isAdminPreview } = useProductLayoutContext();
 
   if (loading) {
-    return <div className="h-20 w-full animate-pulse rounded-xl bg-slate-100" />;
+    return <div className="h-20 w-full animate-pulse rounded-xl bg-tenant-background" />;
   }
 
   if (error || !product) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm sf-muted">
         {error ? "Không tải được đánh giá sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị đánh giá." : "Chưa có sản phẩm."}
       </p>
     );

@@ -28,7 +28,7 @@ export default function ContactSection({
   return (
     <section
       id={id}
-      className="relative overflow-hidden rounded-[2rem] border border-slate-200/70 bg-tenant-surface p-6 shadow-sm shadow-slate-900/[0.03] sm:p-8 lg:p-10"
+      className="relative overflow-hidden rounded-[2rem] border border-tenant-foreground/10 bg-tenant-surface p-6 shadow-sm shadow-tenant-foreground/[0.03] sm:p-8 lg:p-10"
     >
       <div
         aria-hidden
@@ -77,7 +77,7 @@ export default function ContactSection({
                 return (
                   <li
                     key={`${channel.label || "channel"}-${index}`}
-                    className="flex gap-3 rounded-2xl border border-slate-200/70 bg-tenant-background/60 p-4"
+                    className="flex gap-3 rounded-2xl border border-tenant-foreground/10 bg-tenant-background/60 p-4"
                   >
                     <span className="sf-tint flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-tenant-primary">
                       <ContentIcon
@@ -87,7 +87,7 @@ export default function ContactSection({
                     </span>
                     <div className="min-w-0 space-y-1">
                       {channel.label ? (
-                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] sf-muted">
                           {channel.label}
                         </p>
                       ) : null}

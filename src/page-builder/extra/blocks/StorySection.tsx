@@ -30,7 +30,7 @@ export default function StorySection({
   return (
     <section
       id={id}
-      className="overflow-hidden rounded-[2rem] border border-slate-200/70 bg-tenant-surface shadow-sm shadow-slate-900/[0.03]"
+      className="overflow-hidden rounded-[2rem] border border-tenant-foreground/10 bg-tenant-surface shadow-sm shadow-tenant-foreground/[0.03]"
     >
       <div
         className={

@@ -20,11 +20,11 @@ export default function ProductPrice({
   const { product, loading, error, selectedVariant, variants } = useProductLayoutContext();
 
   if (loading) {
-    return <div className="h-10 w-48 animate-pulse rounded-lg bg-slate-100" />;
+    return <div className="h-10 w-48 animate-pulse rounded-lg bg-tenant-background" />;
   }
 
   if (error || !product) {
-    return <p className="text-sm text-slate-500">{error ? "Không tải được giá sản phẩm." : "Chưa có sản phẩm."}</p>;
+    return <p className="text-sm sf-muted">{error ? "Không tải được giá sản phẩm." : "Chưa có sản phẩm."}</p>;
   }
 
   const needsVariant = variants.length > 0 && !selectedVariant;
@@ -43,14 +43,14 @@ export default function ProductPrice({
     <div className={`flex flex-col gap-1.5 ${alignClass[alignment] ?? alignClass.left}`}>
       <div className="flex flex-wrap items-baseline gap-3">
         {needsVariant ? (
-          <span className="text-lg font-semibold text-slate-500">Chọn phiên bản để xem giá</span>
+          <span className="text-lg font-semibold sf-muted">Chọn phiên bản để xem giá</span>
         ) : (
           <span className="text-3xl font-black text-tenant-foreground sm:text-4xl">
             {formatPrice(currentPrice)}
           </span>
         )}
         {showCompareAt && comparePrice !== null && comparePrice > currentPrice ? (
-          <span className="text-lg text-slate-400 line-through">{formatPrice(comparePrice)}</span>
+          <span className="text-lg sf-muted line-through">{formatPrice(comparePrice)}</span>
         ) : null}
         {showDiscountBadge && discountPercent !== null && discountPercent > 0 ? (
           <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-600">
@@ -59,7 +59,7 @@ export default function ProductPrice({
         ) : null}
       </div>
       {showTaxNote ? (
-        <p className="text-[11px] text-slate-400">Giá hiển thị theo chính sách niêm yết của cửa hàng.</p>
+        <p className="text-[11px] sf-muted">Giá hiển thị theo chính sách niêm yết của cửa hàng.</p>
       ) : null}
     </div>
   );

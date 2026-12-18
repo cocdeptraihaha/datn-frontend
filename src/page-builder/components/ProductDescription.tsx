@@ -17,16 +17,16 @@ export default function ProductDescription({
   if (loading) {
     return (
       <div className="space-y-2">
-        <div className="h-5 w-40 animate-pulse rounded-full bg-slate-100" />
-        <div className="h-3 w-full animate-pulse rounded-full bg-slate-100" />
-        <div className="h-3 w-2/3 animate-pulse rounded-full bg-slate-100" />
+        <div className="h-5 w-40 animate-pulse rounded-full bg-tenant-background" />
+        <div className="h-3 w-full animate-pulse rounded-full bg-tenant-background" />
+        <div className="h-3 w-2/3 animate-pulse rounded-full bg-tenant-background" />
       </div>
     );
   }
 
   if (error || !product) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm sf-muted">
         {error ? "Không tải được mô tả sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị mô tả." : "Chưa có sản phẩm."}
       </p>
     );
@@ -40,7 +40,7 @@ export default function ProductDescription({
     <section className="space-y-3">
       {title ? <h3 className="text-lg font-bold text-tenant-foreground">{title}</h3> : null}
       <div
-        className="prose prose-sm whitespace-pre-line leading-relaxed text-slate-600"
+        className="prose prose-sm whitespace-pre-line leading-relaxed sf-muted"
         style={
           clamped
             ? {

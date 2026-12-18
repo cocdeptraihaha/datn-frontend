@@ -27,10 +27,10 @@ export default function ProductVariants({
   if (loading) {
     return (
       <div className="space-y-3">
-        <div className="h-4 w-28 animate-pulse rounded-full bg-slate-100" />
+        <div className="h-4 w-28 animate-pulse rounded-full bg-tenant-background" />
         <div className="flex gap-2">
-          <div className="h-9 w-20 animate-pulse rounded-xl bg-slate-100" />
-          <div className="h-9 w-20 animate-pulse rounded-xl bg-slate-100" />
+          <div className="h-9 w-20 animate-pulse rounded-xl bg-tenant-background" />
+          <div className="h-9 w-20 animate-pulse rounded-xl bg-tenant-background" />
         </div>
       </div>
     );
@@ -38,7 +38,7 @@ export default function ProductVariants({
 
   if (error || !product) {
     return (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm sf-muted">
         {error ? "Không tải được biến thể sản phẩm." : isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị biến thể." : "Chưa có sản phẩm."}
       </p>
     );
@@ -49,7 +49,7 @@ export default function ProductVariants({
 
   if (groupEntries.length === 0) {
     return (
-      <div className="space-y-2 text-sm text-slate-500">
+      <div className="space-y-2 text-sm sf-muted">
         <p>{variants.length === 0 ? "Sản phẩm này chưa có biến thể." : "Sản phẩm có một phiên bản."}</p>
         {showStock && selectedVariant ? (
           <p className={`flex items-center gap-1 text-xs font-semibold ${(stock ?? 0) > 0 ? "text-emerald-600" : "text-rose-600"}`}>
@@ -65,14 +65,14 @@ export default function ProductVariants({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         {showLabels ? (
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-600">{title}</span>
+          <span className="text-xs font-bold uppercase tracking-wider sf-muted">{title}</span>
         ) : (
           <span />
         )}
         <button
           type="button"
           onClick={clearSelection}
-          className="text-xs font-medium text-slate-500 hover:text-tenant-foreground"
+          className="text-xs font-medium text-tenant-foreground/70 hover:text-tenant-foreground"
         >
           Bỏ lựa chọn
         </button>
@@ -81,7 +81,7 @@ export default function ProductVariants({
       {groupEntries.map(([attributeKey, values]) => (
         <div key={attributeKey} className="space-y-2">
           {showLabels ? (
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+            <label className="block text-xs font-bold uppercase tracking-wider sf-muted">
               {attributeKey}:{" "}
               <span className="font-semibold text-tenant-foreground">
                 {selectedOptions[attributeKey] ?? "Chưa chọn"}
@@ -98,7 +98,7 @@ export default function ProductVariants({
                   selectOption(attributeKey, event.target.value);
                 }
               }}
-              className="w-full max-w-xs rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+              className="w-full max-w-xs rounded-xl border border-tenant-foreground/10 bg-tenant-surface px-3 py-2 text-sm font-semibold text-tenant-foreground outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               <option value="">Chọn {attributeKey}</option>
               {values.map((value) => (
@@ -122,7 +122,7 @@ export default function ProductVariants({
                     className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
                       isSelected
                         ? "border-tenant-primary bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/20"
-                        : "border-slate-200 bg-tenant-surface text-slate-700 hover:border-slate-300"
+                        : "border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground hover:border-tenant-foreground/20"
                     }`}
                   >
                     {value}
@@ -151,7 +151,7 @@ export default function ProductVariants({
               </>
             )
           ) : (
-            <span className="text-slate-500">Chọn phiên bản</span>
+            <span className="sf-muted">Chọn phiên bản</span>
           )}
         </p>
       ) : null}

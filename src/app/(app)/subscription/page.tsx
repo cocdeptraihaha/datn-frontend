@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -83,8 +83,10 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function SubscriptionPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [choice, setChoice] = useState<Choice | null>(null);
   const [submitting, setSubmitting] = useState<Choice | null>(null);
+  const submittingRef = useRef(false);
 
   const accessToken = useAccessToken();
   const enabled = Boolean(accessToken);
@@ -106,7 +108,9 @@ export default function SubscriptionPage() {
   const loading = !enabled || plansQuery.isLoading || stateQuery.isLoading;
 
   useEffect(() => {
-    if (!accessToken) router.replace("/auth/login");
+    if (accessToken) return;
+    if (typeof window !== "undefined" && localStorage.getItem("access_token")) return;
+    router.replace("/auth/login");
   }, [accessToken, router]);
 
   const queryError = plansQuery.error ?? stateQuery.error;
@@ -141,12 +145,21 @@ export default function SubscriptionPage() {
   const trialAvailable = state?.trial_available ?? true;
 
   const confirmChoice = async () => {
-    if (!choice || submitting) return;
+    if (!choice || submitting || submittingRef.current) return;
 
+    submittingRef.current = true;
     setSubmitting(choice);
 
     try {
-      await api.post(choice === "trial" ? "/subscription/trial" : "/subscription/subscribe");
+      const response = await api.post(
+        choice === "trial" ? "/subscription/trial" : "/subscription/subscribe",
+      );
+      const nextState = (response.data as { meta?: SubscriptionState } | undefined)?.meta;
+      if (nextState && typeof nextState.can_create_store === "boolean") {
+        queryClient.setQueryData(queryKeys.subscriptionState, nextState);
+      } else {
+        await queryClient.refetchQueries({ queryKey: queryKeys.subscriptionState });
+      }
       toast.success(
         choice === "trial"
           ? "Đã bắt đầu dùng thử miễn phí 7 ngày!"
@@ -158,6 +171,7 @@ export default function SubscriptionPage() {
         (error as { response?: { data?: { message?: string } } }).response?.data?.message ||
         "Không thể xử lý yêu cầu. Vui lòng thử lại.";
       toast.error(message);
+      submittingRef.current = false;
       setSubmitting(null);
     }
   };

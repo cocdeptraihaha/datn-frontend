@@ -132,20 +132,40 @@ describe("forgot/reset password", () => {
 });
 
 describe("createStoreSchema", () => {
-  it("requires a name and a 3+ char lowercase subdomain", () => {
-    expect(
-      createStoreSchema.safeParse({ store_name: "Shop", domain: "my-shop" }).success,
-    ).toBe(true);
+  it("accepts DNS-safe lowercase labels with interior hyphens", () => {
+    for (const domain of ["my-shop", "shop-123", "a1b", "x".repeat(63)]) {
+      expect(
+        createStoreSchema.safeParse({ store_name: "Shop", domain }).success,
+      ).toBe(true);
+    }
+  });
 
+  it("requires a name and enforces domain length bounds", () => {
     expect(
       messages(createStoreSchema.safeParse({ store_name: "", domain: "ab" })),
     ).toEqual(["Vui lòng nhập tên cửa hàng.", "Tên miền phải có ít nhất 3 ký tự"]);
+
+    expect(
+      messages(
+        createStoreSchema.safeParse({ store_name: "Shop", domain: "a".repeat(64) }),
+      ),
+    ).toEqual(["Tên miền tối đa 63 ký tự."]);
   });
 
-  it("rejects uppercase and spaced subdomains", () => {
-    expect(
-      createStoreSchema.safeParse({ store_name: "Shop", domain: "My Shop" }).success,
-    ).toBe(false);
+  it("rejects uppercase, spaced, underscored and edge-hyphenated subdomains", () => {
+    for (const domain of ["My Shop", "MyShop", "my_shop", "-shop", "shop-"]) {
+      expect(
+        createStoreSchema.safeParse({ store_name: "Shop", domain }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("rejects reserved domain labels", () => {
+    for (const domain of ["www", "api", "platform", "ipn-sandbox"]) {
+      expect(
+        messages(createStoreSchema.safeParse({ store_name: "Shop", domain })),
+      ).toEqual(["Tên miền này là tên miền hệ thống, vui lòng chọn tên khác."]);
+    }
   });
 });
 

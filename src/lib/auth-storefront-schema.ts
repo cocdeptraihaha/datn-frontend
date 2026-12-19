@@ -6,7 +6,7 @@ export const EMAIL_MAX = 255;
 export const PASSWORD_MIN = 8;
 export const STORE_NAME_MAX = 180;
 export const DOMAIN_MIN = 3;
-export const DOMAIN_MAX = 100;
+export const DOMAIN_MAX = 63;
 export const TOKEN_MAX = 255;
 export const REVIEW_COMMENT_MAX = 1000;
 
@@ -154,7 +154,8 @@ export const resetPasswordSchema = z
 
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
-const DOMAIN_PATTERN = /^[a-z0-9_-]+$/;
+const DOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+const RESERVED_DOMAIN_LABELS = ["www", "api", "platform", "ipn-sandbox"];
 
 export const createStoreSchema = z.object({
   store_name: requiredText(
@@ -185,7 +186,15 @@ export const createStoreSchema = z.object({
     if (!DOMAIN_PATTERN.test(trimmed)) {
       ctx.addIssue({
         code: "custom",
-        message: "Tên miền chỉ gồm chữ thường, số, gạch ngang hoặc gạch dưới.",
+        message:
+          "Tên miền chỉ gồm chữ cái thường không dấu, chữ số và dấu gạch ngang, không bắt đầu hoặc kết thúc bằng gạch ngang.",
+      });
+      return;
+    }
+    if (RESERVED_DOMAIN_LABELS.includes(trimmed)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Tên miền này là tên miền hệ thống, vui lòng chọn tên khác.",
       });
     }
   }),

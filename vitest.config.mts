@@ -9,7 +9,7 @@ export default defineConfig({
       NODE_ENV: "test",
     },
     environment: "jsdom",
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["tests/**/*.test.{ts,tsx}"],
     setupFiles: ["./vitest.setup.ts"],
     clearMocks: true,
   },

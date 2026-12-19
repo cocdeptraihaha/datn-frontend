@@ -1,0 +1,323 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import api from "@/lib/api";
+import { QueryWrapper } from "../../support/test-utils";
+import AdminRefundsPage from "@/app/(app)/admin/payments/refunds/page";
+
+const accessState = vi.hoisted(() => ({
+  role: "owner" as string | null,
+  tenantId: "shop-a" as string | null,
+  loading: false,
+  permissions: ["*"] as string[],
+}));
+
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("../../support/test-mocks")).createPermissionsAccessMockModule(accessState),
+);
+vi.mock("@/lib/api", async () =>
+  (await import("../../support/test-mocks")).createApiMockModule(["get", "post"]),
+);
+vi.mock("sonner", async () =>
+  (await import("../../support/test-mocks")).createSonnerMockModule(["success", "error"]),
+);
+
+const refunds = [
+  {
+    id: 1,
+    order_id: 10,
+    order_number: "ORD-10",
+    amount_dong: 60000,
+    reason: "Khách trả một phần",
+    status: "pending",
+    created_at: "2026-12-01T09:00:00Z",
+  },
+  {
+    id: 2,
+    order_id: 11,
+    order_number: "ORD-11",
+    amount_dong: 40000,
+    reason: "Lỗi hàng",
+    status: "pending",
+    created_at: "2026-12-01T10:00:00Z",
+  },
+  {
+    id: 3,
+    order_id: 12,
+    order_number: "ORD-12",
+    amount_dong: 120000,
+    reason: "Hoàn toàn bộ",
+    status: "approved",
+    created_at: "2026-12-01T11:00:00Z",
+  },
+];
+
+const mockGet = () =>
+  vi.mocked(api.get).mockImplementation(async (url: string) => {
+    if (url === "/admin/refunds") {
+      return {
+        data: {
+          data: refunds,
+          meta: { current_page: 1, last_page: 1, per_page: 15, total: refunds.length },
+        },
+      } as never;
+    }
+    throw new Error(`Unexpected GET ${url}`);
+  });
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.mocked(api.get).mockReset();
+  vi.mocked(api.post).mockReset();
+});
+
+beforeEach(() => {
+  accessState.role = "owner";
+  accessState.tenantId = "shop-a";
+  accessState.loading = false;
+  accessState.permissions = ["*"];
+});
+
+describe("admin refunds page", () => {
+  it("loads the shop refund list with the tenant header", async () => {
+    mockGet();
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Khách trả một phần")).toBeTruthy();
+    expect(screen.getAllByText("Chờ duyệt").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Đã duyệt").length).toBeGreaterThan(0);
+    expect(api.get).toHaveBeenCalledWith(
+      "/admin/refunds",
+      expect.objectContaining({
+        params: { page: 1 },
+        headers: { "X-Tenant-Id": "shop-a" },
+      }),
+    );
+  });
+
+  it("approves a pending request once", async () => {
+    mockGet();
+    vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã duyệt yêu cầu hoàn tiền." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Khách trả một phần");
+
+    const row = screen.getByTestId("refund-row-1");
+    fireEvent.click(within(row).getByRole("button", { name: "Duyệt" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/1/approve"),
+    );
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires a rejection reason and posts the trimmed reason", async () => {
+    mockGet();
+    vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã từ chối." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const row = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(row).getByRole("button", { name: "Từ chối" }));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+    expect(await within(dialog).findByText("Vui lòng nhập lý do từ chối.")).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText("Lý do từ chối"), {
+      target: { value: "  Thiếu chứng từ  " },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/2/reject", {
+        reason: "Thiếu chứng từ",
+      }),
+    );
+  });
+
+  it("requires reference and proof note before confirming a refund", async () => {
+    mockGet();
+    vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã xác nhận." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Hoàn toàn bộ");
+
+    const row = screen.getByTestId("refund-row-3");
+    fireEvent.click(within(row).getByRole("button", { name: "Xác nhận đã hoàn" }));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã hoàn" }));
+    expect(await within(dialog).findByText("Vui lòng nhập mã chứng từ hoàn tiền.")).toBeTruthy();
+    expect(
+      await within(dialog).findByText("Vui lòng nhập ghi chú chứng từ hoàn tiền."),
+    ).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText("Mã chứng từ hoàn tiền"), {
+      target: { value: "BANK-3" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Ghi chú chứng từ"), {
+      target: { value: "Đã chuyển khoản" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã hoàn" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/3/confirm", {
+        reference: "BANK-3",
+        proof_note: "Đã chuyển khoản",
+      }),
+    );
+  });
+
+  it("approves the selected refund id rather than another row", async () => {
+    mockGet();
+    vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã duyệt yêu cầu hoàn tiền." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const row = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(row).getByRole("button", { name: "Duyệt" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/2/approve"),
+    );
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalledWith("/admin/refunds/1/approve");
+  });
+
+  it("cancels reject and confirm dialogs without posting or closing changes", async () => {
+    mockGet();
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const rejectRow = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(rejectRow).getByRole("button", { name: "Từ chối" }));
+    const rejectDialog = await screen.findByRole("dialog");
+    fireEvent.change(within(rejectDialog).getByLabelText("Lý do từ chối"), {
+      target: { value: "Chưa gửi" },
+    });
+    fireEvent.click(within(rejectDialog).getByRole("button", { name: "Hủy" }));
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const confirmRow = screen.getByTestId("refund-row-3");
+    fireEvent.click(within(confirmRow).getByRole("button", { name: "Xác nhận đã hoàn" }));
+    const confirmDialog = await screen.findByRole("dialog");
+    fireEvent.change(within(confirmDialog).getByLabelText("Mã chứng từ hoàn tiền"), {
+      target: { value: "BANK-DRAFT" },
+    });
+    fireEvent.change(within(confirmDialog).getByLabelText("Ghi chú chứng từ"), {
+      target: { value: "Chưa xác nhận" },
+    });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Hủy" }));
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps rejection values when the server rejects and retries successfully", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGet();
+    vi.mocked(api.post)
+      .mockRejectedValueOnce({
+        response: {
+          status: 422,
+          data: { errors: { reason: ["Lý do bị từ chối bởi máy chủ."] } },
+        },
+      })
+      .mockResolvedValueOnce({ data: { message: "Đã từ chối." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const row = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(row).getByRole("button", { name: "Từ chối" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Lý do từ chối"), {
+      target: { value: "Thiếu chứng từ gốc" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+
+    expect(
+      await within(dialog).findByText("Lý do bị từ chối bởi máy chủ."),
+    ).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(
+      (within(dialog).getByLabelText("Lý do từ chối") as HTMLTextAreaElement).value,
+    ).toBe("Thiếu chứng từ gốc");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      (within(dialog).getByRole("button", { name: "Từ chối" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenLastCalledWith("/admin/refunds/2/reject", {
+      reason: "Thiếu chứng từ gốc",
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps confirmation values when the server rejects and keeps the dialog open", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGet();
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: { errors: { proof_note: ["Thiếu chứng từ ngân hàng."] } },
+      },
+    });
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Hoàn toàn bộ");
+
+    const row = screen.getByTestId("refund-row-3");
+    fireEvent.click(within(row).getByRole("button", { name: "Xác nhận đã hoàn" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Mã chứng từ hoàn tiền"), {
+      target: { value: "BANK-ERR" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Ghi chú chứng từ"), {
+      target: { value: "Đã chuyển khoản một phần" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã hoàn" }));
+
+    expect(await within(dialog).findByText("Thiếu chứng từ ngân hàng.")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledWith("/admin/refunds/3/confirm", {
+      reference: "BANK-ERR",
+      proof_note: "Đã chuyển khoản một phần",
+    });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      (within(dialog).getByLabelText("Mã chứng từ hoàn tiền") as HTMLInputElement).value,
+    ).toBe("BANK-ERR");
+    expect(
+      (within(dialog).getByLabelText("Ghi chú chứng từ") as HTMLTextAreaElement).value,
+    ).toBe("Đã chuyển khoản một phần");
+  });
+
+  it("hides owner actions from non-owner members and denies viewers without orders.view", async () => {
+    mockGet();
+    accessState.role = "staff";
+    const { rerender } = render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Khách trả một phần");
+    expect(screen.queryByRole("button", { name: "Duyệt" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Từ chối" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận đã hoàn" })).toBeNull();
+
+    vi.mocked(api.get).mockClear();
+    accessState.permissions = [];
+    rerender(<AdminRefundsPage />);
+    expect(screen.getByText("Bạn không có quyền xem yêu cầu hoàn tiền.")).toBeTruthy();
+    expect(api.get).not.toHaveBeenCalled();
+  });
+});

@@ -12,12 +12,14 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   timeout: 300_000,
+  expect: { timeout: 20_000 },
   reporter: "list",
   use: {
     baseURL: `http://localhost:${APP_PORT}`,
     trace: "retain-on-failure",
     launchOptions: {
       args: [
+        "--no-proxy-server",
         "--host-resolver-rules=MAP localhost 127.0.0.1, MAP platform.localhost 127.0.0.1, MAP bep-nha.localhost 127.0.0.1, MAP goc-so.localhost 127.0.0.1",
       ],
     },

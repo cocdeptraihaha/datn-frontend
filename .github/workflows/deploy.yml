@@ -1,0 +1,363 @@
+name: Deploy frontend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+env:
+  NEXT_PUBLIC_API_BASE_URL: https://api.tenantify.id.vn/api
+  BACKEND_API_URL: https://api.tenantify.id.vn/api
+  NEXT_PUBLIC_ROOT_DOMAIN: tenantify.id.vn
+  NEXT_PUBLIC_PLATFORM_DOMAIN: platform.tenantify.id.vn
+  NEXT_PUBLIC_PROVINCES_API_BASE: https://provinces.open-api.vn/api/v2
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Verify main branch
+        run: |
+          set -eu
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "This workflow only runs on main." >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Package build artifact
+        run: |
+          set -eu
+          tar -czf "${RUNNER_TEMP}/frontend-build.tgz" \
+            --exclude='.next/cache' \
+            -- \
+            .next public package.json package-lock.json next.config.ts
+          ls -lh "${RUNNER_TEMP}/frontend-build.tgz"
+
+      - name: Deploy to VPS
+        if: github.event_name == 'workflow_dispatch' || vars.VPS_AUTO_DEPLOY == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DEPLOY_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          sha="${DEPLOY_SHA}"
+          if [ -z "$sha" ] || [ "${#sha}" -ne 40 ]; then
+            echo "invalid deployment commit SHA" >&2
+            exit 1
+          fi
+          case "$sha" in
+            *[!0-9a-f]*)
+              echo "invalid deployment commit SHA" >&2
+              exit 1
+              ;;
+          esac
+
+          missing=""
+          [ -n "${VPS_HOST:-}" ] || missing="$missing VPS_HOST"
+          [ -n "${VPS_USER:-}" ] || missing="$missing VPS_USER"
+          [ -n "${VPS_PORT:-}" ] || missing="$missing VPS_PORT"
+          [ -n "${VPS_SSH_KEY:-}" ] || missing="$missing VPS_SSH_KEY"
+          [ -n "${VPS_KNOWN_HOSTS:-}" ] || missing="$missing VPS_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "Missing required repository secrets:$missing" >&2
+            exit 1
+          fi
+
+          case "$VPS_HOST" in
+            ''|-*|*[!A-Za-z0-9.:_-]*)
+              echo "VPS_HOST has unsupported characters" >&2
+              exit 1
+              ;;
+          esac
+          case "$VPS_USER" in
+            ''|-*|*[!A-Za-z0-9._-]*)
+              echo "VPS_USER has unsupported characters" >&2
+              exit 1
+              ;;
+          esac
+          case "$VPS_PORT" in
+            ''|0|*[!0-9]*)
+              echo "VPS_PORT must be a numeric port" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$VPS_PORT" -lt 1 ] || [ "$VPS_PORT" -gt 65535 ]; then
+            echo "VPS_PORT is out of range" >&2
+            exit 1
+          fi
+
+          run_id="${RUN_ID:-0}"
+          case "$run_id" in
+            ''|*[!0-9]*)
+              echo "invalid run id" >&2
+              exit 1
+              ;;
+          esac
+          archive="${RUNNER_TEMP}/frontend-build.tgz"
+          if [ ! -f "$archive" ]; then
+            echo "build archive is missing" >&2
+            exit 1
+          fi
+
+          umask 077
+          ssh_dir="${RUNNER_TEMP}/frontend-deploy-ssh"
+          rm -rf "$ssh_dir"
+          mkdir -p "$ssh_dir"
+          ssh_key="${ssh_dir}/id_key"
+          known_hosts="${ssh_dir}/known_hosts"
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$ssh_key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$known_hosts"
+          chmod 600 "$ssh_key" "$known_hosts"
+          if ! grep -q 'BEGIN .*PRIVATE KEY' "$ssh_key"; then
+            echo "VPS_SSH_KEY does not look like a private key" >&2
+            exit 1
+          fi
+          if ! grep -q . "$known_hosts"; then
+            echo "VPS_KNOWN_HOSTS is empty" >&2
+            exit 1
+          fi
+
+          cleanup() {
+            rm -rf "$ssh_dir"
+          }
+          trap cleanup EXIT
+
+          ssh_opts=(
+            -i "$ssh_key"
+            -p "$VPS_PORT"
+            -o BatchMode=yes
+            -o RequestTTY=no
+            -o IdentitiesOnly=yes
+            -o PreferredAuthentications=publickey
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=3
+          )
+
+          destination="${VPS_USER}@${VPS_HOST}"
+          upload="/srv/tenantify-frontend/.incoming-${sha}-${run_id}.tgz"
+
+          ssh "${ssh_opts[@]}" "$destination" \
+            "umask 077 && cat > '${upload}'" < "$archive"
+
+          ssh "${ssh_opts[@]}" "$destination" \
+            "bash -s -- '${sha}' '${upload}'" <<'REMOTE'
+
+          set -euo pipefail
+
+          root='/srv/tenantify-frontend'
+          sha="$1"
+          upload="$2"
+          staging=""
+
+          cleanup() {
+            if [ -n "$staging" ]; then
+              rm -rf "$staging" 2>/dev/null || true
+            fi
+            rm -f "$upload" "$root/.current.new" "$root/.current.rollback" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          if [ "$(id -u)" -eq 0 ]; then
+            echo "deployment must run as an unprivileged deploy user" >&2
+            exit 1
+          fi
+          if [ -z "$sha" ] || [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "invalid deployment commit SHA" >&2
+            exit 1
+          fi
+
+          case "$upload" in
+            "$root"/.incoming-*.tgz) ;;
+            *)
+              echo "unexpected upload path" >&2
+              exit 1
+              ;;
+          esac
+          if [ ! -d "$root" ] || [ ! -w "$root" ]; then
+            echo "$root must exist and be writable by the deploy user" >&2
+            exit 1
+          fi
+          if [ ! -f "$upload" ]; then
+            echo "uploaded build archive is missing" >&2
+            exit 1
+          fi
+          for tool in node npm pm2 curl tar; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              echo "$tool is required on the server" >&2
+              exit 1
+            fi
+          done
+
+          current="$root/current"
+          if { [ -e "$current" ] || [ -L "$current" ]; } && [ ! -L "$current" ]; then
+            echo "$current exists and is not a symlink" >&2
+            exit 1
+          fi
+
+          releases="$root/releases"
+          staging="$releases/.staging-$sha-$$"
+          mkdir -p "$releases"
+          rm -rf "$staging"
+          mkdir -p "$staging"
+
+          tar -xzf "$upload" -C "$staging" --no-same-owner
+          rm -f "$upload"
+
+          for required in .next public package.json package-lock.json next.config.ts; do
+            if [ ! -e "$staging/$required" ]; then
+              echo "build archive is missing $required" >&2
+              exit 1
+            fi
+          done
+
+          (
+            cd "$staging"
+            npm ci --omit=dev --no-audit --no-fund
+          )
+          if [ ! -x "$staging/node_modules/.bin/next" ]; then
+            echo "production install did not provide the next binary" >&2
+            exit 1
+          fi
+
+          release="$releases/$sha"
+          if [ -d "$release/.next" ] && [ -x "$release/node_modules/.bin/next" ]; then
+            echo "reusing existing complete release $sha"
+            rm -rf "$staging"
+          else
+            rm -rf "$release"
+            mv "$staging" "$release"
+          fi
+
+          previous=""
+          if [ -L "$current" ]; then
+            target="$(readlink "$current")"
+            case "$target" in
+              releases/*) previous="$target" ;;
+              "$root"/releases/*) previous="${target#"$root"/}" ;;
+              *)
+                echo "$current points to an unexpected target" >&2
+                exit 1
+                ;;
+            esac
+            release_name="${previous#releases/}"
+            case "$release_name" in
+              ''|*[!A-Za-z0-9._-]*|*..*)
+                echo "$current target name is invalid" >&2
+                exit 1
+                ;;
+            esac
+            if [ ! -d "$root/$previous" ]; then
+              echo "previous release directory $previous is missing" >&2
+              exit 1
+            fi
+          fi
+
+          export NODE_ENV=production
+          export BACKEND_API_URL='https://api.tenantify.id.vn/api'
+          export NEXT_PUBLIC_API_BASE_URL='https://api.tenantify.id.vn/api'
+          export NEXT_PUBLIC_ROOT_DOMAIN='tenantify.id.vn'
+          export NEXT_PUBLIC_PLATFORM_DOMAIN='platform.tenantify.id.vn'
+          export NEXT_PUBLIC_PROVINCES_API_BASE='https://provinces.open-api.vn/api/v2'
+          export NEXT_TELEMETRY_DISABLED=1
+
+          restart_pm2() {
+            local deploy_dir="$1"
+            pm2 delete tenantify-frontend >/dev/null 2>&1 || true
+            cd "$deploy_dir" || return 1
+            pm2 start npm --name tenantify-frontend -- start -- -H 127.0.0.1 -p 3000 || return 1
+            pm2 save >/dev/null 2>&1 || true
+            return 0
+          }
+
+          health_check() {
+            local attempts=20
+            local attempt=1
+            local code=""
+            while [ "$attempt" -le "$attempts" ]; do
+              code="$(curl --ipv4 --noproxy '*' --silent --show-error --max-time 10 \
+                --output /dev/null --write-out '%{http_code}' \
+                -H 'Host: tenantify.id.vn' \
+                http://127.0.0.1:3000/auth/login 2>/dev/null || true)"
+              if [ "$code" = "200" ]; then
+                return 0
+              fi
+              if [ "$attempt" -lt "$attempts" ]; then
+                sleep 2
+              fi
+              attempt=$((attempt + 1))
+            done
+            echo "login health check failed; last HTTP status: ${code:-none}" >&2
+            return 1
+          }
+
+          rollback() {
+            set +e
+            echo "rolling back deployment $sha" >&2
+            if [ -n "$previous" ] && [ -d "$root/$previous" ]; then
+              rm -f "$root/.current.rollback"
+              ln -s "$previous" "$root/.current.rollback"
+              mv -Tf "$root/.current.rollback" "$current"
+              restart_pm2 "$root/$previous"
+              if health_check; then
+                echo "rollback healthy: $previous" >&2
+              else
+                echo "rollback health check failed" >&2
+              fi
+            else
+              pm2 delete tenantify-frontend >/dev/null 2>&1
+              pm2 save >/dev/null 2>&1
+              rm -f "$current"
+              echo "no previous release available for rollback" >&2
+            fi
+            exit 1
+          }
+
+          rm -f "$root/.current.new"
+          ln -s "releases/$sha" "$root/.current.new"
+          mv -Tf "$root/.current.new" "$current"
+
+          restart_pm2 "$current" || rollback
+          health_check || rollback
+
+          echo "deployed $sha; login returned HTTP 200"
+          REMOTE

@@ -54,8 +54,20 @@ export async function fetchSitePages(): Promise<SitePageSummary[]> {
   return unwrapList<SitePageSummary>(res.data);
 }
 
-export async function fetchSitePage(slug: string): Promise<AdminSitePage> {
-  const res = await api.get(`/admin/site-pages/${encodeURIComponent(slug)}`);
+export type SitePageRequestOptions = {
+  tenantId?: string;
+};
+
+const requestConfig = (options?: SitePageRequestOptions) =>
+  options?.tenantId ? { headers: { "X-Tenant-Id": options.tenantId } } : undefined;
+
+export async function fetchSitePage(
+  slug: string,
+  options?: SitePageRequestOptions,
+): Promise<AdminSitePage> {
+  const url = `/admin/site-pages/${encodeURIComponent(slug)}`;
+  const config = requestConfig(options);
+  const res = config ? await api.get(url, config) : await api.get(url);
 
   return unwrapData<AdminSitePage>(res.data);
 }
@@ -65,21 +77,29 @@ export async function saveSitePageDraft(
   data: SitePageData,
   expectedVersion: number,
   title?: string,
+  options?: SitePageRequestOptions,
 ): Promise<AdminSitePage> {
-  const res = await api.put(`/admin/site-pages/${encodeURIComponent(slug)}/draft`, {
+  const url = `/admin/site-pages/${encodeURIComponent(slug)}/draft`;
+  const body = {
     expected_version: expectedVersion,
     data,
     ...(title === undefined ? {} : { title }),
-  });
+  };
+  const config = requestConfig(options);
+  const res = config ? await api.put(url, body, config) : await api.put(url, body);
 
   return unwrapData<AdminSitePage>(res.data);
 }
 
-export async function publishSitePage(slug: string, expectedVersion?: number): Promise<SitePageSummary> {
-  const res = await api.post(
-    `/admin/site-pages/${encodeURIComponent(slug)}/publish`,
-    expectedVersion === undefined ? {} : { expected_version: expectedVersion },
-  );
+export async function publishSitePage(
+  slug: string,
+  expectedVersion?: number,
+  options?: SitePageRequestOptions,
+): Promise<SitePageSummary> {
+  const url = `/admin/site-pages/${encodeURIComponent(slug)}/publish`;
+  const body = expectedVersion === undefined ? {} : { expected_version: expectedVersion };
+  const config = requestConfig(options);
+  const res = config ? await api.post(url, body, config) : await api.post(url, body);
 
   return unwrapData<SitePageSummary>(res.data);
 }

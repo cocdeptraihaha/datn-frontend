@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import { QueryWrapper } from "@/test-utils";
 import PageEditor from "./PageEditor";
+import { getThemeKit } from "@/page-builder/theme-kits";
 import {
   createSitePage,
   fetchSitePage,
   fetchSitePageVersions,
+  publishSitePage,
   restoreSitePageVersion,
   saveSitePageDraft,
 } from "@/page-builder/services/site-pages";
@@ -207,6 +209,7 @@ vi.mock("@/page-builder/services/site-pages", () => ({
 const fetchPage = fetchSitePage as unknown as Mock;
 const saveDraft = saveSitePageDraft as unknown as Mock;
 const fetchVersions = fetchSitePageVersions as unknown as Mock;
+const publishPage = publishSitePage as unknown as Mock;
 const restoreVersion = restoreSitePageVersion as unknown as Mock;
 const createPage = createSitePage as unknown as Mock;
 
@@ -794,5 +797,125 @@ describe("PageEditor layout features", () => {
     expect(publishButton.getAttribute("title")).toContain("Có thay đổi chưa lưu");
     expect(screen.getByText("Có thay đổi chưa lưu. Đợi tự lưu hoặc bấm Lưu nháp.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lưu nháp" }).hasAttribute("disabled")).toBe(false);
+  });
+});
+
+describe("PageEditor theme kit switching", () => {
+  const homePage = {
+    ...basePage,
+    slug: "home",
+    title: "Trang chủ",
+    page_type: "home",
+    draft_data: {
+      content: [
+        {
+          type: "RichTextSection",
+          props: { id: "merchant-custom", title: "Khối riêng", content: "Giữ nội dung" },
+        },
+      ],
+      root: {
+        props: {
+          title: "Trang chủ",
+          storefrontBanners: [{ id: "banner-1", placement: "above-header", content: {} }],
+        },
+      },
+    },
+    draft_version: 4,
+    published_version: 3,
+  };
+
+  beforeEach(() => {
+    fetchPage.mockResolvedValue(homePage);
+    saveDraft.mockReset();
+    publishPage.mockReset();
+    saveDraft.mockResolvedValue({ ...homePage, draft_version: 5, has_unpublished_changes: true });
+    puckOnChange.current = null;
+  });
+
+  afterEach(() => cleanup());
+
+  it("changes only the palette from the home editor and preserves merchant content", async () => {
+    render(
+      <QueryWrapper>
+        <PageEditor slug="home" storeName="Cửa hàng A" />
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Trang chủ" });
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
+    fireEvent.click(screen.getByRole("button", { name: /Bộ giao diện cửa hàng/ }));
+    expect(getThemeKit("fashion")).toBeTruthy();
+
+    const fashionButton = screen.getByRole("button", { name: /Thời trang/ });
+    fireEvent.click(fashionButton);
+    fireEvent.click(screen.getByRole("button", { name: "Đổi bảng màu" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đổi bảng màu" }));
+
+    const fashion = getThemeKit("fashion")!;
+    await waitFor(() => {
+      expect(puckData.current.content[0].props?.id).toBe("merchant-custom");
+      expect(puckData.current.root.props.title).toBe("Trang chủ");
+      expect(puckData.current.root.props.theme).toEqual(fashion.palette);
+    });
+    expect(JSON.stringify(puckData.current)).toContain("banner-1");
+    expect(screen.queryByRole("dialog", { name: "Bộ giao diện cửa hàng" })).toBeNull();
+    expect(publishPage).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu nháp/ }));
+    await waitFor(() =>
+      expect(saveDraft).toHaveBeenCalledWith(
+        "home",
+        expect.objectContaining({
+          content: [
+            expect.objectContaining({
+              type: "RichTextSection",
+              props: expect.objectContaining({ id: "merchant-custom" }),
+            }),
+          ],
+          root: expect.objectContaining({
+            props: expect.objectContaining({
+              title: "Trang chủ",
+              theme: fashion.palette,
+              storefrontBanners: [expect.objectContaining({ id: "banner-1" })],
+            }),
+          }),
+        }),
+        4,
+        "Trang chủ",
+      ),
+    );
+    expect(publishPage).not.toHaveBeenCalled();
+  });
+
+  it("replaces the draft layout only after explicit confirmation and keeps title/banners", async () => {
+    render(
+      <QueryWrapper>
+        <PageEditor slug="home" storeName="Cửa hàng A" />
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Trang chủ" });
+    fireEvent.click(screen.getByRole("button", { name: "Tùy chọn khác" }));
+    fireEvent.click(screen.getByRole("button", { name: /Bộ giao diện cửa hàng/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Hiện đại/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Thay bố cục mẫu" }));
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Thay thế toàn bộ nội dung bản nháp hiện tại",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận thay bố cục" }));
+
+    const modern = getThemeKit("modern")!;
+    await waitFor(() => {
+      const serialized = JSON.stringify(puckData.current);
+      expect(serialized).toContain("ProductGrid");
+      expect(serialized).toContain("Cửa hàng A");
+      expect(serialized).not.toContain("merchant-custom");
+      expect(puckData.current.root.props.title).toBe("Trang chủ");
+      expect(puckData.current.root.props.theme).toEqual(modern.palette);
+      expect(serialized).toContain("banner-1");
+    });
+    expect(publishPage).not.toHaveBeenCalled();
   });
 });

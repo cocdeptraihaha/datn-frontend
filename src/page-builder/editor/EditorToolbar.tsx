@@ -19,6 +19,7 @@ import {
   LayoutTemplate,
   Loader2,
   Monitor,
+  Palette,
   PanelLeft,
   PanelRight,
   Redo2,
@@ -283,6 +284,7 @@ export type EditorToolbarProps = {
   previewCategoryId: string;
   previewCollectionSlug: string;
   templateOpen: boolean;
+  themePickerOpen: boolean;
   historyOpen: boolean;
   saveDisabledReason: string | null;
   publishDisabledReason: string | null;
@@ -292,6 +294,7 @@ export type EditorToolbarProps = {
   onManualSave: () => void;
   onPublish: () => void;
   onToggleTemplate: () => void;
+  onToggleThemePicker: () => void;
   onToggleHistory: () => void;
   onPreviewProductChange: (value: string) => void;
   onPreviewCategoryChange: (value: string) => void;
@@ -313,6 +316,7 @@ export function EditorToolbar({
   previewCategoryId,
   previewCollectionSlug,
   templateOpen,
+  themePickerOpen,
   historyOpen,
   saveDisabledReason,
   publishDisabledReason,
@@ -322,6 +326,7 @@ export function EditorToolbar({
   onManualSave,
   onPublish,
   onToggleTemplate,
+  onToggleThemePicker,
   onToggleHistory,
   onPreviewProductChange,
   onPreviewCategoryChange,
@@ -618,6 +623,20 @@ export function EditorToolbar({
               <LayoutTemplate className="h-3.5 w-3.5 shrink-0" aria-hidden />
               Mẫu bố cục
             </button>
+            {page.slug === "home" || page.page_type === "home" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setOverflowOpen(false);
+                  onToggleThemePicker();
+                }}
+                aria-expanded={themePickerOpen}
+                className="inline-flex w-full items-center gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-left text-xs font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
+              >
+                <Palette className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Bộ giao diện cửa hàng
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => {

@@ -52,7 +52,13 @@ function WhatsAppIcon() {
   );
 }
 
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({
+  children,
+  wide = false,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+}) {
   return (
     <div className="flex min-h-screen flex-col bg-ml-canvas px-6 text-ml-ink">
       <header className="flex justify-center pt-8">
@@ -65,7 +71,9 @@ export function AuthShell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="flex flex-1 items-center justify-center py-10 sm:py-14">
-        <div className="w-full max-w-[440px]">{children}</div>
+        <div className={`w-full ${wide ? "max-w-[1040px]" : "max-w-[440px]"}`}>
+          {children}
+        </div>
       </main>
 
       <footer className="mx-auto w-full max-w-[560px] pb-8 text-center">

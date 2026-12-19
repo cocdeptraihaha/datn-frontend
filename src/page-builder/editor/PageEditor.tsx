@@ -26,6 +26,7 @@ import {
 import { useShopPreviewTheme } from "@/page-builder/editor/EditorPalette";
 import type { BlockSelector } from "@/page-builder/editor/UnpublishedChanges";
 import TemplatePicker, { type TemplatePickerTarget } from "@/page-builder/editor/TemplatePicker";
+import ThemeKitPicker, { type ThemeKitApplyMode } from "@/page-builder/editor/ThemeKitPicker";
 import VersionHistory from "@/page-builder/editor/VersionHistory";
 import {
   EDITOR_IFRAME_CONFIG,
@@ -37,6 +38,11 @@ import {
 import { ProductLayoutProvider } from "@/page-builder/product/product-context";
 import { CollectionLayoutProvider } from "@/page-builder/product/collection-context";
 import { getStorefrontThemeStyle, parseStorefrontTheme, type StorefrontTheme } from "@/page-builder/theme";
+import {
+  applyThemeKitLayout,
+  applyThemeKitPalette,
+  type StoreThemeKit,
+} from "@/page-builder/theme-kits";
 import {
   formatSitePageIssueLocation,
   validateSitePageDraftData,
@@ -126,7 +132,13 @@ const layoutTitle = (info: LayoutSlugInfo): string => {
   return "Bố cục bộ sưu tập";
 };
 
-export default function PageEditor({ slug }: { slug: string }) {
+export default function PageEditor({
+  slug,
+  storeName,
+}: {
+  slug: string;
+  storeName?: string;
+}) {
   const router = useRouter();
   const layoutInfo = useMemo(() => parseLayoutSlug(slug), [slug]);
   const shopPreviewTheme = useShopPreviewTheme(slug);
@@ -142,6 +154,7 @@ export default function PageEditor({ slug }: { slug: string }) {
   const [device, setDevice] = useState<EditorPreviewDevice>("desktop");
   const [puckSnapshot, setPuckSnapshot] = useState<EditorPuckSnapshot>(EMPTY_PUCK_SNAPSHOT);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [themePickerOpen, setThemePickerOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [versions, setVersions] = useState<SitePageVersion[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
@@ -525,6 +538,32 @@ export default function PageEditor({ slug }: { slug: string }) {
     [applyValidation, clearTimer, collectIssues, page?.title, updateSaveState],
   );
 
+  const handleApplyThemeKit = useCallback(
+    (kit: StoreThemeKit, mode: ThemeKitApplyMode) => {
+      const base = dataRef.current ?? page?.draft_data;
+      if (!base) {
+        return;
+      }
+
+      const next =
+        mode === "palette"
+          ? applyThemeKitPalette(base, kit)
+          : applyThemeKitLayout(base, kit, {
+              storeName,
+              title: page?.title || dataRef.current?.root?.props?.title,
+            });
+
+      applyTemplateData(next);
+      setThemePickerOpen(false);
+      toast.success(
+        mode === "palette"
+          ? `Đã đổi bảng màu sang “${kit.name}”. Xuất bản để cập nhật storefront.`
+          : `Đã áp dụng bố cục “${kit.name}” vào bản nháp. Xuất bản để cập nhật storefront.`,
+      );
+    },
+    [applyTemplateData, page?.draft_data, page?.title, storeName],
+  );
+
   const handleManualSave = useCallback(() => {
     clearTimer();
     void flushRef.current();
@@ -859,6 +898,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         previewCategoryId={previewCategoryId}
         previewCollectionSlug={previewCollectionSlug}
         templateOpen={templateOpen}
+        themePickerOpen={themePickerOpen}
         historyOpen={historyOpen}
         saveDisabledReason={saveDisabledReason}
         publishDisabledReason={publishDisabledReason}
@@ -868,6 +908,7 @@ export default function PageEditor({ slug }: { slug: string }) {
         onManualSave={handleManualSave}
         onPublish={() => void handlePublish()}
         onToggleTemplate={() => setTemplateOpen((open) => !open)}
+        onToggleThemePicker={() => setThemePickerOpen((open) => !open)}
         onToggleHistory={handleToggleHistory}
         onPreviewProductChange={setPreviewProductId}
         onPreviewCategoryChange={handlePreviewCategoryChange}
@@ -922,6 +963,24 @@ export default function PageEditor({ slug }: { slug: string }) {
               currentData={page.draft_data}
               onApply={applyTemplateData}
               onClose={() => setTemplateOpen(false)}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {themePickerOpen && slug === "home" ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bộ giao diện cửa hàng"
+          className="fixed inset-0 z-[80] overflow-y-auto bg-[var(--app-overlay)] p-3 sm:p-6"
+        >
+          <div className="mx-auto w-full max-w-4xl">
+            <ThemeKitPicker
+              currentTheme={previewTheme}
+              storeName={storeName}
+              onApply={handleApplyThemeKit}
+              onClose={() => setThemePickerOpen(false)}
             />
           </div>
         </div>

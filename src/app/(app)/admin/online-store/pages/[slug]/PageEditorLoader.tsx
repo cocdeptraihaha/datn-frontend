@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
 const PageEditor = dynamic(() => import("@/page-builder/editor/PageEditor"), {
   ssr: false,
@@ -12,5 +13,6 @@ const PageEditor = dynamic(() => import("@/page-builder/editor/PageEditor"), {
 });
 
 export default function PageEditorLoader({ slug }: { slug: string }) {
-  return <PageEditor key={slug} slug={slug} />;
+  const { tenantName } = useAdminAccess();
+  return <PageEditor key={slug} slug={slug} storeName={tenantName ?? undefined} />;
 }

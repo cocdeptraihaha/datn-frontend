@@ -1,18 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { isLayoutSlug, parseLayoutSlug } from "@/page-builder/layout-slugs";
+import type { SitePageData } from "@/page-builder/types";
 import {
   createSitePage,
+  fetchSitePage,
   fetchSitePageVersions,
+  publishSitePage,
   restoreSitePageVersion,
+  saveSitePageDraft,
 } from "./site-pages";
 
 vi.mock("@/lib/api", () => ({
-  default: { get: vi.fn(), post: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
 }));
 
 const getMock = api.get as unknown as ReturnType<typeof vi.fn>;
 const postMock = api.post as unknown as ReturnType<typeof vi.fn>;
+const putMock = api.put as unknown as ReturnType<typeof vi.fn>;
 
 describe("layout slug contract", () => {
   it("resolves the four reserved layout slug shapes", () => {
@@ -43,6 +48,7 @@ describe("site-pages layout endpoints", () => {
   beforeEach(() => {
     getMock.mockReset();
     postMock.mockReset();
+    putMock.mockReset();
   });
 
   it("creates an empty draft through POST /admin/site-pages", async () => {
@@ -62,6 +68,31 @@ describe("site-pages layout endpoints", () => {
       page_type: "content",
     });
     expect(page.slug).toBe("about-us");
+  });
+
+  it("forwards an explicit tenant header for store creation theme setup", async () => {
+    getMock.mockResolvedValue({ data: { data: { slug: "home" } } });
+    putMock.mockResolvedValue({ data: { data: { slug: "home", draft_version: 2 } } });
+    postMock.mockResolvedValue({ data: { data: { slug: "home", published_version: 2 } } });
+    const config = { headers: { "X-Tenant-Id": "tenant-new" } };
+    const emptyPage = { content: [], root: { props: {} } } as SitePageData;
+
+    await fetchSitePage("home", { tenantId: "tenant-new" });
+    expect(getMock).toHaveBeenCalledWith("/admin/site-pages/home", config);
+
+    await saveSitePageDraft("home", emptyPage, 1, "Trang chủ", { tenantId: "tenant-new" });
+    expect(putMock).toHaveBeenCalledWith(
+      "/admin/site-pages/home/draft",
+      { expected_version: 1, data: emptyPage, title: "Trang chủ" },
+      config,
+    );
+
+    await publishSitePage("home", 2, { tenantId: "tenant-new" });
+    expect(postMock).toHaveBeenCalledWith(
+      "/admin/site-pages/home/publish",
+      { expected_version: 2 },
+      config,
+    );
   });
 
   it("loads versions and restores a version into the draft only", async () => {

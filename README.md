@@ -260,18 +260,6 @@ E2E_REAL_STORE_URL=http://lshop.localhost:3000 \
 npm run test:e2e:perf
 ```
 
-Selenium E2E (checkout COD thật trên tenant `lshop`, cần backend + frontend đang chạy):
-
-```bash
-cd selenium
-python -m venv .venv
-.venv/Scripts/activate
-pip install -r requirements.txt
-python -m pytest -v
-```
-
-Chi tiết biến môi trường trong `selenium/README.md`. Test tạo đơn thật và trừ tồn kho 1 mỗi lần chạy.
-
 ## Quay lui và giới hạn refactor
 
 - Chia thay đổi thành lát cắt nhỏ: format/đổi tên thuần, tách module và sửa hành vi tách riêng; giữ đường export/import cũ (ví dụ `@/components/admin/FormFieldError`) tới khi consumer cuối chuyển xong.
@@ -294,6 +282,5 @@ src/
 └── page-builder/             # config, components, editor, renderer, fields, services, extra
 
 e2e/                          # Playwright specs
-selenium/                     # Selenium E2E (Python, checkout thật)
 ```
 

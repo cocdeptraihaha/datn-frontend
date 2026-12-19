@@ -14,9 +14,6 @@
 /coverage
 /test-results/
 /playwright-report/
-/selenium/.venv/
-/selenium/.pytest_cache/
-/selenium/__pycache__/
 
 # next.js
 /.next/

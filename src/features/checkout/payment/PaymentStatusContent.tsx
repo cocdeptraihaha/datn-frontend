@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { formatVnd } from "../checkout-helpers";
 import { usePaymentToken } from "../sepay-payment-token";
 import { usePaymentStatus } from "./usePaymentStatus";
 import {
@@ -13,16 +14,6 @@ import {
   SandboxIndicator,
 } from "./payment-ui";
 import PendingPaymentPanel from "./PendingPaymentPanel";
-
-const vndFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-  maximumFractionDigits: 0,
-});
-
-function vndText(amount: number) {
-  return vndFormatter.format(amount);
-}
 
 export default function PaymentStatusContent() {
   const searchParams = useSearchParams();
@@ -143,7 +134,7 @@ export default function PaymentStatusContent() {
           </p>
           <p className="mt-2 text-sm max-sm:text-base">
             Số tiền:{" "}
-            <span className="font-semibold">{vndText(data.amount_vnd)}</span>
+            <span className="font-semibold">{formatVnd(data.amount_vnd)}</span>
           </p>
         </div>
       ) : null}

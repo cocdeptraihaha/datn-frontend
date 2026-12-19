@@ -3,18 +3,9 @@
 import Image from "next/image";
 import { FlaskConical, Loader2 } from "lucide-react";
 import { PaymentExpiryCountdown } from "@/components/storefront/PaymentExpiryCountdown";
+import { formatVnd } from "../checkout-helpers";
 import { usePaymentCopy } from "./usePaymentCopy";
 import type { SepayBankHubStatus, SimulationState } from "./types";
-
-const vndFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-  maximumFractionDigits: 0,
-});
-
-function formatVnd(amount: number) {
-  return vndFormatter.format(amount);
-}
 
 type PendingPaymentPanelProps = {
   data: SepayBankHubStatus;

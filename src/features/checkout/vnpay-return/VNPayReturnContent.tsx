@@ -14,6 +14,7 @@ import {
   useVnpayCallbackQuery,
   type VnpayCallbackResult,
 } from "@/features/checkout/queries";
+import { formatVnd } from "../checkout-helpers";
 
 export function VNPayReturnContent() {
   const searchParams = useSearchParams();
@@ -98,10 +99,7 @@ export function VNPayReturnContent() {
                 Tổng tiền
               </span>
               <span className="font-bold text-tenant-foreground max-sm:text-base">
-                {new Intl.NumberFormat("vi-VN", {
-                  style: "currency",
-                  currency: "VND",
-                }).format(Number(order.grand_total || 0))}
+                {formatVnd(Number(order.grand_total || 0))}
               </span>
             </div>
           </div>

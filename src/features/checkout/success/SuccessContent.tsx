@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useOrderQuery } from "@/features/checkout/queries";
+import { formatVnd } from "../checkout-helpers";
 
 export function SuccessContent() {
   const searchParams = useSearchParams();
@@ -104,10 +105,7 @@ export function SuccessContent() {
                 Tổng tiền
               </p>
               <span className="font-bold text-tenant-foreground text-lg">
-                {new Intl.NumberFormat("vi-VN", {
-                  style: "currency",
-                  currency: "VND",
-                }).format(Number(orderData.grand_total))}
+                {formatVnd(Number(orderData.grand_total))}
               </span>
             </div>
           </div>

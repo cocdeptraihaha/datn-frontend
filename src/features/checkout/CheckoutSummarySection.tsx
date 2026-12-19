@@ -2,14 +2,9 @@
 
 import Image from "next/image";
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
-import type { CartItemData } from "@/components/storefront/CartDrawer";
+import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import type { CheckoutQuote } from "@/features/checkout/queries";
 import { formatVnd } from "./checkout-helpers";
-
-const lineItemVndFormatter = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-});
 
 type CheckoutSummarySectionProps = {
   items: CartItemData[];
@@ -82,11 +77,11 @@ export default function CheckoutSummarySection({
                 </p>
                 <p className="sf-muted max-sm:text-sm">
                   SL: {item.quantity} x{" "}
-                  {lineItemVndFormatter.format(Number(item.variant?.price || 0))}
+                  {formatVnd(Number(item.variant?.price || 0))}
                 </p>
               </div>
               <div className="font-bold text-xs text-tenant-foreground shrink-0 max-sm:text-base">
-                {lineItemVndFormatter.format(
+                {formatVnd(
                   Number(item.variant?.price || 0) * item.quantity,
                 )}
               </div>

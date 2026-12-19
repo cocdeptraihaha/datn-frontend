@@ -9,10 +9,11 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, ShoppingBag } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
-import { CartItemData } from "@/components/storefront/CartDrawer";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useCartQuery } from "@/features/cart/queries";
+import { cartSubtotal } from "@/features/storefront/cart/cart-math";
+import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import { emptyAddress, type AddressValue } from "@/lib/provinces";
 import {
   checkoutSchema,
@@ -58,10 +59,7 @@ export default function CheckoutView() {
     mode: "onTouched",
   });
 
-  const subtotal = items.reduce(
-    (acc, item) => acc + Number(item.variant?.price || 0) * item.quantity,
-    0,
-  );
+  const subtotal = cartSubtotal(items);
   const shippingFee = 0;
   const total = subtotal + shippingFee;
   const cartReady = !loading && !syncing && items.length > 0;

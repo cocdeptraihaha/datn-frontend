@@ -1,0 +1,46 @@
+name: Cleanup check
+
+on:
+  push:
+    branches: [cleanup/frontend-unused-files]
+
+permissions:
+  contents: read
+
+env:
+  NEXT_PUBLIC_API_BASE_URL: https://api.tenantify.id.vn/api
+  BACKEND_API_URL: https://api.tenantify.id.vn/api
+  NEXT_PUBLIC_ROOT_DOMAIN: tenantify.id.vn
+  NEXT_PUBLIC_PLATFORM_DOMAIN: platform.tenantify.id.vn
+  NEXT_PUBLIC_PROVINCES_API_BASE: https://provinces.open-api.vn/api/v2
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    name: Lint, test, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build

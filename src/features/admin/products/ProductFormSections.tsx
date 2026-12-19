@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import type { ProductVariantFormValue } from "@/lib/product-form-schema";
 import VariantImageField from "@/components/admin/VariantImageField";
-import ProductFormActions from "./ProductFormActions";
 import ProductSpecsSection from "./ProductSpecsSection";
 import ProductVariantsSection from "./ProductVariantsSection";
 import { buildProductVariantRows } from "./product-variant-rows";
@@ -91,11 +92,26 @@ export default function ProductFormSections({
         }
       />
 
-      <ProductFormActions
-        submitting={submitting}
-        submitLabel={submitLabel}
-        idleIcon={idleIcon}
-      />
+      <div className="flex justify-end gap-3">
+        <Link
+          href="/admin/products"
+          className="px-5 py-2.5 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] rounded-lg transition-colors"
+        >
+          Hủy bỏ
+        </Link>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-6 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
+        >
+          {submitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            idleIcon
+          )}
+          {submitLabel}
+        </button>
+      </div>
     </>
   );
 }

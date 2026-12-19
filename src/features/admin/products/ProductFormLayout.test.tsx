@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ProductPageHeader from "./ProductPageHeader";
+import ProductFormLayout from "./ProductFormLayout";
 
 vi.mock("next/link", async () =>
   (await import("@/test-mocks")).createLinkMockModule(),
@@ -8,13 +8,16 @@ vi.mock("next/link", async () =>
 
 afterEach(cleanup);
 
-describe("ProductPageHeader", () => {
+describe("ProductFormLayout", () => {
   it("exposes an accessible back link while keeping the route and heading text", () => {
     render(
-      <ProductPageHeader
+      <ProductFormLayout
         title="Sửa sản phẩm"
         description="Cập nhật thông tin sản phẩm"
-      />,
+        onSubmit={() => {}}
+      >
+        <p>Nội dung biểu mẫu</p>
+      </ProductFormLayout>,
     );
 
     const backLink = screen.getByRole("link", {
@@ -23,5 +26,9 @@ describe("ProductPageHeader", () => {
     expect(backLink.getAttribute("href")).toBe("/admin/products");
     expect(screen.getByRole("heading", { name: "Sửa sản phẩm" })).toBeTruthy();
     expect(screen.getByText("Cập nhật thông tin sản phẩm")).toBeTruthy();
+
+    const form = screen.getByText("Nội dung biểu mẫu").closest("form");
+    expect(form).toBeTruthy();
+    expect(form?.noValidate).toBe(true);
   });
 });

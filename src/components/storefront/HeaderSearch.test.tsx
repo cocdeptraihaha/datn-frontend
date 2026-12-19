@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/features/catalog/queries", () => ({
   useProductsQuery: (params?: Record<string, unknown>, enabled?: boolean) => {
     state.calls.push({ params, enabled });
     const search = typeof params?.search === "string" ? params.search : "";
@@ -30,7 +30,7 @@ vi.mock("@/lib/queries", () => ({
       ...(state.responses.get(search) ?? state.defaultResponse),
       refetch: state.refetchMock,
     };
-  },
+  }
 }));
 
 const makeProduct = (id: number, name: string, overrides: Record<string, unknown> = {}) => ({

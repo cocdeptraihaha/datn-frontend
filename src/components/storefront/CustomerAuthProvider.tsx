@@ -16,6 +16,7 @@ import customerApi, {
   setCustomerToken,
 } from "@/lib/customerApi";
 import { unwrapData } from "@/lib/apiEnvelope";
+import { resetCartCache } from "@/features/cart/queries";
 
 export interface CustomerAccount {
   id: number;
@@ -80,6 +81,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (meQuery.isError) {
       queryClient.removeQueries({ queryKey: ["customer", "orders"] });
+      resetCartCache(queryClient);
     }
   }, [meQuery.isError, queryClient]);
   const account: CustomerAccount | null = sessionToken
@@ -112,6 +114,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       };
       setCustomerToken(session.token);
       queryClient.removeQueries({ queryKey: ["customer"] });
+      resetCartCache(queryClient);
       queryClient.setQueryData(customerMeKey(session.token), {
         data: { account: session.account, customer: session.customer },
       });
@@ -128,6 +131,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
       clearCustomerToken();
       setToken(null);
       queryClient.removeQueries({ queryKey: ["customer"] });
+      resetCartCache(queryClient);
     }
   }, [queryClient]);
 

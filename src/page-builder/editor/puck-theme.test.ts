@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/storefront-theme";
@@ -40,6 +40,11 @@ const lightTokens = extractTokens(blockContaining("--app-sidebar:"));
 const darkTokens = extractTokens(blockAfter('html[data-app-theme="dark"] {'));
 
 const stripComments = (value: string) => value.replace(/\/\*[\s\S]*?\*\//g, "");
+
+const fixedPaletteUtility =
+  /(?:text|bg|border|ring|placeholder:text|focus:border|focus-visible:ring|hover:bg|hover:text|disabled:bg|disabled:text|disabled:border)-(?:slate|gray|zinc|neutral|stone|red|rose|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|white|black)\b/g;
+
+const rawColorLiteral = /#[0-9a-fA-F]{3,8}\b/;
 
 const splitTopLevel = (selectors: string): string[] => {
   const parts: string[] = [];
@@ -194,23 +199,93 @@ describe("Puck editor theme CSS", () => {
 });
 
 describe("editor-only Puck field components use shared tokens", () => {
-  const files = [
-    "gridSpansField.tsx",
-    "iconImageField.tsx",
-    "imageListField.tsx",
-    "productSpecRowsField.tsx",
-    "storefrontBannersField.tsx",
-  ];
+  const fieldsDir = path.join(root, "src/page-builder/fields");
+  const fieldFiles = readdirSync(fieldsDir)
+    .filter((name) => /\.tsx$/.test(name) && !/\.test\.tsx$/.test(name))
+    .sort();
+  const themeField = "themeField.tsx";
+
+  it("covers the extracted field components, including the theme field", () => {
+    expect(fieldFiles).toEqual(
+      expect.arrayContaining([
+        "gridSpansField.tsx",
+        "iconImageField.tsx",
+        "imageListField.tsx",
+        "productSpecRowsField.tsx",
+        "storefrontBannersField.tsx",
+        themeField,
+      ]),
+    );
+  });
 
   it("removes hardcoded palette utilities", () => {
-    const colorUtility =
-      /(?:text|bg|border|ring|placeholder:text|focus:border|focus-visible:ring|hover:bg|hover:text|disabled:bg|disabled:text|disabled:border)-(?:slate|gray|zinc|neutral|stone|red|rose|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|white|black)\b/g;
-
-    for (const file of files) {
-      const source = readFileSync(path.join(root, "src/page-builder/fields", file), "utf8");
-      expect([...source.matchAll(colorUtility)].map((match) => match[0]), file).toEqual([]);
-      expect(source, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    for (const file of fieldFiles) {
+      const source = readFileSync(path.join(fieldsDir, file), "utf8");
+      expect([...source.matchAll(fixedPaletteUtility)].map((match) => match[0]), file).toEqual([]);
       expect(source, `${file} should use --app-* variables`).toContain("var(--app-");
     }
+  });
+
+  it("keeps raw color literals out of field components except theme contrast constants", () => {
+    for (const file of fieldFiles.filter((name) => name !== themeField)) {
+      const source = readFileSync(path.join(fieldsDir, file), "utf8");
+      expect(source, file).not.toMatch(rawColorLiteral);
+    }
+
+    const themeSource = readFileSync(path.join(fieldsDir, themeField), "utf8");
+    const literals = [...themeSource.matchAll(new RegExp(rawColorLiteral, "g"))].map((match) =>
+      match[0].toLowerCase(),
+    );
+    expect(literals.length, themeField).toBeGreaterThan(0);
+    for (const literal of literals) {
+      expect(["#000000", "#ffffff"], themeField).toContain(literal);
+    }
+  });
+});
+
+describe("split Puck editor modules use shared tokens", () => {
+  const editorDir = path.join(root, "src/page-builder/editor");
+  const editorFiles = readdirSync(editorDir)
+    .filter((name) => /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name))
+    .sort();
+  const editorComponents = editorFiles.filter((name) => /\.tsx$/.test(name));
+  const previewFrame = "editor-preview-frame.tsx";
+
+  it("covers the moved editor modules", () => {
+    expect(editorComponents).toEqual(
+      expect.arrayContaining([
+        "EditorNotices.tsx",
+        "EditorPalette.tsx",
+        "EditorToolbar.tsx",
+        "HistoryPanel.tsx",
+        "PageEditor.tsx",
+        "TemplatePanel.tsx",
+        "TemplatePicker.tsx",
+        "ThemeKitPanel.tsx",
+        "ThemeKitPicker.tsx",
+        "UnpublishedChanges.tsx",
+        "VersionHistory.tsx",
+        previewFrame,
+      ]),
+    );
+  });
+
+  it("removes hardcoded palette utilities and raw colors from editor source", () => {
+    for (const file of editorFiles) {
+      const source = readFileSync(path.join(editorDir, file), "utf8");
+      expect([...source.matchAll(fixedPaletteUtility)].map((match) => match[0]), file).toEqual([]);
+      expect(source, file).not.toMatch(rawColorLiteral);
+    }
+  });
+
+  it("keeps editor components on shared tokens while the preview stays storefront scoped", () => {
+    for (const file of editorComponents.filter((name) => name !== previewFrame)) {
+      const source = readFileSync(path.join(editorDir, file), "utf8");
+      expect(source, `${file} should use --app-* variables`).toContain("var(--app-");
+    }
+
+    const preview = readFileSync(path.join(editorDir, previewFrame), "utf8");
+    expect(preview).toContain("storefront-layout");
+    expect(preview).toContain("app-light");
   });
 });

@@ -1,12 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import ProductDetailFallback from './ProductDetailFallback';
-import {
-  useAddCartItemMutation,
-  useBuyNowCheckout,
-  useCartQuery,
-  useProductQuery,
-} from '@/lib/queries';
+import { useAddCartItemMutation, useBuyNowCheckout, useCartQuery } from "@/features/cart/queries";
+import { useProductQuery } from "@/features/catalog/queries";
 
 const { pushMock, mutateAsyncMock, buyNowMock, tenantInfoMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
@@ -27,12 +23,14 @@ vi.mock('@/components/storefront/StoreHeader', () => ({ default: () => null }));
 vi.mock('@/components/storefront/CartDrawer', () => ({ default: () => null }));
 vi.mock('@/components/storefront/ProductReviews', () => ({ ProductReviews: () => null }));
 
-vi.mock('@/lib/queries', () => ({
+vi.mock("@/features/catalog/queries", () => ({
   useProductQuery: vi.fn(),
+  useTenantInfoQuery: (enabled?: boolean) => tenantInfoMock(enabled)
+}));
+vi.mock("@/features/cart/queries", () => ({
   useCartQuery: vi.fn(),
   useAddCartItemMutation: vi.fn(),
-  useBuyNowCheckout: vi.fn(),
-  useTenantInfoQuery: (enabled?: boolean) => tenantInfoMock(enabled),
+  useBuyNowCheckout: vi.fn()
 }));
 
 type Variant = {
@@ -172,6 +170,30 @@ describe('ProductDetailPage', () => {
     expect(mutateAsyncMock).not.toHaveBeenCalled();
     expect(buyNowMock).not.toHaveBeenCalled();
     expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it('shows an unavailable variant as out of stock and blocks purchase', async () => {
+    await renderPage([
+      {
+        id: 21,
+        sku: 'OUT-OF-STOCK',
+        price: 1000000,
+        stock_quantity: 0,
+        options_summary: {},
+      },
+    ]);
+    const addButton = await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+    const buyButton = screen.getByRole('button', { name: 'Mua ngay' });
+
+    expect(screen.getByText('Tạm hết hàng')).toBeTruthy();
+    expect(addButton).toHaveProperty('disabled', true);
+    expect(buyButton).toHaveProperty('disabled', true);
+
+    fireEvent.click(addButton);
+    fireEvent.click(buyButton);
+
+    expect(mutateAsyncMock).not.toHaveBeenCalled();
+    expect(buyNowMock).not.toHaveBeenCalled();
   });
 
   it('uses tenant palette tokens for product detail surfaces, actions and links', async () => {

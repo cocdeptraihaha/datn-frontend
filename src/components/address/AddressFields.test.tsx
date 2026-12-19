@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import AddressFields from "./AddressFields";
 import type { AddressValue } from "@/lib/provinces";
 
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/features/address/queries", () => ({
   useProvincesQuery: () => ({
     data: [
       { code: 79, name: "Thành phố Hồ Chí Minh", division_type: "thành phố trung ương" },
@@ -20,7 +20,7 @@ vi.mock("@/lib/queries", () => ({
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
-  }),
+  })
 }));
 
 const baseValue = (): AddressValue => ({

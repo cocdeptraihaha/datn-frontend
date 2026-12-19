@@ -12,8 +12,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
-vi.mock("@/lib/queries", () => ({
-  useTenantInfoQuery: () => ({ data: undefined }),
+vi.mock("@/features/catalog/queries", () => ({
+  useTenantInfoQuery: () => ({ data: undefined })
 }));
 
 vi.mock("./CustomerAuthProvider", () => ({

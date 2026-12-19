@@ -268,4 +268,117 @@ describe("admin edit product form", () => {
     expect(remaining[0].getAttribute("aria-invalid")).toBe("true");
     expect(remaining[0].value).toBe("SKU-2");
   });
+
+  it("hydrates shared field markup and styles for name, base price and variants", async () => {
+    await renderAndHydrate();
+
+    const name = screen.getByLabelText("Tên sản phẩm *") as HTMLInputElement;
+    expect(name.id).toBe("product-name");
+    expect(name.type).toBe("text");
+    expect(name.required).toBe(true);
+    expect(name.value).toBe("Sản phẩm A");
+    expect(name.className).toBe(
+      "w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]",
+    );
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+    expect(name.getAttribute("aria-describedby")).toBeNull();
+    expect(
+      document.querySelector('label[for="product-name"]')?.className,
+    ).toBe(
+      "block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1",
+    );
+
+    const basePrice = screen.getByLabelText(
+      "Giá niêm yết cơ bản (VND) *",
+    ) as HTMLInputElement;
+    expect(basePrice.id).toBe("product-base-price");
+    expect(basePrice.type).toBe("number");
+    expect(basePrice.min).toBe("0");
+    expect(basePrice.required).toBe(true);
+    expect(basePrice.placeholder).toBe("250000");
+    expect(basePrice.value).toBe("120000");
+    expect(basePrice.getAttribute("aria-invalid")).toBeNull();
+    expect(basePrice.getAttribute("aria-describedby")).toBeNull();
+    expect(basePrice.className).toBe(
+      "w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] font-semibold",
+    );
+
+    const prices = screen.getAllByLabelText(
+      "Giá bán (VND) *",
+    ) as HTMLInputElement[];
+    expect(prices.map((input) => input.id)).toEqual([
+      "variant-0-price",
+      "variant-1-price",
+    ]);
+    expect(prices.map((input) => input.value)).toEqual(["120000", "130000"]);
+    expect(prices[0].className).toBe(
+      "w-full px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]",
+    );
+    expect(
+      document.querySelector('label[for="variant-0-price"]')?.className,
+    ).toBe(
+      "block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1",
+    );
+  });
+
+  it("keeps zero base and variant prices on edit instead of clearing them", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/products/7") {
+        return {
+          data: {
+            data: {
+              ...product,
+              base_price: 0,
+              variants: [
+                { ...product.variants[0], price: 0 },
+                product.variants[1],
+              ],
+            },
+          },
+        };
+      }
+      return readOnlyGet(url);
+    });
+
+    await renderAndHydrate();
+
+    expect(
+      (screen.getByLabelText("Giá niêm yết cơ bản (VND) *") as HTMLInputElement)
+        .value,
+    ).toBe("0");
+    expect(
+      (screen.getAllByLabelText("Giá bán (VND) *")[0] as HTMLInputElement).value,
+    ).toBe("0");
+  });
+
+  it("maps a 422 variant price onto the remaining row after a delete", async () => {
+    vi.mocked(api.put).mockRejectedValue({
+      response: {
+        status: 422,
+        data: {
+          message: "The given data was invalid.",
+          errors: { "variants.0.price": ["Giá bán không hợp lệ."] },
+        },
+      },
+    });
+
+    await renderAndHydrate();
+    fireEvent.click(screen.getByRole("button", { name: "Xóa biến thể 1" }));
+
+    const remainingPrice = document.getElementById(
+      "variant-1-price",
+    ) as HTMLInputElement;
+    expect(remainingPrice.value).toBe("130000");
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    const error = await screen.findByText("Giá bán không hợp lệ.");
+    expect(error.id).toBe("variant-1-price-error");
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(remainingPrice.getAttribute("aria-invalid")).toBe("true");
+    expect(remainingPrice.getAttribute("aria-describedby")).toBe(
+      "variant-1-price-error",
+    );
+    expect(remainingPrice.value).toBe("130000");
+  });
 });

@@ -22,7 +22,7 @@ const formatExpiry = (value?: string | null): string => {
 };
 
 export default function SupportAccessBanner() {
-  const { supportAccess, refresh } = useSuperAdminAccess();
+  const { supportAccess, clearSupportAccess } = useSuperAdminAccess();
   const [busy, setBusy] = useState(false);
 
   if (!supportAccess) return null;
@@ -37,7 +37,7 @@ export default function SupportAccessBanner() {
     try {
       await api.post(`${superadminEndpoint("support-access", sessionId)}/end`);
       toast.success("Đã thoát phiên truy cập hỗ trợ.");
-      refresh();
+      clearSupportAccess(sessionId);
     } catch (error: unknown) {
       const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
       toast.error(message || "Không thể thoát phiên truy cập hỗ trợ.");

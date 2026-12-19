@@ -52,8 +52,8 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => ({ can: () => true, loading: false }),
 }));
-vi.mock("@/lib/queries", () => ({
-  sitePagesQueryOptions: { queryKey: ["admin", "site-pages"], queryFn: async () => [] },
+vi.mock("@/features/admin/queries", () => ({
+  sitePagesQueryOptions: { queryKey: ["admin", "site-pages"], queryFn: async () => [] }
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => queryState,
@@ -274,6 +274,55 @@ describe("OnlineStorePagesPage creation flows", () => {
     fireEvent.click(editLink);
     expect(create).toHaveBeenCalledTimes(1);
     expect(saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the create panel and validates title, reserved and duplicate slugs", async () => {
+    queryState.data = [
+      {
+        slug: "gioi-thieu",
+        title: "Giới thiệu",
+        page_type: "content",
+        draft_version: 1,
+        published_version: null,
+        published_at: null,
+        updated_at: null,
+        has_unpublished_changes: true,
+      },
+    ];
+
+    render(<OnlineStorePagesPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Tạo trang mới/ }));
+    expect(screen.getByLabelText(/Đường dẫn/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(screen.queryByLabelText(/Đường dẫn/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Tạo trang mới/ }));
+    fireEvent.change(screen.getByLabelText(/Đường dẫn/), {
+      target: { value: "gioi-thieu" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo trang" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Vui lòng nhập tiêu đề trang.",
+    );
+
+    fireEvent.change(screen.getByLabelText(/Tiêu đề/), { target: { value: "Sản phẩm" } });
+    fireEvent.change(screen.getByLabelText(/Đường dẫn/), {
+      target: { value: "product-layout" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo trang" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Đường dẫn này dành riêng cho bố cục sản phẩm hoặc bộ sưu tập.",
+    );
+
+    fireEvent.change(screen.getByLabelText(/Đường dẫn/), {
+      target: { value: "gioi-thieu" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Tạo trang" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Đường dẫn này đã có trang khác sử dụng.",
+    );
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("creates the collection layout and keeps category overrides under Nâng cao", async () => {

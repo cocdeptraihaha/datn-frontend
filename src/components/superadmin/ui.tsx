@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent } from "react";
+import { useEffect, useRef, type FormEvent } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -440,22 +440,98 @@ export function SaPagination({
   );
 }
 
+type ModalStackEntry = {
+  close: () => void;
+};
+
+const modalStack: ModalStackEntry[] = [];
+
+const handleModalStackKeyDown = (event: KeyboardEvent) => {
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  const top = modalStack[modalStack.length - 1];
+  if (!top) return;
+  event.preventDefault();
+  top.close();
+};
+
+const registerModalStackEntry = (entry: ModalStackEntry) => {
+  modalStack.push(entry);
+  if (modalStack.length === 1) {
+    window.addEventListener("keydown", handleModalStackKeyDown);
+  }
+  return () => {
+    const index = modalStack.lastIndexOf(entry);
+    if (index >= 0) modalStack.splice(index, 1);
+    if (modalStack.length === 0) {
+      window.removeEventListener("keydown", handleModalStackKeyDown);
+    }
+  };
+};
+
 export function Modal({
   title,
   description,
   onClose,
   children,
   wide,
+  busy = false,
 }: {
   title: string;
   description?: string;
   onClose: () => void;
   children: React.ReactNode;
   wide?: boolean;
+  busy?: boolean;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    busyRef.current = busy;
+  }, [onClose, busy]);
+
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    const closeButton = closeButtonRef.current;
+    const focusables = panel
+      ? Array.from(
+          panel.querySelectorAll<HTMLElement>(
+            "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])",
+          ),
+        )
+      : [];
+    const target =
+      focusables.find((element) => element.matches("input, select, textarea")) ??
+      focusables.find((element) => element !== closeButton) ??
+      closeButton ??
+      panel;
+    target?.focus();
+
+    const unregister = registerModalStackEntry({
+      close: () => {
+        if (!busyRef.current) onCloseRef.current();
+      },
+    });
+
+    return () => {
+      unregister();
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
+
+  const requestClose = () => {
+    if (!busy) onClose();
+  };
+
   return (
-    <ModalOverlay onClose={onClose} className="bg-black/60 backdrop-blur-sm">
+    <ModalOverlay onClose={requestClose} className="bg-black/60 backdrop-blur-sm">
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="sa-modal-title"
@@ -472,8 +548,9 @@ export function Modal({
             {description ? <p className={cn("mt-1 text-xs", SA_MUTED)}>{description}</p> : null}
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Đóng"
             className={cn(
               "inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-text)]",
@@ -513,7 +590,7 @@ export function ConfirmDialog({
   children?: React.ReactNode;
 }) {
   return (
-    <Modal title={title} description={description} onClose={onCancel}>
+    <Modal title={title} description={description} onClose={onCancel} busy={busy}>
       <form
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
@@ -556,6 +633,28 @@ export function FieldError({ id, message }: { id: string; message?: string }) {
     <p id={id} role="alert" className="mt-1 text-xs font-medium text-[var(--sa-danger)]">
       {message}
     </p>
+  );
+}
+
+export function SaField({
+  htmlFor,
+  label,
+  error,
+  children,
+}: {
+  htmlFor: string;
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <label htmlFor={htmlFor} className={SA_LABEL}>
+        {label}
+      </label>
+      {children}
+      <FieldError id={`${htmlFor}-error`} message={error} />
+    </div>
   );
 }
 

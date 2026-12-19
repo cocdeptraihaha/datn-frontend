@@ -52,6 +52,7 @@ describe("AdminSidebar role access", () => {
     expect(screen.getByText("Đơn hàng")).toBeTruthy();
     expect(screen.getByText("Sản phẩm & Biến thể")).toBeTruthy();
     expect(screen.getByText("Thiết kế trang")).toBeTruthy();
+    expect(screen.getByText("Thông báo nền tảng")).toBeTruthy();
     expect(screen.queryByText("Nhân viên")).toBeNull();
     expect(screen.queryByText("Tổng quan")).toBeNull();
 
@@ -68,7 +69,37 @@ describe("AdminSidebar role access", () => {
 
     render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
 
-    await waitFor(() => expect(screen.getByText("Nhân viên")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Gói cước & thanh toán")).toBeTruthy());
+    expect(screen.getByText("Nhân viên")).toBeTruthy();
     expect(screen.getByText("Thiết kế trang")).toBeTruthy();
+    expect(screen.getByText("Thanh toán")).toBeTruthy();
+  });
+
+  it("hides all permission-gated sections from a staff account with no assigned permissions", async () => {
+    apiGet.mockResolvedValue({
+      data: { data: { tenant: "shop-a", role: "staff", permissions: [] } },
+    });
+
+    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
+
+    await waitFor(() => expect(screen.queryByText("Đơn hàng")).toBeNull());
+    expect(screen.getByText("Thông báo nền tảng")).toBeTruthy();
+    expect(screen.queryByText("Tổng quan")).toBeNull();
+    expect(screen.queryByText("Sản phẩm & Biến thể")).toBeNull();
+    expect(screen.queryByText("Nhân viên")).toBeNull();
+    expect(screen.queryByText("Gói cước & thanh toán")).toBeNull();
+  });
+
+  it("keeps owner-only sections hidden from staff even with wildcard permissions", async () => {
+    apiGet.mockResolvedValue({
+      data: { data: { tenant: "shop-a", role: "staff", permissions: ["*"] } },
+    });
+
+    render(<AdminAccessProvider><AdminSidebar /></AdminAccessProvider>, { wrapper: QueryWrapper });
+
+    await waitFor(() => expect(screen.getByText("Nhân viên")).toBeTruthy());
+    expect(screen.queryByText("Gói cước & thanh toán")).toBeNull();
+    expect(screen.queryByText("Thanh toán")).toBeNull();
+    expect(screen.queryByText("Quản lý cửa hàng")).toBeNull();
   });
 });

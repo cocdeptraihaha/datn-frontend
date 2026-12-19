@@ -66,4 +66,28 @@ describe("PolicyPage route", () => {
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFoundMock).toHaveBeenCalledTimes(1);
   });
+
+  it("does not apply the generic content reserved-layout guard", async () => {
+    getPageMock.mockResolvedValue({
+      slug: "product-layout",
+      title: "Chính sách bố cục",
+      published_data: {
+        content: [{ type: "PolicySection", props: { id: "policy" } }],
+        root: { props: { title: "Chính sách bố cục" } },
+      },
+    });
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ store: "lshop", slug: "product-layout" }),
+    });
+    expect(getPageMock).toHaveBeenCalledWith("product-layout");
+    expect(metadata.title).toBe("Chính sách bố cục - lshop");
+
+    const element = await PolicyPage({
+      params: Promise.resolve({ store: "lshop", slug: "product-layout" }),
+    });
+    render(element);
+
+    expect(screen.getByTestId("site-renderer").textContent).toBe("PolicySection");
+  });
 });

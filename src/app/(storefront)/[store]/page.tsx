@@ -2,25 +2,8 @@ import type { Metadata } from "next";
 import StorefrontPageChrome from "@/components/storefront/StorefrontPageChrome";
 import StorefrontFallback from "@/components/storefront/StorefrontFallback";
 import SitePageRenderer from "@/page-builder/renderer/SitePageRenderer";
-import type { SitePageData } from "@/page-builder/types";
 import { getPublishedSitePage } from "@/page-builder/services/site-pages-server";
-
-type SiteBlock = SitePageData["content"][number];
-
-function categoriesBeforeProducts(content: SiteBlock[]): SiteBlock[] {
-  const productIndex = content.findIndex((block) => block.type === "ProductGrid");
-  const categoryIndex = content.findIndex((block) => block.type === "CategoryGrid");
-
-  if (productIndex === -1 || categoryIndex === -1 || categoryIndex < productIndex) {
-    return content;
-  }
-
-  const categoryBlock = content[categoryIndex];
-  const rest = content.filter((_, index) => index !== categoryIndex);
-  const target = rest.findIndex((block) => block.type === "ProductGrid");
-
-  return [...rest.slice(0, target), categoryBlock, ...rest.slice(target)];
-}
+import { categoriesBeforeProducts } from "@/features/storefront/home/categories-before-products";
 
 export async function generateMetadata({
   params,

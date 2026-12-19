@@ -296,3 +296,91 @@ describe("storefront suspension 423 handling", () => {
     });
   });
 });
+
+describe("request session boundaries", () => {
+  const captureAdapter = () => {
+    const captured: { headers?: Record<string, unknown> } = {};
+    const adapter: AxiosAdapter = async (config) => {
+      captured.headers = config.headers as unknown as Record<string, unknown>;
+      return { status: 200, statusText: "OK", data: { data: {} }, headers: {}, config };
+    };
+    return { adapter, captured };
+  };
+
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
+  });
+
+  it("attaches merchant credentials and tenant pinning outside guest checkout", async () => {
+    setHostname("localhost");
+    localStorage.setItem("access_token", "merchant-token");
+    localStorage.setItem(TENANT_ID_KEY, "shop-a");
+    localStorage.setItem("cart_session_id", "cart-fixed");
+    const adminRequest = captureAdapter();
+
+    await api.get("/admin/orders", { adapter: adminRequest.adapter });
+
+    expect(adminRequest.captured.headers?.Authorization).toBe("Bearer merchant-token");
+    expect(adminRequest.captured.headers?.["X-Tenant-Id"]).toBe("shop-a");
+    expect(adminRequest.captured.headers?.["X-Tenant-Host"]).toBe("localhost");
+    expect(adminRequest.captured.headers?.["X-Cart-Session"]).toBe("cart-fixed");
+
+    const checkoutRequest = captureAdapter();
+    await api.post("/checkout", {}, { adapter: checkoutRequest.adapter });
+
+    expect(checkoutRequest.captured.headers?.Authorization).toBeUndefined();
+    expect(checkoutRequest.captured.headers?.["X-Tenant-Id"]).toBeUndefined();
+  });
+
+  it("never forwards a customer session token through the merchant client", async () => {
+    setHostname("shop-a.localhost");
+    sessionStorage.setItem("customer_token:shop-a.localhost", "customer-token");
+    const capture = captureAdapter();
+
+    await api.get("/tenant-info", { adapter: capture.adapter });
+
+    expect(capture.captured.headers?.Authorization).toBeUndefined();
+
+    localStorage.setItem("access_token", "merchant-token");
+    const merchantCapture = captureAdapter();
+    await api.get("/auth/me", { adapter: merchantCapture.adapter });
+
+    expect(merchantCapture.captured.headers?.Authorization).toBe("Bearer merchant-token");
+  });
+});
+
+describe("write and conflict error handling", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("does not retry network failures for write requests", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      throw new AxiosError("Network Error", AxiosError.ERR_NETWORK, config);
+    });
+
+    await expect(
+      api.post("/admin/products", { name: "Fixture" }, { adapter }),
+    ).rejects.toMatchObject({ code: AxiosError.ERR_NETWORK });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it.each([409, 422])("passes %i responses through without redirect or retry", async (status) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = { status, statusText: "Error", data: { message: "Fixture" }, headers: {}, config };
+      throw new AxiosError("Request failed", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    });
+
+    await expect(
+      api.patch("/admin/products/1", { name: "Fixture" }, { adapter }),
+    ).rejects.toMatchObject({ response: { status } });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalled();
+  });
+});

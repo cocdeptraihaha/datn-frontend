@@ -148,4 +148,96 @@ describe("AdminPaymentReportPage", () => {
     expect(screen.getByText(/Chỉ chủ cửa hàng và quản trị viên/)).toBeTruthy();
     expect(api.get).not.toHaveBeenCalled();
   });
+
+  it("allows admin role to read reports", async () => {
+    accessState.role = "admin";
+
+    render(<AdminPaymentReportPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("ORD-1")).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith(
+      "/admin/payment-report",
+      expect.objectContaining({ headers: { "X-Tenant-Id": "shop-a" } }),
+    );
+  });
+
+  it("keeps filter values, shows load errors and retries the report", async () => {
+    vi.mocked(api.get)
+      .mockRejectedValueOnce({
+        response: { status: 500, data: { message: "Lỗi máy chủ báo cáo." } },
+      })
+      .mockRejectedValueOnce({
+        response: { status: 503, data: { message: "Tạm thời không tải được." } },
+      });
+
+    render(<AdminPaymentReportPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Không tải được báo cáo thanh toán.")).toBeTruthy();
+    expect(screen.getByText("Lỗi máy chủ báo cáo.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Từ ngày"), {
+      target: { value: "2026-12-01" },
+    });
+
+    await waitFor(() => {
+      const call = vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === "/admin/payment-report")
+        .at(-1);
+      expect(call?.[1]).toMatchObject({ params: { from: "2026-12-01" } });
+    });
+    expect(await screen.findByText("Tạm thời không tải được.")).toBeTruthy();
+    expect((screen.getByLabelText("Từ ngày") as HTMLInputElement).value).toBe(
+      "2026-12-01",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    expect(await screen.findByText("ORD-1")).toBeTruthy();
+    const retryCall = vi
+      .mocked(api.get)
+      .mock.calls.filter(([url]) => url === "/admin/payment-report")
+      .at(-1);
+    expect(retryCall?.[1]).toMatchObject({ params: { from: "2026-12-01" } });
+    expect(screen.queryByText("Không tải được báo cáo thanh toán.")).toBeNull();
+  });
+
+  it("keeps filters and shows export errors without losing values", async () => {
+    const createObjectURL = vi.fn(() => "blob:report");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+
+    render(<AdminPaymentReportPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-1");
+    fireEvent.change(screen.getByLabelText("Từ ngày"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Phương thức"), {
+      target: { value: "banking" },
+    });
+    await waitFor(() => {
+      const call = vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === "/admin/payment-report")
+        .at(-1);
+      expect(call?.[1]).toMatchObject({
+        params: { from: "2026-12-01", method: "banking" },
+      });
+    });
+    vi.mocked(api.get).mockRejectedValueOnce({
+      response: { data: { message: "Không thể xuất CSV." } },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }));
+
+    expect(await screen.findByText("Không thể xuất CSV.")).toBeTruthy();
+    expect((screen.getByLabelText("Từ ngày") as HTMLInputElement).value).toBe(
+      "2026-12-01",
+    );
+    expect((screen.getByLabelText("Phương thức") as HTMLSelectElement).value).toBe(
+      "banking",
+    );
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+  });
 });

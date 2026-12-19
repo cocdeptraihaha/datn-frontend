@@ -5,7 +5,7 @@ import { parseStoredAddress } from "@/lib/provinces";
 import { QueryWrapper } from "@/test-utils";
 import AccountPage from "./page";
 
-const { authMock, ordersMock, routerMock } = vi.hoisted(() => ({
+const { authMock, ordersMock, routerMock, loginMock } = vi.hoisted(() => ({
   authMock: {
     account: { id: 1, name: "Buyer", email: "buyer@example.test" },
     customer: {
@@ -28,6 +28,7 @@ const { authMock, ordersMock, routerMock } = vi.hoisted(() => ({
   },
   ordersMock: { orders: [] as Array<Record<string, unknown>> },
   routerMock: { push: vi.fn() },
+  loginMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -37,7 +38,7 @@ vi.mock("@/components/storefront/CustomerAuthProvider", () => ({
   useCustomerAuth: () => authMock,
 }));
 vi.mock("@/components/storefront/CustomerLoginProvider", () => ({
-  useCustomerLogin: () => ({ openLogin: vi.fn() }),
+  useCustomerLogin: () => ({ openLogin: loginMock }),
 }));
 vi.mock("@/lib/customerApi", () => ({
   default: { put: vi.fn(), get: vi.fn(), post: vi.fn() },
@@ -45,8 +46,8 @@ vi.mock("@/lib/customerApi", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/lib/queries", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/queries")>("@/lib/queries");
+vi.mock("@/features/customer-orders/queries", async () => {
+  const actual = await vi.importActual<typeof import("@/features/customer-orders/queries")>("@/features/customer-orders/queries");
   return {
     ...actual,
     useCustomerOrderHistoryQuery: () => ({
@@ -270,6 +271,37 @@ describe("account page", () => {
     expect(
       screen.getByRole("button", { name: "Tải biên nhận K80" }),
     ).toBeTruthy();
+  });
+
+  it("shows the login prompt for signed-out visitors and opens login", () => {
+    const auth = authMock as unknown as { customer: unknown };
+    const originalCustomer = auth.customer;
+    try {
+      auth.customer = null;
+      renderAccount();
+
+      expect(
+        screen.getByRole("heading", { name: "Đăng nhập để xem tài khoản" }),
+      ).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Tài khoản của tôi" })).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Đăng nhập" }));
+      expect(loginMock).toHaveBeenCalledTimes(1);
+    } finally {
+      auth.customer = originalCustomer;
+    }
+  });
+
+  it("shows the session loading state instead of authenticated content", () => {
+    const auth = authMock as unknown as { loading: boolean };
+    auth.loading = true;
+    try {
+      const { container } = renderAccount();
+      expect(container.querySelector(".animate-spin")).toBeTruthy();
+      expect(screen.queryByRole("heading", { name: "Tài khoản của tôi" })).toBeNull();
+    } finally {
+      auth.loading = false;
+    }
   });
 
   it("opens the payment notices tab and loads notices", async () => {

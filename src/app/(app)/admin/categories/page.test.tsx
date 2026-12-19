@@ -12,6 +12,10 @@ vi.mock("@/lib/api", async () =>
 vi.mock("sonner", async () =>
   (await import("@/test-mocks")).createSonnerMockModule(["error", "success"]),
 );
+const compressImageForUpload = vi.hoisted(() =>
+  vi.fn(async (file: File) => file),
+);
+vi.mock("@/lib/image-compression", () => ({ compressImageForUpload }));
 
 const initialCategories = [
   { id: 1, name: "Áo", slug: "ao", parent_id: null },
@@ -81,6 +85,53 @@ describe("optimistic category CRUD", () => {
       expect(screen.getByRole("row", { name: /Áo/ })).toBeTruthy();
       expect(screen.queryByRole("row", { name: /Quần/ })).toBeNull();
       expect(screen.getByPlaceholderText<HTMLInputElement>("Ví dụ: Áo Nam, Giày Thể Thao...").value).toBe("Áo mới");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reparents child categories optimistically when a parent is deleted", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        data: [
+          { id: 1, name: "Áo", slug: "ao", parent_id: null },
+          { id: 2, name: "Áo Nam", slug: "ao-nam", parent_id: 1 },
+        ],
+      },
+    });
+    const deletion = Promise.withResolvers<{ data: object }>();
+    vi.mocked(api.delete).mockReturnValue(deletion.promise);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    try {
+      render(<AdminCategoriesPage />, { wrapper: QueryWrapper });
+      const parent = await screen.findByRole("row", { name: /Áo ao/ });
+      fireEvent.click(
+        within(parent).getByRole("button", { name: "Mở danh mục Áo" }),
+      );
+      expect(await screen.findByRole("row", { name: /Áo Nam/ })).toBeTruthy();
+      expect(
+        within(screen.getByRole("row", { name: /Áo Nam/ })).getByText("Áo"),
+      ).toBeTruthy();
+
+      fireEvent.click(within(parent).getByRole("button", { name: "Xóa" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("row", { name: /Áo ao/ })).toBeNull(),
+      );
+      expect(
+        within(screen.getByRole("row", { name: /Áo Nam/ })).getByText(
+          "Danh mục gốc",
+        ),
+      ).toBeTruthy();
+      expect(api.delete).toHaveBeenCalledWith("/admin/categories/1");
+
+      vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+      await act(async () => deletion.resolve({ data: {} }));
+      expect(screen.queryByRole("row", { name: /Áo ao/ })).toBeNull();
+      expect(
+        within(screen.getByRole("row", { name: /Áo Nam/ })).getByText(
+          "Danh mục gốc",
+        ),
+      ).toBeTruthy();
     } finally {
       vi.unstubAllGlobals();
     }
@@ -161,5 +212,187 @@ describe("category form validation", () => {
     expect(
       (screen.getByLabelText("Đường dẫn (Slug)") as HTMLInputElement).value,
     ).toBe("ao-moi");
+  });
+
+  it("uploads the selected image before creating a category and submits the media id", async () => {
+    const original = new File(["image"], "ao-khoac.png", { type: "image/png" });
+    const compressed = new File(["compressed"], "ao-khoac.webp", {
+      type: "image/webp",
+    });
+    compressImageForUpload.mockResolvedValue(compressed);
+    vi.mocked(api.post).mockImplementation(async (url: string) => {
+      if (url === "/admin/media") return { data: { data: { id: 44 } } };
+      return {
+        data: {
+          data: {
+            id: 17,
+            name: "Áo khoác",
+            slug: "ao-khoac",
+            parent_id: null,
+            media_id: 44,
+          },
+        },
+      };
+    });
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn(() => "blob:ao-khoac"),
+      revokeObjectURL: vi.fn(),
+    });
+    try {
+      const { container } = render(<AdminCategoriesPage />, {
+        wrapper: QueryWrapper,
+      });
+      await screen.findByText("Áo");
+      fireEvent.click(screen.getByRole("button", { name: "Thêm danh mục" }));
+      fireEvent.change(screen.getByLabelText("Tên danh mục *"), {
+        target: { value: "  Áo khoác  " },
+      });
+      const input = container.querySelector(
+        'input[type="file"]',
+      ) as HTMLInputElement;
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [original],
+      });
+      fireEvent.change(input);
+      expect(screen.getByAltText("Ảnh danh mục").getAttribute("src")).toBe(
+        "blob:ao-khoac",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Tạo danh mục" }));
+
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+      expect(compressImageForUpload).toHaveBeenCalledWith(original);
+      expect(api.post).toHaveBeenNthCalledWith(
+        1,
+        "/admin/media",
+        expect.any(FormData),
+        { headers: { "Content-Type": "multipart/form-data" } },
+      );
+      const mediaData = vi.mocked(api.post).mock.calls[0][1] as FormData;
+      expect(mediaData.get("file")).toBe(compressed);
+      expect(mediaData.get("alt_text")).toBe("Áo khoác");
+      expect(api.post).toHaveBeenNthCalledWith(2, "/admin/categories", {
+        name: "Áo khoác",
+        slug: undefined,
+        parent_id: null,
+        media_id: 44,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("suppresses the image upload when a parent category is selected", async () => {
+    compressImageForUpload.mockReset();
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        data: {
+          id: 18,
+          name: "Áo khoác",
+          slug: "ao-khoac",
+          parent_id: 1,
+          media_id: null,
+        },
+      },
+    });
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn(() => "blob:ao-khoac"),
+      revokeObjectURL: vi.fn(),
+    });
+    try {
+      const { container } = render(<AdminCategoriesPage />, {
+        wrapper: QueryWrapper,
+      });
+      await screen.findByText("Áo");
+      fireEvent.click(screen.getByRole("button", { name: "Thêm danh mục" }));
+      fireEvent.change(screen.getByLabelText("Tên danh mục *"), {
+        target: { value: "Áo khoác" },
+      });
+      const input = container.querySelector(
+        'input[type="file"]',
+      ) as HTMLInputElement;
+      Object.defineProperty(input, "files", {
+        configurable: true,
+        value: [new File(["image"], "ao-khoac.png", { type: "image/png" })],
+      });
+      fireEvent.change(input);
+      expect(screen.getByAltText("Ảnh danh mục")).toBeTruthy();
+
+      fireEvent.change(screen.getByLabelText("Danh mục cha (Tùy chọn)"), {
+        target: { value: "1" },
+      });
+      expect(screen.queryByAltText("Ảnh danh mục")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Tạo danh mục" }));
+
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+      expect(compressImageForUpload).not.toHaveBeenCalled();
+      expect(api.post).toHaveBeenCalledWith("/admin/categories", {
+        name: "Áo khoác",
+        slug: undefined,
+        parent_id: 1,
+        media_id: null,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("category editing and image removal", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 1,
+            name: "Áo",
+            slug: "ao",
+            parent_id: null,
+            media_id: 9,
+            media: { id: 9, url: "https://cdn.example/ao.png" },
+          },
+        ],
+      },
+    });
+  });
+
+  it("prefills the existing image and clears media when it is removed", async () => {
+    vi.mocked(api.put).mockResolvedValue({
+      data: {
+        data: {
+          id: 1,
+          name: "Áo",
+          slug: "ao",
+          parent_id: null,
+          media_id: null,
+          media: null,
+        },
+      },
+    });
+    render(<AdminCategoriesPage />, { wrapper: QueryWrapper });
+    const row = await screen.findByRole("row", { name: /Áo/ });
+    fireEvent.click(within(row).getByRole("button", { name: "Chỉnh sửa" }));
+
+    expect(screen.getByAltText("Ảnh danh mục").getAttribute("src")).toBe(
+      "https://cdn.example/ao.png",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ ảnh" }));
+    expect(screen.queryByAltText("Ảnh danh mục")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(api.put).toHaveBeenCalledWith("/admin/categories/1", {
+      name: "Áo",
+      slug: "ao",
+      parent_id: null,
+      media_id: null,
+    });
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

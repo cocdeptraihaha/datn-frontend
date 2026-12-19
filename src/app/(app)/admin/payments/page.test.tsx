@@ -93,6 +93,26 @@ describe("AdminPaymentsPage", () => {
     expect(await screen.findByText("Đã nhận thanh toán cho đơn hàng.")).toBeTruthy();
   });
 
+  it("allows admin navigation links while keeping Bank Hub owner-only", async () => {
+    accessState.role = "admin";
+
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+
+    expect(screen.getByRole("link", { name: /Báo cáo thanh toán/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Thu hộ COD/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Đối soát thanh toán/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Hoàn tiền/ })).toBeTruthy();
+    expect(
+      screen.getByText(/Chỉ chủ cửa hàng có quyền kết nối tài khoản ngân hàng/),
+    ).toBeTruthy();
+    expect(
+      vi
+        .mocked(api.get)
+        .mock.calls.some(([url]) => url === "/admin/payments/sepay-bank-hub"),
+    ).toBe(false);
+    expect(await screen.findByText("Đã nhận thanh toán cho đơn hàng.")).toBeTruthy();
+  });
+
   it("hides notices and payment links from staff without orders.view", async () => {
     accessState.role = "staff";
     accessState.can = () => false;

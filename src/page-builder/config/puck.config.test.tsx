@@ -262,6 +262,12 @@ describe("puckConfig blocks", () => {
     expect(JSON.stringify(editorField)).toContain("column2");
     expect(JSON.stringify(renderField)).toContain("column2");
   });
+
+  it("registers the same component keys in the editor and public renderer configs", () => {
+    expect(Object.keys(sitePageRenderConfig.components ?? {}).sort()).toEqual(
+      Object.keys(puckConfig.components ?? {}).sort(),
+    );
+  });
 });
 
 describe("puckConfig categories", () => {

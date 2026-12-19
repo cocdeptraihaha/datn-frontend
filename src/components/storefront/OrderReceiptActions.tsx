@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 
 import customerApi from "@/lib/customerApi";
-import type { CustomerHistoryOrder } from "@/lib/queries";
+import type { CustomerHistoryOrder } from "@/features/customer-orders/queries";
 
 type ReceiptFormat = "A4" | "K80";
 

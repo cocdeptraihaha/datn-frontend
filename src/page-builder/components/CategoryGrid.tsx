@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FolderTree } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapList } from "@/lib/apiEnvelope";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
 import type { CategoryGridProps } from "@/page-builder/types";
 
 type CategoryItem = {

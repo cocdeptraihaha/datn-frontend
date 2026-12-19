@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Search, X } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapList } from "@/lib/apiEnvelope";
-import { queryKeys, useProductsQuery } from "@/lib/queries";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { queryKeys } from "@/lib/query-keys";
+import { useProductsQuery } from "@/features/catalog/queries";
 import type { ProductData } from "@/components/storefront/ProductCard";
 import type { ProductSearchProps } from "@/page-builder/types";
 
@@ -20,18 +22,6 @@ const minPrice = (product: ProductData) => {
   }
 
   return Number(product.base_price);
-};
-
-const useDebouncedValue = (value: string, delay: number) => {
-  const [debounced, setDebounced] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-
-  return debounced;
 };
 
 export default function ProductSearch({

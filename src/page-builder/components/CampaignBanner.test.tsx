@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import CampaignBanner from "./CampaignBanner";
 
 const slide = (overrides = {}) => ({
@@ -183,5 +185,179 @@ describe("CampaignBanner", () => {
     const { container } = render(<CampaignBanner align="center" ratio="square" slides={[slide()]} />);
 
     expect(container.querySelector("[class*='text-center']")).toBeTruthy();
+  });
+
+  it("renders the first slide on the server without client-only controls", () => {
+    const html = renderToString(<CampaignBanner slides={[slide()]} />);
+
+    expect(html).toContain("Giảm giá 50%");
+    expect(html).toContain("transition-transform");
+    expect(html).not.toContain("Slide tiếp theo");
+    expect(html).not.toContain("tablist");
+  });
+
+  it("renders every slide and controls on the server for multiple slides", () => {
+    const html = renderToString(
+      <CampaignBanner
+        slides={[
+          slide({ id: "server-a", title: "Server A" }),
+          slide({ id: "server-b", title: "Server B" }),
+        ]}
+      />,
+    );
+
+    expect(html).toContain("Server A");
+    expect(html).toContain("Server B");
+    expect(html).toContain("Slide tiếp theo");
+
+    const serverDocument = new DOMParser().parseFromString(html, "text/html");
+    const liveRegion = serverDocument.querySelector('[aria-live="polite"]');
+    expect(liveRegion?.textContent?.replace(/\s+/g, " ").trim()).toBe("Slide 1 trên 2");
+    expect(serverDocument.querySelector('button[aria-label="Slide tiếp theo"]')).toBeTruthy();
+  });
+
+  it("renders the empty placeholder on the server for zero slides", () => {
+    const html = renderToString(<CampaignBanner slides={[]} />);
+
+    expect(html).toContain("Banner chiến dịch chưa có slide nào.");
+    expect(html).not.toContain("Chiến dịch khuyến mãi");
+  });
+
+  it("hydrates server-rendered markup for the default motion state without warnings", async () => {
+    const slides = [
+      slide({ id: "hydrate-a", title: "Hydrate A", ctaHref: "", ctaLabel: "", desktopImage: null, mobileImage: null }),
+      slide({ id: "hydrate-b", title: "Hydrate B", ctaHref: "", ctaLabel: "", desktopImage: null, mobileImage: null }),
+    ];
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<CampaignBanner slides={slides} />);
+    document.body.appendChild(container);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let root: { unmount: () => void } | null = null;
+
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, <CampaignBanner slides={slides} />);
+      });
+
+      const hydrationErrors = errorSpy.mock.calls
+        .map((call) => call.map((argument) => String(argument)).join(" "))
+        .filter((text) => /hydrat|did not match|server html/i.test(text));
+      expect(hydrationErrors).toEqual([]);
+      expect(container.textContent).toContain("Hydrate A");
+      expect(container.querySelector('[aria-label="Slide tiếp theo"]')).toBeTruthy();
+    } finally {
+      if (root) {
+        await act(async () => {
+          root?.unmount();
+        });
+      }
+      container.remove();
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("disables slide transitions when reduced motion is requested", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+    );
+
+    try {
+      const { container } = render(
+        <CampaignBanner
+          slides={[
+            slide({ id: "m1", title: "Motion 1" }),
+            slide({ id: "m2", title: "Motion 2" }),
+          ]}
+        />,
+      );
+
+      const track = container.querySelector('[style*="translateX"]');
+      expect(track?.className).not.toContain("transition-transform");
+      expect(track?.className).toContain("flex");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps slide transitions when reduced motion is disabled", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+    );
+
+    try {
+      const { container } = render(
+        <CampaignBanner
+          slides={[
+            slide({ id: "m-off-1", title: "Motion off 1" }),
+            slide({ id: "m-off-2", title: "Motion off 2" }),
+          ]}
+        />,
+      );
+
+      const track = container.querySelector('[style*="translateX"]');
+      expect(track?.className).toContain("transition-transform");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("wraps keyboard navigation and ignores arrows for a single slide", () => {
+    const { rerender } = render(
+      <CampaignBanner
+        slides={[
+          slide({ id: "kb-1", title: "Keyboard 1" }),
+          slide({ id: "kb-2", title: "Keyboard 2" }),
+          slide({ id: "kb-3", title: "Keyboard 3" }),
+        ]}
+      />,
+    );
+
+    const carousel = screen.getByLabelText("Chiến dịch khuyến mãi");
+    fireEvent.keyDown(carousel, { key: "ArrowLeft" });
+    expect(screen.getAllByRole("tab")[2].getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(carousel, { key: "ArrowRight" });
+    expect(screen.getAllByRole("tab")[0].getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(carousel, { key: "Enter" });
+    expect(screen.getAllByRole("tab")[0].getAttribute("aria-selected")).toBe("true");
+
+    rerender(<CampaignBanner slides={[slide({ id: "kb-1", title: "Keyboard 1" })]} />);
+    fireEvent.keyDown(screen.getByLabelText("Chiến dịch khuyến mãi"), { key: "ArrowRight" });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("Keyboard 1")).toBeTruthy();
+  });
+
+  it("clamps to the last remaining slide when slides shrink and clears controls at zero", () => {
+    const { rerender, container } = render(
+      <CampaignBanner
+        slides={[
+          slide({ id: "shrink-1", title: "Shrink 1" }),
+          slide({ id: "shrink-2", title: "Shrink 2" }),
+          slide({ id: "shrink-3", title: "Shrink 3" }),
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText("Slide tiếp theo"));
+    fireEvent.click(screen.getByLabelText("Slide tiếp theo"));
+    expect(screen.getAllByRole("tab")[2].getAttribute("aria-selected")).toBe("true");
+
+    rerender(
+      <CampaignBanner
+        slides={[
+          slide({ id: "shrink-1", title: "Shrink 1" }),
+          slide({ id: "shrink-2", title: "Shrink 2" }),
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("tab")[1].getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Shrink 2")).toBeTruthy();
+    expect(screen.queryByText("Shrink 3")).toBeNull();
+
+    rerender(<CampaignBanner slides={[]} />);
+    expect(screen.getByText("Banner chiến dịch chưa có slide nào.")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(container.querySelector("section")).toBeNull();
   });
 });

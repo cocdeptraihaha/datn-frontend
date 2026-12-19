@@ -17,20 +17,18 @@ vi.mock("@/lib/customerApi", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/lib/queries", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/queries")>("@/lib/queries");
-  return {
-    ...actual,
-    useProductReviewsQuery: () => ({
-      data: {
-        data: [],
-        meta: { average_rating: 4, total_reviews: 0 },
-      },
-      isPending: false,
-    }),
-    queryKeys: { reviews: (id: number | string) => ["reviews", String(id)] },
-  };
-});
+vi.mock("@/features/catalog/queries", () => ({
+  useProductReviewsQuery: () => ({
+    data: {
+      data: [],
+      meta: { average_rating: 4, total_reviews: 0 },
+    },
+    isPending: false,
+  }),
+}));
+vi.mock("@/lib/query-keys", () => ({
+  queryKeys: { reviews: (id: number | string) => ["reviews", String(id)] },
+}));
 
 const getToken = getCustomerToken as unknown as ReturnType<typeof vi.fn>;
 const post = customerApi.post as unknown as ReturnType<typeof vi.fn>;

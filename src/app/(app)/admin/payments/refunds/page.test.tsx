@@ -173,6 +173,138 @@ describe("admin refunds page", () => {
     );
   });
 
+  it("approves the selected refund id rather than another row", async () => {
+    mockGet();
+    vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã duyệt yêu cầu hoàn tiền." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const row = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(row).getByRole("button", { name: "Duyệt" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/2/approve"),
+    );
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).not.toHaveBeenCalledWith("/admin/refunds/1/approve");
+  });
+
+  it("cancels reject and confirm dialogs without posting or closing changes", async () => {
+    mockGet();
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const rejectRow = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(rejectRow).getByRole("button", { name: "Từ chối" }));
+    const rejectDialog = await screen.findByRole("dialog");
+    fireEvent.change(within(rejectDialog).getByLabelText("Lý do từ chối"), {
+      target: { value: "Chưa gửi" },
+    });
+    fireEvent.click(within(rejectDialog).getByRole("button", { name: "Hủy" }));
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    const confirmRow = screen.getByTestId("refund-row-3");
+    fireEvent.click(within(confirmRow).getByRole("button", { name: "Xác nhận đã hoàn" }));
+    const confirmDialog = await screen.findByRole("dialog");
+    fireEvent.change(within(confirmDialog).getByLabelText("Mã chứng từ hoàn tiền"), {
+      target: { value: "BANK-DRAFT" },
+    });
+    fireEvent.change(within(confirmDialog).getByLabelText("Ghi chú chứng từ"), {
+      target: { value: "Chưa xác nhận" },
+    });
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Hủy" }));
+
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps rejection values when the server rejects and retries successfully", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGet();
+    vi.mocked(api.post)
+      .mockRejectedValueOnce({
+        response: {
+          status: 422,
+          data: { errors: { reason: ["Lý do bị từ chối bởi máy chủ."] } },
+        },
+      })
+      .mockResolvedValueOnce({ data: { message: "Đã từ chối." } } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Lỗi hàng");
+
+    const row = screen.getByTestId("refund-row-2");
+    fireEvent.click(within(row).getByRole("button", { name: "Từ chối" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Lý do từ chối"), {
+      target: { value: "Thiếu chứng từ gốc" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+
+    expect(
+      await within(dialog).findByText("Lý do bị từ chối bởi máy chủ."),
+    ).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(
+      (within(dialog).getByLabelText("Lý do từ chối") as HTMLTextAreaElement).value,
+    ).toBe("Thiếu chứng từ gốc");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      (within(dialog).getByRole("button", { name: "Từ chối" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Từ chối" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenLastCalledWith("/admin/refunds/2/reject", {
+      reason: "Thiếu chứng từ gốc",
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps confirmation values when the server rejects and keeps the dialog open", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGet();
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: { errors: { proof_note: ["Thiếu chứng từ ngân hàng."] } },
+      },
+    });
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Hoàn toàn bộ");
+
+    const row = screen.getByTestId("refund-row-3");
+    fireEvent.click(within(row).getByRole("button", { name: "Xác nhận đã hoàn" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Mã chứng từ hoàn tiền"), {
+      target: { value: "BANK-ERR" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Ghi chú chứng từ"), {
+      target: { value: "Đã chuyển khoản một phần" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đã hoàn" }));
+
+    expect(await within(dialog).findByText("Thiếu chứng từ ngân hàng.")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledWith("/admin/refunds/3/confirm", {
+      reference: "BANK-ERR",
+      proof_note: "Đã chuyển khoản một phần",
+    });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(
+      (within(dialog).getByLabelText("Mã chứng từ hoàn tiền") as HTMLInputElement).value,
+    ).toBe("BANK-ERR");
+    expect(
+      (within(dialog).getByLabelText("Ghi chú chứng từ") as HTMLTextAreaElement).value,
+    ).toBe("Đã chuyển khoản một phần");
+  });
+
   it("hides owner actions from non-owner members and denies viewers without orders.view", async () => {
     mockGet();
     accessState.role = "staff";

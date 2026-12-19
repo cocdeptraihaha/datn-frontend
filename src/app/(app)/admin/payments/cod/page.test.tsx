@@ -194,4 +194,140 @@ describe("admin COD settlement page", () => {
     ).toBeTruthy();
     expect(api.get).not.toHaveBeenCalled();
   });
+
+  it("allows the admin role to load COD settlements", async () => {
+    mockGets();
+    accessState.role = "admin";
+
+    render(<AdminCodSettlementsPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText(/BANK-COD-SHORT/)).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith(
+      "/admin/cod-settlements",
+      expect.objectContaining({ headers: { "X-Tenant-Id": "shop-a" } }),
+    );
+  });
+
+  it("keeps form values, maps 422 field errors and allows retrying", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockGets();
+    vi.mocked(api.post)
+      .mockRejectedValueOnce({
+        response: {
+          status: 422,
+          data: {
+            message: "Dữ liệu không hợp lệ",
+            errors: {
+              order_ids: ["Đơn không hợp lệ"],
+              received_amount: ["Số tiền lỗi"],
+              reference: ["Mã chứng từ lỗi"],
+              note: ["Ghi chú lỗi"],
+            },
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          message: "Đã ghi nhận.",
+          data: {
+            id: 6,
+            status: "matched",
+            expected_dong: 350000,
+            received_dong: 350000,
+            difference_dong: 0,
+            items: [],
+          },
+        },
+      } as never);
+
+    render(<AdminCodSettlementsPage />, { wrapper: QueryWrapper });
+    await screen.findByText(/BANK-COD-SHORT/);
+
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Số tiền thực nhận (VND)"), {
+      target: { value: "350000" },
+    });
+    fireEvent.change(screen.getByLabelText("Mã chứng từ"), {
+      target: { value: "BANK-ERR" },
+    });
+    fireEvent.change(screen.getByLabelText("Ghi chú (tùy chọn)"), {
+      target: { value: "Giữ nguyên" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ghi nhận đợt đối soát" }));
+
+    expect(await screen.findByText("Đơn không hợp lệ")).toBeTruthy();
+    expect(screen.getByText("Số tiền lỗi")).toBeTruthy();
+    expect(screen.getByText("Mã chứng từ lỗi")).toBeTruthy();
+    expect(screen.getByText("Ghi chú lỗi")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("cod-settlement-result")).toBeNull();
+    expect(
+      (screen.getByLabelText("Mã đơn COD (cách nhau dấu phẩy)") as HTMLInputElement).value,
+    ).toBe("42");
+    expect(
+      (screen.getByLabelText("Số tiền thực nhận (VND)") as HTMLInputElement).value,
+    ).toBe("350000");
+    expect((screen.getByLabelText("Mã chứng từ") as HTMLInputElement).value).toBe("BANK-ERR");
+    expect((screen.getByLabelText("Ghi chú (tùy chọn)") as HTMLTextAreaElement).value).toBe(
+      "Giữ nguyên",
+    );
+    expect(
+      (screen.getByRole("button", { name: "Ghi nhận đợt đối soát" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ghi nhận đợt đối soát" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId("cod-settlement-result")).toBeTruthy();
+  });
+
+  it("ignores a duplicate submit while the batch request is in flight", async () => {
+    mockGets();
+    let resolvePost: (value: unknown) => void = () => {};
+    vi.mocked(api.post).mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve;
+      }) as never,
+    );
+
+    render(<AdminCodSettlementsPage />, { wrapper: QueryWrapper });
+    await screen.findByText(/BANK-COD-SHORT/);
+
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.change(screen.getByLabelText("Số tiền thực nhận (VND)"), {
+      target: { value: "350000" },
+    });
+    fireEvent.change(screen.getByLabelText("Mã chứng từ"), {
+      target: { value: "BANK-DUP" },
+    });
+
+    const form = document.querySelector("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledWith("/admin/cod-settlements", {
+      order_ids: [42],
+      received_amount: 350000,
+      reference: "BANK-DUP",
+    });
+
+    resolvePost({
+      data: {
+        message: "Đã ghi nhận.",
+        data: {
+          id: 6,
+          status: "matched",
+          expected_dong: 350000,
+          received_dong: 350000,
+          difference_dong: 0,
+          items: [],
+        },
+      },
+    });
+
+    expect(await screen.findByTestId("cod-settlement-result")).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
 });

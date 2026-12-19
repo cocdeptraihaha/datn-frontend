@@ -77,16 +77,20 @@ vi.mock("@/lib/api", () => ({
   default: { get: vi.fn(async () => ({ data: { data: [] } })) },
 }));
 
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/lib/query-keys", () => ({
   queryKeys: {
     adminProducts: (params: unknown) => ["admin-products", params],
     products: (params: unknown) => ["products", params],
-  },
+  }
+}));
+vi.mock("@/features/cart/queries", () => ({
   useAddCartItemMutation: () => ({ isPending: false, mutateAsync: vi.fn(async () => undefined) }),
-  useBuyNowCheckout: () => vi.fn(() => "buy-session"),
+  useBuyNowCheckout: () => vi.fn(() => "buy-session")
+}));
+vi.mock("@/features/catalog/queries", () => ({
   useTenantInfoQuery: () => ({
     data: { data: { status: "active", open_for_sales: true, notice: null } },
-  }),
+  })
 }));
 
 vi.mock("@/components/storefront/useStorefrontSuspension", () => ({

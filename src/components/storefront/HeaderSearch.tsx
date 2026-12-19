@@ -1,79 +1,18 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Package, Search, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
 import { unwrapList } from "@/lib/apiEnvelope";
-import { useProductsQuery } from "@/lib/queries";
-
-interface ProductVariantItem {
-  price?: string | number;
-  stock_quantity?: number;
-  available?: number;
-}
-
-interface ProductItem {
-  id: number;
-  name: string;
-  slug?: string;
-  brand?: string | null;
-  base_price: string | number;
-  category?: { id: number; name: string; slug: string } | null;
-  thumbnail?: { media?: { url?: string } } | null;
-  images?: Array<{ media?: { url?: string } }>;
-  variants?: ProductVariantItem[];
-}
-
-const formatPrice = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-}).format;
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useProductsQuery } from "@/features/catalog/queries";
+import HeaderSearchResultOption from "./HeaderSearchResultOption";
+import type { HeaderSearchProduct } from "./header-search-products";
 
 const SEARCH_DEBOUNCE_MS = 400;
 const MAX_SUGGESTIONS = 8;
 const SUGGESTIONS = ["Áo thun", "Giày", "Phụ kiện"];
-
-const useDebouncedValue = (value: string, delay: number) => {
-  const [debounced, setDebounced] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-
-  return debounced;
-};
-
-const productImageUrl = (product: ProductItem): string | null =>
-  product.thumbnail?.media?.url || product.images?.[0]?.media?.url || null;
-
-const productPrice = (product: ProductItem): number => {
-  const prices = (product.variants ?? [])
-    .map((variant) => Number(variant.price))
-    .filter((price) => Number.isFinite(price));
-
-  return prices.length > 0 ? Math.min(...prices) : Number(product.base_price);
-};
-
-const productAvailability = (product: ProductItem): "in" | "out" | null => {
-  if (!product.variants || product.variants.length === 0) return null;
-
-  const supportsStock = product.variants.some(
-    (variant) =>
-      typeof variant.available === "number" || typeof variant.stock_quantity === "number",
-  );
-  if (!supportsStock) return null;
-
-  const total = product.variants.reduce(
-    (sum, variant) => sum + Number(variant.available ?? variant.stock_quantity ?? 0),
-    0,
-  );
-
-  return total > 0 ? "in" : "out";
-};
 
 export default function HeaderSearch() {
   const router = useRouter();
@@ -104,10 +43,10 @@ export default function HeaderSearch() {
   const loading = open && !showError && (debouncing || productsQuery.isPending);
   const settled = open && !debouncing && !productsQuery.isPending && !productsQuery.isError;
 
-  const products = useMemo<ProductItem[]>(() => {
+  const products = useMemo<HeaderSearchProduct[]>(() => {
     if (!settled) return [];
 
-    return unwrapList<ProductItem>(productsQuery.data).slice(0, MAX_SUGGESTIONS);
+    return unwrapList<HeaderSearchProduct>(productsQuery.data).slice(0, MAX_SUGGESTIONS);
   }, [productsQuery.data, settled]);
 
   const activeResultIndex =
@@ -144,7 +83,7 @@ export default function HeaderSearch() {
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [open]);
 
-  const goToProduct = (product: ProductItem) => {
+  const goToProduct = (product: HeaderSearchProduct) => {
     setOpen(false);
     setQuery("");
     setActiveIndex(null);
@@ -309,79 +248,16 @@ export default function HeaderSearch() {
                   {hasSearch ? "Kết quả tìm kiếm" : "Sản phẩm"}
                 </p>
                 <ul id={listId} role="listbox" aria-label="Kết quả tìm kiếm sản phẩm">
-                  {products.map((product, index) => {
-                    const isActive = index === activeResultIndex;
-                    const imageUrl = productImageUrl(product);
-                    const availability = productAvailability(product);
-                    const price = productPrice(product);
-
-                    return (
-                      <li key={product.id}>
-                        <button
-                          id={`${listId}-${product.id}`}
-                          type="button"
-                          role="option"
-                          aria-selected={isActive}
-                          onMouseEnter={() => setActiveIndex(index)}
-                          onClick={() => goToProduct(product)}
-                          className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-                            isActive
-                              ? "bg-tenant-primary text-tenant-primary-foreground"
-                              : "text-tenant-foreground hover:bg-tenant-background"
-                          }`}
-                        >
-                          <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
-                              isActive
-                                ? "bg-tenant-surface/20 text-tenant-primary-foreground"
-                                : "bg-tenant-background text-tenant-foreground/60"
-                            }`}
-                          >
-                            {imageUrl ? (
-                              <Image
-                                src={imageUrl}
-                                alt=""
-                                width={36}
-                                height={36}
-                                unoptimized
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Package className="h-4 w-4" />
-                            )}
-                          </span>
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate text-sm font-medium max-sm:text-base">
-                              {product.name}
-                            </span>
-                            <span className="flex min-w-0 items-center gap-1.5">
-                              <span
-                                className={`truncate text-xs max-sm:text-sm ${
-                                  isActive ? "text-tenant-primary-foreground/80" : "sf-muted"
-                                }`}
-                              >
-                                {product.category?.name || product.brand || "Sản phẩm"}
-                              </span>
-                              {availability ? (
-                                <span
-                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                                    isActive
-                                      ? "bg-tenant-surface/20 text-tenant-primary-foreground"
-                                      : "bg-tenant-background text-tenant-foreground/70"
-                                  }`}
-                                >
-                                  {availability === "out" ? "Hết hàng" : "Còn hàng"}
-                                </span>
-                              ) : null}
-                            </span>
-                          </span>
-                          <span className="shrink-0 text-xs font-semibold max-sm:text-sm">
-                            {Number.isFinite(price) ? formatPrice(price) : "Liên hệ"}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {products.map((product, index) => (
+                    <HeaderSearchResultOption
+                      key={product.id}
+                      product={product}
+                      isActive={index === activeResultIndex}
+                      optionId={`${listId}-${product.id}`}
+                      onHover={() => setActiveIndex(index)}
+                      onSelect={() => goToProduct(product)}
+                    />
+                  ))}
                 </ul>
               </>
             )}

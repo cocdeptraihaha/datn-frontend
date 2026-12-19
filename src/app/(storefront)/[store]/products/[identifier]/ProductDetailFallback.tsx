@@ -3,49 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { ArrowLeft, ShoppingBag, ShoppingCart, Check, ShieldCheck, Truck, RotateCcw, AlertCircle, Loader2 } from "lucide-react";
-import {
-  useAddCartItemMutation,
-  useBuyNowCheckout,
-  useCartQuery,
-  useProductQuery,
-} from "@/lib/queries";
-import { unwrapData } from "@/lib/apiEnvelope";
+import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useAddCartItemMutation, useBuyNowCheckout, useCartQuery } from "@/features/cart/queries";
+import { useProductQuery } from "@/features/catalog/queries";
+import { unwrapData } from "@/lib/apiEnvelope";
 import StoreHeader from "@/components/storefront/StoreHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
 import { ProductReviews } from "@/components/storefront/ProductReviews";
 import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
-
-interface Variant {
-  id: number;
-  sku: string;
-  price: string | number;
-  compare_at_price?: string | number | null;
-  stock_quantity: number;
-  options_summary?: Record<string, string> | null;
-  attribute_values?: Array<{
-    id: number;
-    value: string;
-    label?: string;
-    attribute?: { id: number; name: string; code: string };
-  }>;
-}
-
-interface ProductDetail {
-  id: number;
-  name: string;
-  slug: string;
-  brand?: string | null;
-  base_price: string | number;
-  description?: string | null;
-  specs?: Record<string, unknown> | null;
-  category?: { id: number; name: string; slug: string } | null;
-  thumbnail?: { variant_id?: number | null; media?: { url: string; original_name?: string } } | null;
-  images?: Array<{ variant_id?: number | null; media?: { url: string; original_name?: string } }>;
-  variants?: Variant[];
-}
+import { cartItemCount } from "@/features/storefront/cart/cart-math";
+import ProductDescription from "@/features/storefront/product/ProductDescription";
+import ProductGallery from "@/features/storefront/product/ProductGallery";
+import ProductPurchaseButtons from "@/features/storefront/product/ProductPurchaseButtons";
+import ProductQuantitySelector from "@/features/storefront/product/ProductQuantitySelector";
+import ProductSummary from "@/features/storefront/product/ProductSummary";
+import ProductVariantSelector from "@/features/storefront/product/ProductVariantSelector";
+import { useProductSelection } from "@/features/storefront/product/use-product-selection";
+import type { ProductDetail } from "@/features/storefront/product/types";
 
 export default function ProductDetailFallback({
   identifier,
@@ -64,87 +39,26 @@ export default function ProductDetailFallback({
   const product: ProductDetail | null = unwrapData<ProductDetail>(productQuery.data) ?? null;
   const loading = productQuery.isLoading;
   const addingToCart = addToCartMutation.isPending;
-  const cartCount: number = (unwrapData<{ items?: { quantity: number }[] }>(cartQuery.data)?.items ?? []).reduce(
-    (total: number, item: { quantity: number }) => total + item.quantity,
-    0,
+  const cartCount = cartItemCount(
+    unwrapData<{ items?: { quantity: number }[] }>(cartQuery.data)?.items ?? [],
   );
 
   const [quantity, setQuantity] = useState<number>(1);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
 
-  const [imageChoice, setImageChoice] = useState<{
-    productId: number;
-    variantId: number | null;
-    url: string;
-  } | null>(null);
-  const [optionsChoice, setOptionsChoice] = useState<{ productId: number; options: Record<string, string> } | null>(null);
-
-  const defaultVariant = product?.variants?.[0] ?? null;
-  const defaultImage =
-    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=60";
-
-  const explicitOptions =
-    optionsChoice && product && optionsChoice.productId === product.id ? optionsChoice.options : null;
-  const selectedVariant =
-    explicitOptions === null
-      ? defaultVariant
-      : Object.keys(explicitOptions).length === 0
-        ? null
-        : product?.variants?.find((variant) => {
-            const variantOptions = variant.options_summary ?? {};
-            const variantEntries = Object.entries(variantOptions);
-            const explicitEntries = Object.entries(explicitOptions);
-            return (
-              variantEntries.length === explicitEntries.length &&
-              explicitEntries.every(([key, value]) => variantOptions[key] === value)
-            );
-          }) ?? null;
-  const selectedOptions = explicitOptions ?? defaultVariant?.options_summary ?? {};
-  const selectedVariantId = selectedVariant?.id ?? null;
-
-  const galleryEntries: Array<{
-    variant_id?: number | null;
-    media?: { url: string; original_name?: string };
-  }> = product
-    ? [product.thumbnail, ...(product.images ?? [])].flatMap((entry) => (entry ? [entry] : []))
-    : [];
-  const firstGalleryUrl = (entries: typeof galleryEntries): string | undefined =>
-    entries
-      .map((entry) => entry.media?.url)
-      .find((url): url is string => typeof url === "string" && url.length > 0);
-  const selectedVariantImage =
-    selectedVariantId === null
-      ? undefined
-      : firstGalleryUrl(galleryEntries.filter((entry) => entry.variant_id === selectedVariantId));
-  const galleryUrls = Array.from(
-    new Set(
-      galleryEntries
-        .filter((entry) => entry.variant_id === null || entry.variant_id === undefined)
-        .map((entry) => entry.media?.url)
-        .filter((url): url is string => typeof url === "string" && url.length > 0),
-    ),
-  );
-  const variantDefaultImage = selectedVariantImage ?? galleryUrls[0] ?? defaultImage;
-  const showGalleryThumbs =
-    galleryUrls.length > 1 ||
-    (galleryUrls.length === 1 && galleryUrls[0] !== variantDefaultImage);
-  const selectedImage =
-    imageChoice &&
-    product &&
-    imageChoice.productId === product.id &&
-    imageChoice.variantId === selectedVariantId &&
-    galleryUrls.includes(imageChoice.url)
-      ? imageChoice.url
-      : variantDefaultImage;
-  const isOptionAvailable = (key: string, value: string): boolean => {
-    const variants = product?.variants;
-    if (!variants?.length) return false;
-    const requiredEntries = Object.entries({ ...selectedOptions, [key]: value });
-    return variants.some((variant) => {
-      const variantOptions = variant.options_summary ?? {};
-      return requiredEntries.every(([k, v]) => variantOptions[k] === v);
-    });
-  };
+  const {
+    selectedVariant,
+    selectedOptions,
+    selectedVariantId,
+    selectedImage,
+    galleryUrls,
+    showGalleryThumbs,
+    attributeGroups,
+    isOptionAvailable,
+    handleSelectOption,
+    resetSelection,
+    setImageChoice,
+  } = useProductSelection(product);
 
   useEffect(() => {
     if (!product) return;
@@ -179,33 +93,6 @@ export default function ProductDetailFallback({
     document.head.appendChild(script);
     return () => script.remove();
   }, [product, selectedVariant, identifier]);
-
-  const attributeGroups: Record<string, string[]> = {};
-  if (product?.variants) {
-    product.variants.forEach((v) => {
-      if (v.options_summary) {
-        Object.entries(v.options_summary).forEach(([attrKey, val]) => {
-          if (!attributeGroups[attrKey]) {
-            attributeGroups[attrKey] = [];
-          }
-          if (!attributeGroups[attrKey].includes(val)) {
-            attributeGroups[attrKey].push(val);
-          }
-        });
-      }
-    });
-  }
-
-  const handleSelectOption = (attrKey: string, val: string) => {
-    if (!product) return;
-    if (!isOptionAvailable(attrKey, val)) return;
-
-    setImageChoice(null);
-    setOptionsChoice({
-      productId: product.id,
-      options: { ...selectedOptions, [attrKey]: val },
-    });
-  };
 
   const handleAddToCart = (buyNow = false) => {
     if (cartBlocked) {
@@ -312,208 +199,53 @@ export default function ProductDetailFallback({
 
         <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm shadow-tenant-foreground/[0.03] overflow-hidden p-6 sm:p-10 max-sm:p-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 max-sm:gap-5">
-            <div className="space-y-4 max-sm:space-y-3">
-              <div className="aspect-square w-full rounded-2xl overflow-hidden bg-tenant-background border border-tenant-foreground/10 relative">
-                <Image
-                  src={selectedImage || defaultImage}
-                  alt={product.name}
-                  fill
-                  className="object-cover object-center"
-                />
-              </div>
-
-              {showGalleryThumbs && (
-                <div className="flex gap-3 overflow-x-auto pb-2 max-sm:gap-2.5 max-sm:pb-1">
-                  {galleryUrls.map((imgUrl) => (
-                    <button
-                      key={imgUrl}
-                      onClick={() => setImageChoice({ productId: product.id, variantId: selectedVariantId, url: imgUrl })}
-                      className={`relative w-20 h-20 rounded-xl overflow-hidden bg-tenant-background border-2 shrink-0 transition-all ${
-                        selectedImage === imgUrl
-                          ? "border-tenant-primary ring-2 ring-tenant-primary/20"
-                          : "border-tenant-foreground/10 hover:border-tenant-foreground/20"
-                      }`}
-                    >
-                      <Image src={imgUrl} alt="gallery" fill className="object-cover" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <ProductGallery
+              productId={product.id}
+              productName={product.name}
+              imageUrl={selectedImage}
+              galleryUrls={galleryUrls}
+              showGalleryThumbs={showGalleryThumbs}
+              selectedVariantId={selectedVariantId}
+              selectedImage={selectedImage}
+              onSelectImage={setImageChoice}
+            />
 
             <div className="flex flex-col justify-between space-y-6 max-sm:space-y-4">
               <div className="space-y-4 max-sm:space-y-3">
-                {product.brand && (
-                  <span className="text-xs font-bold uppercase tracking-wider text-tenant-primary-foreground bg-tenant-primary px-2.5 py-1 rounded-full max-sm:inline-flex max-sm:max-w-full max-sm:break-words max-sm:px-3 max-sm:py-1.5 max-sm:leading-snug">
-                    {product.brand}
-                  </span>
-                )}
+                <ProductSummary
+                  product={product}
+                  selectedVariant={selectedVariant}
+                  currentPrice={currentPrice}
+                  comparePrice={comparePrice}
+                  inStock={inStock}
+                />
 
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-tenant-foreground tracking-tight max-sm:max-w-full max-sm:break-words max-sm:leading-tight">
-                  {product.name}
-                </h1>
+                <ProductVariantSelector
+                  attributeGroups={attributeGroups}
+                  selectedOptions={selectedOptions}
+                  isOptionAvailable={isOptionAvailable}
+                  onSelectOption={handleSelectOption}
+                  onReset={resetSelection}
+                />
 
-                <div className="flex items-baseline gap-3 py-2 max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1 max-sm:py-1">
-                  <span className={`text-3xl sm:text-4xl font-black text-tenant-foreground max-sm:min-w-0 max-sm:break-words ${selectedVariant ? "max-sm:leading-tight" : "max-sm:text-base max-sm:font-semibold max-sm:leading-snug"}`}>
-                    {selectedVariant
-                      ? new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(currentPrice)
-                      : "Chọn phiên bản để xem giá"}
-                  </span>
-                  {comparePrice && comparePrice > currentPrice && (
-                    <span className="text-lg sf-muted line-through max-sm:text-sm">
-                      {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(comparePrice)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-xs font-semibold flex items-center gap-2 max-sm:flex-wrap max-sm:gap-1.5 max-sm:text-sm max-sm:leading-snug">
-                  {!selectedVariant ? (
-                    <span className="sf-muted max-sm:break-words max-sm:text-sm">Chọn phiên bản</span>
-                  ) : inStock ? (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 flex items-center gap-1 max-sm:max-w-full max-sm:break-words max-sm:px-3 max-sm:py-1.5">
-                      <Check className="w-4 h-4 max-sm:shrink-0" /> Còn hàng ({selectedVariant?.stock_quantity ?? 10} sản phẩm)
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700 flex items-center gap-1 max-sm:max-w-full max-sm:break-words max-sm:px-3 max-sm:py-1.5">
-                      <AlertCircle className="w-4 h-4 max-sm:shrink-0" /> Tạm hết hàng
-                    </span>
-                  )}
-                </div>
-
-                {Object.keys(attributeGroups).length > 0 && (
-                  <div className="space-y-4 pt-4 border-t border-tenant-foreground/10 max-sm:space-y-3 max-sm:pt-3">
-                    <div className="flex justify-end">
-                      <button
-                        onClick={() => {
-                          setImageChoice(null);
-                          setOptionsChoice({ productId: product.id, options: {} });
-                        }}
-                        className="text-xs font-medium text-tenant-foreground/70 hover:text-tenant-foreground max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:px-2 max-sm:text-sm max-sm:leading-snug"
-                      >
-                        Bỏ lựa chọn
-                      </button>
-                    </div>
-                    {Object.entries(attributeGroups).map(([attrKey, values]) => (
-                      <div key={attrKey} className="space-y-2 max-sm:min-w-0 max-sm:space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider sf-muted max-sm:break-words max-sm:text-sm">
-                          {attrKey}: <span className="text-tenant-foreground font-semibold max-sm:break-words">{selectedOptions[attrKey]}</span>
-                        </label>
-                        <div className="flex flex-wrap gap-2 max-sm:min-w-0 max-sm:gap-2.5">
-                          {values.map((val) => {
-                            const isSelected = selectedOptions[attrKey] === val;
-                            return (
-                              <button
-                                key={val}
-                                onClick={() => handleSelectOption(attrKey, val)}
-                                disabled={!isOptionAvailable(attrKey, val)}
-                                aria-pressed={isSelected}
-                                className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-12 max-sm:max-w-full max-sm:items-center max-sm:justify-center max-sm:break-words max-sm:px-4 max-sm:py-2.5 max-sm:text-base max-sm:leading-snug ${
-                                  isSelected
-                                    ? "bg-tenant-primary text-tenant-primary-foreground border-tenant-primary shadow-sm shadow-tenant-primary/20"
-                                    : "bg-tenant-surface text-tenant-foreground border-tenant-foreground/10 hover:border-tenant-foreground/20"
-                                }`}
-                              >
-                                {val}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="space-y-2 pt-2 max-sm:space-y-1.5 max-sm:pt-1">
-                  <label className="text-xs font-bold uppercase tracking-wider sf-muted max-sm:text-sm">Số lượng:</label>
-                  <div className="flex items-center w-32 border border-tenant-foreground/10 rounded-xl overflow-hidden max-sm:min-h-12 max-sm:w-36">
-                    <button
-                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      disabled={quantity <= 1}
-                      className="w-10 h-10 flex items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40 max-sm:h-12 max-sm:w-12 max-sm:shrink-0 max-sm:text-lg"
-                    >
-                      -
-                    </button>
-                    <span className="flex-1 text-center font-bold text-sm text-tenant-foreground max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-0 max-sm:items-center max-sm:justify-center max-sm:text-base">{quantity}</span>
-                    <button
-                      onClick={() => setQuantity(quantity + 1)}
-                      disabled={selectedVariant ? quantity >= selectedVariant.stock_quantity : false}
-                      className="w-10 h-10 flex items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40 max-sm:h-12 max-sm:w-12 max-sm:shrink-0 max-sm:text-lg"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
+                <ProductQuantitySelector
+                  quantity={quantity}
+                  maxQuantity={selectedVariant ? selectedVariant.stock_quantity : null}
+                  onDecrease={() => setQuantity(Math.max(1, quantity - 1))}
+                  onIncrease={() => setQuantity(quantity + 1)}
+                />
               </div>
 
-              <div className="space-y-3 pt-4 border-t border-tenant-foreground/10 max-sm:pt-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-sm:gap-2.5">
-                  <button
-                    onClick={() => handleAddToCart(false)}
-                    disabled={!inStock || addingToCart || cartBlocked}
-                    className="w-full py-4 px-6 bg-tenant-primary/10 text-tenant-foreground font-bold rounded-2xl hover:bg-tenant-primary/20 transition-colors flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface max-sm:min-h-14 max-sm:px-4 max-sm:text-base max-sm:leading-snug"
-                  >
-                    {addingToCart ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : (
-                      <ShoppingCart className="w-5 h-5" />
-                    )}
-                    {addingToCart ? "Đang thêm..." : "Thêm vào giỏ"}
-                  </button>
-
-                  <button
-                    onClick={() => handleAddToCart(true)}
-                    disabled={!inStock || addingToCart || cartBlocked}
-                    className="w-full py-4 px-6 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg shadow-tenant-primary/25 flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface max-sm:min-h-14 max-sm:px-4 max-sm:text-base max-sm:leading-snug"
-                  >
-                    {addingToCart ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : (
-                      <ShoppingBag className="w-5 h-5" />
-                    )}
-                    {addingToCart ? "Đang xử lý..." : "Mua ngay"}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 pt-4 text-center text-[11px] sf-muted border-t border-tenant-foreground/10 max-sm:gap-1.5 max-sm:pt-3 max-sm:text-sm max-sm:leading-snug">
-                  <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:break-words max-sm:gap-1.5">
-                    <Truck className="w-4 h-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />
-                    <span>Giao toàn quốc</span>
-                  </div>
-                  <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:break-words max-sm:gap-1.5">
-                    <RotateCcw className="w-4 h-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />
-                    <span>Đổi trả 7 ngày</span>
-                  </div>
-                  <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:break-words max-sm:gap-1.5">
-                    <ShieldCheck className="w-4 h-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />
-                    <span>Chính hãng 100%</span>
-                  </div>
-                </div>
-              </div>
+              <ProductPurchaseButtons
+                addingToCart={addingToCart}
+                inStock={inStock}
+                cartBlocked={cartBlocked}
+                onAddToCart={handleAddToCart}
+              />
             </div>
           </div>
 
-          <div className="mt-12 pt-10 border-t border-tenant-foreground/10 grid grid-cols-1 md:grid-cols-3 gap-8 max-sm:mt-8 max-sm:pt-6 max-sm:gap-6">
-            <div className="md:col-span-2 space-y-4 max-sm:min-w-0 max-sm:space-y-3">
-              <h3 className="text-lg font-bold text-tenant-foreground max-sm:break-words">Mô tả sản phẩm</h3>
-              <div className="prose prose-sm sf-muted leading-relaxed whitespace-pre-line max-sm:break-words max-sm:text-base">
-                {product.description || "Chưa có mô tả chi tiết cho sản phẩm này."}
-              </div>
-            </div>
-
-            {product.specs && Object.keys(product.specs).length > 0 && (
-              <div className="p-6 bg-tenant-background rounded-2xl border border-tenant-foreground/10 space-y-3 max-sm:min-w-0 max-sm:p-4 max-sm:space-y-2.5">
-                <h4 className="text-sm font-bold text-tenant-foreground max-sm:break-words">Thông số kỹ thuật</h4>
-                <div className="divide-y divide-tenant-foreground/10 text-xs max-sm:text-sm">
-                  {Object.entries(product.specs).map(([specKey, specVal]) => (
-                    <div key={specKey} className="py-2 flex justify-between gap-4 max-sm:gap-2 max-sm:py-2.5">
-                      <span className="sf-muted font-medium max-sm:min-w-0 max-sm:break-words">{specKey}:</span>
-                      <span className="text-tenant-foreground font-semibold text-right max-sm:min-w-0 max-sm:break-words">{String(specVal)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <ProductDescription product={product} />
 
           <div className="mt-12 pt-10 border-t border-tenant-foreground/10 max-sm:mt-8 max-sm:pt-6">
             <ProductReviews productId={product.id} />

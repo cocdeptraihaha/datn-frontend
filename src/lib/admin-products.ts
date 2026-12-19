@@ -1,4 +1,4 @@
-import type { ListParams } from "@/lib/queries";
+import type { ListParams } from "@/lib/query-keys";
 
 export interface AdminProductRow {
   id: number;

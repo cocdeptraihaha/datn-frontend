@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight, ArrowRight, Loader2, Mail, Store } from 'lucide-react';
 import api from '@/lib/api';
 import { unwrapData } from '@/lib/apiEnvelope';
-import { queryKeys } from '@/lib/queries';
+import { queryKeys } from "@/lib/query-keys";
 
 type SubscriptionState = { can_create_store?: boolean };
 

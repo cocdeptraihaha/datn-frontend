@@ -1,0 +1,31 @@
+export type ListParams = Record<string, unknown>;
+
+export const queryKeys = {
+  tenantInfo: ["tenant-info"] as const,
+  categories: (params?: ListParams) => ["categories", params ?? {}] as const,
+  products: (params?: ListParams) => ["products", params ?? {}] as const,
+  adminCategories: (params?: ListParams) => ["admin", "categories", params ?? {}] as const,
+  adminProducts: (params?: ListParams) => ["admin", "products", params ?? {}] as const,
+  adminList: (resource: string, params?: ListParams) => ["admin", resource, params ?? {}] as const,
+  adminDashboard: ["admin", "dashboard"] as const,
+  adminOrderDetail: (identifier: string) => ["admin", "orders", identifier, "detail"] as const,
+  adminCustomerDetail: (identifier: string | number) =>
+    ["admin", "customers", String(identifier), "detail"] as const,
+  subscriptionPlans: ["subscription", "plans"] as const,
+  subscriptionState: ["subscription", "state"] as const,
+  superadminDashboard: ["superadmin", "dashboard"] as const,
+  superadminList: (resource: string, params?: ListParams) =>
+    ["superadmin", resource, params ?? {}] as const,
+  reviews: (productId: string | number) => ["products", String(productId), "reviews"] as const,
+  accessContext: ["admin", "access-context"] as const,
+  authMe: ["auth", "me"] as const,
+  customerOrders: ["customer", "orders"] as const,
+  provinces: ["provinces"] as const,
+  wards: (provinceCode: number) => ["provinces", provinceCode, "wards"] as const,
+  cart: ["cart"] as const,
+  product: (identifier: string | number) => ["products", String(identifier)] as const,
+  order: (orderNumber: string) => ["orders", orderNumber] as const,
+  vnpayCallback: (params: Record<string, string>) => ["checkout", "vnpay-callback", params] as const,
+};
+
+export const cartSessionKey = (cartSession: string) => ["cart", "session", cartSession] as const;

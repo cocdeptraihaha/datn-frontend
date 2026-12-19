@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Loader2, X } from "lucide-react";
@@ -54,6 +54,7 @@ export default function CodEvidenceDialog({
 }) {
   const copy = COPY[kind];
   const [submitting, setSubmitting] = useState(false);
+  const submitInFlightRef = useRef(false);
 
   const {
     register,
@@ -70,7 +71,8 @@ export default function CodEvidenceDialog({
   });
 
   const onSubmit = async (values: CodEvidenceFormValues) => {
-    if (submitting) return;
+    if (submitting || submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
     setSubmitting(true);
 
     const payload = buildCodEvidencePayload(values);
@@ -100,6 +102,8 @@ export default function CodEvidenceDialog({
             : "Không thể ghi nhận sự kiện COD"),
       );
       setSubmitting(false);
+    } finally {
+      submitInFlightRef.current = false;
     }
   };
 
@@ -130,7 +134,13 @@ export default function CodEvidenceDialog({
         <h3 id="cod-evidence-title" className="mb-1 text-lg font-bold text-[var(--app-popover-foreground)]">{copy.title}</h3>
         <p className="mb-4 text-xs text-[var(--app-muted-foreground)]">{copy.description}</p>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <form
+          onSubmit={(event) => {
+            void handleSubmit(onSubmit)(event);
+          }}
+          noValidate
+          className="space-y-4"
+        >
           <div>
             <label htmlFor="cod-reference" className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]">
               {copy.referenceLabel}

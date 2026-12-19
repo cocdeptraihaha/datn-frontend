@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { formatDate, formatMoney } from "@/lib/format";
-import type { CustomerHistoryOrder } from "@/lib/queries";
+import type { CustomerHistoryOrder } from "@/features/customer-orders/queries";
 
 import {
   FINANCIAL_STATUS,

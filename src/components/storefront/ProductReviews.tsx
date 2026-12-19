@@ -6,7 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { StarRating } from "@/components/ui/star-rating";
 import { Textarea } from "@/components/ui/textarea";
-import { queryKeys, useProductReviewsQuery } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
+import { useProductReviewsQuery } from "@/features/catalog/queries";
 import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
 import {

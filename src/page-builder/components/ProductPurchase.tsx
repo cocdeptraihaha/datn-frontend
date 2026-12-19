@@ -4,10 +4,7 @@ import { useId } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, RotateCcw, ShieldCheck, ShoppingBag, ShoppingCart, Truck } from "lucide-react";
 import { toast } from "sonner";
-import {
-  useAddCartItemMutation,
-  useBuyNowCheckout,
-} from "@/lib/queries";
+import { useAddCartItemMutation, useBuyNowCheckout } from "@/features/cart/queries";
 import { useProductLayoutContext, variantStockQuantity } from "@/page-builder/product/product-context";
 import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
 import { blockStyleClassName } from "@/page-builder/components/block-style";

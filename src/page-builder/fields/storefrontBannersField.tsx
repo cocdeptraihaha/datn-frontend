@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { StorefrontBanner, StorefrontBannerPlacement, CampaignSlide } from "@/page-builder/types";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
 import { unwrapList } from "@/lib/apiEnvelope";
 import api from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";

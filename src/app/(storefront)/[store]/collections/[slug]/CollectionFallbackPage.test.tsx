@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/features/catalog/queries", () => ({
   useCategoriesQuery: () => ({ data: { data: state.categories } }),
   useProductsQuery: (params: Record<string, unknown>) => {
     state.lastParams = params;
@@ -34,7 +34,7 @@ vi.mock("@/lib/queries", () => ({
       isError: state.error,
       refetch: state.refetchMock,
     };
-  },
+  }
 }));
 
 vi.mock("@/components/storefront/StorefrontPageChrome", () => ({

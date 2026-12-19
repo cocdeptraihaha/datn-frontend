@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Ban, Download, FileText, Loader2, Printer, X } from "lucide-react";
+import { Ban, Download, FileText, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
-import { ModalOverlay } from "@/components/ui/ModalOverlay";
+import AdminFormDialog from "@/components/admin/AdminFormDialog";
+import {
+  ADMIN_ACTION_BUTTON as buttonClass,
+  ADMIN_ACTION_DANGER_BUTTON as dangerButtonClass,
+  ADMIN_ACTION_PRIMARY_BUTTON as primaryButtonClass,
+} from "@/components/admin/adminButtonStyles";
+import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
 import { unwrapEntity, unwrapList, unwrapMessage } from "@/lib/apiEnvelope";
 import { formatMoney } from "@/lib/format";
@@ -19,15 +25,6 @@ import {
 } from "@/components/admin/paymentOperations";
 
 type PaperFormat = "A4" | "K80";
-
-const buttonClass =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs font-semibold text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
-
-const primaryButtonClass =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-xs font-semibold text-[var(--app-primary-foreground)] shadow-sm transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
-
-const dangerButtonClass =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--app-danger)] transition-colors hover:border-[var(--app-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function OrderInvoicePanel({ order }: { order: InvoiceOrderLike }) {
   return <OrderInvoicePanelContent key={order.id} order={order} />;
@@ -367,82 +364,54 @@ function OrderInvoicePanelContent({ order }: { order: InvoiceOrderLike }) {
       )}
 
       {voidOpen && invoice ? (
-        <ModalOverlay
-          onClose={() => {
-            if (!voiding) setVoidOpen(false);
-          }}
-          className="z-[70] bg-[var(--app-overlay)] backdrop-blur-sm"
+        <AdminFormDialog
+          titleId={`void-invoice-title-${invoice.id}`}
+          title={`Hủy hóa đơn ${invoice.invoice_number || `#${invoice.id}`}`}
+          description="Hóa đơn đã hủy vẫn giữ nguyên số và lịch sử. Vui lòng ghi rõ lý do."
+          onClose={() => setVoidOpen(false)}
+          busy={voiding}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={`void-invoice-title-${invoice.id}`}
-            className="w-full max-w-md rounded-2xl border border-[var(--app-border)] bg-[var(--app-popover)] p-5 text-[var(--app-popover-foreground)] shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h3
-                id={`void-invoice-title-${invoice.id}`}
-                className="text-base font-bold text-[var(--app-popover-foreground)]"
+          <form onSubmit={submitVoid} className="mt-4 space-y-3">
+            <div>
+              <label
+                htmlFor={`void-invoice-reason-${invoice.id}`}
+                className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
               >
-                Hủy hóa đơn {invoice.invoice_number || `#${invoice.id}`}
-              </h3>
+                Lý do hủy
+              </label>
+              <Textarea
+                variant="field"
+                id={`void-invoice-reason-${invoice.id}`}
+                value={voidReason}
+                onChange={(event) => setVoidReason(event.target.value)}
+                rows={3}
+                maxLength={500}
+                disabled={voiding}
+                aria-invalid={voidError ? true : undefined}
+              />
+              {voidError ? (
+                <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
+                  {voidError}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-border)] pt-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                aria-label="Đóng"
-                onClick={() => {
-                  if (!voiding) setVoidOpen(false);
-                }}
-                className="rounded-lg p-1 text-[var(--app-muted-foreground)] hover:bg-[var(--app-muted)] hover:text-[var(--app-popover-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
+                onClick={() => setVoidOpen(false)}
+                disabled={voiding}
+                className={buttonClass}
               >
-                <X className="h-4 w-4" />
+                Hủy bỏ
+              </button>
+              <button type="submit" disabled={voiding} className={dangerButtonClass}>
+                {voiding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {voiding ? "Đang hủy…" : "Xác nhận hủy hóa đơn"}
               </button>
             </div>
-            <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
-              Hóa đơn đã hủy vẫn giữ nguyên số và lịch sử. Vui lòng ghi rõ lý do.
-            </p>
-
-            <form onSubmit={submitVoid} className="mt-4 space-y-3">
-              <div>
-                <label
-                  htmlFor={`void-invoice-reason-${invoice.id}`}
-                  className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
-                >
-                  Lý do hủy
-                </label>
-                <textarea
-                  id={`void-invoice-reason-${invoice.id}`}
-                  value={voidReason}
-                  onChange={(event) => setVoidReason(event.target.value)}
-                  rows={3}
-                  maxLength={500}
-                  disabled={voiding}
-                  aria-invalid={voidError ? true : undefined}
-                  className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
-                />
-                {voidError ? (
-                  <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
-                    {voidError}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-border)] pt-3 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setVoidOpen(false)}
-                  disabled={voiding}
-                  className={buttonClass}
-                >
-                  Hủy bỏ
-                </button>
-                <button type="submit" disabled={voiding} className={dangerButtonClass}>
-                  {voiding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  {voiding ? "Đang hủy…" : "Xác nhận hủy hóa đơn"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </ModalOverlay>
+          </form>
+        </AdminFormDialog>
       ) : null}
     </section>
   );

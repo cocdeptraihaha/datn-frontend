@@ -33,11 +33,8 @@ import { GridColumnSpanField } from "@/page-builder/fields/gridSpansField";
 import ImageListField from "@/page-builder/fields/imageListField";
 import StorefrontBannersField from "@/page-builder/fields/storefrontBannersField";
 import ProductSpecRowsField from "@/page-builder/fields/productSpecRowsField";
-import {
-  extraBlockNames,
-  extraEditorComponents,
-  type ExtraProps,
-} from "@/page-builder/extra";
+import { extraEditorComponents } from "@/page-builder/extra/config";
+import { extraBlockNames, type ExtraProps } from "@/page-builder/extra/types";
 import type { StorefrontTheme } from "@/page-builder/theme";
 import type {
   BenefitsProps,

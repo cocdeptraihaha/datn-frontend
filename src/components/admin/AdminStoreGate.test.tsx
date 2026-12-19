@@ -28,9 +28,15 @@ vi.mock("@/components/admin/AdminHeader", () => ({
   default: () => <div data-testid="admin-header" />,
 }));
 
+const originalLocation = window.location;
+
 describe("AdminLayout store gate", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: originalLocation,
+    });
   });
 
   it("hides the shell and skips access-context when the user has no store", async () => {
@@ -66,5 +72,36 @@ describe("AdminLayout store gate", () => {
     expect(
       calledUrls.some((url) => url.includes("/admin/access-context"))
     ).toBe(false);
+  });
+
+  it("blocks the shell on a mismatched store subdomain without loading access-context", async () => {
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...originalLocation, hostname: "shopld.localhost" },
+    });
+    const getSpy = vi.spyOn(api, "get").mockResolvedValue({
+      data: { data: { tenants: [{ id: "other-shop" }] } },
+    } as never);
+
+    render(
+      <QueryWrapper>
+        <AdminLayout>
+          <div>protected child</div>
+        </AdminLayout>
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByText("Không có quyền truy cập")).toBeTruthy();
+    expect(screen.queryByText("protected child")).toBeNull();
+    expect(screen.queryByTestId("admin-sidebar")).toBeNull();
+    expect(screen.queryByTestId("admin-header")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: /Đăng nhập tài khoản khác/ }).getAttribute("href"),
+    ).toBe("/auth/login?switch=1");
+
+    await waitFor(() => expect(getSpy).toHaveBeenCalled());
+    const calledUrls = getSpy.mock.calls.map(([url]) => String(url));
+    expect(calledUrls.some((url) => url.includes("/auth/me"))).toBe(true);
+    expect(calledUrls.some((url) => url.includes("/admin/access-context"))).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
@@ -367,6 +367,16 @@ export default function ReconciliationDetailDialog({
   }, [detail, staffQuery.data]);
 
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panelRef.current?.focus();
+    return () => {
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -405,6 +415,8 @@ export default function ReconciliationDetailDialog({
   return (
     <ModalOverlay onClose={onClose} className="bg-[var(--app-overlay)] backdrop-blur-sm">
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="reconciliation-detail-title"

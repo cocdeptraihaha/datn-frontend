@@ -27,8 +27,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/lib/queries", () => ({
-  useOrderQuery: useOrderQueryMock,
+vi.mock("@/features/checkout/queries", () => ({
+  useOrderQuery: useOrderQueryMock
 }));
 
 import CheckoutSuccessPage from "./page";
@@ -56,6 +56,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("CheckoutSuccessPage", () => {
+  it("loads the order from the query string on reload and renders the server payment method", () => {
+    useOrderQueryMock.mockReturnValue({
+      isLoading: false,
+      data: { data: { ...order, payment_method: "banking" } },
+    });
+
+    render(<CheckoutSuccessPage />);
+
+    expect(useOrderQueryMock).toHaveBeenCalledWith("ORD-1");
+    expect(screen.getByText("Chuyển khoản")).toBeTruthy();
+  });
+
   it("uses tenant palette tokens while preserving the success status color", () => {
     const { container } = render(<CheckoutSuccessPage />);
 

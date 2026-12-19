@@ -24,10 +24,8 @@ import ProductRelated from "@/page-builder/components/ProductRelated";
 import CollectionListing from "@/page-builder/components/CollectionListing";
 import { gridStickyColumnOptions } from "@/page-builder/components/grid-layout";
 import { blockStyleFields } from "@/page-builder/components/block-style";
-import {
-  extraRenderComponents,
-  type ExtraProps,
-} from "@/page-builder/extra";
+import { extraRenderComponents } from "@/page-builder/extra/render";
+import type { ExtraProps } from "@/page-builder/extra/types";
 import type {
   CampaignBannerProps,
   CollectionListingProps,

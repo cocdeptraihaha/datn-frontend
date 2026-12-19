@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapList } from "@/lib/apiEnvelope";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
 import ProductCard, { ProductData } from "@/components/storefront/ProductCard";
 import type { ProductGridProps } from "@/page-builder/types";
 

@@ -1,0 +1,74 @@
+export interface KpiValue {
+  value: number;
+  change: number;
+}
+
+export interface RecentOrder {
+  id: number;
+  order_number: string;
+  customer_name: string;
+  payment_method: string;
+  grand_total: string | number;
+  status: string;
+  created_at: string;
+}
+
+/**
+ * Authoritative measures from the backend. All values are whole đồng and
+ * already exclude sandbox money; the UI labels them exactly and never re-sums
+ * them from order rows.
+ */
+export interface DashboardMeasures {
+  window_days: number;
+  booked_orders: number;
+  goods_revenue_dong: number;
+  handover_rule: string;
+  real_receipt_dong: number;
+  cod_remitted_dong: number;
+  bank_received_dong: number;
+  sandbox_received_dong: number;
+  sandbox_excluded_from_real: boolean;
+  cod_pending_remittance_dong: number;
+  sandbox_orders: number;
+  open_reconciliations: number;
+  legacy_unmeasured_orders: number;
+  undated_delivered_orders: number;
+  tax_status: string;
+}
+
+export interface DashboardData {
+  kpis: {
+    total_revenue: KpiValue;
+    total_orders: KpiValue;
+    total_customers: KpiValue;
+    low_stock_items: KpiValue;
+  };
+  revenue_trend: Array<{ date: string; revenue: number; orders: number }>;
+  customer_trend: Array<{ date: string; total: number }>;
+  status_counts: Record<string, number>;
+  recent_orders: RecentOrder[];
+  top_products: Array<{
+    product_name: string;
+    total_sold: number;
+    revenue: number;
+  }>;
+  measures?: DashboardMeasures;
+}
+
+const money = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
+
+export const formatMoney = (value: number | string) =>
+  money.format(Number(value ?? 0));
+
+export const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+
+export const trendName = (date: string) =>
+  `${date.slice(8, 10)}/${date.slice(5, 7)}`;

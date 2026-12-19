@@ -1,5 +1,16 @@
 # AGENT_CONTEXT — Frontend handoff (2026-11-17)
 
+## 19/12/2026 · R11 sau R0–R10
+
+Đọc mục R11 của [kế hoạch](FRONTEND_REFACTOR_PLAN.md) trước phụ lục lịch sử R0–R10. Cả 82 route được giữ, 14 file page đã thay đổi, các lời gọi API trực tiếp đã chuyển sang hook. Đợt cuối đạt 1.079 Vitest, TypeScript, production build và 2 journey mock. ESLint có 16 cảnh báo. [Ảnh so sánh R11](../e2e-artifacts/refactor-review/r11/index.html) ở máy local.
+
+## 19/12/2026 · Refactor frontend R0–R10 (PO đã duyệt)
+
+- PO đã duyệt R0–R10. Đọc [kế hoạch và bảng theo dõi 82 trang](FRONTEND_REFACTOR_PLAN.md) trước khi tiếp tục; bảng phụ lục ghi quyết định tách/giữ theo mã nguồn hiện tại, không phải kết quả QA.
+- Cây làm việc đang chứa thay đổi refactor chưa commit: `src/features/**`, `src/hooks/`, `src/components/form/`, tách query (`src/lib/query-keys.ts`, `src/lib/query-results.ts`, `src/features/*/queries.ts`, `admin-queries.ts`, `auth-queries.ts`, `superadmin-queries.ts`) và tách PageEditor/route thành wrapper mỏng. `src/lib/queries.ts` cũ đã được thay bằng các module này.
+- Giữ nguyên các thay đổi automation/E2E đang dở, gồm journey mock/real/VPS và cấu hình liên quan; không reset, stash hay ghi đè chúng. Kiểm tra `git status` trước khi giao việc tiếp theo.
+- Nghiệm thu local đạt 1.030 Vitest, TypeScript, lint (16 cảnh báo), build, 2 journey mock. Lượt bổ sung đã so 164 cặp ảnh trên 82 route desktop/mobile, sửa thứ tự class nút trạng thái tenant và chạy lại 5 test liên quan. Xem mục 8 của kế hoạch về giới hạn và bằng chứng. Hướng dẫn cấu trúc mới, thêm field/feature, lệnh kiểm thử và quay lui nằm trong [README](../README.md).
+
 Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án nằm ở `../context.md`; hướng dẫn vận hành nằm ở `../README.md`.
 
 ## Mobile và tìm kiếm ngày 2026-12-18

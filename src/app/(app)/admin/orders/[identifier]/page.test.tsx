@@ -7,6 +7,7 @@ import OrderDetailPage from "./page";
 const compressImageForUpload = vi.hoisted(() =>
   vi.fn(async () => new File(["compressed"], "compressed.webp", { type: "image/webp" })),
 );
+const { pushMock } = vi.hoisted(() => ({ pushMock: vi.fn() }));
 vi.mock("@/lib/image-compression", () => ({ compressImageForUpload }));
 
 vi.mock("@/lib/api", async () =>
@@ -19,6 +20,7 @@ vi.mock("sonner", async () =>
 );
 vi.mock("next/navigation", async () =>
   (await import("@/test-mocks")).createNavigationMockModule({
+    push: pushMock,
     params: { identifier: "42" },
   }),
 );
@@ -157,5 +159,40 @@ describe("order detail page COD evidence", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("returns to the orders list from the header back action", async () => {
+    const { container } = render(<OrderDetailPage />, { wrapper: QueryWrapper });
+    await screen.findByText(/ORD-42/);
+
+    const backButton = container.querySelector("button");
+    expect(backButton).toBeTruthy();
+    fireEvent.click(backButton as HTMLButtonElement);
+
+    expect(pushMock).toHaveBeenCalledWith("/admin/orders");
+  });
+
+  it("updates the header status badge after confirming the order", async () => {
+    let current = { ...order, status: "open", allowed_actions: ["confirm"] };
+    vi.mocked(api.get).mockImplementation(async () => ({ data: { data: current } }));
+    vi.mocked(api.put).mockImplementation(async () => {
+      current = { ...current, status: "confirmed" };
+      return { data: { data: current } };
+    });
+
+    render(<OrderDetailPage />, { wrapper: QueryWrapper });
+    await screen.findByText(/ORD-42/);
+    expect(screen.getAllByText("Open").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Order" }));
+
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith("/admin/orders/42/status", {
+        status: "confirmed",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText("Confirmed").length).toBeGreaterThan(0),
+    );
   });
 });

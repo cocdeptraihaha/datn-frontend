@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
@@ -33,6 +33,7 @@ type SuperAdminAccessContextValue = SuperAdminAccessState & {
   can: (permission: string | readonly string[], mode?: "all" | "any") => boolean;
   canAny: (...permissions: string[]) => boolean;
   refresh: () => void;
+  clearSupportAccess: (endedSessionId: string | number) => void;
 };
 
 const SuperAdminAccessContext = createContext<SuperAdminAccessContextValue | null>(null);
@@ -132,12 +133,50 @@ export function SuperAdminAccessProvider({
   });
 
   const state = initialAccess ?? query.data ?? emptyState;
+  const [ignoredSupportAccessIds, setIgnoredSupportAccessIds] = useState<Array<string | number>>([]);
+  const supportAccess =
+    state.supportAccess &&
+    ignoredSupportAccessIds.some(
+      (id) => String(id) === String(state.supportAccess?.id),
+    )
+      ? null
+      : state.supportAccess;
   const isLoading = !initialAccess && query.isLoading;
   const isError = !initialAccess && query.isError;
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["superadmin", "access-context"] });
   }, [queryClient]);
+
+  const clearSupportAccess = useCallback(
+    (endedSessionId: string | number) => {
+      const endedKey = String(endedSessionId);
+      setIgnoredSupportAccessIds((ids) =>
+        ids.some((id) => String(id) === endedKey) ? ids : [...ids, endedSessionId],
+      );
+      queryClient.removeQueries({
+        queryKey: ["superadmin", "support-access", "workspace", endedKey],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["superadmin", "support-access"],
+        predicate: (query) =>
+          query.queryKey.length === 3 &&
+          query.queryKey[0] === "superadmin" &&
+          query.queryKey[1] === "support-access",
+      });
+      queryClient.setQueryData<SuperAdminAccessState>(
+        ["superadmin", "access-context"],
+        (current) =>
+          current &&
+          current.supportAccess &&
+          String(current.supportAccess.id) === endedKey
+            ? { ...current, supportAccess: null }
+            : current,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["superadmin", "access-context"] });
+    },
+    [queryClient],
+  );
 
   const value = useMemo<SuperAdminAccessContextValue>(() => {
     const can: SuperAdminAccessContextValue["can"] = (permission, mode = "any") => {
@@ -151,14 +190,16 @@ export function SuperAdminAccessProvider({
     };
     return {
       ...state,
+      supportAccess,
       error: state.error ?? (isError ? query.error : null),
       isLoading,
       isError,
       can,
       canAny: (...permissions: string[]) => can(permissions, "any"),
       refresh,
+      clearSupportAccess,
     };
-  }, [state, isLoading, isError, query.error, refresh]);
+  }, [state, supportAccess, isLoading, isError, query.error, refresh, clearSupportAccess]);
 
   return (
     <SuperAdminAccessContext.Provider value={value}>{children}</SuperAdminAccessContext.Provider>

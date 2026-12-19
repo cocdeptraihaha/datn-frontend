@@ -28,8 +28,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/lib/queries", () => ({
-  useVnpayCallbackQuery: useVnpayCallbackQueryMock,
+vi.mock("@/features/checkout/queries", () => ({
+  useVnpayCallbackQuery: useVnpayCallbackQueryMock
 }));
 
 import VNPayReturnPage from "./page";
@@ -56,6 +56,51 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("VNPayReturnPage", () => {
+  it("never treats success-like URL parameters as payment proof", () => {
+    searchState.params = {
+      vnp_TxnRef: "ORD-1",
+      vnp_ResponseCode: "00",
+      vnp_TransactionStatus: "00",
+    };
+    useVnpayCallbackQueryMock.mockReturnValue({
+      isLoading: false,
+      data: {
+        success: false,
+        message: "Xác thực callback thất bại",
+        order: null,
+      },
+    });
+
+    render(<VNPayReturnPage />);
+
+    expect(screen.getByText("Thanh toán không thành công")).toBeTruthy();
+    expect(screen.queryByText("Thanh toán VNPAY thành công!")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Xem chi tiết đơn hàng/ })).toBeNull();
+    expect(useVnpayCallbackQueryMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        vnp_TxnRef: "ORD-1",
+        vnp_ResponseCode: "00",
+      }),
+    );
+  });
+
+  it("requires a transaction reference before showing callback success", () => {
+    searchState.params = { vnp_ResponseCode: "00" };
+    useVnpayCallbackQueryMock.mockReturnValue({
+      isLoading: false,
+      data: successResult,
+    });
+
+    render(<VNPayReturnPage />);
+
+    expect(screen.getByText("Thanh toán không thành công")).toBeTruthy();
+    expect(
+      screen.getByText("Không tìm thấy thông tin giao dịch VNPAY"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Thanh toán VNPAY thành công!")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Xem chi tiết đơn hàng/ })).toBeNull();
+  });
+
   it("uses tenant palette tokens while preserving success status colors", () => {
     const { container } = render(<VNPayReturnPage />);
 

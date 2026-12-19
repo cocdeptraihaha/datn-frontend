@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import StorefrontPageChrome from "@/components/storefront/StorefrontPageChrome";
-import SitePageRenderer from "@/page-builder/renderer/SitePageRenderer";
+import { PublishedSitePage } from "@/features/storefront/content/PublishedSitePage";
+import { buildPublishedPageMetadata } from "@/features/storefront/content/published-page-metadata";
 import { getPublishedSitePage } from "@/page-builder/services/site-pages-server";
 
 const isReservedLayoutSlug = (slug: string) =>
@@ -15,15 +15,12 @@ export async function generateMetadata({
   const { store, slug } = await params;
 
   if (isReservedLayoutSlug(slug)) {
-    return { title: `Không tìm thấy trang - ${store}` };
+    return buildPublishedPageMetadata(store, null);
   }
 
   const page = await getPublishedSitePage(slug);
 
-  return {
-    title: page?.title ? `${page.title} - ${store}` : `Không tìm thấy trang - ${store}`,
-    description: page?.title ? `${page.title} tại ${store}.` : undefined,
-  };
+  return buildPublishedPageMetadata(store, page);
 }
 
 export default async function ContentPage({
@@ -43,9 +40,5 @@ export default async function ContentPage({
     notFound();
   }
 
-  return (
-    <StorefrontPageChrome tenantName={store}>
-      <SitePageRenderer data={page.published_data} />
-    </StorefrontPageChrome>
-  );
+  return <PublishedSitePage store={store} page={page} />;
 }

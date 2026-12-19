@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CartItemData } from "@/components/storefront/CartDrawer";
 
@@ -11,6 +11,11 @@ const cartState = vi.hoisted(() => ({
     data: { data: { items: [] as CartItemData[] } },
     isLoading: false,
   },
+}));
+
+const mutations = vi.hoisted(() => ({
+  update: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("next/link", () => ({
@@ -43,10 +48,10 @@ vi.mock("@/components/storefront/useStorefrontSuspension", () => ({
   useStorefrontSuspension: () => suspension.value,
 }));
 
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/features/cart/queries", () => ({
   useCartQuery: () => cartState.value,
-  useUpdateCartItemMutation: () => ({ mutateAsync: vi.fn() }),
-  useRemoveCartItemMutation: () => ({ mutateAsync: vi.fn() }),
+  useUpdateCartItemMutation: () => ({ mutateAsync: mutations.update }),
+  useRemoveCartItemMutation: () => ({ mutateAsync: mutations.remove })
 }));
 
 import CartPage from "./page";
@@ -76,6 +81,10 @@ const staticNeutral =
 beforeEach(() => {
   suspension.value = { openForSales: true, suspended: false };
   cartState.value = { data: { data: { items: [item] } }, isLoading: false };
+  mutations.update.mockReset();
+  mutations.remove.mockReset();
+  mutations.update.mockResolvedValue(undefined);
+  mutations.remove.mockResolvedValue(undefined);
 });
 
 afterEach(cleanup);
@@ -238,5 +247,77 @@ describe("storefront cart mobile layout", () => {
 
     const checkoutLink = screen.getByRole("link", { name: /Tiến hành thanh toán/ });
     expect(checkoutLink.className).toContain("max-sm:min-h-14");
+  });
+
+  it("updates quantity and removes items through the shared line controls", async () => {
+    render(<CartPage />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Tăng số lượng" }));
+    await waitFor(() =>
+      expect(mutations.update).toHaveBeenCalledWith({ itemId: 1, quantity: 3 }),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Giảm số lượng" }));
+    await waitFor(() =>
+      expect(mutations.update).toHaveBeenLastCalledWith({ itemId: 1, quantity: 1 }),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" }));
+    await waitFor(() => expect(mutations.remove).toHaveBeenCalledWith(1));
+  });
+
+  it("shows API and fallback alert messages for failed line actions", async () => {
+    const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<CartPage />);
+
+      mutations.update.mockRejectedValueOnce({
+        response: { data: { message: "Hết hàng" } },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Tăng số lượng" }));
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledWith("Hết hàng"));
+      await waitFor(() =>
+        expect(
+          (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
+        ).toBe(false),
+      );
+
+      mutations.update.mockRejectedValueOnce(new Error("network"));
+      fireEvent.click(screen.getByRole("button", { name: "Tăng số lượng" }));
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith("Không thể cập nhật số lượng"),
+      );
+      await waitFor(() =>
+        expect(
+          (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
+        ).toBe(false),
+      );
+
+      mutations.remove.mockRejectedValueOnce(new Error("network"));
+      fireEvent.click(screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" }));
+      await waitFor(() =>
+        expect(alertSpy).toHaveBeenCalledWith("Không thể xóa sản phẩm khỏi giỏ hàng"),
+      );
+      await waitFor(() =>
+        expect(
+          (screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" }) as HTMLButtonElement)
+            .disabled,
+        ).toBe(false),
+      );
+    } finally {
+      alertSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
   });
 });

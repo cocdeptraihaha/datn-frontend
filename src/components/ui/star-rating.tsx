@@ -22,6 +22,11 @@ export function StarRating({ value, onChange, readonly = false }: StarRatingProp
             key={star}
             type="button"
             disabled={readonly}
+            aria-label={
+              readonly
+                ? `Đánh giá ${value} trên 5 sao`
+                : `Đánh giá ${star} sao`
+            }
             className={cn(
               "focus:outline-none",
               readonly ? "cursor-default" : "cursor-pointer transition-colors"

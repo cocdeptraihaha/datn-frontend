@@ -2,7 +2,9 @@ import { useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
-import { adminPageInfo, adminRows, useSuperadminListQuery, type AdminPageInfo, type ListParams } from "@/lib/queries";
+import { adminPageInfo, adminRows, type AdminPageInfo } from "@/lib/query-results";
+import { useSuperadminListQuery } from "@/lib/superadmin-queries";
+import { type ListParams } from "@/lib/query-keys";
 import { superadminEndpoint } from "@/lib/superadmin/contract";
 
 export type ApiFieldErrors = Record<string, string[] | string>;

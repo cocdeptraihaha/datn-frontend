@@ -5,13 +5,15 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShoppingBag, Store, Menu, X, User } from "lucide-react";
 import { unwrapData } from "@/lib/apiEnvelope";
-import { useTenantInfoQuery } from "@/lib/queries";
+import { useTenantInfoQuery } from "@/features/catalog/queries";
 import { useCustomerAuth } from "./CustomerAuthProvider";
 import { useCustomerLogin } from "./CustomerLoginProvider";
 import HeaderSearch from "./HeaderSearch";
 import StorefrontBanners from "./StorefrontBanners";
 import StorefrontSuspensionBanner from "./StorefrontSuspensionBanner";
 import { useStorefrontTheme } from "./StorefrontThemeProvider";
+import StoreHeaderCategoryNav from "./StoreHeaderCategoryNav";
+import StoreHeaderMobileMenu from "./StoreHeaderMobileMenu";
 
 interface StoreHeaderProps {
   tenantName?: string;
@@ -117,89 +119,21 @@ export default function StoreHeader({
           </div>
         </div>
 
-        {categories.length > 0 && (
-          <nav
-            aria-label="Danh mục sản phẩm"
-            className="no-scrollbar hidden items-center gap-2 overflow-x-auto pb-2.5 sm:flex"
-          >
-            <button
-              type="button"
-              onClick={() => onSelectCategory?.("")}
-              className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-                selectedCategory === ""
-                  ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
-                  : "bg-tenant-background text-tenant-foreground/70 hover:bg-tenant-primary hover:text-tenant-primary-foreground"
-              }`}
-            >
-              Tất cả
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onSelectCategory?.(cat.slug)}
-                className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-                  selectedCategory === cat.slug
-                    ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
-                    : "bg-tenant-background text-tenant-foreground/70 hover:bg-tenant-primary hover:text-tenant-primary-foreground"
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </nav>
-        )}
+        <StoreHeaderCategoryNav
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={onSelectCategory}
+        />
 
         {menuOpen && (
-          <div className="space-y-3 border-t border-tenant-foreground/10 pb-4 pt-3 sm:hidden">
-            <p className="px-1 text-sm font-semibold uppercase tracking-wider sf-muted">
-              Danh mục
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectCategory?.("");
-                  setMenuOpen(false);
-                }}
-                className={`inline-flex min-h-11 max-w-full cursor-pointer items-center whitespace-normal break-words rounded-full px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-                  selectedCategory === ""
-                    ? "bg-tenant-primary text-tenant-primary-foreground"
-                    : "bg-tenant-background text-tenant-foreground/70"
-                }`}
-              >
-                Tất cả
-              </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectCategory?.(cat.slug);
-                    setMenuOpen(false);
-                  }}
-                  className={`inline-flex min-h-11 max-w-full cursor-pointer items-center whitespace-normal break-words rounded-full px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-                    selectedCategory === cat.slug
-                      ? "bg-tenant-primary text-tenant-primary-foreground"
-                      : "bg-tenant-background text-tenant-foreground/70"
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              ))}
-            </div>
-
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={handleAccountClick}
-                className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-tenant-foreground/10 bg-tenant-surface px-4 py-3 text-base font-semibold text-tenant-foreground/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
-              >
-                <User className="h-4 w-4 text-tenant-foreground" />
-                {account ? "Tài khoản" : "Đăng nhập"}
-              </button>
-            </div>
-          </div>
+          <StoreHeaderMobileMenu
+            categories={categories}
+            selectedCategory={selectedCategory}
+            hasAccount={Boolean(account)}
+            onSelectCategory={onSelectCategory}
+            onAccountClick={handleAccountClick}
+            onClose={() => setMenuOpen(false)}
+          />
         )}
       </div>
       <StorefrontBanners placement="below-header" banners={banners} shop={shop} />

@@ -155,4 +155,169 @@ describe("admin new product form", () => {
     ).toBe("Test Product");
     expect(screen.getByLabelText("Mã SKU *")).toBeTruthy();
   });
+
+  it("keeps the shared markup and styles for name, base price and variant price", async () => {
+    render(<AdminNewProductPage />, { wrapper: QueryWrapper });
+    await screen.findByLabelText("Tên sản phẩm *");
+
+    const name = screen.getByLabelText("Tên sản phẩm *") as HTMLInputElement;
+    expect(name.id).toBe("product-name");
+    expect(name.type).toBe("text");
+    expect(name.required).toBe(true);
+    expect(name.placeholder).toBe("Ví dụ: Áo Phông Nam Cotton Cao Cấp");
+    expect(name.getAttribute("aria-invalid")).toBeNull();
+    expect(name.getAttribute("aria-describedby")).toBeNull();
+    expect(name.className).toBe(
+      "w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]",
+    );
+    expect(
+      document.querySelector('label[for="product-name"]')?.className,
+    ).toBe(
+      "block text-xs font-semibold uppercase text-[var(--app-muted-foreground)] mb-1",
+    );
+
+    const basePrice = screen.getByLabelText(
+      "Giá niêm yết cơ bản (VND) *",
+    ) as HTMLInputElement;
+    expect(basePrice.id).toBe("product-base-price");
+    expect(basePrice.type).toBe("number");
+    expect(basePrice.min).toBe("0");
+    expect(basePrice.required).toBe(true);
+    expect(basePrice.placeholder).toBe("250000");
+    expect(basePrice.getAttribute("aria-invalid")).toBeNull();
+    expect(basePrice.getAttribute("aria-describedby")).toBeNull();
+    expect(basePrice.className).toBe(
+      "w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] font-semibold",
+    );
+
+    fireEvent.click(screen.getByLabelText(/Sản phẩm có nhiều phiên bản/));
+    fireEvent.click(screen.getByRole("button", { name: "Thêm biến thể SKU" }));
+
+    const variantPrice = screen.getByLabelText(
+      "Giá bán (VND) *",
+    ) as HTMLInputElement;
+    expect(variantPrice.id).toBe("variant-0-price");
+    expect(variantPrice.type).toBe("number");
+    expect(variantPrice.min).toBe("0");
+    expect(variantPrice.required).toBe(true);
+    expect(variantPrice.value).toBe("0");
+    expect(variantPrice.getAttribute("aria-invalid")).toBeNull();
+    expect(variantPrice.getAttribute("aria-describedby")).toBeNull();
+    expect(variantPrice.className).toBe(
+      "w-full px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)]",
+    );
+    expect(
+      document.querySelector('label[for="variant-0-price"]')?.className,
+    ).toBe(
+      "block text-[11px] font-medium text-[var(--app-muted-foreground)] mb-1",
+    );
+  });
+
+  it("renders validation errors with alert role and linked describedby ids", async () => {
+    render(<AdminNewProductPage />, { wrapper: QueryWrapper });
+    await screen.findByLabelText("Tên sản phẩm *");
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
+
+    const priceError = await screen.findByText("Vui lòng nhập giá cơ bản.");
+    expect(priceError.id).toBe("product-base-price-error");
+    expect(priceError.getAttribute("role")).toBe("alert");
+    expect(priceError.className).toBe("text-xs text-[var(--app-danger)]");
+    const basePrice = screen.getByLabelText(
+      "Giá niêm yết cơ bản (VND) *",
+    ) as HTMLInputElement;
+    expect(basePrice.getAttribute("aria-invalid")).toBe("true");
+    expect(basePrice.getAttribute("aria-describedby")).toBe(
+      "product-base-price-error",
+    );
+
+    const name = screen.getByLabelText("Tên sản phẩm *") as HTMLInputElement;
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name.getAttribute("aria-describedby")).toBe("product-name-error");
+  });
+
+  it("keeps zero prices distinct from empty input in the submitted payload", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        data: {
+          id: 6,
+          name: "Zero Product",
+          slug: "",
+          brand: null,
+          base_price: 0,
+          is_active: true,
+          variants: [],
+        },
+      },
+    });
+
+    render(<AdminNewProductPage />, { wrapper: QueryWrapper });
+    await screen.findByLabelText("Tên sản phẩm *");
+    fireEvent.change(screen.getByLabelText("Tên sản phẩm *"), {
+      target: { value: "Zero Product" },
+    });
+    fireEvent.change(screen.getByLabelText("Giá niêm yết cơ bản (VND) *"), {
+      target: { value: "0" },
+    });
+    fireEvent.click(screen.getByLabelText(/Sản phẩm có nhiều phiên bản/));
+    fireEvent.click(screen.getByRole("button", { name: "Thêm biến thể SKU" }));
+    fireEvent.change(screen.getByLabelText("Mã SKU *"), {
+      target: { value: "ZERO-1" },
+    });
+    fireEvent.change(screen.getByLabelText("Giá bán (VND) *"), {
+      target: { value: "0" },
+    });
+    fireEvent.change(screen.getByLabelText("Tồn kho ban đầu"), {
+      target: { value: "" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith(
+      "/admin/products",
+      expect.objectContaining({
+        base_price: 0,
+        variants: [
+          {
+            sku: "ZERO-1",
+            price: 0,
+            compare_at_price: null,
+            stock_quantity: 0,
+            attribute_value_ids: [],
+          },
+        ],
+      }),
+      { headers: { "X-Tenant-Id": "tenant-1" } },
+    );
+  });
+
+  it("rejects an empty variant price instead of converting it to zero", async () => {
+    render(<AdminNewProductPage />, { wrapper: QueryWrapper });
+    await screen.findByLabelText("Tên sản phẩm *");
+    fireEvent.change(screen.getByLabelText("Tên sản phẩm *"), {
+      target: { value: "Empty Price Product" },
+    });
+    fireEvent.change(screen.getByLabelText("Giá niêm yết cơ bản (VND) *"), {
+      target: { value: "100000" },
+    });
+    fireEvent.click(screen.getByLabelText(/Sản phẩm có nhiều phiên bản/));
+    fireEvent.click(screen.getByRole("button", { name: "Thêm biến thể SKU" }));
+    fireEvent.change(screen.getByLabelText("Mã SKU *"), {
+      target: { value: "EMPTY-1" },
+    });
+    const variantPrice = screen.getByLabelText(
+      "Giá bán (VND) *",
+    ) as HTMLInputElement;
+    fireEvent.change(variantPrice, { target: { value: "" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
+
+    expect(await screen.findByText("Vui lòng nhập giá bán.")).toBeTruthy();
+    expect(variantPrice.value).toBe("");
+    expect(variantPrice.getAttribute("aria-describedby")).toBe(
+      "variant-0-price-error",
+    );
+    expect(api.post).not.toHaveBeenCalled();
+  });
 });

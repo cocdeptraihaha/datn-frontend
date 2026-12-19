@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, RotateCcw } from "lucide-react";
 
 import customerApi from "@/lib/customerApi";
-import type { CustomerHistoryOrder } from "@/lib/queries";
+import type { CustomerHistoryOrder } from "@/features/customer-orders/queries";
 
 const PAYMENT_TOKEN_PREFIX = "sepay_payment_token:";
 

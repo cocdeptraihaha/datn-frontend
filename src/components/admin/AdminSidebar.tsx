@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { ExternalLink, Store } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
-import { useAdminPrefetch } from "@/lib/queries";
+import { useAdminPrefetch } from "@/features/admin/queries";
 import {
   adminNavGroups,
+  canShowAdminNavItem,
   isAdminNavActive,
 } from "@/components/admin/adminNav";
 
@@ -26,11 +27,7 @@ export default function AdminSidebar() {
     .map((group) => ({
       ...group,
       items: group.items.filter((item) =>
-        item.public
-          ? true
-          : item.ownerOfAnyStore
-            ? !loading && ownsAnyStore
-            : (!item.ownerOnly || (!loading && role === "owner")) && (loading || can(item.permission)),
+        canShowAdminNavItem(item, { role, loading, ownsAnyStore, can }),
       ),
     }))
     .filter((group) => group.items.length > 0);

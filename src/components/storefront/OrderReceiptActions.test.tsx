@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import customerApi from "@/lib/customerApi";
-import type { CustomerHistoryOrder } from "@/lib/queries";
+import type { CustomerHistoryOrder } from "@/features/customer-orders/queries";
 import { OrderReceiptActions } from "./OrderReceiptActions";
 
 vi.mock("@/lib/customerApi", () => ({

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { unwrapData } from "@/lib/apiEnvelope";
-import { useTenantInfoQuery } from "@/lib/queries";
+import { useTenantInfoQuery } from "@/features/catalog/queries";
 import {
   getStorefrontSuspensionNotice,
   subscribeStorefrontSuspension,

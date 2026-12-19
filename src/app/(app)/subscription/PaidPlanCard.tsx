@@ -1,0 +1,81 @@
+"use client";
+
+import { ArrowRight, BadgeCheck, Check, CreditCard } from "lucide-react";
+import { formatMoney, type Plan } from "@/features/subscription/subscriptionTypes";
+
+type PaidPlanCardProps = {
+  plan: Plan | null;
+  price: number;
+  onSelect: () => void;
+};
+
+export default function PaidPlanCard({ plan, price, onSelect }: PaidPlanCardProps) {
+  return (
+    <section
+      aria-labelledby="paid-plan-title"
+      className="relative flex flex-col overflow-hidden rounded-2xl bg-ml-ink p-7 text-white shadow-[0_18px_40px_rgba(15,15,14,0.18)]"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-ml-mint/20 blur-2xl"
+      />
+
+      <div className="relative flex items-start justify-between gap-4">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/10">
+          <CreditCard className="h-5 w-5 text-ml-mint" />
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-ml-mint px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-ml-ink">
+          <BadgeCheck className="h-3.5 w-3.5" />
+          Khuyến nghị
+        </span>
+      </div>
+
+      <h2 id="paid-plan-title" className="relative mt-5 text-lg font-semibold">
+        {plan?.name ?? "Starter"}
+      </h2>
+      <p className="relative mt-1 text-sm leading-[1.5] text-white/60">
+        Một gói duy nhất, mọi tính năng cần để vận hành cửa hàng.
+      </p>
+
+      <div className="relative mt-6 flex items-end gap-1.5">
+        <span className="text-[40px] font-semibold leading-none tracking-tight">
+          {formatMoney(price)}
+        </span>
+        <span className="pb-1 text-sm text-white/60">/ tháng</span>
+      </div>
+      <p className="relative mt-1 text-[13px] text-white/50">
+        Thanh toán hàng tháng, gia hạn tự động.
+      </p>
+
+      <ul className="relative mt-6 space-y-3 text-sm text-white/85">
+        {(plan?.features?.length
+          ? plan.features
+          : [
+              "Không giới hạn sản phẩm",
+              "Tên miền phụ riêng của cửa hàng",
+              "Quản lý đơn hàng và tồn kho",
+              "Hỗ trợ kỹ thuật qua email",
+            ]
+        )
+          .slice(0, 5)
+          .map((feature) => (
+            <li key={feature} className="flex items-start gap-2.5">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-ml-mint" strokeWidth={2.5} />
+              <span>{feature}</span>
+            </li>
+          ))}
+      </ul>
+
+      <div className="relative mt-auto pt-8">
+        <button
+          type="button"
+          onClick={onSelect}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ml-mint px-5 text-sm font-semibold text-ml-ink transition-colors duration-150 hover:bg-ml-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ml-ink"
+        >
+          Đăng ký ngay
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    </section>
+  );
+}

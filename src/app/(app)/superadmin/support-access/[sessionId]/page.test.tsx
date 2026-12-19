@@ -1,8 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
-import { QueryWrapper, createSuperAdminAccess } from "@/test-utils";
-import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
+import { createSuperAdminAccess, createTestQueryClient, QueryWrapper } from "@/test-utils";
+import {
+  SuperAdminAccessProvider,
+  useSuperAdminAccess,
+} from "@/components/superadmin/SuperAdminAccess";
 import SupportWorkspacePage from "./page";
 
 const { replaceMock } = vi.hoisted(() => ({ replaceMock: vi.fn() }));
@@ -35,6 +39,15 @@ const renderPage = (access = createSuperAdminAccess({ permissions: ["support.acc
     </SuperAdminAccessProvider>,
     { wrapper: QueryWrapper },
   );
+
+function SupportAccessProbe() {
+  const access = useSuperAdminAccess();
+  return (
+    <span data-testid="support-state">
+      {access.supportAccess ? `active:${access.supportAccess.id}` : "none"}
+    </span>
+  );
+}
 
 const workspace = {
   tenant: { id: "shop-a", store_name: "Bếp Nhà", status: "active" },
@@ -85,6 +98,50 @@ describe("SuperAdminSupportWorkspacePage", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/superadmin/support-access/42/end"),
     );
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/superadmin/support-access"));
+  });
+
+  it("clears the support access context and cached workspace after ending", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { data: workspace } });
+    vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
+    const client = createTestQueryClient();
+    const access = createSuperAdminAccess({
+      permissions: ["support.access", "platform.view"],
+      supportAccess: {
+        id: 42,
+        tenant_id: "shop-a",
+        tenant_name: "Bếp Nhà",
+        mode: "read_only",
+      },
+    });
+
+    render(
+      <QueryClientProvider client={client}>
+        <SuperAdminAccessProvider initialAccess={access}>
+          <SupportAccessProbe />
+          <SupportWorkspacePage />
+        </SuperAdminAccessProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByText("Bếp Nhà");
+    expect(screen.getByTestId("support-state").textContent).toBe("active:42");
+    expect(
+      client.getQueryData(["superadmin", "support-access", "workspace", "42"]),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thoát hỗ trợ" }));
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Kết thúc phiên" }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/superadmin/support-access/42/end"),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("support-state").textContent).toBe("none"),
+    );
+    expect(
+      client.getQueryData(["superadmin", "support-access", "workspace", "42"]),
+    ).toBeUndefined();
     await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/superadmin/support-access"));
   });
 

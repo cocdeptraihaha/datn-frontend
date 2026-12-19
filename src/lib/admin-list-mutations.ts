@@ -2,7 +2,9 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TENANT_ID_KEY } from "@/lib/api";
-import { adminRows, useAdminInvalidate, type ListParams } from "@/lib/queries";
+import { adminRows } from "@/lib/query-results";
+import { useAdminInvalidate } from "@/lib/admin-queries";
+import { type ListParams } from "@/lib/query-keys";
 
 type AdminRow = { id: number };
 type ListEdit<Row> = (rows: Row[], params: ListParams) => Row[];

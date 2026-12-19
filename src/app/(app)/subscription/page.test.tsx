@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { Mock } from "vitest";
+import { toast } from "sonner";
 import api from "@/lib/api";
 import { QueryWrapper, createTestQueryClient } from "@/test-utils";
+import type { SubscriptionState } from "@/features/subscription/subscriptionTypes";
 import SubscriptionPage from "./page";
 
 const { routerMock, accessTokenState } = vi.hoisted(() => ({
@@ -45,7 +47,7 @@ const plan = {
   features: ["Không giới hạn sản phẩm"],
 };
 
-const noSubscription = {
+const noSubscription: SubscriptionState = {
   status: "none",
   plan: null,
   is_trial: false,
@@ -57,7 +59,7 @@ const noSubscription = {
   can_create_store: false,
 };
 
-const trialSubscription = {
+const trialSubscription: SubscriptionState = {
   status: "trialing",
   plan,
   is_trial: true,
@@ -69,7 +71,7 @@ const trialSubscription = {
   can_create_store: true,
 };
 
-const paidSubscription = {
+const paidSubscription: SubscriptionState = {
   ...trialSubscription,
   status: "active",
   is_trial: false,
@@ -102,7 +104,7 @@ const mockLocalStorage = () => {
   });
 };
 
-const mockState = (state: typeof noSubscription | typeof trialSubscription) => {
+const mockState = (state: SubscriptionState) => {
   getRequest.mockImplementation((url: string) => {
     if (url === "/subscription/plans") {
       return Promise.resolve({ data: { data: [plan] } });
@@ -127,6 +129,9 @@ describe("SubscriptionPage", () => {
     routerMock.replace.mockClear();
     routerMock.push.mockClear();
     postRequest.mockReset();
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.info).mockClear();
   });
 
   it("starts the free trial from the confirmation dialog", async () => {
@@ -153,6 +158,9 @@ describe("SubscriptionPage", () => {
       status: "trialing",
       can_create_store: true,
     });
+    expect(toast.success).toHaveBeenCalledWith(
+      "Đã bắt đầu dùng thử miễn phí 7 ngày!",
+    );
     expect(postRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -178,6 +186,7 @@ describe("SubscriptionPage", () => {
       status: "active",
       can_create_store: true,
     });
+    expect(toast.success).toHaveBeenCalledWith("Đăng ký gói cước thành công!");
     expect(postRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -251,5 +260,184 @@ describe("SubscriptionPage", () => {
       expect(routerMock.replace).toHaveBeenCalledWith("/auth/login"),
     );
     expect(getRequest).not.toHaveBeenCalled();
+  });
+
+  it("shows an active paid subscription without the plan picker", async () => {
+    mockState(paidSubscription);
+
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Gói cước đang hoạt động");
+    expect(
+      screen.getByRole("link", { name: "Về trang quản trị" }).getAttribute("href"),
+    ).toBe("/admin");
+    expect(screen.queryByRole("button", { name: /Đăng ký ngay/ })).toBeNull();
+  });
+
+  it("disables the trial action and shows the expired notice when trial is unavailable", async () => {
+    mockState({
+      ...noSubscription,
+      status: "expired",
+      trial_available: false,
+    });
+
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
+
+    const trialButton = (await screen.findByRole("button", {
+      name: "Bạn đã dùng thử",
+    })) as HTMLButtonElement;
+    expect(trialButton.disabled).toBe(true);
+    expect(
+      screen.getByText(/Gói dùng thử của bạn đã kết thúc/),
+    ).toBeTruthy();
+  });
+
+  it("closes the dialog with Escape but ignores Escape while submitting", async () => {
+    mockState(noSubscription);
+    let resolvePost: (value: { data: { meta: typeof trialSubscription } }) => void =
+      () => {};
+    postRequest.mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve;
+      }),
+    );
+
+    renderSubscription();
+
+    await screen.findByText("Dùng thử 7 ngày");
+    fireEvent.click(screen.getByRole("button", { name: /Bắt đầu dùng thử/ }));
+    await screen.findByRole("dialog");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: /Bắt đầu dùng thử/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Bắt đầu dùng thử/ }),
+    );
+    await waitFor(() =>
+      expect(postRequest).toHaveBeenCalledWith("/subscription/trial"),
+    );
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+
+    resolvePost({ data: { meta: trialSubscription } });
+    await waitFor(() =>
+      expect(routerMock.replace).toHaveBeenCalledWith("/auth/create-store"),
+    );
+  });
+
+  it("shows the server error, unlocks the dialog, and allows retrying after a failed mutation", async () => {
+    mockState(noSubscription);
+    postRequest.mockRejectedValueOnce({
+      response: { data: { message: "Không thể bắt đầu dùng thử." } },
+    });
+
+    renderSubscription();
+
+    await screen.findByText("Dùng thử 7 ngày");
+    fireEvent.click(screen.getByRole("button", { name: /Bắt đầu dùng thử/ }));
+    const dialog = await screen.findByRole("dialog");
+    const confirmButton = within(dialog).getByRole("button", {
+      name: /Bắt đầu dùng thử/,
+    }) as HTMLButtonElement;
+    fireEvent.click(confirmButton);
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Không thể bắt đầu dùng thử."),
+    );
+    await waitFor(() => expect(confirmButton.disabled).toBe(false));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(routerMock.replace).not.toHaveBeenCalled();
+
+    postRequest.mockResolvedValueOnce({ data: { meta: trialSubscription } });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Bắt đầu dùng thử/ }),
+    );
+
+    await waitFor(() => expect(postRequest).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(routerMock.replace).toHaveBeenCalledWith("/auth/create-store"),
+    );
+  });
+
+  it("refetches the subscription state when the mutation response has no state meta", async () => {
+    mockState(noSubscription);
+    postRequest.mockResolvedValue({ data: {} });
+
+    renderSubscription();
+
+    await screen.findByText("Dùng thử 7 ngày");
+    const stateCallsBefore = getRequest.mock.calls.filter(
+      ([url]) => url === "/subscription",
+    ).length;
+
+    fireEvent.click(screen.getByRole("button", { name: /Bắt đầu dùng thử/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Bắt đầu dùng thử/ }),
+    );
+
+    await waitFor(() =>
+      expect(
+        getRequest.mock.calls.filter(([url]) => url === "/subscription").length,
+      ).toBe(stateCallsBefore + 1),
+    );
+    await waitFor(() =>
+      expect(routerMock.replace).toHaveBeenCalledWith("/auth/create-store"),
+    );
+  });
+
+  it("uses the fallback message when a failed mutation has no server message", async () => {
+    mockState(noSubscription);
+    postRequest.mockRejectedValueOnce(new Error("network"));
+
+    renderSubscription();
+
+    await screen.findByText("Dùng thử 7 ngày");
+    fireEvent.click(screen.getByRole("button", { name: /Bắt đầu dùng thử/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: /Bắt đầu dùng thử/ }),
+    );
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+      ),
+    );
+    expect(routerMock.replace).not.toHaveBeenCalled();
+  });
+
+  it("clears the stored token and redirects when a subscription query returns 401", async () => {
+    getRequest.mockImplementation(() =>
+      Promise.reject({ response: { status: 401 } }),
+    );
+
+    renderSubscription();
+
+    await waitFor(() =>
+      expect(routerMock.replace).toHaveBeenCalledWith("/auth/login"),
+    );
+    expect(storage.has("access_token")).toBe(false);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("shows a load error toast for non-401 subscription query failures", async () => {
+    getRequest.mockImplementation(() =>
+      Promise.reject({ response: { status: 500 } }),
+    );
+
+    renderSubscription();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Không thể tải thông tin gói cước. Vui lòng thử lại.",
+      ),
+    );
+    expect(storage.get("access_token")).toBe("test-token");
+    expect(routerMock.replace).not.toHaveBeenCalled();
   });
 });

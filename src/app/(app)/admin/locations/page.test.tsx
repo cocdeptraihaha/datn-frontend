@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
@@ -112,5 +112,84 @@ describe("location form", () => {
 
     expect(await screen.findByText("Mã kho đã tồn tại.")).toBeTruthy();
     expect((screen.getByLabelText("Mã kho") as HTMLInputElement).value).toBe("WH01");
+  });
+
+  it("shows the new location optimistically and reconciles the saved row", async () => {
+    type SavedLocation = {
+      id: number;
+      name: string;
+      code: string;
+      is_active: boolean;
+    };
+    const request = Promise.withResolvers<{ data: { data: SavedLocation } }>();
+    vi.mocked(api.post).mockReturnValue(request.promise);
+    render(<LocationsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Chưa có kho hàng nào.");
+    fireEvent.click(screen.getByRole("button", { name: "Thêm kho" }));
+    fireEvent.change(screen.getByLabelText("Mã kho"), { target: { value: "WH01" } });
+    fireEvent.change(screen.getByLabelText("Tên kho"), { target: { value: "Kho chính" } });
+    fireEvent.click(screen.getByRole("button", { name: "Chọn địa chỉ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu kho" }));
+
+    const pending = await screen.findByRole("row", { name: /WH01/ });
+    expect(pending.getAttribute("aria-busy")).toBe("true");
+    expect(
+      (screen.getByRole("button", { name: "Thêm kho" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    const saved: SavedLocation = {
+      id: 3,
+      name: "Kho chính",
+      code: "WH01",
+      is_active: true,
+    };
+    await act(async () => request.resolve({ data: { data: saved } }));
+
+    const confirmed = await screen.findByRole("row", { name: /WH01/ });
+    expect(confirmed.getAttribute("aria-busy")).toBe("false");
+    expect(screen.getAllByRole("row", { name: /WH01/ })).toHaveLength(1);
+    expect(
+      (screen.getByRole("button", { name: "Thêm kho" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it("maps address server errors back to the fields and keeps the selection for retry", async () => {
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: {
+          message: "The given data was invalid.",
+          errors: {
+            province_id: ["Tỉnh/thành không tồn tại."],
+            address: ["Địa chỉ không hợp lệ."],
+          },
+        },
+      },
+    });
+
+    await openModal();
+    fireEvent.change(screen.getByLabelText("Mã kho"), { target: { value: "WH01" } });
+    fireEvent.change(screen.getByLabelText("Tên kho"), { target: { value: "Kho chính" } });
+    fireEvent.click(screen.getByRole("button", { name: "Chọn địa chỉ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu kho" }));
+
+    expect(await screen.findByText("Tỉnh/thành không tồn tại.")).toBeTruthy();
+    expect(screen.getByText("Địa chỉ không hợp lệ.")).toBeTruthy();
+    expect((screen.getByLabelText("Mã kho") as HTMLInputElement).value).toBe("WH01");
+
+    vi.mocked(api.post).mockResolvedValue({
+      data: { data: { id: 3, name: "Kho chính", code: "WH01", is_active: true } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu kho" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenLastCalledWith("/admin/locations", {
+      name: "Kho chính",
+      code: "WH01",
+      province_id: 79,
+      district_id: null,
+      address: "12 Lê Lợi, Bến Nghé, TP. Hồ Chí Minh",
+    });
   });
 });

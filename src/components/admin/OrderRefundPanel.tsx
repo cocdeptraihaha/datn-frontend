@@ -2,9 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2, ReceiptText, RotateCcw, X } from "lucide-react";
+import { Loader2, ReceiptText, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { ModalOverlay } from "@/components/ui/ModalOverlay";
+import AdminFormDialog from "@/components/admin/AdminFormDialog";
+import {
+  ADMIN_ACTION_BUTTON as buttonClass,
+  ADMIN_ACTION_PRIMARY_BUTTON as primaryButtonClass,
+} from "@/components/admin/adminButtonStyles";
+import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
 import { unwrapEntity, unwrapMessage } from "@/lib/apiEnvelope";
 import { formatMoney, parseVndAmount } from "@/lib/format";
@@ -17,12 +22,6 @@ import {
   type OrderRefundRow,
   type RefundOrderLike,
 } from "@/components/admin/paymentOperations";
-
-const buttonClass =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs font-semibold text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
-
-const primaryButtonClass =
-  "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-3 py-2 text-xs font-semibold text-[var(--app-primary-foreground)] shadow-sm transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
 
 type FieldErrors = {
   amount?: string;
@@ -220,166 +219,137 @@ function OrderRefundPanelContent({ order }: { order: RefundOrderLike }) {
       )}
 
       {open ? (
-        <ModalOverlay
-          onClose={() => {
-            if (!submitting) setOpen(false);
-          }}
-          className="z-[70] bg-[var(--app-overlay)] backdrop-blur-sm"
+        <AdminFormDialog
+          titleId={`refund-request-title-${order.id}`}
+          title="Yêu cầu hoàn tiền"
+          description={`Đơn ${order.order_number || `#${order.id}`} · Tối đa ${formatMoney(maxAmount)}`}
+          onClose={() => setOpen(false)}
+          busy={submitting}
+          panelClassName="max-h-[90vh] overflow-y-auto"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={`refund-request-title-${order.id}`}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--app-border)] bg-[var(--app-popover)] p-5 text-[var(--app-popover-foreground)] shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3
-                  id={`refund-request-title-${order.id}`}
-                  className="text-base font-bold text-[var(--app-popover-foreground)]"
-                >
-                  Yêu cầu hoàn tiền
-                </h3>
-                <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
-                  Đơn {order.order_number || `#${order.id}`} · Tối đa {formatMoney(maxAmount)}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng"
-                onClick={() => {
-                  if (!submitting) setOpen(false);
-                }}
-                className="rounded-lg p-1 text-[var(--app-muted-foreground)] hover:bg-[var(--app-muted)] hover:text-[var(--app-popover-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
+          <form onSubmit={submit} noValidate className="mt-4 space-y-3">
+            <div>
+              <label
+                htmlFor={`refund-amount-${order.id}`}
+                className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={submit} noValidate className="mt-4 space-y-3">
-              <div>
-                <label
-                  htmlFor={`refund-amount-${order.id}`}
-                  className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
-                >
-                  Số tiền hoàn (VND)
-                </label>
-                <input
-                  id={`refund-amount-${order.id}`}
-                  type="text"
-                  inputMode="numeric"
-                  value={amountInput}
-                  onChange={(event) => setAmountInput(event.target.value)}
-                  disabled={submitting}
-                  aria-invalid={fieldErrors.amount ? true : undefined}
-                  className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-semibold text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
-                />
-                {fieldErrors.amount ? (
-                  <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
-                    {fieldErrors.amount}
-                  </p>
-                ) : null}
-              </div>
-
-              <div>
-                <label
-                  htmlFor={`refund-reason-${order.id}`}
-                  className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
-                >
-                  Lý do hoàn tiền
-                </label>
-                <textarea
-                  id={`refund-reason-${order.id}`}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  rows={3}
-                  maxLength={500}
-                  disabled={submitting}
-                  aria-invalid={fieldErrors.reason ? true : undefined}
-                  className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
-                />
-                {fieldErrors.reason ? (
-                  <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
-                    {fieldErrors.reason}
-                  </p>
-                ) : null}
-              </div>
-
-              <div>
-                {returns.length > 0 ? (
-                  <>
-                    <label
-                      htmlFor={`refund-return-${order.id}`}
-                      className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
-                    >
-                      Liên kết trả hàng (tùy chọn)
-                    </label>
-                    <select
-                      id={`refund-return-${order.id}`}
-                      value={returnId}
-                      onChange={(event) => setReturnId(event.target.value)}
-                      disabled={submitting}
-                      className="min-h-10 w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
-                    >
-                      <option value="">Không liên kết</option>
-                      {returns.map((item) => (
-                        <option key={item.id} value={String(item.id)}>
-                          #{item.id}
-                          {item.reason ? ` · ${item.reason}` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                ) : (
-                  <>
-                    <label
-                      htmlFor={`refund-return-${order.id}`}
-                      className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
-                    >
-                      Mã đơn trả hàng (tùy chọn)
-                    </label>
-                    <input
-                      id={`refund-return-${order.id}`}
-                      type="text"
-                      inputMode="numeric"
-                      value={returnId}
-                      onChange={(event) => setReturnId(event.target.value)}
-                      disabled={submitting}
-                      aria-invalid={fieldErrors.return_id ? true : undefined}
-                      className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
-                    />
-                  </>
-                )}
-                {fieldErrors.return_id ? (
-                  <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
-                    {fieldErrors.return_id}
-                  </p>
-                ) : null}
-              </div>
-
-              {fieldErrors.form ? (
-                <p role="alert" className="text-xs text-[var(--app-danger)]">
-                  {fieldErrors.form}
+                Số tiền hoàn (VND)
+              </label>
+              <input
+                id={`refund-amount-${order.id}`}
+                type="text"
+                inputMode="numeric"
+                value={amountInput}
+                onChange={(event) => setAmountInput(event.target.value)}
+                disabled={submitting}
+                aria-invalid={fieldErrors.amount ? true : undefined}
+                className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm font-semibold text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
+              />
+              {fieldErrors.amount ? (
+                <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
+                  {fieldErrors.amount}
                 </p>
               ) : null}
+            </div>
 
-              <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-border)] pt-3 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  disabled={submitting}
-                  className={buttonClass}
-                >
-                  Hủy
-                </button>
-                <button type="submit" disabled={submitting} className={primaryButtonClass}>
-                  {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  {submitting ? "Đang gửi…" : "Gửi yêu cầu"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </ModalOverlay>
+            <div>
+              <label
+                htmlFor={`refund-reason-${order.id}`}
+                className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
+              >
+                Lý do hoàn tiền
+              </label>
+              <Textarea
+                variant="field"
+                id={`refund-reason-${order.id}`}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                rows={3}
+                maxLength={500}
+                disabled={submitting}
+                aria-invalid={fieldErrors.reason ? true : undefined}
+              />
+              {fieldErrors.reason ? (
+                <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
+                  {fieldErrors.reason}
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              {returns.length > 0 ? (
+                <>
+                  <label
+                    htmlFor={`refund-return-${order.id}`}
+                    className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
+                  >
+                    Liên kết trả hàng (tùy chọn)
+                  </label>
+                  <select
+                    id={`refund-return-${order.id}`}
+                    value={returnId}
+                    onChange={(event) => setReturnId(event.target.value)}
+                    disabled={submitting}
+                    className="min-h-10 w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
+                  >
+                    <option value="">Không liên kết</option>
+                    {returns.map((item) => (
+                      <option key={item.id} value={String(item.id)}>
+                        #{item.id}
+                        {item.reason ? ` · ${item.reason}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <>
+                  <label
+                    htmlFor={`refund-return-${order.id}`}
+                    className="mb-1 block text-xs font-bold uppercase text-[var(--app-popover-foreground)]"
+                  >
+                    Mã đơn trả hàng (tùy chọn)
+                  </label>
+                  <input
+                    id={`refund-return-${order.id}`}
+                    type="text"
+                    inputMode="numeric"
+                    value={returnId}
+                    onChange={(event) => setReturnId(event.target.value)}
+                    disabled={submitting}
+                    aria-invalid={fieldErrors.return_id ? true : undefined}
+                    className="w-full rounded-lg border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] focus:border-[var(--app-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--app-focus)] disabled:opacity-60"
+                  />
+                </>
+              )}
+              {fieldErrors.return_id ? (
+                <p role="alert" className="mt-1 text-xs text-[var(--app-danger)]">
+                  {fieldErrors.return_id}
+                </p>
+              ) : null}
+            </div>
+
+            {fieldErrors.form ? (
+              <p role="alert" className="text-xs text-[var(--app-danger)]">
+                {fieldErrors.form}
+              </p>
+            ) : null}
+
+            <div className="flex flex-col-reverse gap-2 border-t border-[var(--app-border)] pt-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                disabled={submitting}
+                className={buttonClass}
+              >
+                Hủy
+              </button>
+              <button type="submit" disabled={submitting} className={primaryButtonClass}>
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                {submitting ? "Đang gửi…" : "Gửi yêu cầu"}
+              </button>
+            </div>
+          </form>
+        </AdminFormDialog>
       ) : null}
     </section>
   );

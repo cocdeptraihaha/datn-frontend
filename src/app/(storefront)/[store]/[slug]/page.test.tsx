@@ -71,9 +71,11 @@ describe("ContentPage custom page route", () => {
       ContentPage({ params: Promise.resolve({ store: "lshop", slug: "khong-ton-tai" }) }),
     ).rejects.toThrow("NEXT_NOT_FOUND");
 
+    getPageMock.mockClear();
     const metadata = await generateMetadata({
       params: Promise.resolve({ store: "lshop", slug: "collection-layout" }),
     });
     expect(metadata.title).toBe("Không tìm thấy trang - lshop");
+    expect(getPageMock).not.toHaveBeenCalled();
   });
 });

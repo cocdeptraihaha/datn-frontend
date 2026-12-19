@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
@@ -157,7 +157,12 @@ describe("storefront checkout validation", () => {
       const call = vi.mocked(api.post).mock.calls.find(([url]) => url === "/checkout");
       expect(call).toBeTruthy();
       expect((call?.[1] as { customer_phone: string }).customer_phone).toBe("0901234567");
+      expect((call?.[1] as { quote_token: string }).quote_token).toBe("quote-token-1");
     });
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/checkout/success?order_number=ORD-1"),
+    );
+    expect(localStorage.getItem("cart_session_id")).toBeNull();
   });
 
   it("maps a Laravel 422 nested address error onto the address fields", async () => {
@@ -289,6 +294,213 @@ describe("storefront checkout validation", () => {
     expect(container.innerHTML).not.toMatch(
       /\b(?:bg|text|border|divide|ring)-(?:white|gray|slate|blue)(?:-\d+)?\b/,
     );
+  });
+
+  it("submits the applied coupon token and routes SePay banking to the payment page", async () => {
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === "/checkout/sepay-bank-hub") {
+        return Promise.resolve({ data: { data: { available: true } } });
+      }
+      if (url === "/cart") return Promise.resolve({ data: cart });
+      return Promise.resolve({ data: { data: null } });
+    });
+    vi.mocked(api.post).mockImplementation((url: string, body: unknown) => {
+      if (url === "/checkout/quote") {
+        const coupon = (body as { coupon_code: string | null }).coupon_code;
+        return Promise.resolve({
+          data: { data: { ...quote, token: coupon === "SAVE10" ? "quote-coupon" : "quote-token-1" } },
+        });
+      }
+      if (url === "/checkout") {
+        return Promise.resolve({
+          data: {
+            data: { order_number: "ORD-QR" },
+            meta: { bank_hub_payment_token: "bh-token" },
+          },
+        });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+    fillValidForm();
+
+    const banking = await screen.findByRole("radio", {
+      name: /Chuyển khoản ngân hàng \(SePay\)/,
+    });
+    fireEvent.click(banking);
+    fireEvent.change(screen.getByPlaceholderText("VD: SAVE10"), {
+      target: { value: "save10" },
+    });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+
+    submit();
+
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(api.post)
+          .mock.calls.some(
+            ([url, body]) =>
+              url === "/checkout/quote" &&
+              (body as { coupon_code?: string | null }).coupon_code === "SAVE10",
+          ),
+      ).toBe(true),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout/payment?order_number=ORD-QR"));
+
+    const orderCall = vi
+      .mocked(api.post)
+      .mock.calls.find(([url]) => url === "/checkout");
+    expect(orderCall?.[1]).toMatchObject({
+      payment_method: "banking",
+      coupon_code: "SAVE10",
+      quote_token: "quote-coupon",
+    });
+    expect(sessionStorage.getItem("sepay_payment_token:ORD-QR")).toBe("bh-token");
+    expect(push).not.toHaveBeenCalledWith(
+      "/checkout/success?order_number=ORD-QR",
+    );
+  });
+
+  it("waits for quote readiness, keeps bank data while submitting and rejects a missing payment token without navigation", async () => {
+    let resolveCheckout: ((value: unknown) => void) | null = null;
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === "/checkout/sepay-bank-hub") {
+        return Promise.resolve({ data: { data: { available: true } } });
+      }
+      if (url === "/cart") return Promise.resolve({ data: cart });
+      return Promise.resolve({ data: { data: null } });
+    });
+    vi.mocked(api.post).mockImplementation((url: string) => {
+      if (url === "/checkout/quote") {
+        return Promise.resolve({ data: { data: quote } });
+      }
+      if (url === "/checkout") {
+        return new Promise((resolve) => {
+          resolveCheckout = resolve;
+        });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+    await waitFor(() =>
+      expect(
+        vi.mocked(api.post).mock.calls.some(([url]) => url === "/checkout/quote"),
+      ).toBe(true),
+    );
+    fillValidForm();
+    fireEvent.click(
+      await screen.findByRole("radio", {
+        name: /Chuyển khoản ngân hàng \(SePay\)/,
+      }),
+    );
+    submit();
+
+    await waitFor(() => expect(resolveCheckout).not.toBeNull());
+    expect((screen.getByLabelText(/Họ và tên/) as HTMLInputElement).value).toBe(
+      "Nguyễn Văn A",
+    );
+    expect(
+      (screen.getByLabelText(/Số điện thoại/) as HTMLInputElement).value,
+    ).toBe("090 123 4567");
+    expect(
+      (screen.getByLabelText("Địa chỉ chi tiết") as HTMLInputElement).value,
+    ).toBe("12 Lê Lợi");
+
+    await act(async () => {
+      resolveCheckout?.({
+        data: { data: { order_number: "ORD-NOTOKEN" } },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(api.post).toHaveBeenCalledWith(
+      "/checkout",
+      expect.objectContaining({
+        payment_method: "banking",
+        quote_token: "quote-token-1",
+      }),
+      expect.objectContaining({ headers: expect.any(Object) }),
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("sepay_payment_token:ORD-NOTOKEN")).toBeNull();
+  });
+
+  it("blocks checkout when the storefront is suspended", async () => {
+    let resolveCart: ((value: unknown) => void) | null = null;
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === "/tenant-info") {
+        return Promise.resolve({
+          data: {
+            data: {
+              status: "suspended",
+              open_for_sales: false,
+              notice: { code: "tenant_suspended", message: "Cửa hàng đang nghỉ" },
+            },
+          },
+        });
+      }
+      if (url === "/cart") {
+        return new Promise((resolve) => {
+          resolveCart = resolve;
+        });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await waitFor(() => expect(resolveCart).not.toBeNull());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await act(async () => {
+      resolveCart?.({ data: cart });
+    });
+
+    const notice = await screen.findByTestId("checkout-suspended");
+    expect(notice.textContent).toContain("Cửa hàng đang nghỉ");
+    const submitButton = screen.getByRole("button", {
+      name: "Cửa hàng tạm dừng nhận đơn",
+    }) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+    expect(screen.getByText("Sản phẩm")).toBeTruthy();
+    expect(vi.mocked(api.post).mock.calls.some(([url]) => url === "/checkout")).toBe(false);
+    expect(vi.mocked(api.post).mock.calls.some(([url]) => url === "/checkout/quote")).toBe(false);
+  });
+
+  it("blocks ordering while cart lines are still syncing", async () => {
+    vi.mocked(api.get).mockImplementation((url: string) => {
+      if (url === "/cart") {
+        return Promise.resolve({
+          data: {
+            data: {
+              items: [
+                {
+                  id: -1,
+                  quantity: 1,
+                  variant: { price: "100000.00", product: { name: "Sản phẩm" } },
+                },
+              ],
+            },
+          },
+        });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Đang cập nhật giá từ cửa hàng...")).toBeTruthy();
+    const submitButton = document.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(submitButton.disabled).toBe(true);
+    expect(vi.mocked(api.post).mock.calls.some(([url]) => url === "/checkout")).toBe(false);
+    expect(vi.mocked(api.post).mock.calls.some(([url]) => url === "/checkout/quote")).toBe(false);
   });
 
   it("applies mobile-only field, label and touch-target safeguards", async () => {

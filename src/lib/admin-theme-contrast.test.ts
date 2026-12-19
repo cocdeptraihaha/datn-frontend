@@ -203,4 +203,55 @@ describe("Merchant Admin shared light/dark tokens", () => {
     expect(css).toMatch(/\.app-light\s+\.bg-white/);
     expect(css).not.toMatch(/#0a0f14/);
   });
+
+  it("wires Tailwind semantic aliases to the shared app tokens used by shell and form modules", () => {
+    const aliases: Array<[string, string]> = [
+      ["primary", "--app-primary"],
+      ["primary-foreground", "--app-primary-foreground"],
+      ["ring", "--app-focus"],
+      ["card", "--app-card"],
+      ["card-foreground", "--app-card-foreground"],
+      ["popover", "--app-popover"],
+      ["popover-foreground", "--app-popover-foreground"],
+      ["border", "--app-border"],
+      ["input", "--app-input"],
+      ["muted", "--app-muted"],
+      ["muted-foreground", "--app-muted-foreground"],
+      ["accent", "--app-accent"],
+      ["accent-foreground", "--app-accent-foreground"],
+      ["admin-canvas", "--app-canvas"],
+      ["admin-sidebar", "--app-sidebar"],
+      ["admin-sidebar-foreground", "--app-sidebar-foreground"],
+      ["admin-sidebar-muted", "--app-sidebar-muted"],
+      ["admin-border", "--app-border"],
+      ["admin-grid", "--app-grid"],
+      ["sidebar", "--app-sidebar"],
+      ["sidebar-foreground", "--app-sidebar-foreground"],
+      ["sidebar-muted", "--app-sidebar-muted"],
+      ["overlay", "--app-overlay"],
+      ["danger", "--app-danger"],
+      ["danger-bg", "--app-danger-bg"],
+      ["danger-border", "--app-danger-border"],
+      ["success", "--app-success"],
+      ["success-bg", "--app-success-bg"],
+      ["success-border", "--app-success-border"],
+      ["warning", "--app-warning"],
+      ["warning-bg", "--app-warning-bg"],
+      ["warning-border", "--app-warning-border"],
+      ["info", "--app-info"],
+      ["info-bg", "--app-info-bg"],
+      ["info-border", "--app-info-border"],
+    ];
+
+    for (const [alias, token] of aliases) {
+      expect(css, `--color-${alias}`).toMatch(
+        new RegExp(`--color-${alias}\\s*:\\s*var\\(${token}\\)\\s*;`),
+      );
+    }
+
+    expect(css).toMatch(
+      /\.app-layout :where\(input, textarea, select\)::placeholder\s*\{[^}]*color:\s*var\(--app-muted-foreground\)/,
+    );
+    expect(css).toMatch(/\.admin-shell ::selection\s*\{[^}]*var\(--app-primary\)/);
+  });
 });

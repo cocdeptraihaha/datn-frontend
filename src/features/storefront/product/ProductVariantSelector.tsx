@@ -1,0 +1,61 @@
+"use client";
+
+interface ProductVariantSelectorProps {
+  attributeGroups: Record<string, string[]>;
+  selectedOptions: Record<string, string>;
+  isOptionAvailable: (key: string, value: string) => boolean;
+  onSelectOption: (key: string, value: string) => void;
+  onReset: () => void;
+}
+
+export default function ProductVariantSelector({
+  attributeGroups,
+  selectedOptions,
+  isOptionAvailable,
+  onSelectOption,
+  onReset,
+}: ProductVariantSelectorProps) {
+  if (Object.keys(attributeGroups).length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-4 pt-4 border-t border-tenant-foreground/10 max-sm:space-y-3 max-sm:pt-3">
+      <div className="flex justify-end">
+        <button
+          onClick={onReset}
+          className="text-xs font-medium text-tenant-foreground/70 hover:text-tenant-foreground max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:px-2 max-sm:text-sm max-sm:leading-snug"
+        >
+          Bỏ lựa chọn
+        </button>
+      </div>
+      {Object.entries(attributeGroups).map(([attrKey, values]) => (
+        <div key={attrKey} className="space-y-2 max-sm:min-w-0 max-sm:space-y-1.5">
+          <label className="text-xs font-bold uppercase tracking-wider sf-muted max-sm:break-words max-sm:text-sm">
+            {attrKey}: <span className="text-tenant-foreground font-semibold max-sm:break-words">{selectedOptions[attrKey]}</span>
+          </label>
+          <div className="flex flex-wrap gap-2 max-sm:min-w-0 max-sm:gap-2.5">
+            {values.map((val) => {
+              const isSelected = selectedOptions[attrKey] === val;
+              return (
+                <button
+                  key={val}
+                  onClick={() => onSelectOption(attrKey, val)}
+                  disabled={!isOptionAvailable(attrKey, val)}
+                  aria-pressed={isSelected}
+                  className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-12 max-sm:max-w-full max-sm:items-center max-sm:justify-center max-sm:break-words max-sm:px-4 max-sm:py-2.5 max-sm:text-base max-sm:leading-snug ${
+                    isSelected
+                      ? "bg-tenant-primary text-tenant-primary-foreground border-tenant-primary shadow-sm shadow-tenant-primary/20"
+                      : "bg-tenant-surface text-tenant-foreground border-tenant-foreground/10 hover:border-tenant-foreground/20"
+                  }`}
+                >
+                  {val}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

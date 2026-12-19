@@ -13,7 +13,7 @@ Frontend Next.js cho nền tảng thương mại điện tử đa tenant. Cùng 
 - TypeScript
 - Tailwind CSS
 - Puck Editor (`@puckeditor/core` 0.24) cho page builder
-- Axios, Zustand, Radix UI/shadcn-style components, lucide-react, sonner, recharts
+- Axios, TanStack Query, React Hook Form + Zod, Radix UI/shadcn-style components, lucide-react, sonner, recharts
 - Kiểm thử: Vitest + Testing Library, Playwright
 
 ## Mô hình host
@@ -41,27 +41,54 @@ Middleware tự redirect sai host:
 src/app/
 ├── (marketing)/                  # Landing page domain gốc
 ├── (app)/
-│   ├── auth/                     # login, register, create-store
+│   ├── auth/                     # login, register, forgot/reset-password, accept-invitation, create-store
+│   ├── onboarding/               # Điều hướng theo trạng thái tài khoản/cửa hàng
+│   ├── subscription/             # Chọn dùng thử/gói cước
 │   ├── admin/                    # Merchant Admin
 │   │   ├── select-store/         # Chọn cửa hàng bằng card
-│   │   ├── products/
-│   │   ├── orders/
-│   │   ├── categories/
-│   │   ├── attributes/
-│   │   ├── inventory/
-│   │   ├── locations/
-│   │   ├── customers/
-│   │   ├── discounts/
-│   │   ├── reviews/
-│   │   ├── media/
-│   │   ├── staff/
-│   │   └── online-store/pages/
-│   └── superadmin/               # Super Admin: tenants, plans, users, apps
+│   │   ├── stores/               # Danh sách/quản lý cửa hàng
+│   │   ├── products/             # Danh sách, tạo mới, chỉnh sửa sản phẩm
+│   │   ├── orders/               # Danh sách và chi tiết đơn
+│   │   ├── categories/ attributes/ variant-attributes/
+│   │   ├── inventory/ locations/ media/
+│   │   ├── customers/ discounts/ reviews/ staff/
+│   │   ├── subscription/ notifications/ support-tickets/
+│   │   ├── payments/             # Tổng quan, cod, reconciliations, refunds, report
+│   │   └── online-store/         # Danh sách trang và trình dựng Puck
+│   └── superadmin/               # Super Admin: tenants, users, plans, subscriptions,
+│                                  # invoices, payments, support-access, support-tickets, settings...
 └── (storefront)/[store]/         # Storefront theo host tenant
-    ├── products, collections, cart, checkout, account
-    ├── [slug]                    # about/contact
-    └── policies/[slug]
+    ├── products/ collections/ cart/ checkout/{payment,success,vnpay-return}/
+    ├── account/
+    ├── [slug]/                   # Nội dung Puck (about/contact...)
+    └── policies/[slug]/
 ```
+
+## Kiến trúc và quy ước refactor
+
+- Hướng phụ thuộc: `app → features → components dùng chung / hooks → lib`. `components/ui`, `components/form` và `lib` dùng chung không import feature, router hay API nghiệp vụ. `page.tsx` là điểm vào mỏng theo route; UI/trạng thái/hook theo miền nằm trong `src/features/<miền>/`. Code đặc thù một trang có thể đặt cạnh route trong thư mục riêng (ví dụ `admin/online-store/pages/`, `subscription/`, `select-store/StoreCard.tsx`).
+- Form dùng chung: `components/form/Field.tsx` (label, dấu bắt buộc, hint, lỗi `role="alert"`), `FormInput.tsx`, `FormTextarea.tsx` và `FormFieldError.tsx`. `FormInput`/`FormTextarea` nhận `registration` đã có kiểu từ React Hook Form, giữ `ref`/`name`/`onChange`/`onBlur`, dùng ID truyền tường minh hoặc ID sinh ổn định, chỉ đặt `aria-invalid` khi có lỗi và nối `aria-describedby` cho hint/lỗi. `components/ui/input.tsx` và `textarea.tsx` có variant tương thích; mặc định của các nơi khác giữ nguyên. `FormFieldError` vẫn import được qua đường cũ `@/components/admin/FormFieldError`.
+- Sản phẩm là ví dụ dùng chung giữa tạo và sửa: `features/admin/products/ProductCoreFields.tsx`, `ProductVariantsSection.tsx`, `ProductVariantRow.tsx`, `ProductSpecsSection.tsx`, `ProductImagesField.tsx`, `ProductFormActions.tsx`, `ProductPageHeader.tsx`, `product-submit.ts`, các hook `useProductForm`, `useNewProductImages`, `useEditProductData`, `useProductGallery`, `useCreateProductSubmit`, `useUpdateProductSubmit`. Schema, payload và ánh xạ lỗi 422 vẫn ở `src/lib/product-form-schema.ts`.
+- Dữ liệu/query: key dùng chung ở `src/lib/query-keys.ts`; đọc envelope ở `src/lib/query-results.ts` (`adminRows`, `adminPageInfo`); hook theo miền ở `src/features/*/queries.ts` (admin, auth, address, cart, catalog, checkout, customer-orders, superadmin); `useAdminListQuery`/`useAdminPrefetch`/query options ở `src/features/admin/queries.ts` (nơi cần `AdminAccessProvider`); `useAdminInvalidate` ở `src/lib/admin-queries.ts`, `useAuthMeQuery` ở `src/lib/auth-queries.ts`, `useSuperadminListQuery` ở `src/lib/superadmin-queries.ts`. `src/lib/queries.ts` cũ đã thay bằng các module này; không thêm import component/provider vào module key/result dùng chung.
+- Debounce: một hook `src/hooks/use-debounced-value.ts` dùng chung cho `HeaderSearch` và `page-builder/components/ProductSearch` (có test riêng).
+- Page Builder: editor chia thành `page-builder/editor/` (model `page-editor-model.ts`, hook `usePageEditor*`, panel `HistoryPanel`, `TemplatePanel`, `ThemeKitPanel`, `EditorNotices`, `EditorToolbar`, viewport...) và vẫn tải động qua `app/(app)/admin/online-store/pages/[slug]/PageEditorLoader.tsx`; `config/` và `extra/render.tsx` giữ cấu hình/renderer. Các block/field giữ nguyên tên, props và schema đã lưu.
+- Thư mục mới hiện có: `src/features/**`, `src/hooks/`, `src/components/form/` và các module route-local như `admin/online-store/pages/*`, `subscription/*`, `PageEditorLoader.tsx`; xem mục 9 của [kế hoạch](docs/FRONTEND_REFACTOR_PLAN.md) để biết từng route đã tách gì và các module không có route.
+
+## Thêm trường form hoặc tính năng
+
+### Thêm một trường vào form hiện có
+
+1. Cập nhật schema/type ở `src/lib/*-schema.ts` (sản phẩm: `product-form-schema.ts`), giữ tên field API, thông báo tiếng Việt, chuyển chuỗi rỗng thành `null` bằng `nullableNumberInput` nếu là số và không đổi `0` thành rỗng; cập nhật mapper lỗi 422 nếu đường dẫn field mới.
+2. Thêm field bằng `FormInput`/`FormTextarea` với `id` tường minh nếu selector/HTML ID đang được dùng, `registration={register("field", options)}`, `error={errors.field?.message}`; giữ `required`, `min`, `placeholder`, variant/class tương thích. Với dòng biến thể dùng `inputVariant="compact"` và index ổn định của `useFieldArray`. Không đăng ký hai lần, không dùng `any`, không chuyển sang `Controller` trừ khi control thật sự controlled.
+3. Đặt UI dùng chung cho tạo và sửa trong component của `src/features/<miền>/`; giữ tải dữ liệu, reset và submit theo trang trong hook/page tương ứng. Khi cần context ở cây sâu dùng path có kiểu và subscribe theo trường.
+4. Thêm/cập nhật test hành vi và đặc tả kế bên component/trang (payload, lỗi 422, giữ giá trị, focus, đổi shop/phản hồi muộn), rồi cập nhật bảng phụ lục kế hoạch nếu route/module thay đổi.
+
+### Thêm tính năng hoặc route mới
+
+1. Tạo `src/app/.../page.tsx` mỏng làm điểm vào; giữ server component khi chỉ đọc dữ liệu server, thêm `"use client"` ở biên nhỏ khi cần state/event. Không thêm trang trung gian chỉ để bọc một wrapper.
+2. Đặt logic/UI/hook/type theo miền trong `src/features/<miền>/`; nếu chỉ một trang dùng, có thể đặt cạnh route trong thư mục riêng. `components/ui`, `components/form` và `lib` dùng chung không import ngược feature/router.
+3. Dùng `queryKeys`/helper kết quả chung; nếu thêm query key thì cập nhật `query-keys.ts` và giữ chuỗi key, `enabled`, stale time, retry, invalidation hiện có. API HTTP tiếp tục qua `src/lib/api.ts`, `customerApi.ts`, `superadmin/api.ts`; không đổi cấu trúc envelope nếu chưa đối chiếu backend.
+4. Thêm test kế bên và chạy các lệnh ở mục Kiểm thử; cập nhật `docs/FRONTEND_REFACTOR_PLAN.md` (quyết định route, module không route) và nếu đổi hợp đồng API/schema Puck thì xin duyệt riêng.
 
 ## Tính năng chính
 
@@ -158,9 +185,9 @@ Mở:
   - 401 ở `/admin` sẽ xóa token và đưa về `/auth/login`; 423 `tenant_suspended` ở storefront phát
     sự kiện để hiển thị banner tạm dừng.
   - TanStack Query bọc toàn app qua `src/components/providers/QueryProvider.tsx`: `staleTime` 60 giây, không refetch khi focus, không retry lỗi 4xx, `gcTime` 5 phút.
-  - Query/mutation dùng chung trong `src/lib/queries.ts`: `queryKeys`, các hook đọc (`useTenantInfoQuery`, `useCategoriesQuery`, `useProductsQuery`, `useProductQuery`, `useProductReviewsQuery`, `useCartQuery`, `useOrderQuery`, `useVnpayCallbackQuery`, `useAccessContextQuery`, `useAuthMeQuery`, `useAdminListQuery` + `adminRows`, `useSuperadminListQuery`), mutation cart/checkout (ghi snapshot cart vào cache để header/drawer/trang cart đồng bộ), helper invalidate (`useAdminInvalidate`, `useSuperadminInvalidate`).
+  - Query key và helper kết quả tách thành module độc lập không import component: `src/lib/query-keys.ts` (`queryKeys`, `cartSessionKey`) và `src/lib/query-results.ts` (`adminRows`, `adminPageInfo`). Hook dữ liệu theo miền nằm trong `src/features/<miền>/queries.ts` (admin, auth, address, cart, catalog, checkout, customer-orders, superadmin); hook admin cần `AdminAccessProvider` nằm ở `src/features/admin/queries.ts` (`useAdminListQuery`, `useAdminPrefetch`, các query options). `src/lib/admin-queries.ts` giữ `useAdminInvalidate`, `src/lib/auth-queries.ts` giữ `useAuthMeQuery`, `src/lib/superadmin-queries.ts` giữ `useSuperadminListQuery`. `src/lib/queries.ts` cũ đã được thay bằng các module này; không thêm import provider vào `lib` dùng chung.
   - `useAccessToken` (`src/lib/useAccessToken.ts`) đọc token qua `useSyncExternalStore`, dùng để gate query subscription/create-store mà không setState trong effect.
-  - Đã migrate: toàn bộ storefront (chrome/header/search/grids/reviews/collections/product detail/cart/checkout/success/vnpay-return/`CustomerAuthProvider`), toàn bộ trang dữ liệu admin (dashboard, products list, categories, attributes, media, staff, orders list/detail (kèm trạng thái thanh toán & giao hàng), inventory, reviews, discounts, customers, online-store pages list), superadmin (dashboard/plans/tenants/users), subscription, create-store gate, `useStoreStatus`, `AdminAccessProvider`, `SuperAdminHeader`.
+  - Consumer hiện tại dùng các module trên cho storefront (chrome/header/search/grids/reviews/collections/product detail/cart/checkout/success/vnpay-return/`CustomerAuthProvider`), admin (dashboard, products list, categories, attributes, media, staff, orders, inventory, reviews, discounts, customers, online-store pages), superadmin, subscription, create-store gate, `useStoreStatus`, `AdminAccessProvider`, `SuperAdminHeader`.
   - Cố ý giữ fetch thủ công (form/imperative, cache không giúp hoặc dễ đè dữ liệu đang nhập): `admin/products/new`, `admin/products/[identifier]` (khởi tạo form), `PageEditor` + site-pages save/publish service, `mediaField.fetchList` của Puck, mutation đăng nhập/tạo store/submit checkout.
 - `src/lib/customerApi.ts`: client riêng cho khách hàng storefront; token lưu `sessionStorage` theo hostname (`customer_token:<host>`), không dùng `localStorage`, không gắn token merchant.
 - `CustomerAuthProvider` bọc toàn bộ route storefront, tách biệt hoàn toàn với trạng thái đăng nhập merchant. Đăng nhập là popup OTP email dùng chung (`CustomerLoginProvider` + `CustomerLoginDialog`): bấm "Đăng nhập" trên header hoặc nút đăng nhập khi gửi đánh giá; nhập email → nhận mã 6 số → xác minh. Không còn trang `/account/login`, `/account/register`, `/account/forgot-password`, `/account/reset-password`; `/account` khi chưa đăng nhập hiện nút mở popup. Lỗi định dạng email hiện dưới ô nhập; lỗi API hiện dưới ô hoặc toast.
@@ -172,7 +199,7 @@ Mở:
 
 ## Puck Page Builder
 
-Trang editor (`/admin/online-store/pages/[slug]`) được lazy-load qua `PageEditorLoader` (`next/dynamic`, `ssr: false`) nên bundle Puck chỉ tải khi vào trình soạn thảo. Dashboard `/admin` lazy-load `DashboardCharts` để recharts tách khỏi JS first-load.
+Trang editor (`/admin/online-store/pages/[slug]`) được lazy-load qua `PageEditorLoader` (`next/dynamic`, `ssr: false`) nên bundle Puck chỉ tải khi vào trình soạn thảo. Dashboard `/admin` lazy-load `DashboardCharts` trong `features/admin/dashboard/DashboardPageContent.tsx` để recharts tách khỏi JS first-load.
 
 - Config/component dùng chung: `src/page-builder/config/puck.config.tsx`.
 - Block: Hero, Rich Text, Image, Product Grid, Category Grid, Benefits.
@@ -190,6 +217,21 @@ npm run test
 npm run build
 npm run test:e2e
 ```
+
+Bộ kiểm thử mục tiêu (ví dụ, chạy từ `DATN/frontend`; không ghi kết quả trong tài liệu, để Codex/QA lưu bằng chứng):
+
+```powershell
+npm test -- "src/app/(app)/admin/products" "src/features/admin/products" "src/components/form" "src/lib/product-form-schema" "src/lib/form-validation"
+npm test -- "src/features/admin/queries" "src/lib/query-keys" "src/lib/query-results" "src/lib/api" "src/lib/customerApi"
+npx tsc --noEmit
+npm run lint
+npm run build
+npm run bundle:report:compare
+git diff --check
+git status -sb
+```
+
+Nếu npm shim lỗi trên Windows, dùng `node node_modules/vitest/vitest.mjs run --configLoader runner <filter...>`. Không chạy build đồng thời với dev dùng chung `.next`.
 
 Backend thật:
 
@@ -228,24 +270,26 @@ python -m pytest -v
 
 Chi tiết biến môi trường trong `selenium/README.md`. Test tạo đơn thật và trừ tồn kho 1 mỗi lần chạy.
 
+## Quay lui và giới hạn refactor
+
+- Chia thay đổi thành lát cắt nhỏ: format/đổi tên thuần, tách module và sửa hành vi tách riêng; giữ đường export/import cũ (ví dụ `@/components/admin/FormFieldError`) tới khi consumer cuối chuyển xong.
+- Khi có hồi quy: dừng nhân rộng lát cắt, ghi ca tái hiện, đưa riêng consumer bị ảnh hưởng về đường đã kiểm chứng hoặc revert riêng thay đổi gây lỗi theo quyền hiện hành; không reset cả repo, không stash/ghi đè WIP (gồm các thay đổi E2E đang dở). Kiểm tra lại ca lỗi và luồng liền kề trước khi tiếp tục.
+- Giữ nguyên URL, deep link, query string, tiếng Việt, bàn phím, responsive, token màu, quyền, hợp đồng Laravel, cấu trúc Puck đã publish, làm tròn tiền, mã lỗi, cache và thanh toán. Không thêm phụ thuộc, nâng framework, đổi middleware hoặc đổi API trong đợt này nếu chưa duyệt riêng.
+- Không đánh dấu hoàn thành kế hoạch cho tới khi QA/Codex kiểm tra độc lập; tài liệu chỉ ghi hiện trạng mã nguồn, không ghi nhận kết quả pass thay cho bằng chứng kiểm thử.
+
 ## Cấu trúc thư mục
 
 ```text
 src/
-├── app/                      # App Router route groups
+├── app/                      # App Router route groups; page.tsx là điểm vào mỏng
+├── features/                 # logic/UI/hook/type theo miền (admin, auth, storefront, superadmin...)
 ├── components/
-│   ├── admin/                # Admin layout, provider, header, sidebar, gate
-│   ├── storefront/           # Header, cart drawer, product card, reviews
-│   ├── superadmin/           # Super Admin layout/header/sidebar
-│   ├── auth/                 # Auth UI
-│   └── ui/                   # UI primitives
-├── lib/                      # API client, hooks, utils
-└── page-builder/
-    ├── config/               # Puck config
-    ├── components/           # Puck blocks
-    ├── editor/               # Admin editor + autosave
-    ├── renderer/             # Public renderer
-    └── services/             # Site page API client
+│   ├── form/                 # Field, FormInput, FormTextarea, FormFieldError
+│   ├── ui/                   # UI primitives + variant tương thích (input, textarea, dialog...)
+│   ├── admin/ storefront/ superadmin/ address/ auth/ providers/
+├── hooks/                    # hook dùng nhiều miền (use-debounced-value)
+├── lib/                      # API client, envelope, query keys/results, schema, format
+└── page-builder/             # config, components, editor, renderer, fields, services, extra
 
 e2e/                          # Playwright specs
 selenium/                     # Selenium E2E (Python, checkout thật)

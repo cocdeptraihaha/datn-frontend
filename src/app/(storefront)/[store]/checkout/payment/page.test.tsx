@@ -80,6 +80,86 @@ describe("CheckoutPaymentPage simulation", () => {
     vi.restoreAllMocks();
   });
 
+  it("shows a missing payment session notice on reload without querying status", async () => {
+    window.sessionStorage.clear();
+    getRequest.mockResolvedValue({ data: { data: pendingStatus() } });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Không tìm thấy phiên thanh toán")).toBeTruthy();
+    expect(
+      screen.getByText(/Mở lại đơn trong tab đã dùng để đặt hàng/),
+    ).toBeTruthy();
+    expect(getRequest).not.toHaveBeenCalled();
+  });
+
+  it("rejects a status payload belonging to a different order", async () => {
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ order_number: "ORD-2" }) },
+    });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Thông tin thanh toán không khớp")).toBeTruthy();
+    expect(
+      screen.getByText(/Dữ liệu trả về không thuộc đơn hàng bạn đang xem/),
+    ).toBeTruthy();
+    expect(screen.queryByText("Chờ thanh toán")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    expect(getRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a retryable connection error instead of assuming payment", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getRequest
+      .mockRejectedValueOnce(new Error("MISSING_ORDER"))
+      .mockResolvedValue({ data: { data: pendingStatus() } });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    expect(
+      await screen.findByText("Không thể tải trạng thái thanh toán"),
+    ).toBeTruthy();
+    expect(screen.getByText(/Kết nối tạm thời bị gián đoạn/)).toBeTruthy();
+    expect(screen.queryByText("Đã thanh toán")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    expect(await screen.findByText("Chờ thanh toán")).toBeTruthy();
+    expect(getRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the expiry countdown interval when the page unmounts", async () => {
+    const future = new Date(Date.now() + 60_000).toISOString();
+    getRequest.mockResolvedValue({
+      data: { data: pendingStatus({ expires_at: future, can_simulate: false }) },
+    });
+    const setIntervalSpy = vi.spyOn(window, "setInterval");
+    const clearIntervalSpy = vi.spyOn(window, "clearInterval");
+
+    const { unmount } = render(<CheckoutPaymentPage />, {
+      wrapper: QueryWrapper,
+    });
+
+    await screen.findByRole("timer");
+    const countdownTimerIds = setIntervalSpy.mock.calls
+      .map((call, index) => ({
+        delay: call[1],
+        id: setIntervalSpy.mock.results[index]?.value,
+      }))
+      .filter(({ delay }) => delay === 1_000)
+      .map(({ id }) => id);
+    expect(countdownTimerIds.length).toBeGreaterThan(0);
+
+    unmount();
+
+    for (const timerId of countdownTimerIds) {
+      expect(
+        clearIntervalSpy.mock.calls.some(([clearedId]) => clearedId === timerId),
+      ).toBe(true);
+    }
+  });
+
   it("keeps the payment token out of the URL and sends it as a header", async () => {
     getRequest.mockResolvedValue({ data: { data: pendingStatus() } });
 

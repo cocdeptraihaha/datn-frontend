@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, ShieldCheck } from "lucide-react";
-import { useAuthMeQuery } from "@/lib/queries";
+import { useAuthMeQuery } from "@/features/auth/queries";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {

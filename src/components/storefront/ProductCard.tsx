@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
 import { ShoppingCart, Eye, ImageOff } from "lucide-react";
 import api from "@/lib/api";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
 
 export interface ProductVariantData {
   id: number;

@@ -1,0 +1,262 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Check, Edit2, Layers, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useSuperAdminList } from "@/lib/superadmin/api";
+import { PERMISSIONS } from "@/lib/superadmin/contract";
+import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import {
+  AccessDeniedBlock,
+  EmptyBlock,
+  ErrorBlock,
+  LoadingBlock,
+  PageHeader,
+  SA_BTN,
+  SA_BTN_SECONDARY,
+  SA_FOCUS,
+  SA_LINK,
+  SA_MUTED,
+  SA_PANEL,
+} from "@/components/superadmin/ui";
+import { cn } from "@/lib/utils";
+import { formatLimit, type PlanItem } from "./types";
+import PlanFormDialog from "./PlanFormDialog";
+import PlanDeleteDialog from "./PlanDeleteDialog";
+
+export default function PlansList() {
+  const access = useSuperAdminAccess();
+  const canView = access.can(PERMISSIONS.plansView);
+  const canManage = access.can(PERMISSIONS.plansManage);
+
+  const plansQuery = useSuperAdminList<PlanItem>("plans", { extended: 1 }, canView);
+  const plans = plansQuery.rows;
+  const loading = plansQuery.isLoading;
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<PlanItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PlanItem | null>(null);
+
+  useEffect(() => {
+    if (!plansQuery.isError) return;
+    console.error("[superadmin/plans] list error", plansQuery.error);
+  }, [plansQuery.isError, plansQuery.error]);
+
+  if (!canView) {
+    return (
+      <div className="space-y-4">
+        <PageHeader eyebrow="Gói cước & thanh toán" title="Gói cước SaaS" />
+        <AccessDeniedBlock message="Bạn không có quyền xem gói cước (plans.view)." />
+      </div>
+    );
+  }
+
+  const openCreateModal = () => {
+    setEditingPlan(null);
+    setFormOpen(true);
+  };
+
+  const openEditModal = (plan: PlanItem) => {
+    setEditingPlan(plan);
+    setFormOpen(true);
+  };
+
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        eyebrow="Gói cước & thanh toán"
+        title="Gói cước SaaS (Plans)"
+        description="Định nghĩa bậc gói, giá, chu kỳ, dùng thử, giới hạn sản phẩm/nhân viên/dung lượng/tên miền và quyền lợi cho cửa hàng. Không xóa gói đã dùng; hãy tắt hoạt động để giữ lịch sử."
+        actions={
+          <>
+            {canManage ? (
+              <button type="button" onClick={openCreateModal} className={cn(SA_BTN, SA_FOCUS)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Tạo Gói Mới
+              </button>
+            ) : null}
+            <button type="button" onClick={() => void plansQuery.refetch()} disabled={plansQuery.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+              <RefreshCw className={cn("h-4 w-4", plansQuery.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
+              Làm mới
+            </button>
+          </>
+        }
+      />
+
+      {loading ? (
+        <LoadingBlock label="Đang tải danh sách gói cước…" />
+      ) : plansQuery.isError ? (
+        <ErrorBlock
+          error={plansQuery.error}
+          title="Không tải được danh sách gói cước"
+          onRetry={() => void plansQuery.refetch()}
+          retrying={plansQuery.isFetching}
+        />
+      ) : plans.length === 0 ? (
+        <EmptyBlock>
+          <Layers className="h-8 w-8" aria-hidden="true" />
+          <p>Chưa có gói cước nào.</p>
+          {canManage ? (
+            <button type="button" onClick={openCreateModal} className={cn(SA_BTN, SA_FOCUS)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tạo gói đầu tiên
+            </button>
+          ) : null}
+        </EmptyBlock>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {plans.map((plan) => (
+            <article
+              key={plan.id}
+              className={cn(
+                SA_PANEL,
+                "flex flex-col justify-between p-5 transition-colors",
+                !plan.is_active && "opacity-70",
+              )}
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-md border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--sa-accent)]">
+                    {plan.interval === "year" ? "Hàng năm" : "Hàng tháng"}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-xs font-semibold",
+                      plan.is_active
+                        ? "border-[color:var(--sa-accent)] text-[var(--sa-accent)]"
+                        : "border-[var(--sa-border)] text-[var(--sa-muted)]",
+                    )}
+                  >
+                    {plan.is_active ? "Đang mở" : "Đã tắt"}
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className="text-xl font-semibold">{plan.name}</h2>
+                  <p className={cn("text-xs font-mono", SA_MUTED)}>slug: {plan.slug}</p>
+                </div>
+
+                <div>
+                  <span className="text-3xl font-semibold tabular-nums">
+                    {Number(plan.price).toLocaleString("vi-VN")}
+                  </span>
+                  <span className={cn("ml-1 text-sm", SA_MUTED)}>
+                    đ / {plan.interval === "year" ? "năm" : "tháng"}
+                  </span>
+                </div>
+
+                <dl className="space-y-1.5 border-t border-[var(--sa-border)] pt-3 text-xs">
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Dùng thử</dt>
+                    <dd className="font-semibold">{plan.trial_days ? `${plan.trial_days} ngày` : "Không có"}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Sản phẩm</dt>
+                    <dd className="font-semibold">{formatLimit(plan.limits?.max_products)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Nhân viên</dt>
+                    <dd className="font-semibold">{formatLimit(plan.limits?.max_staff)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Dung lượng</dt>
+                    <dd className="font-semibold">
+                      {plan.limits?.max_storage_mb !== undefined && plan.limits?.max_storage_mb !== null
+                        ? `${formatLimit(plan.limits.max_storage_mb)} MB`
+                        : "Không giới hạn"}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className={SA_MUTED}>Tên miền</dt>
+                    <dd className="font-semibold">{formatLimit(plan.limits?.max_domains)}</dd>
+                  </div>
+                </dl>
+
+                {plan.features && plan.features.length > 0 ? (
+                  <div className="space-y-1.5 border-t border-[var(--sa-border)] pt-3">
+                    <span className={cn("block text-[11px] font-semibold uppercase tracking-wider", SA_MUTED)}>
+                      Quyền lợi
+                    </span>
+                    {plan.features.map((feature, index) => (
+                      <div key={`${feature}-${index}`} className="flex items-center gap-2 text-xs">
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sa-accent)]" aria-hidden="true" />
+                        <span>{feature}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--sa-border)] pt-4">
+                <div className="text-xs">
+                  <strong className="text-[var(--sa-text)]">{plan.subscriptions_count ?? 0}</strong>
+                  <span className={SA_MUTED}> cửa hàng dùng</span>
+                  <div>
+                    <Link
+                      href={`/superadmin/audit-logs?target_type=plan&target_id=${plan.id}`}
+                      className={cn(SA_LINK, "min-h-8 text-xs", SA_FOCUS)}
+                    >
+                      Lịch sử thay đổi
+                    </Link>
+                  </div>
+                </div>
+                {canManage ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(plan)}
+                      aria-label={`Chỉnh sửa gói ${plan.name}`}
+                      title="Chỉnh sửa"
+                      className={cn(
+                        "inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-accent)]",
+                        SA_FOCUS,
+                      )}
+                    >
+                      <Edit2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(plan)}
+                      aria-label={`Xóa gói ${plan.name}`}
+                      title="Xóa gói"
+                      className={cn(
+                        "inline-flex h-10 w-10 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-danger)]",
+                        SA_FOCUS,
+                      )}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {formOpen ? (
+        <PlanFormDialog
+          key={editingPlan ? `edit-${editingPlan.id}` : "create"}
+          plan={editingPlan}
+          onClose={() => setFormOpen(false)}
+          onDone={() => {
+            setFormOpen(false);
+            void plansQuery.refetch();
+          }}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <PlanDeleteDialog
+          key={`delete-${deleteTarget.id}`}
+          plan={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDone={() => {
+            setDeleteTarget(null);
+            void plansQuery.refetch();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

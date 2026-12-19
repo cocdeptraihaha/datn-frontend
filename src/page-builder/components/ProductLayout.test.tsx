@@ -23,10 +23,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/features/cart/queries", () => ({
   useAddCartItemMutation: () => ({ isPending: false, mutateAsync: addMock }),
-  useBuyNowCheckout: () => buyNowMock,
-  useTenantInfoQuery: (enabled?: boolean) => tenantInfoMock(enabled),
+  useBuyNowCheckout: () => buyNowMock
+}));
+vi.mock("@/features/catalog/queries", () => ({
+  useTenantInfoQuery: (enabled?: boolean) => tenantInfoMock(enabled)
 }));
 
 const product = {

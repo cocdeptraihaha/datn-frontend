@@ -44,8 +44,8 @@ vi.mock("@/lib/useStoreStatus", () => ({
     else localStorage.removeItem("tenant_id");
   },
 }));
-vi.mock("@/lib/queries", () => ({
-  queryKeys: { subscriptionState: ["subscription", "state"] },
+vi.mock("@/lib/query-keys", () => ({
+  queryKeys: { subscriptionState: ["subscription", "state"] }
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },

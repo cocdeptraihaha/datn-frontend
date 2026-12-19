@@ -12,15 +12,14 @@ import {
 } from "@/lib/superadmin/api";
 import { superadminEndpoint } from "@/lib/superadmin/contract";
 import {
-  FieldError,
   Modal,
   Notice,
   SA_BTN,
   SA_BTN_SECONDARY,
   SA_FOCUS,
   SA_INPUT,
-  SA_LABEL,
   SA_MUTED,
+  SaField,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 
@@ -143,10 +142,7 @@ export default function UserAccountModal({
       onClose={onClose}
     >
       <div className="space-y-4">
-        <div>
-          <label htmlFor="user-account-name" className={SA_LABEL}>
-            Họ tên *
-          </label>
+        <SaField htmlFor="user-account-name" label="Họ tên *" error={fieldErrors.name}>
           <input
             id="user-account-name"
             autoComplete="name"
@@ -158,12 +154,8 @@ export default function UserAccountModal({
             aria-invalid={fieldErrors.name ? true : undefined}
             className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
           />
-          <FieldError id="user-account-name-error" message={fieldErrors.name} />
-        </div>
-        <div>
-          <label htmlFor="user-account-email" className={SA_LABEL}>
-            Email *
-          </label>
+        </SaField>
+        <SaField htmlFor="user-account-email" label="Email *" error={fieldErrors.email}>
           <input
             id="user-account-email"
             type="email"
@@ -176,12 +168,12 @@ export default function UserAccountModal({
             aria-invalid={fieldErrors.email ? true : undefined}
             className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
           />
-          <FieldError id="user-account-email-error" message={fieldErrors.email} />
-        </div>
-        <div>
-          <label htmlFor="user-account-password" className={SA_LABEL}>
-            {isCreate ? "Mật khẩu *" : "Mật khẩu mới (không bắt buộc)"}
-          </label>
+        </SaField>
+        <SaField
+          htmlFor="user-account-password"
+          label={isCreate ? "Mật khẩu *" : "Mật khẩu mới (không bắt buộc)"}
+          error={fieldErrors.password}
+        >
           <input
             id="user-account-password"
             type="password"
@@ -195,12 +187,12 @@ export default function UserAccountModal({
             placeholder={isCreate ? "" : "Để trống để giữ nguyên mật khẩu hiện tại"}
             className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
           />
-          <FieldError id="user-account-password-error" message={fieldErrors.password} />
-        </div>
-        <div>
-          <label htmlFor="user-account-password-confirmation" className={SA_LABEL}>
-            {isCreate ? "Xác nhận mật khẩu *" : "Xác nhận mật khẩu mới"}
-          </label>
+        </SaField>
+        <SaField
+          htmlFor="user-account-password-confirmation"
+          label={isCreate ? "Xác nhận mật khẩu *" : "Xác nhận mật khẩu mới"}
+          error={fieldErrors.password_confirmation}
+        >
           <input
             id="user-account-password-confirmation"
             type="password"
@@ -213,11 +205,7 @@ export default function UserAccountModal({
             aria-invalid={fieldErrors.password_confirmation ? true : undefined}
             className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
           />
-          <FieldError
-            id="user-account-password-confirmation-error"
-            message={fieldErrors.password_confirmation}
-          />
-        </div>
+        </SaField>
         {apiError ? (
           <Notice tone="danger" role="alert">
             {apiError}

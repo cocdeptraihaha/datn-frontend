@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { isTenantHost, TENANT_ID_KEY } from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
-import { useAuthMeQuery } from "@/lib/queries";
+import { useAuthMeQuery } from "@/lib/auth-queries";
 
 export type StoreStatus = "loading" | "has-store" | "no-store" | "no-access";
 

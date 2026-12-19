@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import api from "@/lib/api";
 import { QueryWrapper } from "@/test-utils";
 import SubscriptionPage from "./page";
@@ -120,6 +121,7 @@ const mockGets = (overrides: Record<string, unknown> = {}) => {
       } as never;
     }
     if (url.startsWith("/subscription/invoices/")) {
+      if (overrides.detailError) throw overrides.detailError;
       return { data: { data: overrides.detail ?? detail } } as never;
     }
     throw new Error(`Unexpected GET ${url}`);
@@ -180,6 +182,13 @@ describe("Merchant SubscriptionPage", () => {
     expect(screen.getAllByText("INV-A-5").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Đang chờ thanh toán").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /Làm mới đối soát/ })).toBeTruthy();
+
+    const detailCall = vi
+      .mocked(api.get)
+      .mock.calls.find(([url]) => url === "/subscription/invoices/5");
+    expect(detailCall?.[1]).toMatchObject({
+      headers: { "X-Tenant-Id": "shop-a" },
+    });
   });
 
   it("fails closed when sandbox bank instructions are not configured", async () => {
@@ -249,5 +258,92 @@ describe("Merchant SubscriptionPage", () => {
     mockGets();
     rerender(<SubscriptionPage />);
     expect(await screen.findByText(/Chưa xác định được cửa hàng/)).toBeTruthy();
+  });
+
+  it("requires a plan before creating an invoice and surfaces plan validation errors", async () => {
+    mockGets();
+    vi.mocked(api.post).mockRejectedValueOnce({
+      response: {
+        status: 422,
+        data: {
+          message: "Dữ liệu không hợp lệ.",
+          errors: { plan_id: ["Gói cước không còn hiệu lực."] },
+        },
+      },
+    });
+
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("option", { name: /Growth/ });
+    const createButton = screen.getByRole("button", {
+      name: "Tạo hóa đơn theo gói",
+    }) as HTMLButtonElement;
+
+    expect(createButton.disabled).toBe(true);
+    expect(api.post).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Gói cước"), {
+      target: { value: "2" },
+    });
+    expect(createButton.disabled).toBe(false);
+
+    fireEvent.click(createButton);
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Gói cước không còn hiệu lực.")).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith("Dữ liệu không hợp lệ.");
+    await waitFor(() => expect(createButton.disabled).toBe(false));
+  });
+
+  it("sends the status filter with tenant-scoped invoice requests and resets to page 1", async () => {
+    mockGets();
+
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
+    await screen.findByText("INV-A-5");
+
+    fireEvent.change(screen.getByLabelText("Trạng thái"), {
+      target: { value: "paid" },
+    });
+
+    await waitFor(() => {
+      const lastInvoicesCall = vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === "/subscription/invoices")
+        .at(-1);
+      expect(lastInvoicesCall?.[1]).toMatchObject({
+        params: expect.objectContaining({
+          tenant_id: "shop-a",
+          status: "paid",
+          page: 1,
+          per_page: 10,
+        }),
+        headers: { "X-Tenant-Id": "shop-a" },
+      });
+    });
+  });
+
+  it("shows the tenant-scoped invoice detail error message", async () => {
+    mockGets({
+      detailError: {
+        response: {
+          status: 500,
+          data: { message: "Không thể tải chi tiết hóa đơn thử." },
+        },
+      },
+    });
+
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
+    await screen.findByText("INV-A-5");
+
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán / chi tiết" }));
+
+    expect(
+      await screen.findByText("Không thể tải chi tiết hóa đơn thử."),
+    ).toBeTruthy();
+    const detailCall = vi
+      .mocked(api.get)
+      .mock.calls.find(([url]) => url === "/subscription/invoices/5");
+    expect(detailCall?.[1]).toMatchObject({
+      headers: { "X-Tenant-Id": "shop-a" },
+    });
   });
 });

@@ -1,5 +1,7 @@
-export { extraEditorComponents, extraRenderComponents } from "./config";
-export type { ExtraEditorComponents, ExtraRenderComponents } from "./config";
+export { extraEditorComponents } from "./config";
+export type { ExtraEditorComponents } from "./config";
+export { extraRenderComponents } from "./render";
+export type { ExtraRenderComponents } from "./render";
 export { extraBlockNames } from "./types";
 export type {
   ContactChannel,

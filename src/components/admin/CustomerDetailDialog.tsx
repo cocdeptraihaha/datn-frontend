@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import api from "@/lib/api";
 import { unwrapData, unwrapMeta } from "@/lib/apiEnvelope";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
 import { StatusPill } from "@/components/admin/AdminUI";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 

@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller } from "react-hook-form";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,7 +10,6 @@ import {
   LogIn,
   Mail,
 } from "lucide-react";
-import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -24,18 +21,7 @@ import { AuthField, authPrimaryButtonClass } from "./AuthFields";
 import { useCustomerAuth } from "./CustomerAuthProvider";
 import { useStorefrontTheme } from "./StorefrontThemeProvider";
 import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
-import {
-  customerOtpCodeSchema,
-  customerOtpEmailSchema,
-  readApiError,
-  type CustomerOtpCodeValues,
-  type CustomerOtpEmailValues,
-} from "@/lib/auth-storefront-schema";
-
-const firstError = (errors: Record<string, string[] | string> | undefined) => {
-  if (!errors) return undefined;
-  return Object.values(errors).flat()[0];
-};
+import { useCustomerOtpFlow } from "@/features/storefront/account/use-customer-otp-flow";
 
 interface CustomerLoginDialogProps {
   open: boolean;
@@ -45,83 +31,22 @@ interface CustomerLoginDialogProps {
 export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogProps) {
   const { requestOtp, verifyOtp } = useCustomerAuth();
   const { theme } = useStorefrontTheme();
-  const [step, setStep] = useState<"email" | "code">("email");
-  const [confirmedEmail, setConfirmedEmail] = useState("");
-  const [notice, setNotice] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  const emailForm = useForm<CustomerOtpEmailValues>({
-    resolver: zodResolver(customerOtpEmailSchema),
-    defaultValues: { email: "" },
-    mode: "onTouched",
-  });
-
-  const codeForm = useForm<CustomerOtpCodeValues>({
-    resolver: zodResolver(customerOtpCodeSchema),
-    defaultValues: { code: "" },
-    mode: "onTouched",
-  });
-
-  const code = useWatch({ control: codeForm.control, name: "code" }) ?? "";
-
-  const sendCode = async (email: string, resend: boolean) => {
-    setSubmitting(true);
-    setNotice("");
-
-    try {
-      await requestOtp(email);
-      setConfirmedEmail(email);
-      codeForm.reset({ code: "" });
-      setStep("code");
-      setNotice(
-        resend
-          ? "Đã gửi lại mã đăng nhập. Vui lòng kiểm tra email."
-          : `Mã 6 số đã được gửi tới ${email}.`,
-      );
-      toast.success(resend ? "Đã gửi lại mã đăng nhập." : "Đã gửi mã đăng nhập.");
-    } catch (error: unknown) {
-      const info = readApiError(error);
-      const message =
-        firstError(info.errors) ||
-        info.message ||
-        "Không thể gửi mã đăng nhập. Vui lòng thử lại.";
-
-      if (info.status === 422) {
-        emailForm.setError("email", { type: "server", message });
-      } else {
-        toast.error(message);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleRequest = emailForm.handleSubmit(async (values) => {
-    await sendCode(values.email.trim(), false);
-  });
-
-  const handleVerify = codeForm.handleSubmit(async (values) => {
-    setSubmitting(true);
-
-    try {
-      await verifyOtp(confirmedEmail, values.code);
-      toast.success("Đăng nhập thành công.");
-      onOpenChange(false);
-    } catch (error: unknown) {
-      const info = readApiError(error);
-      const message =
-        firstError(info.errors) ||
-        info.message ||
-        "Mã đăng nhập không đúng hoặc đã hết hạn.";
-
-      if (info.status === 422) {
-        codeForm.setError("code", { type: "server", message });
-      } else {
-        toast.error(message);
-      }
-    } finally {
-      setSubmitting(false);
-    }
+  const {
+    step,
+    confirmedEmail,
+    notice,
+    submitting,
+    emailForm,
+    codeForm,
+    code,
+    handleRequest,
+    handleVerify,
+    changeEmail,
+    resend,
+  } = useCustomerOtpFlow({
+    requestOtp,
+    verifyOtp,
+    onVerified: () => onOpenChange(false),
   });
 
   return (
@@ -249,11 +174,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
             <div className="flex items-center justify-between gap-3 text-xs font-semibold">
               <button
                 type="button"
-                onClick={() => {
-                  setStep("email");
-                  codeForm.reset({ code: "" });
-                  setNotice("");
-                }}
+                onClick={changeEmail}
                 className="sf-muted inline-flex cursor-pointer items-center gap-1.5 rounded hover:text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -261,7 +182,7 @@ export function CustomerLoginDialog({ open, onOpenChange }: CustomerLoginDialogP
               </button>
               <button
                 type="button"
-                onClick={() => void sendCode(confirmedEmail, true)}
+                onClick={resend}
                 disabled={submitting}
                 className="cursor-pointer rounded text-tenant-foreground underline underline-offset-2 hover:text-tenant-foreground disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
               >

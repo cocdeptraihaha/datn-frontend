@@ -242,6 +242,32 @@ export const adminNavItems: AdminNavItem[] = adminNavGroups.flatMap(
   (group) => group.items,
 );
 
+export type AdminNavAccess = {
+  role: string | null;
+  loading: boolean;
+  ownsAnyStore: boolean;
+  can: (permission: string) => boolean;
+};
+
+export const canShowAdminNavItem = (
+  item: AdminNavItem,
+  access: AdminNavAccess,
+): boolean => {
+  if (item.public) return true;
+  if (item.ownerOfAnyStore) return !access.loading && access.ownsAnyStore;
+  if (item.ownerOnly && (access.loading || access.role !== "owner")) return false;
+  return access.loading || access.can(item.permission);
+};
+
+export const canShowAdminNavSearchItem = (
+  item: AdminNavItem,
+  access: AdminNavAccess,
+): boolean => {
+  if (item.ownerOfAnyStore) return !access.loading && access.ownsAnyStore;
+  if (item.ownerOnly && (access.loading || access.role !== "owner")) return false;
+  return access.loading || access.can(item.permission);
+};
+
 export const isAdminNavActive = (item: AdminNavItem, pathname: string) => {
   if (item.exact) return pathname === item.href;
   if (pathname === item.href) return true;

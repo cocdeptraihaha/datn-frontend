@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Loader2 } from "lucide-react";
-import { useProvincesQuery, useWardsQuery } from "@/lib/queries";
+import { useProvincesQuery, useWardsQuery } from "@/features/address/queries";
 import { normalizeAdminName, type AddressValue, type Ward } from "@/lib/provinces";
 
 interface AddressFieldsProps {

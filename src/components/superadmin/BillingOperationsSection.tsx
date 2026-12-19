@@ -16,7 +16,6 @@ import { superadminEndpoint } from "@/lib/superadmin/contract";
 import {
   EmptyBlock,
   ErrorBlock,
-  FieldError,
   LoadingBlock,
   Modal,
   Notice,
@@ -28,6 +27,7 @@ import {
   SA_LABEL,
   SA_MUTED,
   SA_SELECT,
+  SaField,
   StatusBadge,
 } from "@/components/superadmin/ui";
 import { formatMoney } from "@/lib/format";
@@ -315,10 +315,11 @@ export default function BillingOperationsSection({
         >
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="sandbox-event-id" className={SA_LABEL}>
-                  Mã sự kiện (event_id) *
-                </label>
+              <SaField
+                htmlFor="sandbox-event-id"
+                label="Mã sự kiện (event_id) *"
+                error={fieldErrors.eventId}
+              >
                 <input
                   id="sandbox-event-id"
                   value={form.eventId}
@@ -326,12 +327,12 @@ export default function BillingOperationsSection({
                   aria-invalid={fieldErrors.eventId ? true : undefined}
                   className={cn(SA_INPUT, "mt-1.5 font-mono", SA_FOCUS)}
                 />
-                <FieldError id="sandbox-event-id-error" message={fieldErrors.eventId} />
-              </div>
-              <div>
-                <label htmlFor="sandbox-event-type" className={SA_LABEL}>
-                  Loại sự kiện *
-                </label>
+              </SaField>
+              <SaField
+                htmlFor="sandbox-event-type"
+                label="Loại sự kiện *"
+                error={fieldErrors.type}
+              >
                 <select
                   id="sandbox-event-type"
                   value={form.type}
@@ -344,12 +345,12 @@ export default function BillingOperationsSection({
                     </option>
                   ))}
                 </select>
-                <FieldError id="sandbox-event-type-error" message={fieldErrors.type} />
-              </div>
-              <div>
-                <label htmlFor="sandbox-event-invoice" className={SA_LABEL}>
-                  Mã hóa đơn (invoice_id)
-                </label>
+              </SaField>
+              <SaField
+                htmlFor="sandbox-event-invoice"
+                label="Mã hóa đơn (invoice_id)"
+                error={fieldErrors.invoiceId}
+              >
                 <input
                   id="sandbox-event-invoice"
                   type="number"
@@ -359,12 +360,12 @@ export default function BillingOperationsSection({
                   aria-invalid={fieldErrors.invoiceId ? true : undefined}
                   className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
                 />
-                <FieldError id="sandbox-event-invoice-error" message={fieldErrors.invoiceId} />
-              </div>
-              <div>
-                <label htmlFor="sandbox-event-reference" className={SA_LABEL}>
-                  Mã tham chiếu (reference)
-                </label>
+              </SaField>
+              <SaField
+                htmlFor="sandbox-event-reference"
+                label="Mã tham chiếu (reference)"
+                error={fieldErrors.reference}
+              >
                 <input
                   id="sandbox-event-reference"
                   value={form.reference}
@@ -373,12 +374,12 @@ export default function BillingOperationsSection({
                   placeholder="INV-..."
                   className={cn(SA_INPUT, "mt-1.5 font-mono", SA_FOCUS)}
                 />
-                <FieldError id="sandbox-event-reference-error" message={fieldErrors.reference} />
-              </div>
-              <div>
-                <label htmlFor="sandbox-event-amount" className={SA_LABEL}>
-                  Số tiền (VNĐ) *
-                </label>
+              </SaField>
+              <SaField
+                htmlFor="sandbox-event-amount"
+                label="Số tiền (VNĐ) *"
+                error={fieldErrors.amount}
+              >
                 <input
                   id="sandbox-event-amount"
                   type="number"
@@ -389,12 +390,8 @@ export default function BillingOperationsSection({
                   aria-invalid={fieldErrors.amount ? true : undefined}
                   className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
                 />
-                <FieldError id="sandbox-event-amount-error" message={fieldErrors.amount} />
-              </div>
-              <div>
-                <label htmlFor="sandbox-event-environment" className={SA_LABEL}>
-                  Môi trường
-                </label>
+              </SaField>
+              <SaField htmlFor="sandbox-event-environment" label="Môi trường">
                 <input
                   id="sandbox-event-environment"
                   value="sandbox"
@@ -402,19 +399,16 @@ export default function BillingOperationsSection({
                   disabled
                   className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
                 />
-              </div>
+              </SaField>
             </div>
-            <div>
-              <label htmlFor="sandbox-event-reason" className={SA_LABEL}>
-                Lý do hoàn phí (nếu có)
-              </label>
+            <SaField htmlFor="sandbox-event-reason" label="Lý do hoàn phí (nếu có)">
               <input
                 id="sandbox-event-reason"
                 value={form.reason}
                 onChange={(event) => update("reason", event.target.value)}
                 className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
               />
-            </div>
+            </SaField>
 
             {lastOutcome ? (
               <Notice

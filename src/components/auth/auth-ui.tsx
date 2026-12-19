@@ -139,6 +139,8 @@ type AuthFieldProps = {
   label: string;
   action?: ReactNode;
   hint?: string;
+  error?: string;
+  errorId?: string;
 } & InputHTMLAttributes<HTMLInputElement>;
 
 export function AuthField({
@@ -146,9 +148,14 @@ export function AuthField({
   label,
   action,
   hint,
+  error,
+  errorId,
   className = "",
   ...inputProps
 }: AuthFieldProps) {
+  const resolvedErrorId = error ? (errorId ?? `${id}-error`) : undefined;
+  const describedBy = inputProps["aria-describedby"] ?? resolvedErrorId;
+
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -157,9 +164,24 @@ export function AuthField({
         </label>
         {action}
       </div>
-      <input id={id} {...inputProps} className={`${inputClass} ${className}`} />
+      <input
+        id={id}
+        {...inputProps}
+        aria-invalid={error ? true : inputProps["aria-invalid"]}
+        aria-describedby={describedBy}
+        className={`${inputClass} ${className}`}
+      />
       {hint ? (
         <p className="mt-1.5 text-[13px] leading-[1.4] text-ml-stone">{hint}</p>
+      ) : null}
+      {error ? (
+        <p
+          id={resolvedErrorId}
+          role="alert"
+          className="mt-1.5 text-xs font-medium text-rose-600"
+        >
+          {error}
+        </p>
       ) : null}
     </div>
   );

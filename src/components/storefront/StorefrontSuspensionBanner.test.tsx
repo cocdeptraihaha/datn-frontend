@@ -12,8 +12,8 @@ const { infoState } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/queries", () => ({
-  useTenantInfoQuery: () => ({ data: infoState.payload }),
+vi.mock("@/features/catalog/queries", () => ({
+  useTenantInfoQuery: () => ({ data: infoState.payload })
 }));
 
 afterEach(() => {

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapList } from "@/lib/apiEnvelope";
-import { queryKeys } from "@/lib/queries";
+import { queryKeys } from "@/lib/query-keys";
 import ProductCard, { type ProductData } from "@/components/storefront/ProductCard";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
 import { blockStyleClassName } from "@/page-builder/components/block-style";

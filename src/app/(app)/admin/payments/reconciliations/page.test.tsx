@@ -57,18 +57,38 @@ const detail = {
   ],
 };
 
+const listRow2 = {
+  ...listRow,
+  id: 8,
+  order_id: 43,
+  order_number: "ORD-88",
+  transaction_id: "TX-8",
+  transfer_code: "BH8",
+};
+
+const detail2 = {
+  ...listRow2,
+  audits: [],
+};
+
+const detailById: Record<string, typeof detail | typeof detail2> = {
+  "7": detail,
+  "8": detail2,
+};
+
 const mockGets = () => {
   vi.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === "/admin/payment-reconciliations") {
       return {
         data: {
-          data: [listRow],
-          meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
+          data: [listRow, listRow2],
+          meta: { current_page: 1, last_page: 1, per_page: 15, total: 2 },
         },
       } as never;
     }
-    if (url === "/admin/payment-reconciliations/7") {
-      return { data: { data: detail } } as never;
+    const detailMatch = url.match(/^\/admin\/payment-reconciliations\/(\d+)$/);
+    if (detailMatch && detailById[detailMatch[1]]) {
+      return { data: { data: detailById[detailMatch[1]] } } as never;
     }
     if (url === "/admin/staff") {
       return {
@@ -79,6 +99,12 @@ const mockGets = () => {
     }
     throw new Error(`Unexpected GET ${url}`);
   });
+};
+
+const exceptionRow = (orderNumber: string) => {
+  const row = screen.getByText(orderNumber).closest("tr");
+  if (!row) throw new Error(`Row not found: ${orderNumber}`);
+  return within(row);
 };
 
 afterEach(cleanup);
@@ -98,7 +124,8 @@ describe("AdminReconciliationsPage", () => {
     render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
 
     expect(await screen.findByText("ORD-42")).toBeTruthy();
-    expect(screen.getByText("Sai mã/tài khoản")).toBeTruthy();
+    expect(screen.getByText("ORD-88")).toBeTruthy();
+    expect(screen.getAllByText("Sai mã/tài khoản").length).toBeGreaterThan(0);
 
     fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "resolved" } });
     fireEvent.change(screen.getByLabelText(/Mã đơn hàng/), { target: { value: "42" } });
@@ -121,7 +148,7 @@ describe("AdminReconciliationsPage", () => {
     render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
     await screen.findByText("ORD-42");
 
-    fireEvent.click(screen.getByRole("button", { name: "Xem / xử lý" }));
+    fireEvent.click(exceptionRow("ORD-42").getByRole("button", { name: "Xem / xử lý" }));
 
     expect(await screen.findByText("Chi tiết đối soát #7")).toBeTruthy();
     expect(await screen.findByText("Đã kiểm tra sao kê")).toBeTruthy();
@@ -148,7 +175,7 @@ describe("AdminReconciliationsPage", () => {
   it("requires a reason before closing an exception", async () => {
     render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
     await screen.findByText("ORD-42");
-    fireEvent.click(screen.getByRole("button", { name: "Xem / xử lý" }));
+    fireEvent.click(exceptionRow("ORD-42").getByRole("button", { name: "Xem / xử lý" }));
     expect(await screen.findByText("Lịch sử xử lý")).toBeTruthy();
 
     const dialog = screen.getByRole("dialog");
@@ -166,10 +193,121 @@ describe("AdminReconciliationsPage", () => {
     render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
     await screen.findByText("ORD-42");
 
-    fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết" }));
+    fireEvent.click(exceptionRow("ORD-42").getByRole("button", { name: "Xem chi tiết" }));
     expect(await screen.findByText("Đã kiểm tra sao kê")).toBeTruthy();
     expect(screen.getByText(/Bạn chỉ có quyền xem đối soát/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Lưu cập nhật" })).toBeNull();
+  });
+
+  it("updates only the selected exception record", async () => {
+    vi.mocked(api.patch).mockResolvedValue({
+      data: { data: { ...detail2, status: "resolved", reason: "Đã đối chiếu ORD-88" } },
+    } as never);
+
+    render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-88");
+
+    fireEvent.click(exceptionRow("ORD-88").getByRole("button", { name: "Xem / xử lý" }));
+
+    expect(await screen.findByText("Chi tiết đối soát #8")).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith(
+      "/admin/payment-reconciliations/8",
+      expect.objectContaining({ headers: { "X-Tenant-Id": "shop-a" } }),
+    );
+
+    const dialog = screen.getByRole("dialog", {
+      name: "Chi tiết đối soát #8",
+    });
+    fireEvent.change(await within(dialog).findByLabelText("Trạng thái"), {
+      target: { value: "resolved" },
+    });
+    await within(dialog).findByRole("option", { name: "Không phân công" });
+    fireEvent.change(within(dialog).getByLabelText("Lý do xử lý"), {
+      target: { value: "Đã đối chiếu ORD-88" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu cập nhật" }));
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledWith(
+      "/admin/payment-reconciliations/8",
+      { assignee_id: null, status: "resolved", reason: "Đã đối chiếu ORD-88" },
+      { headers: { "X-Tenant-Id": "shop-a" } },
+    );
+    expect(api.patch).not.toHaveBeenCalledWith(
+      "/admin/payment-reconciliations/7",
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("closes the detail dialog without saving and never PATCHes", async () => {
+    render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-42");
+    fireEvent.click(exceptionRow("ORD-42").getByRole("button", { name: "Xem / xử lý" }));
+    expect(await screen.findByText("Lịch sử xử lý")).toBeTruthy();
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Trạng thái"), {
+      target: { value: "resolved" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Lý do xử lý"), {
+      target: { value: "Chưa lưu" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Đóng chi tiết đối soát" }),
+    );
+
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps update values on PATCH failure and retries successfully", async () => {
+    vi.mocked(api.patch)
+      .mockRejectedValueOnce({
+        response: { status: 422, data: { message: "Lỗi cập nhật đối soát." } },
+      })
+      .mockResolvedValueOnce({
+        data: { data: { ...detail, status: "resolved", assignee_id: 12 } },
+      } as never);
+
+    render(<AdminReconciliationsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-42");
+    fireEvent.click(exceptionRow("ORD-42").getByRole("button", { name: "Xem / xử lý" }));
+    expect(await screen.findByText("Lịch sử xử lý")).toBeTruthy();
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Trạng thái"), {
+      target: { value: "resolved" },
+    });
+    await within(dialog).findByRole("option", { name: "Lan" });
+    fireEvent.change(within(dialog).getByLabelText("Người phụ trách"), {
+      target: { value: "12" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Lý do xử lý"), {
+      target: { value: "Lý do giữ lại" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu cập nhật" }));
+
+    expect(await within(dialog).findByText("Lỗi cập nhật đối soát.")).toBeTruthy();
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect((within(dialog).getByLabelText("Trạng thái") as HTMLSelectElement).value).toBe(
+      "resolved",
+    );
+    expect((within(dialog).getByLabelText("Người phụ trách") as HTMLSelectElement).value).toBe(
+      "12",
+    );
+    expect((within(dialog).getByLabelText("Lý do xử lý") as HTMLTextAreaElement).value).toBe(
+      "Lý do giữ lại",
+    );
+    expect(
+      (within(dialog).getByRole("button", { name: "Lưu cập nhật" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu cập nhật" }));
+
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(await within(dialog).findByText("Đã lưu cập nhật đối soát.")).toBeTruthy();
   });
 
   it("fails closed for staff without orders.view", async () => {

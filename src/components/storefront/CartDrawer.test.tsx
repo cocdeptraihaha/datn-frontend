@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import type { CartItemData } from "./CartDrawer";
 
 const suspension = vi.hoisted(() => ({
@@ -50,10 +51,10 @@ vi.mock("@/components/storefront/useStorefrontSuspension", () => ({
   useStorefrontSuspension: () => suspension.value,
 }));
 
-vi.mock("@/lib/queries", () => ({
+vi.mock("@/features/cart/queries", () => ({
   useCartQuery: () => cartState.value,
   useUpdateCartItemMutation: () => ({ mutateAsync: mutations.update }),
-  useRemoveCartItemMutation: () => ({ mutateAsync: mutations.remove }),
+  useRemoveCartItemMutation: () => ({ mutateAsync: mutations.remove })
 }));
 
 import CartDrawer from "./CartDrawer";
@@ -217,5 +218,33 @@ describe("storefront cart drawer mobile layout", () => {
     expect(
       (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it("reports API update errors in the drawer toast and falls back for remove errors", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const errorToast = toast.error as unknown as ReturnType<typeof vi.fn>;
+    errorToast.mockReset();
+    try {
+      render(<CartDrawer isOpen onClose={vi.fn()} />);
+
+      mutations.update.mockRejectedValueOnce({
+        response: { data: { message: "Hết hàng" } },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Tăng số lượng" }));
+      await waitFor(() => expect(errorToast).toHaveBeenCalledWith("Hết hàng"));
+      await waitFor(() =>
+        expect(
+          (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
+        ).toBe(false),
+      );
+
+      mutations.remove.mockRejectedValueOnce(new Error("network"));
+      fireEvent.click(screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" }));
+      await waitFor(() =>
+        expect(errorToast).toHaveBeenCalledWith("Không thể xóa sản phẩm khỏi giỏ hàng"),
+      );
+    } finally {
+      consoleSpy.mockRestore();
+    }
   });
 });

@@ -40,6 +40,8 @@ vi.mock("@/components/admin/AdminStoreMenu", () => ({
 
 vi.mock("@/components/admin/adminNav", () => ({
   adminNavItems: [],
+  canShowAdminNavItem: () => true,
+  canShowAdminNavSearchItem: () => true,
 }));
 
 vi.mock("@/components/ui/app-theme", () => ({

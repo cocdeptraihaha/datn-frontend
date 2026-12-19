@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { adminPageInfo, adminRows, type AdminPageInfo } from "@/lib/query-results";
@@ -96,18 +96,6 @@ export const useSuperAdminDetailRaw = <T,>(
     enabled: enabled && Boolean(id),
     select: (payload) => unwrapData<T | null>(payload) ?? null,
   });
-
-export function useSuperAdminRefresh() {
-  const queryClient = useQueryClient();
-  return useCallback(
-    (resources: string | string[]) => {
-      for (const resource of Array.isArray(resources) ? resources : [resources]) {
-        void queryClient.invalidateQueries({ queryKey: ["superadmin", resource] });
-      }
-    },
-    [queryClient],
-  );
-}
 
 export function useSuperAdminSingleton<T>(resource: string, params?: ListParams, enabled = true) {
   return useQuery({

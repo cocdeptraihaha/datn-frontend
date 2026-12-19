@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import FirstStoreWelcome from '@/components/admin/FirstStoreWelcome';
-import { useAuthMeQuery } from "@/features/auth/queries";
+import { useAuthMeQuery } from "@/lib/auth-queries";
 import { resolveOnboarding } from '@/features/auth/onboarding/resolveOnboarding';
 
 const focusRing =

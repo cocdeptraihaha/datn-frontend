@@ -21,7 +21,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/features/auth/queries", () => ({
+vi.mock("@/lib/auth-queries", () => ({
   useAuthMeQuery: () => ({
     data: authState.envelope,
     status: authState.status,

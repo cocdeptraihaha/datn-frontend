@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/query-keys";
-import { useAccessContextQuery } from "@/features/auth/queries";
+import { useAccessContextQuery } from "@/lib/auth-queries";
 import { readRememberedTenant, writeRememberedTenant } from "@/lib/useStoreStatus";
 
 type TenantRole = "owner" | "admin" | "staff" | string;

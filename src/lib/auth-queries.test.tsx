@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { createTestQueryClient } from "@/test-utils";
-import { useAccessContextQuery, useAuthMeQuery } from "./queries";
+import { useAccessContextQuery, useAuthMeQuery } from "./auth-queries";
 
 vi.mock("@/lib/api", () => ({
   default: { get: vi.fn() },

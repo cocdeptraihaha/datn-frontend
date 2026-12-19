@@ -22,7 +22,7 @@ vi.mock("axios", () => ({ default: { post: vi.fn(), get: vi.fn() } }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
-vi.mock("@/features/auth/queries", () => ({
+vi.mock("@/lib/auth-queries", () => ({
   useAuthMeQuery: () => ({ data: undefined, isLoading: false, isError: false })
 }));
 vi.mock("@/lib/api", () => ({

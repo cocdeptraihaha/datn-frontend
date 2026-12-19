@@ -32,6 +32,8 @@ const vndFormatter = new Intl.NumberFormat("vi-VN", {
 
 type PaymentStatus = "pending" | "paid" | "cancelled" | "expired";
 
+type SimulationState = "requested" | "accepted" | "uncertain" | "rejected";
+
 type SepayBankHubStatus = {
   order_number: string;
   status: PaymentStatus;
@@ -42,6 +44,7 @@ type SepayBankHubStatus = {
   account_holder: string;
   transfer_code: string;
   can_simulate: boolean;
+  simulation_state?: SimulationState | null;
   expires_at?: string | null;
 };
 
@@ -155,29 +158,34 @@ function PaymentStatusContent() {
       // The status page never trusts this response as proof of payment: 202
       // only means the sandbox accepted the request. The webhook/IPN still has
       // to confirm, and the status query keeps polling until it does.
-      const response = await api.post(
-        "/checkout/sepay-bank-hub/simulate",
-        { order_number: orderNumber },
-        { headers: { "X-Payment-Token": token } },
-      );
+      try {
+        const response = await api.post(
+          "/checkout/sepay-bank-hub/simulate",
+          { order_number: orderNumber },
+          { headers: { "X-Payment-Token": token } },
+        );
 
-      return response.status;
-    },
-    onSuccess: () => {
-      void statusQuery.refetch();
-    },
-    onError: (error) => {
-      const status = (
-        error as { response?: { status?: unknown } } | null
-      )?.response?.status;
-      console.error(
-        "sepay bank hub simulation request failed",
-        typeof status === "number"
-          ? `status ${status}`
-          : error instanceof Error
-            ? error.message
-            : "unknown error",
-      );
+        return response.status;
+      } catch (error) {
+        const status = (
+          error as { response?: { status?: unknown } } | null
+        )?.response?.status;
+        console.error(
+          "sepay bank hub simulation request failed",
+          typeof status === "number"
+            ? `status ${status}`
+            : error instanceof Error
+              ? error.message
+              : "unknown error",
+        );
+        throw error;
+      } finally {
+        try {
+          await statusQuery.refetch();
+        } catch {
+          // The status query renders its own error state.
+        }
+      }
     },
   });
 
@@ -260,6 +268,19 @@ function PaymentStatusContent() {
     data.status === "expired" ||
     (data.status === "pending" && clientExpired);
   const showPending = data.status === "pending" && !isExpired;
+  const simulationState = data.simulation_state ?? null;
+  const canSimulate = data.can_simulate === true;
+  const simulationWaiting =
+    simulationState === "requested" || simulationState === "accepted";
+  const simulationUncertain = simulationState === "uncertain";
+  const showSimulationPanel =
+    showPending && (canSimulate || simulationState !== null);
+  const simulationErrorMessage =
+    simulationState === "rejected"
+      ? canSimulate
+        ? "SePay sandbox không xử lý được yêu cầu giả lập. Bạn có thể thử lại."
+        : "SePay sandbox không xử lý được yêu cầu giả lập."
+      : null;
 
   return (
     <section aria-labelledby="payment-title" className="flex flex-col gap-6">
@@ -372,7 +393,7 @@ function PaymentStatusContent() {
               </div>
             </div>
           </div>
-          {data.can_simulate === true ? (
+          {showSimulationPanel ? (
             <div className="mt-6 rounded-xl border border-sky-200 bg-sky-50 p-4">
               <div className="flex items-start gap-3">
                 <FlaskConical
@@ -381,55 +402,49 @@ function PaymentStatusContent() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-sky-900 max-sm:text-base">
-                    Mô phỏng thanh toán
+                    Mô phỏng SePay
                   </p>
-                  <p className="mt-1 text-sm leading-6 text-sky-800 max-sm:text-base">
-                    Tạo giao dịch mẫu trong SePay sandbox cho đúng đơn này. Đơn
-                    chỉ chuyển sang đã thanh toán sau khi SePay gửi xác nhận,
-                    không dùng tiền thật.
-                  </p>
-                  {simulateMutation.isError ? (
-                    <p
-                      role="alert"
-                      className="mt-2 text-sm font-medium text-rose-700"
-                    >
-                      Không thể gửi yêu cầu mô phỏng. Vui lòng thử lại.
+                  {simulationUncertain ? (
+                    <p role="status" aria-live="polite" className="mt-2 text-sm leading-6 text-sky-900 max-sm:text-base">
+                      SePay chưa xác nhận kết quả. Hệ thống tiếp tục chờ xác nhận
+                      giao dịch...
                     </p>
-                  ) : null}
-                  {simulateMutation.isSuccess ? (
-                    <p
-                      role="status"
-                      aria-live="polite"
-                      className="mt-2 text-sm text-sky-900"
-                    >
-                      Đã gửi yêu cầu mô phỏng. Đang chờ SePay xác nhận giao
-                      dịch...
+                  ) : simulationWaiting ? (
+                    <p role="status" aria-live="polite" className="mt-2 text-sm leading-6 text-sky-900 max-sm:text-base">
+                      Đang chờ SePay xác nhận giao dịch...
                     </p>
+                  ) : simulationErrorMessage ? (
+                    <p role="alert" className="mt-2 text-sm font-medium text-rose-700 max-sm:text-base">
+                      {simulationErrorMessage}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm leading-6 text-sky-800 max-sm:text-base">
+                      Thanh toán chỉ hoàn tất sau khi SePay xác nhận giao dịch.
+                    </p>
+                  )}
+
+                  {canSimulate && !simulationWaiting && !simulationUncertain ? (
+                    <button
+                      type="button"
+                      onClick={handleSimulate}
+                      disabled={
+                        simulateMutation.isPending || simulateMutation.isSuccess
+                      }
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-tenant-primary px-3 py-2 max-sm:min-h-12 max-sm:px-4 max-sm:text-base text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {simulateMutation.isPending ? (
+                        <>
+                          <Loader2
+                            aria-hidden="true"
+                            className="h-4 w-4 animate-spin"
+                          />
+                          Đang gửi...
+                        </>
+                      ) : (
+                        "Giả lập quét QR thanh toán"
+                      )}
+                    </button>
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={handleSimulate}
-                    disabled={
-                      simulateMutation.isPending || simulateMutation.isSuccess
-                    }
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-tenant-primary px-3 py-2 max-sm:min-h-12 max-sm:px-4 max-sm:text-base text-sm font-semibold text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-sky-50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {simulateMutation.isPending ? (
-                      <>
-                        <Loader2
-                          aria-hidden="true"
-                          className="h-4 w-4 animate-spin"
-                        />
-                        Đang gửi...
-                      </>
-                    ) : simulateMutation.isSuccess ? (
-                      "Đã gửi mô phỏng"
-                    ) : simulateMutation.isError ? (
-                      "Thử lại mô phỏng"
-                    ) : (
-                      "Mô phỏng thanh toán"
-                    )}
-                  </button>
                 </div>
               </div>
             </div>

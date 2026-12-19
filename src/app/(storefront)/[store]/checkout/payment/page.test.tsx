@@ -77,6 +77,7 @@ describe("CheckoutPaymentPage simulation", () => {
   afterEach(() => {
     cleanup();
     window.sessionStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it("keeps the payment token out of the URL and sends it as a header", async () => {
@@ -100,20 +101,29 @@ describe("CheckoutPaymentPage simulation", () => {
 
     await screen.findByText("Chờ thanh toán");
     expect(
-      screen.queryByRole("button", { name: "Mô phỏng thanh toán" }),
+      screen.queryByRole("button", { name: "Giả lập quét QR thanh toán" }),
     ).toBeNull();
   });
-  it("disables the simulate button after an accepted request and keeps polling", async () => {
-    getRequest.mockResolvedValue({ data: { data: pendingStatus() } });
+  it("refetches status after an accepted request and keeps the waiting notice without trusting POST as paid", async () => {
+    getRequest
+      .mockResolvedValueOnce({ data: { data: pendingStatus() } })
+      .mockResolvedValue({
+        data: {
+          data: pendingStatus({
+            can_simulate: false,
+            simulation_state: "accepted",
+          }),
+        },
+      });
     postRequest.mockResolvedValue({
       status: 202,
-      data: { data: { accepted: true } },
+      data: { data: { accepted: true, status: "paid" } },
     });
 
     render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
 
     const button = await screen.findByRole("button", {
-      name: "Mô phỏng thanh toán",
+      name: "Giả lập quét QR thanh toán",
     });
     fireEvent.click(button);
 
@@ -125,48 +135,137 @@ describe("CheckoutPaymentPage simulation", () => {
       ),
     );
 
-    const sent = await screen.findByRole("button", { name: "Đã gửi mô phỏng" });
-    expect((sent as HTMLButtonElement).disabled).toBe(true);
     expect(
       await screen.findByText(
-        "Đã gửi yêu cầu mô phỏng. Đang chờ SePay xác nhận giao dịch...",
+        "Đang chờ SePay xác nhận giao dịch...",
       ),
     ).toBeTruthy();
-    // Still pending: the 202 response never flips the page to paid.
-    expect(screen.getByText("Chờ thanh toán")).toBeTruthy();
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    expect(
+      screen.queryByRole("button", { name: "Giả lập quét QR thanh toán" }),
+    ).toBeNull();
+    await screen.findByText("Chờ thanh toán");
     expect(screen.queryByText("Đã thanh toán")).toBeNull();
   });
-  it("surfaces a safe error and allows a recoverable retry", async () => {
-    getRequest.mockResolvedValue({ data: { data: pendingStatus() } });
-    postRequest.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({
-      status: 202,
-      data: { data: { accepted: true } },
-    });
+  it("allows retry only after the status reports the simulation attempt was rejected", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getRequest
+      .mockResolvedValueOnce({ data: { data: pendingStatus() } })
+      .mockResolvedValueOnce({
+        data: { data: pendingStatus({ simulation_state: "rejected" }) },
+      })
+      .mockResolvedValue({
+        data: {
+          data: pendingStatus({
+            can_simulate: false,
+            simulation_state: "accepted",
+          }),
+        },
+      });
+    postRequest
+      .mockRejectedValueOnce({ response: { status: 502 } })
+      .mockResolvedValueOnce({ status: 202, data: { data: { accepted: true } } });
 
     render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Mô phỏng thanh toán" }),
+      await screen.findByRole("button", {
+        name: "Giả lập quét QR thanh toán",
+      }),
     );
 
     expect(
       await screen.findByText(
-        "Không thể gửi yêu cầu mô phỏng. Vui lòng thử lại.",
+        "SePay sandbox không xử lý được yêu cầu giả lập. Bạn có thể thử lại.",
       ),
     ).toBeTruthy();
-
     const retry = await screen.findByRole("button", {
-      name: "Thử lại mô phỏng",
+      name: "Giả lập quét QR thanh toán",
     });
     expect((retry as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(retry);
 
     await waitFor(() => expect(postRequest).toHaveBeenCalledTimes(2));
     expect(
-      await screen.findByRole("button", { name: "Đã gửi mô phỏng" }),
+      await screen.findByText(
+        "Đang chờ SePay xác nhận giao dịch...",
+      ),
     ).toBeTruthy();
+    expect(screen.queryByText("Đã thanh toán")).toBeNull();
   });
+  it("refetches status after a 502 and shows paid when the IPN already confirmed payment", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getRequest
+      .mockResolvedValueOnce({ data: { data: pendingStatus() } })
+      .mockResolvedValue({
+        data: {
+          data: pendingStatus({
+            status: "paid",
+            can_simulate: false,
+            simulation_state: "uncertain",
+          }),
+        },
+      });
+    postRequest.mockRejectedValueOnce({ response: { status: 502 } });
 
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Giả lập quét QR thanh toán",
+      }),
+    );
+
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Đã thanh toán")).toBeTruthy();
+    expect(screen.queryByText(/Không thể gửi yêu cầu giả lập/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("re-enables the CTA from status after a transient failure while can_simulate stays true", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    getRequest
+      .mockResolvedValueOnce({ data: { data: pendingStatus() } })
+      .mockResolvedValue({ data: { data: pendingStatus() } });
+    postRequest.mockRejectedValueOnce(new Error("network"));
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Giả lập quét QR thanh toán",
+      }),
+    );
+
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("button", {
+            name: "Giả lập quét QR thanh toán",
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+    expect(screen.queryByText(/Không thể gửi yêu cầu giả lập/)).toBeNull();
+  });
+  it("keeps the uncertain waiting notice on reload without offering a retry", async () => {
+    getRequest.mockResolvedValue({
+      data: {
+        data: pendingStatus({
+          can_simulate: false,
+          simulation_state: "uncertain",
+        }),
+      },
+    });
+
+    render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
+
+    await screen.findByText("Chờ thanh toán");
+    expect(await screen.findByText(/SePay chưa xác nhận kết quả/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Giả lập quét QR thanh toán" }),
+    ).toBeNull();
+    expect(screen.queryByText(/thử lại/i)).toBeNull();
+    expect(screen.queryByText("Đã thanh toán")).toBeNull();
+  });
   it("uses tenant palette tokens for payment content while preserving status colors and QR contrast", async () => {
     getRequest.mockResolvedValue({
       data: {
@@ -179,6 +278,20 @@ describe("CheckoutPaymentPage simulation", () => {
     });
 
     await screen.findByText("Chờ thanh toán");
+
+    expect(screen.getByText("Sandbox")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Môi trường thử nghiệm SePay — giao dịch không dùng tiền thật.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Mô phỏng SePay")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Thanh toán chỉ hoàn tất sau khi SePay xác nhận giao dịch.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Tạo giao dịch mẫu/)).toBeNull();
 
     const waitingBadge = screen.getByText("Đang chờ xác nhận");
     expect(waitingBadge.className).toContain("bg-amber-50");
@@ -201,7 +314,7 @@ describe("CheckoutPaymentPage simulation", () => {
     );
 
     const simulate = screen.getByRole("button", {
-      name: "Mô phỏng thanh toán",
+      name: "Giả lập quét QR thanh toán",
     });
     expect(simulate.className).toContain("bg-tenant-primary");
     expect(simulate.className).toContain("text-tenant-primary-foreground");
@@ -337,7 +450,7 @@ describe("CheckoutPaymentPage simulation", () => {
     expect(copy.className).toContain("max-sm:min-h-12");
     expect(copy.className).toContain("max-sm:text-base");
 
-    const simulate = screen.getByRole("button", { name: "Mô phỏng thanh toán" });
+    const simulate = screen.getByRole("button", { name: "Giả lập quét QR thanh toán" });
     expect(simulate.className).toContain("max-sm:min-h-12");
 
     const home = screen.getByRole("link", { name: "Về trang chủ" });
@@ -355,7 +468,7 @@ describe("CheckoutPaymentPage simulation", () => {
     await screen.findByText("Đã hết hạn thanh toán");
     expect(screen.queryByText("Chờ thanh toán")).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Mô phỏng thanh toán" }),
+      screen.queryByRole("button", { name: "Giả lập quét QR thanh toán" }),
     ).toBeNull();
     expect(screen.getByRole("alert").className).toContain("bg-amber-50");
   });
@@ -386,7 +499,7 @@ describe("CheckoutPaymentPage simulation", () => {
     await screen.findByText("Đã hết hạn thanh toán");
     expect(screen.queryByText("Chờ thanh toán")).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Mô phỏng thanh toán" }),
+      screen.queryByRole("button", { name: "Giả lập quét QR thanh toán" }),
     ).toBeNull();
   });
 
@@ -397,7 +510,7 @@ describe("CheckoutPaymentPage simulation", () => {
     render(<CheckoutPaymentPage />, { wrapper: QueryWrapper });
 
     const button = await screen.findByRole("button", {
-      name: "Mô phỏng thanh toán",
+      name: "Giả lập quét QR thanh toán",
     });
     fireEvent.click(button);
     fireEvent.click(button);

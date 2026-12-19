@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "@/lib/storefront-theme";
 
-const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8").replace(/\r\n/g, "\n");
 
 const extractTokens = (body: string): Record<string, string> => {
   const vars: Record<string, string> = {};

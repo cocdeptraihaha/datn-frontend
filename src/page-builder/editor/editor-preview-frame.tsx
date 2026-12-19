@@ -3,11 +3,9 @@
 import {
   createContext,
   useContext,
-  useEffect,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { usePuck, type PuckAction } from "@puckeditor/core";
 
 export {
   EDITOR_IFRAME_CONFIG,
@@ -39,19 +37,4 @@ export function EditorPreviewIframe({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
-}
-
-export function ViewportDispatchBridge({
-  onReady,
-}: {
-  onReady: (dispatch: ((action: PuckAction) => void) | null) => void;
-}) {
-  const { dispatch } = usePuck();
-
-  useEffect(() => {
-    onReady(dispatch);
-    return () => onReady(null);
-  }, [dispatch, onReady]);
-
-  return null;
 }

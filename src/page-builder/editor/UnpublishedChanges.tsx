@@ -1,7 +1,6 @@
 "use client";
 
 import { AlertCircle } from "lucide-react";
-import { usePuck } from "@puckeditor/core";
 import type { SitePageChange } from "@/page-builder/types";
 
 export type BlockSelector = { zone: string; index: number };
@@ -228,18 +227,5 @@ export default function UnpublishedChanges({
         </ul>
       </div>
     </details>
-  );
-}
-export function EditorUnpublishedChanges({ changes }: { changes: SitePageChange[] }) {
-  const { appState, dispatch } = usePuck();
-
-  return (
-    <UnpublishedChanges
-      changes={changes}
-      data={appState.data}
-      onSelect={(selector) => {
-        dispatch({ type: "setUi", ui: { itemSelector: selector } });
-      }}
-    />
   );
 }

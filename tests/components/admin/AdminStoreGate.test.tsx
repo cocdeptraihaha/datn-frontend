@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import AdminLayout from "@/app/(app)/admin/layout";
@@ -31,8 +31,14 @@ vi.mock("@/components/admin/AdminHeader", () => ({
 const originalLocation = window.location;
 
 describe("AdminLayout store gate", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "localhost");
+    vi.stubEnv("NEXT_PUBLIC_PLATFORM_DOMAIN", "platform.localhost");
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     Object.defineProperty(window, "location", {
       configurable: true,
       value: originalLocation,

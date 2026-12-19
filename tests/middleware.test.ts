@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import middleware from "@/middleware";
 
@@ -22,6 +22,12 @@ const request = (url: string, host: string) =>
 describe("middleware host routing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "localhost");
+    vi.stubEnv("NEXT_PUBLIC_PLATFORM_DOMAIN", "platform.localhost");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("serves root-host routes including admin and login without rewriting", () => {

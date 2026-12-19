@@ -13,10 +13,8 @@ import type { StorefrontBanner } from "@/page-builder/types";
  * `{ data: { theme, banners } }` for the tenant resolved from the request host, so this
  * helper never downloads the home page's blocks and never hardcodes a host.
  *
- * `fetch` is deliberately not used: on this Windows Node runtime it drops the
- * custom `Host` header, so the backend cannot resolve the tenant and answers
- * 404. `node:http`/`node:https` preserve `Host` explicitly (same pattern as
- * `src/page-builder/services/site-pages-server.ts`).
+ * Preserve the configured central API Host for routing and pass the storefront
+ * host via the same tenant header used by the browser API client.
  */
 const THEME_TIMEOUT_MS = 800;
 
@@ -61,7 +59,7 @@ function requestJson(url: string, tenantHost: string): Promise<JsonResponse> {
         path: `${target.pathname}${target.search}`,
         method: "GET",
         headers: {
-          Host: tenantHost,
+          "X-Tenant-Host": tenantHost,
           Accept: "application/json",
           "Cache-Control": "no-store",
         },

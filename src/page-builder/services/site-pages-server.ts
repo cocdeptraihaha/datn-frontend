@@ -44,7 +44,8 @@ function requestJson(url: string, tenantHost: string): Promise<JsonResponse> {
         path: `${target.pathname}${target.search}`,
         method: "GET",
         headers: {
-          Host: tenantHost,
+          // Keep the central API host for routing; identify the shop separately.
+          "X-Tenant-Host": tenantHost,
           Accept: "application/json",
         },
       },

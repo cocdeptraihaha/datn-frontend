@@ -54,10 +54,10 @@ export default function AdminOrdersContent({
           className="admin-card flex flex-wrap items-center gap-3 p-4 text-sm text-[var(--app-card-foreground)]"
         >
           <span>{orders.linkedOrderError}</span>
-          {orders.linkedOrderQuery.isError ? (
+          {orders.linkedOrderRetryable ? (
             <button
               type="button"
-              onClick={() => void orders.linkedOrderQuery.refetch()}
+              onClick={() => void orders.detailQuery.refetch()}
               className="min-h-11 rounded-lg px-2 font-semibold text-[var(--app-accent-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
             >
               Thử lại
@@ -72,7 +72,7 @@ export default function AdminOrdersContent({
           </button>
         </div>
       ) : orders.rawOrderId !== null &&
-        (orders.accessLoading || orders.linkedOrderQuery.isPending) ? (
+        (orders.accessLoading || orders.linkedOrderPending) ? (
         <p role="status" className="text-sm text-[var(--app-muted-foreground)]">
           Đang tải chi tiết đơn hàng…
         </p>

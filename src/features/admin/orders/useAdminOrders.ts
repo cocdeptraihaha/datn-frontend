@@ -39,21 +39,6 @@ export default function useAdminOrders({
       ? Number(rawOrderId)
       : null;
   const queryClient = useQueryClient();
-  const detailKey = ["admin-order-detail", tenantId, linkedId] as const;
-  const linkedOrderQuery = useQuery({
-    queryKey: detailKey,
-    queryFn: async ({ signal }) => {
-      const response = await api.get(`/admin/orders/${linkedId}`, {
-        signal,
-        headers: { "X-Tenant-Id": tenantId },
-      });
-      const order = unwrapEntity<OrderItem>(response.data);
-      if (!order) throw new Error("Missing order in response");
-      return order;
-    },
-    enabled: canView && Boolean(tenantId) && linkedId !== null,
-    retry: false,
-  });
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   const [financialFilter, setFinancialFilter] = useState("");
@@ -77,16 +62,10 @@ export default function useAdminOrders({
     ordersQuery.data,
     params,
   );
-  const effectiveOrder =
-    tenantId && canView
-      ? linkedId === null
-        ? selectedOrder
-        : linkedOrderQuery.data
-      : null;
-
   // The list rows do not carry COD evidence or allowed actions (they are
-  // admin-detail-only). When a merchant opens a row, fetch the full detail so
-  // the dialog can show evidence and only the actions the backend allows.
+  // admin-detail-only). When a merchant opens a row or follows an orderId deep
+  // link, fetch the full detail so the dialog can show evidence and only the
+  // actions the backend allows. One query covers both entry points.
   const openOrderId = linkedId ?? selectedOrder?.id ?? null;
   const detailQuery = useQuery({
     queryKey: ["admin-order-detail", tenantId, openOrderId],
@@ -99,16 +78,19 @@ export default function useAdminOrders({
       if (!order) throw new Error("Missing order in response");
       return order;
     },
-    enabled:
-      canView &&
-      Boolean(tenantId) &&
-      openOrderId !== null &&
-      linkedOrderQuery.data === undefined,
+    enabled: canView && Boolean(tenantId) && openOrderId !== null,
     retry: false,
   });
 
+  // The shared detail query also serves a selected row, so the orderId alert
+  // must only expose retry/loading for the fetch that belongs to a valid
+  // linked id. An invalid raw value (e.g. "abc") must never leak a row error.
+  const linkedOrderRetryable = linkedId !== null && detailQuery.isError;
+  const linkedOrderPending = linkedId !== null && detailQuery.isPending;
+
   const detailOrder =
-    linkedOrderQuery.data ?? detailQuery.data ?? effectiveOrder;
+    detailQuery.data ??
+    (linkedId === null && tenantId && canView ? selectedOrder : null);
   const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>(
     "orders",
     detailOrder ? [detailOrder] : [],
@@ -149,9 +131,9 @@ export default function useAdminOrders({
         ? "Mã đơn hàng không hợp lệ."
         : !canView || !tenantId
           ? "Bạn không có quyền xem đơn hàng này."
-          : linkedOrderQuery.isError
+          : detailQuery.isError
             ? (
-                linkedOrderQuery.error as {
+                detailQuery.error as {
                   response?: { status?: number };
                 }
               ).response?.status === 404
@@ -247,7 +229,7 @@ export default function useAdminOrders({
 
   return {
     rawOrderId,
-    linkedOrderQuery,
+    detailQuery,
     activeTab,
     setActiveTab,
     search,
@@ -268,6 +250,8 @@ export default function useAdminOrders({
     isFetching: ordersQuery.isFetching,
     hasFilters,
     linkedOrderError,
+    linkedOrderRetryable,
+    linkedOrderPending,
     resetPage,
     handleSearchSubmit,
     handleCodEvent,

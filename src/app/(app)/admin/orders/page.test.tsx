@@ -10,6 +10,7 @@ const navigation = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
 }));
+const accessState = vi.hoisted(() => ({ loading: false }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -26,7 +27,11 @@ vi.mock("sonner", async () =>
   (await import("@/test-mocks")).createSonnerMockModule(["error", "success", "warning"]),
 );
 vi.mock("@/components/admin/AdminAccessProvider", async () =>
-  (await import("@/test-mocks")).createAdminAccessMockModule(),
+  (await import("@/test-mocks")).createAdminAccessMockModule(() => ({
+    can: () => true,
+    tenantId: "tenant-1",
+    loading: accessState.loading,
+  })),
 );
 
 let currentStatus = "open";
@@ -87,6 +92,7 @@ describe("AdminOrdersPage order links and action state", () => {
     navigation.search = "";
     navigation.pathname = "/admin/orders";
     currentStatus = "open";
+    accessState.loading = false;
 
     vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
       const params = (config as { params?: { page?: number } } | undefined)?.params;
@@ -161,6 +167,102 @@ describe("AdminOrdersPage order links and action state", () => {
     navigation.search = "page=3";
     rerender(<AdminOrdersPage />);
     await waitFor(() => expect(screen.queryByText(/Chi Tiết Đơn: ORD-42/)).toBeNull());
+  });
+
+  it("reuses the single detail query for an orderId deep link error and retries it", async () => {
+    navigation.search = "orderId=404";
+    let detailAttempts = 0;
+    const emptyList = {
+      data: {
+        data: [],
+        meta: {
+          current_page: 1,
+          last_page: 1,
+          per_page: 15,
+          total: 0,
+          status_counts: {
+            all: 0,
+            open: 0,
+            confirmed: 0,
+            completed: 0,
+            cancelled: 0,
+          },
+        },
+      },
+    };
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") return emptyList;
+      if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/orders/404") {
+        detailAttempts += 1;
+        if (detailAttempts === 1) throw { response: { status: 404 } };
+        return { data: { data: makeOrder(404) } };
+      }
+      throw new Error(`Unexpected GET ${url}`);
+    });
+
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Không tìm thấy đơn hàng.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(api.get)
+          .mock.calls.filter(([url]) => url === "/admin/orders/404"),
+      ).toHaveLength(2),
+    );
+    expect(await screen.findByText(/Chi Tiết Đơn: ORD-404/)).toBeTruthy();
+  });
+
+  it("does not leak a selected row failure into the invalid orderId alert", async () => {
+    navigation.search = "orderId=abc";
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") {
+        return {
+          data: {
+            data: [makeListRow(11)],
+            meta: {
+              current_page: 1,
+              last_page: 1,
+              per_page: 15,
+              total: 1,
+              status_counts: {
+                all: 1,
+                open: 1,
+                confirmed: 0,
+                completed: 0,
+                cancelled: 0,
+              },
+            },
+          },
+        };
+      }
+      if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/orders/11") throw { response: { status: 500 } };
+      throw new Error(`Unexpected GET ${url}`);
+    });
+
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-11");
+    fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
+
+    expect(await screen.findByText("Mã đơn hàng không hợp lệ.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
+    expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(
+      vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders/11"),
+    ).toHaveLength(1);
+  });
+
+  it("keeps the detail loading state for a malformed orderId while access is loading", async () => {
+    navigation.search = "orderId=abc";
+    accessState.loading = true;
+
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Đang tải chi tiết đơn hàng…")).toBeTruthy();
   });
 
   it("keeps the list page and filters intact after closing an opened row", async () => {

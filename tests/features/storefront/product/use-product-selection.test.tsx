@@ -237,6 +237,112 @@ describe("useProductSelection", () => {
     expect(result.current.isOptionAvailable("SKU", "SKU-UNKNOWN")).toBe(false);
   });
 
+  it("prioritizes selected variant images, excludes other SKU images and drops blank duplicates", () => {
+    const imageProduct: ProductDetail = {
+      ...product,
+      id: 6,
+      thumbnail: { variant_id: 12, media: { url: "/thumb-12.jpg" } },
+      images: [
+        { variant_id: 11, media: { url: " /own-11.jpg " } },
+        { variant_id: 12, media: { url: "/own-12.jpg" } },
+        { variant_id: 11, media: { url: "/own-11.jpg" } },
+        { variant_id: null, media: { url: "   " } },
+        { variant_id: null, media: { url: "/general.jpg" } },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(imageProduct));
+
+    expect(result.current.selectedImage).toBe("/own-11.jpg");
+    expect(result.current.galleryUrls).toEqual(["/own-11.jpg", "/general.jpg"]);
+    expect(result.current.galleryUrls).not.toContain("/thumb-12.jpg");
+    expect(result.current.galleryUrls).not.toContain("/own-12.jpg");
+    expect(result.current.showGalleryThumbs).toBe(true);
+  });
+
+  it("uses a thumbnail matching the selected variant before variant and general images", () => {
+    const imageProduct: ProductDetail = {
+      ...product,
+      id: 7,
+      thumbnail: { variant_id: 11, media: { url: "/thumb-11.jpg" } },
+      images: [
+        { variant_id: 11, media: { url: "/own-11.jpg" } },
+        { variant_id: null, media: { url: "/general.jpg" } },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(imageProduct));
+
+    expect(result.current.selectedImage).toBe("/thumb-11.jpg");
+    expect(result.current.galleryUrls).toEqual([
+      "/thumb-11.jpg",
+      "/own-11.jpg",
+      "/general.jpg",
+    ]);
+  });
+
+  it("returns no image instead of an external fallback when relevant images are absent", () => {
+    const emptyProduct: ProductDetail = {
+      ...product,
+      id: 8,
+      thumbnail: { variant_id: 12, media: { url: "/other-thumb.jpg" } },
+      images: [{ variant_id: 12, media: { url: "/other.jpg" } }],
+    };
+
+    const { result } = renderHook(() => useProductSelection(emptyProduct));
+
+    expect(result.current.selectedImage).toBeNull();
+    expect(result.current.galleryUrls).toEqual([]);
+    expect(result.current.showGalleryThumbs).toBe(false);
+  });
+
+  it("keeps manual image selection until the SKU changes or selection resets", () => {
+    const switchProduct: ProductDetail = {
+      ...product,
+      id: 9,
+      thumbnail: { media: { url: "/main.jpg" } },
+      images: [
+        { variant_id: 11, media: { url: "/own-11.jpg" } },
+        { variant_id: 12, media: { url: "/own-12.jpg" } },
+        { variant_id: null, media: { url: "/gallery.jpg" } },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(switchProduct));
+
+    expect(result.current.selectedImage).toBe("/own-11.jpg");
+
+    act(() =>
+      result.current.setImageChoice({
+        productId: switchProduct.id,
+        variantId: 11,
+        url: "/gallery.jpg",
+      }),
+    );
+    expect(result.current.selectedImage).toBe("/gallery.jpg");
+
+    act(() => result.current.handleSelectOption("Màu sắc", "Trắng"));
+    expect(result.current.selectedVariantId).toBe(11);
+    expect(result.current.selectedImage).toBe("/gallery.jpg");
+
+    act(() => result.current.handleSelectOption("Màu sắc", "Đen"));
+    expect(result.current.selectedVariantId).toBe(12);
+    expect(result.current.selectedImage).toBe("/own-12.jpg");
+
+    act(() =>
+      result.current.setImageChoice({
+        productId: switchProduct.id,
+        variantId: 12,
+        url: "/gallery.jpg",
+      }),
+    );
+    expect(result.current.selectedImage).toBe("/gallery.jpg");
+
+    act(() => result.current.resetSelection());
+    expect(result.current.selectedVariantId).toBeNull();
+    expect(result.current.selectedImage).toBe("/main.jpg");
+  });
+
   it("derives color and size options from attribute values when options summary is empty", () => {
     const valuedProduct: ProductDetail = {
       ...product,

@@ -33,6 +33,3 @@ export interface ProductDetail {
   images?: ProductMediaEntry[];
   variants?: ProductVariant[];
 }
-
-export const PRODUCT_FALLBACK_IMAGE =
-  "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=60";

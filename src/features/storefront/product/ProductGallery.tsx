@@ -1,15 +1,17 @@
 "use client";
 
 import Image from "next/image";
+import { ImageOff } from "lucide-react";
+import { EMPTY_PRODUCT_IMAGE_TEXT } from "./product-images";
 
 interface ProductGalleryProps {
   productId: number;
   productName: string;
-  imageUrl: string;
+  imageUrl: string | null;
   galleryUrls: string[];
   showGalleryThumbs: boolean;
   selectedVariantId: number | null;
-  selectedImage: string;
+  selectedImage: string | null;
   onSelectImage: (choice: { productId: number; variantId: number | null; url: string }) => void;
 }
 
@@ -26,12 +28,19 @@ export default function ProductGallery({
   return (
     <div className="space-y-4 max-sm:space-y-3">
       <div className="aspect-square w-full rounded-2xl overflow-hidden bg-tenant-background border border-tenant-foreground/10 relative">
-        <Image
-          src={imageUrl}
-          alt={productName}
-          fill
-          className="object-cover object-center"
-        />
+        {imageUrl ? (
+          <Image
+            src={imageUrl}
+            alt={productName}
+            fill
+            className="object-cover object-center"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 sf-muted">
+            <ImageOff className="h-8 w-8" />
+            <span className="text-sm max-sm:text-base">{EMPTY_PRODUCT_IMAGE_TEXT}</span>
+          </div>
+        )}
       </div>
 
       {showGalleryThumbs && (

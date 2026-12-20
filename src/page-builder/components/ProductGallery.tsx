@@ -5,6 +5,7 @@ import { ImageOff } from "lucide-react";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
 import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductGalleryProps } from "@/page-builder/types";
+import { EMPTY_PRODUCT_IMAGE_TEXT } from "@/features/storefront/product/product-images";
 
 const ratioClass: Record<string, string> = {
   square: "aspect-square",
@@ -63,19 +64,12 @@ export default function ProductGallery({
     return (
       <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 py-10 text-sm sf-muted max-sm:break-words max-sm:text-base ${blockClass}`.trim()}>
         <ImageOff className="h-6 w-6" />
-        {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị ảnh." : "Chưa có ảnh sản phẩm."}
+        {isAdminPreview ? "Chọn sản phẩm xem trước để hiển thị ảnh." : EMPTY_PRODUCT_IMAGE_TEXT}
       </div>
     );
   }
 
-  const allUrls = Array.from(
-    new Set(
-      [product.thumbnail, ...(product.images ?? [])]
-        .map((entry) => entry?.media?.url)
-        .filter((url): url is string => typeof url === "string" && url.length > 0),
-    ),
-  );
-  const activeUrl = selectedImage ?? allUrls[0] ?? null;
+  const activeUrl = selectedImage ?? galleryUrls[0] ?? null;
   const ratioValue = ratioClass[aspectRatio] ?? ratioClass.square;
   const zoomClass = showZoom ? "transition-transform duration-300 hover:scale-105" : "";
 
@@ -87,20 +81,20 @@ export default function ProductGallery({
     return (
       <section className={blockClass}>
         {header}
-        {allUrls.length === 0 ? (
+        {galleryUrls.length === 0 ? (
           <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted max-sm:break-words max-sm:text-base ${ratioValue}`}>
             <ImageOff className="h-6 w-6" />
-            Chưa có ảnh sản phẩm.
+            {EMPTY_PRODUCT_IMAGE_TEXT}
           </div>
         ) : (
           <div
             className={
-              allUrls.length === 1
+              galleryUrls.length === 1
                 ? "grid grid-cols-1 gap-3"
                 : "grid grid-cols-2 gap-3 sm:grid-cols-3"
             }
           >
-            {allUrls.map((url) => (
+            {galleryUrls.map((url) => (
               <button
                 key={url}
                 type="button"
@@ -115,7 +109,7 @@ export default function ProductGallery({
                   alt={product.name}
                   fill
                   unoptimized
-                  sizes={allUrls.length === 1 ? "100vw" : "(min-width: 640px) 33vw, 50vw"}
+                  sizes={galleryUrls.length === 1 ? "100vw" : "(min-width: 640px) 33vw, 50vw"}
                   className={`object-cover ${zoomClass}`}
                 />
               </button>
@@ -127,8 +121,8 @@ export default function ProductGallery({
   }
 
   if (layout === "stacked") {
-    const first = allUrls[0] ?? activeUrl;
-    const rest = allUrls.slice(1);
+    const first = activeUrl ?? galleryUrls[0] ?? null;
+    const rest = galleryUrls.filter((url) => url !== first);
     return (
       <section className={blockClass}>
         {header}
@@ -147,7 +141,7 @@ export default function ProductGallery({
           ) : (
             <div className={`flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-tenant-foreground/10 bg-tenant-surface/70 text-sm sf-muted max-sm:break-words max-sm:text-base ${ratioValue}`}>
               <ImageOff className="h-6 w-6" />
-              Chưa có ảnh sản phẩm.
+              {EMPTY_PRODUCT_IMAGE_TEXT}
             </div>
           )}
           {rest.length > 0 ? (
@@ -190,7 +184,7 @@ export default function ProductGallery({
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 sf-muted">
               <ImageOff className="h-8 w-8" />
-              <span className="text-sm max-sm:text-base">Chưa có ảnh sản phẩm.</span>
+              <span className="text-sm max-sm:text-base">{EMPTY_PRODUCT_IMAGE_TEXT}</span>
             </div>
           )}
         </div>

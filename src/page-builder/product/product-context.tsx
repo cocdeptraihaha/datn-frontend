@@ -18,6 +18,7 @@ import {
   selectVariantOption,
   variantStockQuantity as resolveVariantStock,
 } from "@/features/storefront/product/variant-selection";
+import { resolveProductImages } from "@/features/storefront/product/product-images";
 
 export type LayoutProductImage = {
   variant_id?: number | null;
@@ -233,36 +234,10 @@ function ActiveProductLayoutProvider({
       ? Math.max(1, quantity)
       : Math.min(Math.max(1, quantity), Math.max(1, selectedStock));
 
-  const imageEntries = useMemo<LayoutProductImage[]>(() => {
-    if (!product) {
-      return [];
-    }
-    return [product.thumbnail, ...(product.images ?? [])].filter(
-      (entry): entry is LayoutProductImage => Boolean(entry),
-    );
-  }, [product]);
-
-  const galleryUrls = useMemo(() => {
-    const urls = imageEntries
-      .filter((entry) => entry.variant_id === null || entry.variant_id === undefined)
-      .map((entry) => entry.media?.url)
-      .filter((url): url is string => typeof url === "string" && url.length > 0);
-    return Array.from(new Set(urls));
-  }, [imageEntries]);
-
-  const variantImage = useMemo(() => {
-    if (selectedVariantId === null) {
-      return null;
-    }
-    return (
-      imageEntries
-        .filter((entry) => entry.variant_id === selectedVariantId)
-        .map((entry) => entry.media?.url)
-        .find((url): url is string => typeof url === "string" && url.length > 0) ?? null
-    );
-  }, [imageEntries, selectedVariantId]);
-
-  const defaultImage = variantImage ?? galleryUrls[0] ?? null;
+  const { defaultImage, galleryUrls, showGalleryThumbs } = useMemo(
+    () => resolveProductImages(product, selectedVariantId),
+    [product, selectedVariantId],
+  );
   const selectedImage =
     imageChoice &&
     product &&
@@ -271,9 +246,6 @@ function ActiveProductLayoutProvider({
     galleryUrls.includes(imageChoice.url)
       ? imageChoice.url
       : defaultImage;
-  const showGalleryThumbs =
-    galleryUrls.length > 1 ||
-    (galleryUrls.length === 1 && galleryUrls[0] !== defaultImage);
 
   const isOptionAvailable = useCallback(
     (key: string, value: string): boolean =>

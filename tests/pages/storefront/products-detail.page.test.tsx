@@ -436,6 +436,72 @@ describe('ProductDetailPage', () => {
     expect(byRole('Mua ngay')).toHaveProperty('disabled', true);
   });
 
+  it('shows the exact empty-image placeholder when no relevant image exists', async () => {
+    const product = {
+      ...buildProduct(variants),
+      thumbnail: null,
+      images: [],
+    };
+
+    const { container } = await renderPageWithProduct(
+      product as unknown as Record<string, unknown>,
+    );
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    expect(screen.getByText('Chưa có ảnh sản phẩm')).toBeTruthy();
+    expect(container.querySelectorAll('img')).toHaveLength(0);
+  });
+
+  it('excludes other SKU images from main and thumbs and resets manual selection on SKU change and reset', async () => {
+    const product = {
+      ...buildProduct(variants),
+      thumbnail: { variant_id: 12, media: { url: '/thumb-12.jpg' } },
+      images: [
+        { variant_id: 11, media: { url: '/own-11.jpg' } },
+        { variant_id: 12, media: { url: '/own-12.jpg' } },
+        { variant_id: null, media: { url: '/general.jpg' } },
+      ],
+    };
+
+    const { container } = await renderPageWithProduct(
+      product as unknown as Record<string, unknown>,
+    );
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    const mainImage = () =>
+      container.querySelector('img[alt="Test phone"]')?.getAttribute('src') ?? '';
+    const imageSources = () =>
+      Array.from(container.querySelectorAll('img')).map(
+        (image) => image.getAttribute('src') ?? '',
+      );
+    const galleryImage = (fragment: string) =>
+      Array.from(container.querySelectorAll('img[alt="gallery"]')).find((image) =>
+        image.getAttribute('src')?.includes(fragment),
+      );
+
+    expect(mainImage()).toContain('own-11');
+    expect(
+      imageSources().some((src) => src.includes('thumb-12') || src.includes('own-12')),
+    ).toBe(false);
+
+    const generalThumb = galleryImage('general');
+    expect(generalThumb).toBeTruthy();
+    fireEvent.click(generalThumb?.closest('button') as HTMLButtonElement);
+    expect(mainImage()).toContain('general');
+
+    fireEvent.click(byRole('Đen'));
+    expect(mainImage()).toContain('thumb-12');
+    expect(imageSources().some((src) => src.includes('own-11'))).toBe(false);
+
+    const own12Thumb = galleryImage('own-12');
+    expect(own12Thumb).toBeTruthy();
+    fireEvent.click(own12Thumb?.closest('button') as HTMLButtonElement);
+    expect(mainImage()).toContain('own-12');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Bỏ lựa chọn' })[0] as HTMLElement);
+    expect(mainImage()).toContain('general');
+  });
+
   it('renders named color swatches only from valid color codes and keeps size choices', async () => {
     const product = {
       ...buildProduct([] as Variant[]),

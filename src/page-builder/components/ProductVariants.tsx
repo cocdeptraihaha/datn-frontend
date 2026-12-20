@@ -2,6 +2,7 @@
 
 import { Check, AlertCircle } from "lucide-react";
 import { useProductLayoutContext, variantStockQuantity } from "@/page-builder/product/product-context";
+import { optionColorCode } from "@/features/storefront/product/variant-selection";
 import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductVariantsProps } from "@/page-builder/types";
 
@@ -22,6 +23,7 @@ export default function ProductVariants({
     error,
     variants,
     attributeGroups,
+    optionColors,
     selectedOptions,
     selectedVariant,
     isOptionAvailable,
@@ -90,7 +92,20 @@ export default function ProductVariants({
           {showLabels ? (
             <label className="block text-xs font-bold uppercase tracking-wider sf-muted max-sm:break-words max-sm:text-sm">
               {attributeKey}:{" "}
-              <span className="font-semibold text-tenant-foreground max-sm:break-words">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-tenant-foreground max-sm:break-words">
+                {selectorStyle === "dropdown" && selectedOptions[attributeKey] ? (
+                  optionColorCode(optionColors, attributeKey, selectedOptions[attributeKey]) ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full border border-tenant-foreground/20"
+                      style={{
+                        backgroundColor:
+                          optionColorCode(optionColors, attributeKey, selectedOptions[attributeKey]) ??
+                          undefined,
+                      }}
+                    />
+                  ) : null
+                ) : null}
                 {selectedOptions[attributeKey] ?? "Chưa chọn"}
               </span>
             </label>
@@ -119,6 +134,7 @@ export default function ProductVariants({
               {values.map((value) => {
                 const isSelected = selectedOptions[attributeKey] === value;
                 const available = isOptionAvailable(attributeKey, value);
+                const colorCode = optionColorCode(optionColors, attributeKey, value);
                 return (
                   <button
                     key={value}
@@ -126,13 +142,20 @@ export default function ProductVariants({
                     onClick={() => selectOption(attributeKey, value)}
                     disabled={!available}
                     aria-pressed={isSelected}
-                    className={`rounded-xl border px-4 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-12 max-sm:max-w-full max-sm:items-center max-sm:justify-center max-sm:break-words max-sm:px-4 max-sm:py-2.5 max-sm:text-base max-sm:leading-snug ${
+                    className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-12 max-sm:max-w-full max-sm:items-center max-sm:justify-center max-sm:break-words max-sm:px-4 max-sm:py-2.5 max-sm:text-base max-sm:leading-snug ${
                       isSelected
                         ? "border-tenant-primary bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/20"
                         : "border-tenant-foreground/10 bg-tenant-surface text-tenant-foreground hover:border-tenant-foreground/20"
                     }`}
                   >
-                    {value}
+                    {colorCode ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 rounded-full border border-tenant-foreground/20"
+                        style={{ backgroundColor: colorCode }}
+                      />
+                    ) : null}
+                    <span>{value}</span>
                   </button>
                 );
               })}

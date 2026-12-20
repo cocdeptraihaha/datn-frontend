@@ -75,10 +75,10 @@ export default function ProductPurchase({
       toast.error("Vui lòng chọn biến thể sản phẩm.");
       return;
     }
-    if (stock < quantity) {
-      toast.error(`Số lượng trong kho không đủ (chỉ còn ${stock} sản phẩm).`);
+    if (stock <= 0) {
       return;
     }
+    const qty = Math.min(Math.max(1, quantity), stock);
 
     const variantSnapshot = {
       sku: selectedVariant.sku,
@@ -96,7 +96,7 @@ export default function ProductPurchase({
     };
     const payload = {
       variant_id: selectedVariant.id,
-      quantity,
+      quantity: qty,
       variant: variantSnapshot,
     };
     const onError = (err: unknown) => {
@@ -106,7 +106,7 @@ export default function ProductPurchase({
 
     if (buyNow) {
       const cartSession = startBuyNow(
-        { variant_id: selectedVariant.id, quantity, variant: variantSnapshot },
+        { variant_id: selectedVariant.id, quantity: qty, variant: variantSnapshot },
         { onError },
       );
       router.push(`/checkout?buy_session=${encodeURIComponent(cartSession)}`);

@@ -20,6 +20,7 @@ import ProductQuantitySelector from "@/features/storefront/product/ProductQuanti
 import ProductSummary from "@/features/storefront/product/ProductSummary";
 import ProductVariantSelector from "@/features/storefront/product/ProductVariantSelector";
 import { useProductSelection } from "@/features/storefront/product/use-product-selection";
+import { variantStockQuantity } from "@/features/storefront/product/variant-selection";
 import type { ProductDetail } from "@/features/storefront/product/types";
 
 export default function ProductDetailFallback({
@@ -54,16 +55,24 @@ export default function ProductDetailFallback({
     galleryUrls,
     showGalleryThumbs,
     attributeGroups,
+    optionColors,
     isOptionAvailable,
     handleSelectOption,
     resetSelection,
     setImageChoice,
   } = useProductSelection(product);
 
+  const selectedStock = selectedVariant ? variantStockQuantity(selectedVariant) : 0;
+  const maxQuantity = selectedVariant ? Math.max(1, selectedStock) : null;
+  const clampedQuantity =
+    maxQuantity === null
+      ? Math.max(1, quantity)
+      : Math.min(Math.max(1, quantity), maxQuantity);
+
   useEffect(() => {
     if (!product) return;
     const price = selectedVariant ? Number(selectedVariant.price) : Number(product.base_price);
-    const inStockNow = selectedVariant ? selectedVariant.stock_quantity > 0 : true;
+    const inStockNow = selectedVariant ? selectedStock > 0 : true;
     const images = [
       product.thumbnail?.media?.url,
       ...(product.images?.map((img) => img.media?.url) || []),
@@ -92,7 +101,7 @@ export default function ProductDetailFallback({
     });
     document.head.appendChild(script);
     return () => script.remove();
-  }, [product, selectedVariant, identifier]);
+  }, [product, selectedStock, selectedVariant, identifier]);
 
   const handleAddToCart = (buyNow = false) => {
     if (cartBlocked) {
@@ -103,19 +112,18 @@ export default function ProductDetailFallback({
       alert("Vui lòng chọn biến thể sản phẩm");
       return;
     }
-
-    if (selectedVariant.stock_quantity < quantity) {
-      alert(`Số lượng trong kho không đủ (chỉ còn ${selectedVariant.stock_quantity} sản phẩm)`);
+    if (selectedStock <= 0) {
       return;
     }
 
+    const qty = clampedQuantity;
     const payload = {
       variant_id: selectedVariant.id,
-      quantity,
+      quantity: qty,
       variant: {
         sku: selectedVariant.sku,
         price: selectedVariant.price,
-        stock_quantity: selectedVariant.stock_quantity,
+        stock_quantity: selectedStock,
         options_summary: selectedVariant.options_summary ?? null,
         product: {
           id: product.id,
@@ -134,7 +142,7 @@ export default function ProductDetailFallback({
 
     if (buyNow) {
       const cartSession = startBuyNow(
-        { variant_id: selectedVariant.id, quantity, variant: payload.variant },
+        { variant_id: selectedVariant.id, quantity: qty, variant: payload.variant },
         { onError },
       );
       router.push(`/checkout?buy_session=${encodeURIComponent(cartSession)}`);
@@ -171,7 +179,7 @@ export default function ProductDetailFallback({
 
   const currentPrice = selectedVariant ? Number(selectedVariant.price) : Number(product.base_price);
   const comparePrice = selectedVariant?.compare_at_price ? Number(selectedVariant.compare_at_price) : null;
-  const inStock = selectedVariant ? selectedVariant.stock_quantity > 0 : false;
+  const inStock = selectedVariant ? selectedStock > 0 : false;
 
   return (
     <div className="sf-canvas min-h-screen flex flex-col">
@@ -223,16 +231,23 @@ export default function ProductDetailFallback({
                 <ProductVariantSelector
                   attributeGroups={attributeGroups}
                   selectedOptions={selectedOptions}
+                  optionColors={optionColors}
                   isOptionAvailable={isOptionAvailable}
                   onSelectOption={handleSelectOption}
                   onReset={resetSelection}
                 />
 
                 <ProductQuantitySelector
-                  quantity={quantity}
-                  maxQuantity={selectedVariant ? selectedVariant.stock_quantity : null}
-                  onDecrease={() => setQuantity(Math.max(1, quantity - 1))}
-                  onIncrease={() => setQuantity(quantity + 1)}
+                  quantity={clampedQuantity}
+                  maxQuantity={maxQuantity}
+                  onDecrease={() => setQuantity(Math.max(1, clampedQuantity - 1))}
+                  onIncrease={() =>
+                    setQuantity(
+                      maxQuantity === null
+                        ? clampedQuantity + 1
+                        : Math.min(clampedQuantity + 1, maxQuantity),
+                    )
+                  }
                 />
               </div>
 

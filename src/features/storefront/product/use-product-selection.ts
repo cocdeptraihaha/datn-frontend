@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { PRODUCT_FALLBACK_IMAGE, type ProductDetail } from "./types";
+import {
+  buildVariantOptionModel,
+  isVariantOptionAvailable,
+  resolveVariantSelection,
+  selectVariantOption,
+} from "./variant-selection";
 
 type ImageChoice = { productId: number; variantId: number | null; url: string };
 type OptionsChoice = { productId: number; options: Record<string, string> };
@@ -15,25 +21,12 @@ export function useProductSelection(product: ProductDetail | null) {
   const [imageChoice, setImageChoice] = useState<ImageChoice | null>(null);
   const [optionsChoice, setOptionsChoice] = useState<OptionsChoice | null>(null);
 
-  const defaultVariant = product?.variants?.[0] ?? null;
+  const variants = product?.variants ?? [];
+  const model = buildVariantOptionModel(variants);
 
   const explicitOptions =
     optionsChoice && product && optionsChoice.productId === product.id ? optionsChoice.options : null;
-  const selectedVariant =
-    explicitOptions === null
-      ? defaultVariant
-      : Object.keys(explicitOptions).length === 0
-        ? null
-        : product?.variants?.find((variant) => {
-            const variantOptions = variant.options_summary ?? {};
-            const variantEntries = Object.entries(variantOptions);
-            const explicitEntries = Object.entries(explicitOptions);
-            return (
-              variantEntries.length === explicitEntries.length &&
-              explicitEntries.every(([key, value]) => variantOptions[key] === value)
-            );
-          }) ?? null;
-  const selectedOptions = explicitOptions ?? defaultVariant?.options_summary ?? {};
+  const { selectedVariant, selectedOptions } = resolveVariantSelection(model, explicitOptions);
   const selectedVariantId = selectedVariant?.id ?? null;
 
   const galleryEntries = product
@@ -80,24 +73,22 @@ export function useProductSelection(product: ProductDetail | null) {
     });
   }
 
-  const isOptionAvailable = (key: string, value: string): boolean => {
-    const variants = product?.variants;
-    if (!variants?.length) return false;
-    const requiredEntries = Object.entries({ ...selectedOptions, [key]: value });
-    return variants.some((variant) => {
-      const variantOptions = variant.options_summary ?? {};
-      return requiredEntries.every(([k, v]) => variantOptions[k] === v);
-    });
-  };
+  const isOptionAvailable = (key: string, value: string): boolean =>
+    isVariantOptionAvailable(model, selectedOptions, key, value);
 
   const handleSelectOption = (attrKey: string, val: string) => {
     if (!product) return;
-    if (!isOptionAvailable(attrKey, val)) return;
+    const nextOptions = selectVariantOption(model, selectedOptions, attrKey, val);
+    if (!nextOptions) return;
 
-    setImageChoice(null);
+    const nextSelection = resolveVariantSelection(model, nextOptions);
+    const nextVariantId = nextSelection.selectedVariant?.id ?? null;
+    if (nextVariantId !== selectedVariantId) {
+      setImageChoice(null);
+    }
     setOptionsChoice({
       productId: product.id,
-      options: { ...selectedOptions, [attrKey]: val },
+      options: nextOptions,
     });
   };
 
@@ -114,7 +105,8 @@ export function useProductSelection(product: ProductDetail | null) {
     selectedImage,
     galleryUrls,
     showGalleryThumbs,
-    attributeGroups,
+    attributeGroups: model.attributeGroups,
+    optionColors: model.optionColors,
     isOptionAvailable,
     handleSelectOption,
     resetSelection,

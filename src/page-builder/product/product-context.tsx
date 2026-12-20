@@ -11,6 +11,13 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
+import {
+  buildVariantOptionModel,
+  isVariantOptionAvailable,
+  resolveVariantSelection,
+  selectVariantOption,
+  variantStockQuantity as resolveVariantStock,
+} from "@/features/storefront/product/variant-selection";
 
 export type LayoutProductImage = {
   variant_id?: number | null;
@@ -20,9 +27,10 @@ export type LayoutProductImage = {
 
 export type LayoutProductAttributeValue = {
   id: number;
-  value?: string;
-  label?: string;
-  attribute?: { id?: number; name?: string; code?: string };
+  value?: string | null;
+  label?: string | null;
+  color_code?: string | null;
+  attribute?: { id?: number; name?: string | null; code?: string | null } | null;
 };
 
 export type LayoutProductVariant = {
@@ -63,6 +71,7 @@ type ProductLayoutContextValue = {
   error: boolean;
   variants: LayoutProductVariant[];
   attributeGroups: Record<string, string[]>;
+  optionColors: Record<string, Record<string, string>>;
   selectedOptions: Record<string, string>;
   selectedVariant: LayoutProductVariant | null;
   isOptionAvailable: (key: string, value: string) => boolean;
@@ -84,6 +93,7 @@ const defaultContext: ProductLayoutContextValue = {
   error: false,
   variants: [],
   attributeGroups: {},
+  optionColors: {},
   selectedOptions: {},
   selectedVariant: null,
   isOptionAvailable: () => false,
@@ -99,31 +109,10 @@ const defaultContext: ProductLayoutContextValue = {
 
 const ProductLayoutContext = createContext<ProductLayoutContextValue>(defaultContext);
 
-const variantStock = (variant: LayoutProductVariant): number => {
-  const available = variant.available ?? variant.stock_quantity ?? 0;
-  return Number.isFinite(Number(available)) ? Math.max(0, Number(available)) : 0;
-};
+const variantStock = (variant: LayoutProductVariant): number =>
+  resolveVariantStock(variant);
 
 export const variantStockQuantity = variantStock;
-
-const optionsOf = (variant: LayoutProductVariant): Record<string, string> => {
-  const summary = variant.options_summary;
-  if (summary && typeof summary === "object" && !Array.isArray(summary)) {
-    return Object.fromEntries(
-      Object.entries(summary).map(([key, value]) => [key, String(value)]),
-    );
-  }
-
-  const derived: Record<string, string> = {};
-  for (const entry of variant.attribute_values ?? []) {
-    const key = entry.attribute?.name || entry.attribute?.code;
-    const value = entry.label || entry.value;
-    if (key && value) {
-      derived[key] = String(value);
-    }
-  }
-  return derived;
-};
 
 export const normalizeLayoutProduct = (raw: unknown): LayoutProduct | null => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
@@ -217,6 +206,7 @@ function ActiveProductLayoutProvider({
 
   const product = query.data ?? null;
   const variants = useMemo(() => product?.variants ?? [], [product]);
+  const model = useMemo(() => buildVariantOptionModel(variants), [variants]);
 
   const [optionsChoice, setOptionsChoice] = useState<{
     productId: number;
@@ -229,47 +219,19 @@ function ActiveProductLayoutProvider({
   } | null>(null);
   const [quantity, setQuantityState] = useState(1);
 
-  const defaultVariant = variants[0] ?? null;
   const explicitOptions =
     optionsChoice && product && optionsChoice.productId === product.id
       ? optionsChoice.options
       : null;
-
-  const selectedVariant =
-    explicitOptions === null
-      ? defaultVariant
-      : Object.keys(explicitOptions).length === 0
-        ? null
-        : (variants.find((variant) => {
-            const variantOptions = optionsOf(variant);
-            const variantEntries = Object.entries(variantOptions);
-            const explicitEntries = Object.entries(explicitOptions);
-            return (
-              variantEntries.length === explicitEntries.length &&
-              explicitEntries.every(([key, value]) => variantOptions[key] === value)
-            );
-          }) ?? null);
-
-  const selectedOptions = useMemo(
-    () => explicitOptions ?? (defaultVariant ? optionsOf(defaultVariant) : {}),
-    [defaultVariant, explicitOptions],
-  );
+  const { selectedVariant, selectedOptions } = resolveVariantSelection(model, explicitOptions);
   const selectedVariantId = selectedVariant?.id ?? null;
-
-  const attributeGroups = useMemo<Record<string, string[]>>(() => {
-    const groups: Record<string, string[]> = {};
-    for (const variant of variants) {
-      for (const [key, value] of Object.entries(optionsOf(variant))) {
-        if (!groups[key]) {
-          groups[key] = [];
-        }
-        if (!groups[key].includes(value)) {
-          groups[key].push(value);
-        }
-      }
-    }
-    return groups;
-  }, [variants]);
+  const attributeGroups = model.attributeGroups;
+  const optionColors = model.optionColors;
+  const selectedStock = selectedVariant ? variantStockQuantity(selectedVariant) : null;
+  const clampedQuantity =
+    selectedStock === null
+      ? Math.max(1, quantity)
+      : Math.min(Math.max(1, quantity), Math.max(1, selectedStock));
 
   const imageEntries = useMemo<LayoutProductImage[]>(() => {
     if (!product) {
@@ -314,31 +276,37 @@ function ActiveProductLayoutProvider({
     (galleryUrls.length === 1 && galleryUrls[0] !== defaultImage);
 
   const isOptionAvailable = useCallback(
-    (key: string, value: string): boolean => {
-      if (!variants.length) {
-        return false;
-      }
-      const requiredEntries = Object.entries({ ...selectedOptions, [key]: value });
-      return variants.some((variant) => {
-        const variantOptions = optionsOf(variant);
-        return requiredEntries.every(([optionKey, optionValue]) => variantOptions[optionKey] === optionValue);
-      });
-    },
-    [selectedOptions, variants],
+    (key: string, value: string): boolean =>
+      isVariantOptionAvailable(model, selectedOptions, key, value),
+    [model, selectedOptions],
   );
 
   const selectOption = useCallback(
     (key: string, value: string) => {
-      if (!product || !isOptionAvailable(key, value)) {
+      if (!product) {
         return;
       }
-      setImageChoice(null);
+      const nextOptions = selectVariantOption(model, selectedOptions, key, value);
+      if (!nextOptions) {
+        return;
+      }
+      const nextSelection = resolveVariantSelection(model, nextOptions);
+      const nextVariantId = nextSelection.selectedVariant?.id ?? null;
+      if (nextSelection.selectedVariant) {
+        const nextStock = variantStockQuantity(nextSelection.selectedVariant);
+        setQuantityState((current) =>
+          Math.min(Math.max(1, current), Math.max(1, nextStock)),
+        );
+      }
+      if (nextVariantId !== selectedVariantId) {
+        setImageChoice(null);
+      }
       setOptionsChoice({
         productId: product.id,
-        options: { ...selectedOptions, [key]: value },
+        options: nextOptions,
       });
     },
-    [isOptionAvailable, product, selectedOptions],
+    [model, product, selectedOptions, selectedVariantId],
   );
 
   const clearSelection = useCallback(() => {
@@ -380,12 +348,13 @@ function ActiveProductLayoutProvider({
       error: Boolean(trimmedIdentifier) && query.isError,
       variants,
       attributeGroups,
+      optionColors,
       selectedOptions,
       selectedVariant,
       isOptionAvailable,
       selectOption,
       clearSelection,
-      quantity,
+      quantity: clampedQuantity,
       setQuantity,
       selectedImage,
       galleryUrls,
@@ -395,13 +364,14 @@ function ActiveProductLayoutProvider({
     [
       attributeGroups,
       categoryId,
+      clampedQuantity,
       clearSelection,
       galleryUrls,
       isAdminPreview,
       isOptionAvailable,
       mode,
+      optionColors,
       product,
-      quantity,
       query.isError,
       query.isPending,
       selectImage,

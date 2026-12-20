@@ -17,6 +17,24 @@ const product: ProductDetail = {
   ],
 };
 
+const skuOnlyProduct: ProductDetail = {
+  id: 2,
+  name: "Sản phẩm ba SKU",
+  slug: "san-pham-ba-sku",
+  base_price: 100000,
+  thumbnail: { media: { url: "/main.jpg" } },
+  images: [
+    { variant_id: 21, media: { url: "/sku-a.jpg" } },
+    { variant_id: 22, media: { url: "/sku-b.jpg" } },
+    { variant_id: 23, media: { url: "/sku-c.jpg" } },
+  ],
+  variants: [
+    { id: 21, sku: "SKU-A", price: 100000, stock_quantity: 1, options_summary: {}, attribute_values: [] },
+    { id: 22, sku: "SKU-B", price: 120000, stock_quantity: 5, options_summary: null, attribute_values: [] },
+    { id: 23, sku: "SKU-C", price: 150000, stock_quantity: 0, options_summary: {}, attribute_values: [] },
+  ],
+};
+
 describe("useProductSelection", () => {
   it("starts on the first variant and exposes its option groups", () => {
     const { result } = renderHook(() => useProductSelection(product));
@@ -64,5 +82,204 @@ describe("useProductSelection", () => {
       result.current.setImageChoice({ productId: 1, variantId: 999, url: galleryUrl }),
     );
     expect(result.current.selectedImage).not.toBe(galleryUrl);
+  });
+
+  it("falls back to SKU choices for unconfigured multi-SKU products", () => {
+    const skuProduct: ProductDetail = {
+      id: 2,
+      name: "Áo",
+      slug: "ao",
+      base_price: 100000,
+      thumbnail: { media: { url: "/main.jpg" } },
+      images: [
+        { variant_id: 31, media: { url: "/variant-31.jpg" } },
+        { variant_id: 32, media: { url: "/variant-32.jpg" } },
+      ],
+      variants: [
+        { id: 31, sku: "AO-01", price: 100000, stock_quantity: 5, options_summary: null, attribute_values: [] },
+        { id: 32, sku: "AO-02", price: 120000, stock_quantity: 2, options_summary: {}, attribute_values: [] },
+        { id: 33, sku: "AO-03", price: 140000, stock_quantity: 0, options_summary: null, attribute_values: [] },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(skuProduct));
+
+    expect(result.current.attributeGroups).toEqual({ SKU: ["AO-01", "AO-02", "AO-03"] });
+    expect(result.current.selectedVariant?.id).toBe(31);
+    expect(result.current.selectedImage).toBe("/variant-31.jpg");
+    expect(result.current.isOptionAvailable("SKU", "AO-03")).toBe(true);
+
+    act(() => result.current.handleSelectOption("SKU", "AO-02"));
+    expect(result.current.selectedVariant?.id).toBe(32);
+    expect(result.current.selectedVariantId).toBe(32);
+    expect(result.current.selectedImage).toBe("/variant-32.jpg");
+
+    act(() => result.current.handleSelectOption("SKU", "AO-03"));
+    expect(result.current.selectedVariant?.id).toBe(33);
+    expect(result.current.selectedImage).toBe("/main.jpg");
+
+    act(() => result.current.resetSelection());
+    expect(result.current.selectedVariant).toBeNull();
+    expect(result.current.selectedOptions).toEqual({});
+  });
+
+  it("derives options and color swatches from attribute_values when options_summary is missing", () => {
+    const attributeProduct: ProductDetail = {
+      id: 3,
+      name: "Áo màu",
+      slug: "ao-mau",
+      base_price: 100000,
+      thumbnail: { media: { url: "/main.jpg" } },
+      variants: [
+        {
+          id: 41,
+          sku: "AO-DO-M",
+          price: 100000,
+          stock_quantity: 4,
+          options_summary: null,
+          attribute_values: [
+            { id: 1, value: "do", label: "Đỏ", color_code: "#ff0000", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 2, value: "m", label: "M", attribute: { id: 2, name: "Kích cỡ", code: "size" } },
+          ],
+        },
+        {
+          id: 42,
+          sku: "AO-XANH-M",
+          price: 110000,
+          stock_quantity: 4,
+          options_summary: {},
+          attribute_values: [
+            { id: 3, value: "xanh", label: "Xanh", color_code: "invalid", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 4, value: "m", label: "M", attribute: { id: 2, name: "Kích cỡ", code: "size" } },
+          ],
+        },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(attributeProduct));
+
+    expect(result.current.attributeGroups).toEqual({
+      "Màu sắc": ["Đỏ", "Xanh"],
+      "Kích cỡ": ["M"],
+    });
+    expect(result.current.optionColors).toEqual({ "Màu sắc": { Đỏ: "#ff0000" } });
+    expect(result.current.selectedOptions).toEqual({ "Màu sắc": "Đỏ", "Kích cỡ": "M" });
+    expect(result.current.isOptionAvailable("Màu sắc", "Xanh")).toBe(true);
+
+    act(() => result.current.handleSelectOption("Màu sắc", "Xanh"));
+    expect(result.current.selectedVariant?.id).toBe(42);
+  });
+
+  it("keeps duplicate combinations reachable through SKU choices", () => {
+    const duplicateProduct: ProductDetail = {
+      id: 4,
+      name: "Áo trùng",
+      slug: "ao-trung",
+      base_price: 100000,
+      variants: [
+        { id: 51, sku: "AO-DO-M-1", price: 100000, stock_quantity: 2, options_summary: { "Màu sắc": "Đỏ", "Kích cỡ": "M" } },
+        { id: 52, sku: "AO-DO-M-2", price: 110000, stock_quantity: 3, options_summary: { "Màu sắc": "Đỏ", "Kích cỡ": "M" } },
+        { id: 53, sku: "AO-XANH-M", price: 120000, stock_quantity: 4, options_summary: { "Màu sắc": "Xanh", "Kích cỡ": "M" } },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(duplicateProduct));
+
+    expect(result.current.attributeGroups.SKU).toEqual([
+      "AO-DO-M-1",
+      "AO-DO-M-2",
+      "AO-XANH-M",
+    ]);
+
+    act(() => result.current.handleSelectOption("SKU", "AO-DO-M-2"));
+    expect(result.current.selectedVariant?.id).toBe(52);
+    expect(result.current.selectedOptions["Màu sắc"]).toBe("Đỏ");
+
+    act(() => result.current.handleSelectOption("Màu sắc", "Xanh"));
+    expect(result.current.selectedVariant?.id).toBe(53);
+
+    act(() => result.current.handleSelectOption("SKU", "AO-DO-M-1"));
+    expect(result.current.selectedVariant?.id).toBe(51);
+  });
+
+  it("keeps a single unconfigured SKU selected without showing a fallback group", () => {
+    const singleProduct: ProductDetail = {
+      id: 5,
+      name: "Áo đơn",
+      slug: "ao-don",
+      base_price: 100000,
+      variants: [
+        { id: 61, sku: "ONLY-ONE", price: 100000, stock_quantity: 1, options_summary: {}, attribute_values: [] },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(singleProduct));
+
+    expect(result.current.attributeGroups).toEqual({});
+    expect(result.current.selectedVariant?.id).toBe(61);
+    expect(result.current.isOptionAvailable("SKU", "ONLY-ONE")).toBe(false);
+  });
+
+  it("falls back to SKU selection and variant image when attributes are empty", () => {
+    const { result } = renderHook(() => useProductSelection(skuOnlyProduct));
+
+    expect(result.current.selectedVariant?.id).toBe(21);
+    expect(result.current.attributeGroups).toEqual({ SKU: ["SKU-A", "SKU-B", "SKU-C"] });
+    expect(result.current.selectedOptions).toEqual({ SKU: "SKU-A" });
+    expect(result.current.selectedImage).toBe("/sku-a.jpg");
+
+    act(() => result.current.handleSelectOption("SKU", "SKU-B"));
+
+    expect(result.current.selectedVariant?.id).toBe(22);
+    expect(result.current.selectedOptions).toEqual({ SKU: "SKU-B" });
+    expect(result.current.selectedImage).toBe("/sku-b.jpg");
+    expect(result.current.isOptionAvailable("SKU", "SKU-C")).toBe(true);
+    expect(result.current.isOptionAvailable("SKU", "SKU-UNKNOWN")).toBe(false);
+  });
+
+  it("derives color and size options from attribute values when options summary is empty", () => {
+    const valuedProduct: ProductDetail = {
+      ...product,
+      variants: [
+        {
+          id: 31,
+          sku: "RED-M",
+          price: 100000,
+          stock_quantity: 2,
+          options_summary: {},
+          attribute_values: [
+            { id: 1, value: "Đỏ", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 2, value: "M", attribute: { id: 2, name: "Kích thước", code: "size" } },
+          ],
+        },
+        {
+          id: 32,
+          sku: "BLUE-L",
+          price: 130000,
+          stock_quantity: 3,
+          options_summary: {},
+          attribute_values: [
+            { id: 3, value: "Xanh", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 4, value: "L", attribute: { id: 2, name: "Kích thước", code: "size" } },
+          ],
+        },
+      ],
+    };
+
+    const { result } = renderHook(() => useProductSelection(valuedProduct));
+
+    expect(result.current.attributeGroups).toEqual({
+      "Màu sắc": ["Đỏ", "Xanh"],
+      "Kích thước": ["M", "L"],
+    });
+    expect(result.current.selectedVariant?.id).toBe(31);
+    expect(result.current.selectedOptions).toEqual({ "Màu sắc": "Đỏ", "Kích thước": "M" });
+
+    act(() => result.current.resetSelection());
+    expect(result.current.selectedVariant).toBeNull();
+    act(() => result.current.handleSelectOption("Màu sắc", "Xanh"));
+    expect(result.current.selectedVariant).toBeNull();
+    act(() => result.current.handleSelectOption("Kích thước", "L"));
+    expect(result.current.selectedVariant?.id).toBe(32);
   });
 });

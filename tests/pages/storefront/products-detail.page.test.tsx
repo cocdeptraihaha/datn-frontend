@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import ProductDetailFallback from '@/app/(storefront)/[store]/products/[identifier]/ProductDetailFallback';
 import { useAddCartItemMutation, useBuyNowCheckout, useCartQuery } from "@/features/cart/queries";
@@ -38,7 +38,7 @@ type Variant = {
   sku: string;
   price: number;
   stock_quantity: number;
-  options_summary: Record<string, string>;
+  options_summary: Record<string, string> | null;
 };
 
 const variants: Variant[] = [
@@ -150,6 +150,55 @@ describe('ProductDetailPage', () => {
     fireEvent.click(byRole('Thêm vào giỏ'));
     expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
     expect(mutateAsyncMock).toHaveBeenCalledWith(expect.objectContaining({ variant_id: 13 }));
+  });
+
+  it('chọn biến thể theo SKU khi không có thuộc tính và cập nhật giá, ảnh, tồn, giỏ hàng', async () => {
+    const skuVariants: Variant[] = [
+      { id: 31, sku: 'SKU-A', price: 100000, stock_quantity: 4, options_summary: {} },
+      { id: 32, sku: 'SKU-B', price: 120000, stock_quantity: 0, options_summary: null },
+      { id: 33, sku: 'SKU-C', price: 150000, stock_quantity: 7, options_summary: {} },
+    ];
+    const product = {
+      ...buildProduct(skuVariants),
+      images: [
+        { variant_id: 31, media: { url: '/variant-a.jpg' } },
+        { variant_id: 33, media: { url: '/variant-c.jpg' } },
+      ],
+    };
+
+    const { container } = await renderPageWithProduct(
+      product as unknown as Record<string, unknown>,
+    );
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    expect(byRole('SKU-A')).toBeTruthy();
+    expect(byRole('SKU-B')).toBeTruthy();
+    expect(byRole('SKU-C')).toBeTruthy();
+    expect(screen.getByText(/100\.000/)).toBeTruthy();
+    expect(screen.getByText('Còn hàng (4 sản phẩm)')).toBeTruthy();
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('variant-a');
+
+    fireEvent.click(byRole('SKU-C'));
+
+    expect(screen.getByText(/150\.000/)).toBeTruthy();
+    expect(screen.getByText('Còn hàng (7 sản phẩm)')).toBeTruthy();
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('variant-c');
+
+    fireEvent.click(byRole('Thêm vào giỏ'));
+    expect(mutateAsyncMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant_id: 33,
+        variant: expect.objectContaining({
+          sku: 'SKU-C',
+          price: 150000,
+          stock_quantity: 7,
+        }),
+      }),
+    );
+
+    fireEvent.click(byRole('SKU-B'));
+    expect(screen.getByText('Tạm hết hàng')).toBeTruthy();
+    expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', true);
   });
 
   it('không thêm vào giỏ hoặc mua ngay khi cửa hàng tạm dừng', async () => {
@@ -316,5 +365,119 @@ describe('ProductDetailPage', () => {
     const placeholder = screen.getByText('Chọn phiên bản để xem giá');
     expect(placeholder.className).toContain('text-3xl');
     expect(placeholder.className).toContain('max-sm:text-base');
+  });
+  it('shows every unconfigured SKU and keeps price, image, stock, quantity and cart on the selected variant', async () => {
+    buyNowMock.mockReturnValue('buy-session');
+    const product = {
+      ...buildProduct([] as Variant[]),
+      name: 'Áo SKU',
+      slug: 'ao-sku',
+      base_price: 100000,
+      thumbnail: { media: { url: '/main.jpg' } },
+      images: [
+        { variant_id: null, media: { url: '/general.jpg' } },
+        { variant_id: 32, media: { url: '/variant-32.jpg' } },
+        { variant_id: 33, media: { url: '/variant-33.jpg' } },
+      ],
+      variants: [
+        { id: 31, sku: 'AO-BLACK', price: 100000, stock_quantity: 5, options_summary: null, attribute_values: [] },
+        { id: 32, sku: 'AO-WHITE', price: 130000, stock_quantity: 2, options_summary: {}, attribute_values: [] },
+        { id: 33, sku: 'AO-NAVY', price: 150000, stock_quantity: 0, options_summary: null, attribute_values: [] },
+        { id: 34, sku: 'AO-GREY', price: 170000, stock_quantity: 3, options_summary: {}, attribute_values: [] },
+      ],
+    };
+
+    const { container } = await renderPageWithProduct(product as unknown as Record<string, unknown>);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    expect(byRole('AO-BLACK')).toBeTruthy();
+    expect(byRole('AO-WHITE')).toBeTruthy();
+    expect(byRole('AO-NAVY')).toBeTruthy();
+    expect(byRole('AO-GREY')).toBeTruthy();
+    expect(screen.getByText(/100\.000/)).toBeTruthy();
+    expect(screen.getByText(/Còn hàng \(5 sản phẩm\)/)).toBeTruthy();
+    expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute('src')).toContain('main.jpg');
+
+    const increase = screen.getAllByRole('button').find((button) => button.textContent === '+');
+    for (let index = 0; index < 4; index += 1) fireEvent.click(increase as HTMLElement);
+    const quantityValue = () => screen.getByText('Số lượng:').parentElement?.querySelector('span');
+    expect(quantityValue()?.textContent).toBe('5');
+
+    fireEvent.click(byRole('AO-WHITE'));
+    expect(screen.getByText(/130\.000/)).toBeTruthy();
+    expect(screen.getByText(/Còn hàng \(2 sản phẩm\)/)).toBeTruthy();
+    expect(quantityValue()?.textContent).toBe('2');
+    expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute('src')).toContain('variant-32');
+
+    fireEvent.click(byRole('Thêm vào giỏ'));
+    await waitFor(() =>
+      expect(mutateAsyncMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant_id: 32,
+          quantity: 2,
+          variant: expect.objectContaining({ sku: 'AO-WHITE', price: 130000, stock_quantity: 2 }),
+        }),
+      ),
+    );
+
+    fireEvent.click(byRole('Mua ngay'));
+    expect(buyNowMock).toHaveBeenCalledWith(
+      expect.objectContaining({ variant_id: 32, quantity: 2 }),
+      expect.any(Object),
+    );
+    expect(pushMock).toHaveBeenCalledWith('/checkout?buy_session=buy-session');
+
+    fireEvent.click(byRole('AO-GREY'));
+    expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute('src')).toContain('main.jpg');
+
+    fireEvent.click(byRole('AO-NAVY'));
+    expect(screen.getByText('Tạm hết hàng')).toBeTruthy();
+    expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', true);
+    expect(byRole('Mua ngay')).toHaveProperty('disabled', true);
+  });
+
+  it('renders named color swatches only from valid color codes and keeps size choices', async () => {
+    const product = {
+      ...buildProduct([] as Variant[]),
+      name: 'Áo màu',
+      slug: 'ao-mau',
+      base_price: 100000,
+      thumbnail: { media: { url: '/main.jpg' } },
+      variants: [
+        {
+          id: 41,
+          sku: 'AO-DO-M',
+          price: 100000,
+          stock_quantity: 4,
+          options_summary: { 'Màu sắc': 'Đỏ', 'Kích cỡ': 'M' },
+          attribute_values: [
+            { id: 1, value: 'do', label: 'Đỏ', color_code: '#ff0000', attribute: { id: 1, name: 'Màu sắc', code: 'color' } },
+            { id: 2, value: 'm', label: 'M', attribute: { id: 2, name: 'Kích cỡ', code: 'size' } },
+          ],
+        },
+        {
+          id: 42,
+          sku: 'AO-XANH-M',
+          price: 120000,
+          stock_quantity: 4,
+          options_summary: { 'Màu sắc': 'Xanh', 'Kích cỡ': 'M' },
+          attribute_values: [
+            { id: 3, value: 'xanh', label: 'Xanh', color_code: 'not-a-color', attribute: { id: 1, name: 'Màu sắc', code: 'color' } },
+            { id: 4, value: 'm', label: 'M', attribute: { id: 2, name: 'Kích cỡ', code: 'size' } },
+          ],
+        },
+      ],
+    };
+
+    await renderPageWithProduct(product as unknown as Record<string, unknown>);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    const redSwatch = byRole('Đỏ').querySelector('span[aria-hidden="true"]');
+    expect(redSwatch?.getAttribute('style')).toContain('background-color');
+    expect(byRole('Xanh').querySelector('span[aria-hidden="true"]')).toBeNull();
+    expect(byRole('M').querySelector('span[aria-hidden="true"]')).toBeNull();
+
+    fireEvent.click(byRole('Xanh'));
+    expect(screen.getByText(/120\.000/)).toBeTruthy();
   });
 });

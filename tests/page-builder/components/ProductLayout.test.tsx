@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryWrapper } from "../../support/test-utils";
-import { ProductLayoutProvider } from "@/page-builder/product/product-context";
+import { ProductLayoutProvider, useProductLayoutContext } from "@/page-builder/product/product-context";
 import ProductHeading from "@/page-builder/components/ProductHeading";
 import ProductPrice from "@/page-builder/components/ProductPrice";
+import ProductGallery from "@/page-builder/components/ProductGallery";
 import ProductVariants from "@/page-builder/components/ProductVariants";
 import ProductPurchase from "@/page-builder/components/ProductPurchase";
 
@@ -16,6 +17,12 @@ const { apiGet, addMock, buyNowMock, pushMock, tenantInfoMock } = vi.hoisted(() 
 }));
 
 vi.mock("@/lib/api", () => ({ default: { get: apiGet } }));
+vi.mock("next/image", () => ({
+  default: ({ src, alt }: { src?: string | number | { src?: string }; alt?: string }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={typeof src === "string" ? src : undefined} alt={alt} />
+  ),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
   usePathname: () => "/lshop/products/1",
@@ -44,6 +51,36 @@ const product = {
     { id: 12, sku: "DEN", price: 1200000, compare_at_price: 1500000, stock_quantity: 3, options_summary: { "Màu sắc": "Đen", "Dung lượng": "256GB" } },
   ],
 };
+
+const skuOnlyProduct = {
+  ...product,
+  name: "Sản phẩm ba SKU",
+  slug: "san-pham-ba-sku",
+  thumbnail: null,
+  images: [
+    { variant_id: 21, media: { url: "http://cdn.test/sku-a.jpg" } },
+    { variant_id: 23, media: { url: "http://cdn.test/sku-c.jpg" } },
+  ],
+  variants: [
+    { id: 21, sku: "SKU-A", price: 100000, stock_quantity: 4, options_summary: {}, attribute_values: [] },
+    { id: 22, sku: "SKU-B", price: 120000, stock_quantity: 0, options_summary: null, attribute_values: [] },
+    { id: 23, sku: "SKU-C", price: 150000, stock_quantity: 7, options_summary: {}, attribute_values: [] },
+  ],
+};
+
+function SelectionProbe() {
+  const { selectedVariant, selectedImage, selectedOptions } = useProductLayoutContext();
+  return (
+    <div data-testid="selection-probe">
+      {JSON.stringify({
+        variantId: selectedVariant?.id ?? null,
+        sku: selectedVariant?.sku ?? null,
+        image: selectedImage,
+        options: selectedOptions,
+      })}
+    </div>
+  );
+}
 
 describe("Product layout blocks share product data, variants and cart", () => {
   beforeEach(() => {
@@ -101,6 +138,131 @@ describe("Product layout blocks share product data, variants and cart", () => {
       ),
     );
     expect(apiGet).toHaveBeenCalledWith("/products/1");
+  });
+
+  it("falls back to SKU selection when variants have no attributes and keeps variant price, image, stock and cart", async () => {
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/products/1") {
+        return { data: { data: skuOnlyProduct } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductPrice />
+          <ProductVariants />
+          <ProductPurchase />
+          <SelectionProbe />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("button", { name: "Thêm vào giỏ" });
+
+    expect(screen.getByRole("button", { name: "SKU-A" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "SKU-C" })).toBeTruthy();
+    expect(screen.getByText(/100\.000/)).toBeTruthy();
+    expect(JSON.parse(screen.getByTestId("selection-probe").textContent ?? "{}")).toMatchObject({
+      variantId: 21,
+      sku: "SKU-A",
+      image: "http://cdn.test/sku-a.jpg",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "SKU-C" }));
+
+    await waitFor(() => expect(screen.getByText(/150\.000/)).toBeTruthy());
+    expect(JSON.parse(screen.getByTestId("selection-probe").textContent ?? "{}")).toMatchObject({
+      variantId: 23,
+      sku: "SKU-C",
+      image: "http://cdn.test/sku-c.jpg",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Thêm vào giỏ/ }));
+
+    await waitFor(() =>
+      expect(addMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant_id: 23,
+          variant: expect.objectContaining({
+            sku: "SKU-C",
+            price: 150000,
+            stock_quantity: 7,
+          }),
+        }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "SKU-B" }));
+    expect(screen.getByText("Tạm hết hàng")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Thêm vào giỏ/ })).toHaveProperty("disabled", true);
+  });
+
+  it("shows color and size from attribute values when options summary is empty", async () => {
+    const valuedProduct = {
+      ...product,
+      variants: [
+        {
+          id: 41,
+          sku: "DO-M",
+          price: 100000,
+          stock_quantity: 2,
+          options_summary: {},
+          attribute_values: [
+            { id: 1, value: "Đỏ", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 2, value: "M", attribute: { id: 2, name: "Kích thước", code: "size" } },
+          ],
+        },
+        {
+          id: 42,
+          sku: "XANH-L",
+          price: 130000,
+          stock_quantity: 3,
+          options_summary: null,
+          attribute_values: [
+            { id: 3, value: "Xanh", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 4, value: "L", attribute: { id: 2, name: "Kích thước", code: "size" } },
+          ],
+        },
+      ],
+    };
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/products/1") {
+        return { data: { data: valuedProduct } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductPrice />
+          <ProductVariants />
+          <ProductPurchase />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("button", { name: "Thêm vào giỏ" });
+
+    expect(screen.getByRole("button", { name: "Đỏ" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xanh" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "M" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "L" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "DO-M" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ lựa chọn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xanh" }));
+    fireEvent.click(screen.getByRole("button", { name: "L" }));
+    await waitFor(() => expect(screen.getByText(/130\.000/)).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: /Thêm vào giỏ/ }));
+    await waitFor(() =>
+      expect(addMock).toHaveBeenCalledWith(
+        expect.objectContaining({ variant_id: 42, variant: expect.objectContaining({ sku: "XANH-L" }) }),
+      ),
+    );
   });
 
   it("blocks cart additions and buy-now when the storefront is suspended", async () => {
@@ -174,5 +336,170 @@ describe("Product layout blocks share product data, variants and cart", () => {
     const addButton = screen.getByRole("button", { name: /Thêm vào giỏ/ });
     expect(addButton.className).toContain("max-sm:min-h-14");
     expect(addButton.className).toContain("max-sm:text-base");
+  });
+
+  it("shares unconfigured SKU selection across heading, price, gallery, variants and purchase", async () => {
+    buyNowMock.mockReturnValue("buy-session");
+    const skuProduct = {
+      id: 1,
+      name: "Áo SKU",
+      slug: "ao-sku",
+      base_price: 100000,
+      thumbnail: { media: { url: "/main.jpg" } },
+      images: [
+        { variant_id: null, media: { url: "/general.jpg" } },
+        { variant_id: 32, media: { url: "/variant-32.jpg" } },
+        { variant_id: 33, media: { url: "/variant-33.jpg" } },
+      ],
+      variants: [
+        { id: 31, sku: "AO-BLACK", price: 100000, stock_quantity: 5, options_summary: null, attribute_values: [] },
+        { id: 32, sku: "AO-WHITE", price: 130000, stock_quantity: 2, options_summary: {}, attribute_values: [] },
+        { id: 33, sku: "AO-NAVY", price: 150000, stock_quantity: 0, options_summary: null, attribute_values: [] },
+        { id: 34, sku: "AO-GREY", price: 170000, stock_quantity: 3, options_summary: {}, attribute_values: [] },
+      ],
+    };
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/products/1") {
+        return { data: { data: skuProduct } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const { container } = render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductHeading showSku />
+          <ProductPrice />
+          <ProductGallery showThumbnails={false} />
+          <ProductVariants />
+          <ProductPurchase />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("heading", { name: "Áo SKU" });
+    expect(screen.getByText(/100\.000/)).toBeTruthy();
+    expect(screen.getByText(/Còn hàng \(5 sản phẩm\)/)).toBeTruthy();
+    expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute("src")).toBe("/main.jpg");
+    expect(screen.getByRole("button", { name: "AO-BLACK" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AO-WHITE" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AO-NAVY" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "AO-GREY" })).toBeTruthy();
+
+    const quantity = screen.getByLabelText("Số lượng") as HTMLInputElement;
+    for (let index = 0; index < 4; index += 1) {
+      fireEvent.click(screen.getByLabelText("Tăng số lượng"));
+    }
+    expect(quantity.value).toBe("5");
+
+    fireEvent.click(screen.getByRole("button", { name: "AO-WHITE" }));
+    await waitFor(() => expect(screen.getByText(/130\.000/)).toBeTruthy());
+    expect(screen.getByText(/Còn hàng \(2 sản phẩm\)/)).toBeTruthy();
+    expect(quantity.value).toBe("2");
+    expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute("src")).toBe("/variant-32.jpg");
+
+    fireEvent.click(screen.getByRole("button", { name: /Thêm vào giỏ/ }));
+    await waitFor(() =>
+      expect(addMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant_id: 32,
+          quantity: 2,
+          variant: expect.objectContaining({ sku: "AO-WHITE", price: 130000, stock_quantity: 2 }),
+        }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Mua ngay/ }));
+    expect(buyNowMock).toHaveBeenCalledWith(
+      expect.objectContaining({ variant_id: 32, quantity: 2 }),
+      expect.any(Object),
+    );
+    expect(pushMock).toHaveBeenCalledWith("/checkout?buy_session=buy-session");
+
+    fireEvent.click(screen.getByRole("button", { name: "AO-GREY" }));
+    await waitFor(() =>
+      expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute("src")).toBe("/main.jpg"),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "AO-NAVY" }));
+    expect(screen.getByText("Tạm hết hàng")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Thêm vào giỏ/ })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: /Mua ngay/ })).toHaveProperty("disabled", true);
+  });
+
+  it("renders color swatches from valid attribute color codes and keeps size choices", async () => {
+    const colorProduct = {
+      id: 1,
+      name: "Áo màu",
+      slug: "ao-mau",
+      base_price: 100000,
+      thumbnail: { media: { url: "/main.jpg" } },
+      variants: [
+        {
+          id: 41,
+          sku: "AO-DO-M",
+          price: 100000,
+          stock_quantity: 4,
+          options_summary: null,
+          attribute_values: [
+            { id: 1, value: "do", label: "Đỏ", color_code: "#ff0000", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 2, value: "m", label: "M", attribute: { id: 2, name: "Kích cỡ", code: "size" } },
+          ],
+        },
+        {
+          id: 42,
+          sku: "AO-DO-L",
+          price: 110000,
+          stock_quantity: 3,
+          options_summary: {},
+          attribute_values: [
+            { id: 3, value: "do", label: "Đỏ", color_code: "#ff0000", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 4, value: "l", label: "L", attribute: { id: 2, name: "Kích cỡ", code: "size" } },
+          ],
+        },
+        {
+          id: 43,
+          sku: "AO-XANH-M",
+          price: 120000,
+          stock_quantity: 2,
+          options_summary: {},
+          attribute_values: [
+            { id: 5, value: "xanh", label: "Xanh", color_code: "not-a-color", attribute: { id: 1, name: "Màu sắc", code: "color" } },
+            { id: 6, value: "m", label: "M", attribute: { id: 2, name: "Kích cỡ", code: "size" } },
+          ],
+        },
+      ],
+    };
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/products/1") {
+        return { data: { data: colorProduct } };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductPrice />
+          <ProductVariants />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    await screen.findByRole("button", { name: "Đỏ" });
+    const redSwatch = screen.getByRole("button", { name: "Đỏ" }).querySelector('span[aria-hidden="true"]');
+    expect(redSwatch?.getAttribute("style")).toContain("background-color");
+    expect(
+      screen.getByRole("button", { name: "Xanh" }).querySelector('span[aria-hidden="true"]'),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "M" }).querySelector('span[aria-hidden="true"]'),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "L" }));
+    await waitFor(() => expect(screen.getByText(/110\.000/)).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("button", { name: "Xanh" }));
+    expect(screen.getByRole("button", { name: "Xanh" })).toHaveProperty("disabled", true);
   });
 });

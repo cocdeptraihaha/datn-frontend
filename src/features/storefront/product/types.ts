@@ -4,12 +4,14 @@ export interface ProductVariant {
   price: string | number;
   compare_at_price?: string | number | null;
   stock_quantity: number;
+  available?: number | null;
   options_summary?: Record<string, string> | null;
   attribute_values?: Array<{
     id: number;
     value: string;
-    label?: string;
-    attribute?: { id: number; name: string; code: string };
+    label?: string | null;
+    color_code?: string | null;
+    attribute?: { id: number; name: string; code: string } | null;
   }>;
 }
 

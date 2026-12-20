@@ -279,7 +279,7 @@ async function dragDrawerItemIntoRoot(
   position: "center" | "bottom" = "center",
 ) {
   const source = page.locator(`[data-testid="drawer-item:${componentName}"]`);
-  const zone = previewFrame(page).locator('[data-puck-dropzone="root:default-zone"]');
+  const zone = previewContent(page).locator('[data-puck-dropzone="root:default-zone"]');
   await expect(zone).toBeVisible();
   const zoneBox = await zone.boundingBox();
   if (!zoneBox) {
@@ -307,6 +307,18 @@ async function cssThemeVars(page: Page, selector: string) {
       background: styles.getPropertyValue("--tenant-background").trim().toLowerCase(),
     };
   }, selector);
+}
+
+async function previewThemeVars(page: Page) {
+  return previewContent(page)
+    .locator('[data-testid="puck-iframe-content"]')
+    .evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return {
+        primary: styles.getPropertyValue("--tenant-primary").trim().toLowerCase(),
+        background: styles.getPropertyValue("--tenant-background").trim().toLowerCase(),
+      };
+    });
 }
 
 test("merchant edits product layout with real catalog data, previews devices, publishes and storefront isolates tenants", async ({
@@ -479,7 +491,7 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   await expect(previewFrame(page)).toBeVisible({ timeout: 60_000 });
   await expect(saveStatus(page)).toHaveText("Đã lưu", { timeout: 30_000 });
 
-  const frame = previewFrame(page);
+  const frame = previewContent(page);
   const rootBlocks = frame.locator(
     '[data-puck-dropzone="root:default-zone"] > [data-puck-component]',
   );
@@ -541,7 +553,7 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     .toEqual([idsBefore[1], idsBefore[0]]);
   await expectAutosaved(page);
 
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page).toHaveURL(`${APP}/admin/online-store/pages/${CUSTOM_SLUG}`, {
     timeout: 120_000,
   });
@@ -591,7 +603,8 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
     timeout: 120_000,
   });
 
-  await page.getByRole("button", { name: "Lịch sử xuất bản" }).click();
+  const overflow = await openOverflowMenu(page);
+  await overflow.getByRole("button", { name: "Lịch sử xuất bản" }).click();
   const history = page.locator('section[aria-label="Lịch sử xuất bản"]');
   await expect(history).toBeVisible();
   await expect
@@ -611,6 +624,9 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   await expect(
     frame.getByText("Nội dung ưu đãi từ trình soạn thảo Puck.").first(),
   ).toBeVisible({ timeout: 15_000 });
+
+  await history.getByRole("button", { name: "Đóng lịch sử" }).click();
+  await expect(history).toHaveCount(0);
 
   await storefront.goto(`${STORE_A}/${CUSTOM_SLUG}`);
   await expect(storefront.getByText("Ưu đãi mùa đông 2026", { exact: true })).toBeVisible({
@@ -637,22 +653,47 @@ test("merchant drags blocks on a custom Puck page, saves draft, publishes, resto
   await expect(page.locator("h1").first()).toHaveText(CUSTOM_TITLE, { timeout: 15_000 });
 });
 
+test("merchant publishes the seeded about page and storefront renders it", async ({ page }) => {
+  await loginOwnerBepNha(page);
+  await openPagesList(page);
+
+  await expect(page.getByRole("link", { name: /Giới thiệu/ })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole("link", { name: /Giới thiệu/ }).click();
+  await expect(page.getByRole("heading", { name: "Giới thiệu" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(saveStatus(page)).toHaveText("Đã lưu", { timeout: 30_000 });
+
+  const publishButton = page.getByRole("button", { name: "Xuất bản", exact: true });
+  await expect(publishButton).toBeEnabled({ timeout: 30_000 });
+  await publishButton.click();
+  await expect(page.getByText("Đã xuất bản trang.")).toBeVisible({ timeout: 30_000 });
+
+  const storefront = await page.context().newPage();
+  await storefront.goto(`${STORE_A}/about`);
+  await expect(storefront.getByRole("heading", { name: "Về cửa hàng" })).toBeVisible({
+    timeout: 120_000,
+  });
+  await storefront.close();
+});
+
 test("five home templates apply distinct themes in editor preview and publish the active palette to the storefront", async ({
   page,
 }) => {
   await loginOwnerBepNha(page);
   await openEditor(page, "home", "Bếp Nhà");
-  const frame = previewFrame(page);
+  const frame = previewContent(page);
 
   for (const theme of THEMES) {
     await applyTemplate(page, theme.name);
     await expect(frame.getByRole("heading", { name: theme.heroTitle })).toBeVisible({
       timeout: 30_000,
     });
-    const vars = await cssThemeVars(page, '[data-testid="puck-preview-frame"]');
-    expect(vars).not.toBeNull();
-    expect(vars?.primary).toBe(theme.primary);
-    expect(vars?.background).toBe(theme.background);
+    await expect
+      .poll(async () => await previewThemeVars(page), { timeout: 15_000 })
+      .toEqual({ primary: theme.primary, background: theme.background });
   }
 
   const food = THEMES[THEMES.length - 1];

@@ -3,6 +3,7 @@ const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { removeTreeSafely } = require("./e2e-fs-safe.cjs");
 
 const backendDir = path.resolve(__dirname, "../../backend");
 const publicDir = path.join(backendDir, "public").replace(/\\/g, "/");
@@ -82,11 +83,7 @@ if (seed.stderr) process.stderr.write(seed.stderr);
 
 const cleanupDirs = () => {
   for (const dir of [databaseDir, apachePrefix]) {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {
-      // Temp cleanup is best-effort, especially on Windows file locks.
-    }
+    removeTreeSafely(dir);
   }
 };
 
@@ -109,8 +106,15 @@ const config = `
 ServerRoot "${serverRoot}"
 Listen 127.0.0.1:${apiPort}
 ServerName localhost
+AcceptFilter http none
+AcceptFilter https none
+EnableSendfile Off
+EnableMMAP Off
 PidFile "${apachePrefix.replace(/\\/g, "/")}/logs/httpd.pid"
 ErrorLog "${apachePrefix.replace(/\\/g, "/")}/logs/error.log"
+LogLevel info
+LogFormat "%h %t %r %>s %b %D" e2e
+CustomLog "${apachePrefix.replace(/\\/g, "/")}/logs/access.log" e2e
 LoadModule access_compat_module modules/mod_access_compat.so
 LoadModule authz_core_module modules/mod_authz_core.so
 LoadModule authz_host_module modules/mod_authz_host.so

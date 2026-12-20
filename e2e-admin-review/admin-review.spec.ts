@@ -1,8 +1,15 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import {
+  MOCK_MERCHANT_TOKEN,
+  MOCK_SUPERADMIN_TOKEN,
+  mockSessionMeta,
+  seedMockSession,
+} from "../e2e/support/mock-auth";
+import { MOCK_APP_ORIGIN, MOCK_PLATFORM_ORIGIN } from "../e2e/support/mock-env";
 
 const SHOP = "shop-a";
-const APP = "http://127.0.0.1:18347";
-const PLATFORM = "http://platform.localhost:18347";
+const APP = MOCK_APP_ORIGIN;
+const PLATFORM = MOCK_PLATFORM_ORIGIN;
 
 type Notice = {
   id: number;
@@ -137,7 +144,8 @@ async function fulfillJson(route: Route, body: unknown, status = 200) {
   });
 }
 
-async function installMocks(page: Page, state: State) {
+async function installMocks(page: Page, state: State, sessionToken = MOCK_MERCHANT_TOKEN) {
+  await seedMockSession(page, { token: sessionToken });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -157,11 +165,31 @@ async function installMocks(page: Page, state: State) {
           email: "owner@example.test",
           tenants: [{ id: SHOP, domains: [{ domain: "shop-a.localhost" }] }],
         },
+        meta: mockSessionMeta(),
       });
     }
 
     if (path === "/admin/access-context") {
       return json(route, { data: { tenant: SHOP, role: "owner", permissions: ["*"] } });
+    }
+
+    if (path === "/superadmin/access-context") {
+      return json(route, {
+        data: {
+          role: "super_admin",
+          role_label: "Quản trị viên nền tảng",
+          wildcard: true,
+          permissions: ["*"],
+          roles_grantable: [],
+          user: {
+            id: 1,
+            name: "Store Owner",
+            email: "owner@example.test",
+            is_super_admin: true,
+          },
+          support_access: null,
+        },
+      });
     }
 
     if (path === "/subscription") {
@@ -212,6 +240,10 @@ async function installMocks(page: Page, state: State) {
 
     if (path === "/admin/orders/2" && method === "GET") {
       return json(route, { data: orderDetail });
+    }
+
+    if (path === "/admin/invoices" && method === "GET") {
+      return json(route, { data: [] });
     }
 
     if (path === "/superadmin/invoices" && method === "GET") {
@@ -276,7 +308,7 @@ test.describe("admin review: order notifications", () => {
 test.describe("admin review: platform invoice filters", () => {
   test("filters platform invoices by status and by tenant", async ({ page }) => {
     const state = initialState();
-    await installMocks(page, state);
+    await installMocks(page, state, MOCK_SUPERADMIN_TOKEN);
 
     await page.goto(`${PLATFORM}/superadmin/invoices`);
 

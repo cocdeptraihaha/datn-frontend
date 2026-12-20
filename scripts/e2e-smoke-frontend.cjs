@@ -3,6 +3,7 @@ const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { removeTreeSafely } = require("./e2e-fs-safe.cjs");
 
 const sourceDir = path.resolve(__dirname, "..");
 const appPort = Number(process.env.E2E_SMOKE_APP_PORT || 18350);
@@ -37,11 +38,7 @@ try {
   );
 } catch (error) {
   console.error("[e2e-smoke-next] could not link node_modules:", error);
-  try {
-    fs.rmSync(workspaceDir, { recursive: true, force: true });
-  } catch {
-    // Temp cleanup is best-effort.
-  }
+  removeTreeSafely(workspaceDir);
   process.exit(1);
 }
 
@@ -86,11 +83,8 @@ const killChild = (child) => {
 
 const stop = () => {
   killChild(child);
-  try {
-    fs.rmSync(workspaceDir, { recursive: true, force: true });
-  } catch {
-    // Windows may hold file handles briefly after the child exits.
-  }
+  removeTreeSafely(workspaceDir);
+  removeTreeSafely(workspaceDir);
   process.exit(0);
 };
 

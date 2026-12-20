@@ -3,6 +3,7 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { removeTreeSafely } = require("./e2e-fs-safe.cjs");
 
 const parentPid = Number(process.argv[2]);
 const childPids = (process.argv[3] || "")
@@ -63,7 +64,7 @@ const removeDirectories = () => {
   for (const directory of removableDirectories) {
     try {
       if (!isRemovableSmokeDirectory(directory)) continue;
-      fs.rmSync(path.resolve(directory), { recursive: true, force: true });
+      removeTreeSafely(path.resolve(directory));
     } catch {
       // Best-effort cleanup; the OS temp directory is disposable.
     }

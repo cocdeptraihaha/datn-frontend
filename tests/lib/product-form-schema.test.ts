@@ -235,6 +235,152 @@ describe("buildVariantPayloads", () => {
     expect(buildVariantPayloads(values)[0].compare_at_price).toBe(0);
     expect(mapVariantPayloadIndexes(values)).toEqual([0, 2]);
   });
+
+  it("always includes selected attribute values when creating", () => {
+    const [payload] = buildVariantPayloads(
+      validValues({
+        hasVariants: true,
+        variants: [variant({ attribute_value_ids: [3, 4] })],
+      }),
+    );
+
+    expect(payload.attribute_value_ids).toEqual([3, 4]);
+  });
+});
+
+describe("buildVariantPayloads on edit", () => {
+  const editVariant = (
+    overrides: Partial<ProductVariantFormValue> = {},
+  ): ProductVariantFormValue =>
+    variant({
+      id: 11,
+      attributeValuesLoaded: true,
+      originalAttributeValueIds: [],
+      ...overrides,
+    });
+
+  const editValues = (
+    variants: ProductVariantFormValue[],
+  ): ProductFormValues =>
+    validValues({ hasVariants: true, variants });
+
+  const updateOptions = { mode: "update" as const, attributesLoaded: true };
+
+  it("omits attribute_value_ids for unchanged variants with no linked values (legacy summary only)", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([editVariant()]),
+      updateOptions,
+    );
+
+    expect(payload).toEqual({
+      id: 11,
+      sku: "SKU-1",
+      price: 100,
+      compare_at_price: null,
+      stock_quantity: 1,
+    });
+    expect("attribute_value_ids" in payload).toBe(false);
+  });
+
+  it("keeps unchanged linked attribute values on a round trip", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([
+        editVariant({
+          attribute_value_ids: [3, 4],
+          originalAttributeValueIds: [3, 4],
+        }),
+      ]),
+      updateOptions,
+    );
+
+    expect(payload.attribute_value_ids).toEqual([3, 4]);
+  });
+
+  it("submits [] when previously linked attribute values are deliberately cleared", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([
+        editVariant({
+          attribute_value_ids: [],
+          originalAttributeValueIds: [3],
+        }),
+      ]),
+      updateOptions,
+    );
+
+    expect(payload.attribute_value_ids).toEqual([]);
+  });
+
+  it("submits changed attribute assignments", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([
+        editVariant({
+          attribute_value_ids: [3, 6],
+          originalAttributeValueIds: [3],
+        }),
+      ]),
+      updateOptions,
+    );
+
+    expect(payload.attribute_value_ids).toEqual([3, 6]);
+  });
+
+  it("omits attribute_value_ids when variant attribute data was not loaded", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([
+        editVariant({
+          attributeValuesLoaded: false,
+          originalAttributeValueIds: [],
+        }),
+      ]),
+      updateOptions,
+    );
+
+    expect(payload).not.toHaveProperty("attribute_value_ids");
+  });
+
+  it("includes assigned values when unloaded response data is explicitly given attributes", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([
+        editVariant({
+          attributeValuesLoaded: false,
+          originalAttributeValueIds: [],
+          attribute_value_ids: [5],
+        }),
+      ]),
+      updateOptions,
+    );
+
+    expect(payload.attribute_value_ids).toEqual([5]);
+  });
+
+  it("omits attribute_value_ids when the attributes catalog is not loaded (missing permission)", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([
+        editVariant({
+          attribute_value_ids: [3],
+          originalAttributeValueIds: [3],
+        }),
+      ]),
+      { mode: "update", attributesLoaded: false },
+    );
+
+    expect(payload).not.toHaveProperty("attribute_value_ids");
+  });
+
+  it("includes attribute_value_ids for a newly added SKU on edit, even when empty", () => {
+    const [payload] = buildVariantPayloads(
+      editValues([variant({ sku: "NEW-1", attribute_value_ids: [] })]),
+      { mode: "update", attributesLoaded: false },
+    );
+
+    expect(payload).toEqual({
+      sku: "NEW-1",
+      price: 100,
+      compare_at_price: null,
+      stock_quantity: 1,
+      attribute_value_ids: [],
+    });
+  });
 });
 
 describe("specsToRecord", () => {

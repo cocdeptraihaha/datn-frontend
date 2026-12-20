@@ -43,7 +43,7 @@ export interface AdminProduct {
     price: string | number;
     compare_at_price?: string | number | null;
     stock_quantity?: number;
-    attribute_values?: Array<{ id: number }>;
+    attribute_values?: Array<{ id: number }> | null;
   }>;
   images?: ApiProductImage[];
   thumbnail?: { media?: { url?: string } } | null;
@@ -78,17 +78,27 @@ export const buildProductFormValues = (
         }))
       : [];
 
-  const variants = (product.variants ?? []).map((variant) => ({
-    id: variant.id,
-    sku: variant.sku,
-    price: Number(variant.price ?? 0),
-    compare_at_price:
-      variant.compare_at_price == null ? null : Number(variant.compare_at_price),
-    stock_quantity: Number(variant.stock_quantity ?? 0),
-    attribute_value_ids: variant.attribute_values
-      ? variant.attribute_values.map((attribute) => attribute.id)
-      : [],
-  }));
+  const variants = (product.variants ?? []).map((variant) => {
+    const attributeValuesLoaded = Array.isArray(variant.attribute_values);
+    const linkedIds =
+      attributeValuesLoaded && variant.attribute_values
+        ? variant.attribute_values.map((attribute) => attribute.id)
+        : [];
+
+    return {
+      id: variant.id,
+      sku: variant.sku,
+      price: Number(variant.price ?? 0),
+      compare_at_price:
+        variant.compare_at_price == null
+          ? null
+          : Number(variant.compare_at_price),
+      stock_quantity: Number(variant.stock_quantity ?? 0),
+      attribute_value_ids: linkedIds,
+      attributeValuesLoaded,
+      originalAttributeValueIds: [...linkedIds],
+    };
+  });
 
   return {
     name: product.name || "",

@@ -292,6 +292,70 @@ describe("admin new product form", () => {
     );
   });
 
+  it("submits selected color and size attribute values for new variants", async () => {
+    const attributes = [
+      {
+        id: 1,
+        name: "Màu sắc",
+        code: "color",
+        values: [
+          { id: 3, value: "Đỏ" },
+          { id: 6, value: "Xanh" },
+        ],
+      },
+      {
+        id: 2,
+        name: "Size",
+        code: "size",
+        values: [{ id: 4, value: "M" }],
+      },
+    ];
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/attributes") return { data: { data: attributes } };
+      return readOnlyGet(url);
+    });
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        data: {
+          id: 8,
+          name: "Test Product",
+          slug: "",
+          brand: null,
+          base_price: 100000,
+          is_active: true,
+          variants: [],
+        },
+      },
+    });
+
+    render(<AdminNewProductPage />, { wrapper: QueryWrapper });
+    await screen.findByLabelText("Tên sản phẩm *");
+    fillRequired();
+    fireEvent.click(screen.getByLabelText(/Sản phẩm có nhiều phiên bản/));
+    fireEvent.click(screen.getByRole("button", { name: "Thêm biến thể SKU" }));
+
+    fireEvent.change(await screen.findByLabelText("Màu sắc cho biến thể 1"), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText("Size cho biến thể 1"), {
+      target: { value: "4" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith(
+      "/admin/products",
+      expect.objectContaining({
+        variants: [
+          expect.objectContaining({
+            attribute_value_ids: [3, 4],
+          }),
+        ],
+      }),
+      { headers: { "X-Tenant-Id": "tenant-1" } },
+    );
+  });
+
   it("rejects an empty variant price instead of converting it to zero", async () => {
     render(<AdminNewProductPage />, { wrapper: QueryWrapper });
     await screen.findByLabelText("Tên sản phẩm *");

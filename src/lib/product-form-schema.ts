@@ -24,6 +24,8 @@ export type ProductVariantFormValue = {
   compare_at_price: number | null;
   stock_quantity: number | null;
   attribute_value_ids: number[];
+  attributeValuesLoaded?: boolean;
+  originalAttributeValueIds?: number[];
   isDeleted?: boolean;
   imageFile?: File | null;
 };
@@ -193,24 +195,68 @@ export type ProductVariantPayload = {
   price: number;
   compare_at_price?: number | null;
   stock_quantity: number;
-  attribute_value_ids: number[];
+  attribute_value_ids?: number[];
+};
+
+export type BuildVariantPayloadOptions = {
+  mode?: "create" | "update";
+  attributesLoaded?: boolean;
+};
+
+const sameIdSet = (left: number[], right: number[]) => {
+  const normalizedLeft = Array.from(new Set(left)).sort((a, b) => a - b);
+  const normalizedRight = Array.from(new Set(right)).sort((a, b) => a - b);
+  return (
+    normalizedLeft.length === normalizedRight.length &&
+    normalizedLeft.every((value, index) => value === normalizedRight[index])
+  );
+};
+
+const variantAttributeValueIds = (
+  variant: ProductVariantFormValue,
+  options: Required<BuildVariantPayloadOptions>,
+): number[] | undefined => {
+  const current = variant.attribute_value_ids ?? [];
+  if (options.mode === "create") return current;
+  if (typeof variant.id !== "number") return current;
+  if (!options.attributesLoaded) return undefined;
+  if (!variant.attributeValuesLoaded) {
+    return current.length > 0 ? current : undefined;
+  }
+  const original = variant.originalAttributeValueIds ?? [];
+  if (!sameIdSet(current, original)) return current;
+  return original.length > 0 ? current : undefined;
 };
 
 export const buildVariantPayloads = (
   values: ProductFormValues,
+  options?: BuildVariantPayloadOptions,
 ): ProductVariantPayload[] => {
+  const resolvedOptions: Required<BuildVariantPayloadOptions> = {
+    mode: options?.mode ?? "create",
+    attributesLoaded: options?.attributesLoaded ?? true,
+  };
+
   if (values.hasVariants && values.variants.length > 0) {
     return values.variants
       .filter((variant) => !variant.isDeleted)
-      .map((variant) => ({
-        ...(typeof variant.id === "number" ? { id: variant.id } : {}),
-        sku: variant.sku,
-        price: variant.price ?? 0,
-        // `0` is a real compare-at price; only blank (null) means "none".
-        compare_at_price: variant.compare_at_price ?? null,
-        stock_quantity: variant.stock_quantity ?? 0,
-        attribute_value_ids: variant.attribute_value_ids,
-      }));
+      .map((variant) => {
+        const attributeValueIds = variantAttributeValueIds(
+          variant,
+          resolvedOptions,
+        );
+        return {
+          ...(typeof variant.id === "number" ? { id: variant.id } : {}),
+          sku: variant.sku,
+          price: variant.price ?? 0,
+          // `0` is a real compare-at price; only blank (null) means "none".
+          compare_at_price: variant.compare_at_price ?? null,
+          stock_quantity: variant.stock_quantity ?? 0,
+          ...(attributeValueIds !== undefined
+            ? { attribute_value_ids: attributeValueIds }
+            : {}),
+        };
+      });
   }
 
   return [

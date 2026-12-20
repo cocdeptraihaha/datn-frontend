@@ -8,7 +8,7 @@ const { pushMock, access } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   access: {
     current: {
-      can: () => true,
+      can: (permission: string) => Boolean(permission),
       tenantId: "tenant-1",
       loading: false,
     },
@@ -216,12 +216,305 @@ describe("admin edit product form", () => {
             price: 130000,
             compare_at_price: null,
             stock_quantity: 4,
-            attribute_value_ids: [],
           },
         ],
       },
       { headers: { "X-Tenant-Id": "tenant-1" } },
     );
+  });
+
+  it("omits attribute_value_ids for legacy summary-only variants when editing unrelated fields", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/products/7") {
+        return {
+          data: {
+            data: {
+              ...product,
+              variants: [
+                {
+                  id: 11,
+                  sku: "SKU-1",
+                  price: 120000,
+                  compare_at_price: null,
+                  stock_quantity: 3,
+                  options_summary: { color: "Đỏ" },
+                },
+                {
+                  id: 12,
+                  sku: "SKU-2",
+                  price: 130000,
+                  compare_at_price: null,
+                  stock_quantity: 4,
+                  attribute_values: [],
+                  options_summary: { color: "Xanh" },
+                },
+              ],
+            },
+          },
+        };
+      }
+      return readOnlyGet(url);
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    const name = await renderAndHydrate();
+    fireEvent.change(name, { target: { value: "Sản phẩm B" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants[0]).not.toHaveProperty("attribute_value_ids");
+    expect(payload.variants[1]).not.toHaveProperty("attribute_value_ids");
+  });
+
+  it("keeps linked color and size values selected when editing and resubmits them", async () => {
+    const attributes = [
+      {
+        id: 1,
+        name: "Màu sắc",
+        code: "color",
+        values: [
+          { id: 3, value: "Đỏ" },
+          { id: 6, value: "Xanh" },
+        ],
+      },
+      {
+        id: 2,
+        name: "Size",
+        code: "size",
+        values: [
+          { id: 4, value: "M" },
+          { id: 5, value: "L" },
+        ],
+      },
+    ];
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/products/7") {
+        return {
+          data: {
+            data: {
+              ...product,
+              variants: [
+                {
+                  ...product.variants[0],
+                  attribute_values: [{ id: 3 }, { id: 4 }],
+                },
+                product.variants[1],
+              ],
+            },
+          },
+        };
+      }
+      if (url === "/admin/attributes") return { data: { data: attributes } };
+      return readOnlyGet(url);
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    const name = await renderAndHydrate();
+    const color = (await screen.findByLabelText(
+      "Màu sắc cho biến thể 1",
+    )) as HTMLSelectElement;
+    const size = screen.getByLabelText("Size cho biến thể 1") as HTMLSelectElement;
+    expect(color.value).toBe("3");
+    expect(size.value).toBe("4");
+
+    fireEvent.change(name, { target: { value: "Sản phẩm B" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants[0].attribute_value_ids).toEqual([3, 4]);
+    expect(payload.variants[1]).not.toHaveProperty("attribute_value_ids");
+  });
+
+  it("submits changed color and size assignments while preserving the other attribute", async () => {
+    const attributes = [
+      {
+        id: 1,
+        name: "Màu sắc",
+        code: "color",
+        values: [
+          { id: 3, value: "Đỏ" },
+          { id: 6, value: "Xanh" },
+        ],
+      },
+      {
+        id: 2,
+        name: "Size",
+        code: "size",
+        values: [
+          { id: 4, value: "M" },
+          { id: 5, value: "L" },
+        ],
+      },
+    ];
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/products/7") {
+        return {
+          data: {
+            data: {
+              ...product,
+              variants: [
+                { ...product.variants[0], attribute_values: [{ id: 3 }, { id: 4 }] },
+                product.variants[1],
+              ],
+            },
+          },
+        };
+      }
+      if (url === "/admin/attributes") return { data: { data: attributes } };
+      return readOnlyGet(url);
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    await renderAndHydrate();
+    const color = (await screen.findByLabelText(
+      "Màu sắc cho biến thể 1",
+    )) as HTMLSelectElement;
+    fireEvent.change(color, { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants[0].attribute_value_ids).toEqual([4, 6]);
+  });
+
+  it("submits newly assigned color and size values on a variant that had no linked attributes", async () => {
+    const attributes = [
+      {
+        id: 1,
+        name: "Màu sắc",
+        code: "color",
+        values: [{ id: 3, value: "Đỏ" }],
+      },
+      {
+        id: 2,
+        name: "Size",
+        code: "size",
+        values: [{ id: 4, value: "M" }],
+      },
+    ];
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/products/7") {
+        return {
+          data: {
+            data: {
+              ...product,
+              variants: product.variants.map((variant) => ({
+                ...variant,
+                attribute_values: [],
+              })),
+            },
+          },
+        };
+      }
+      if (url === "/admin/attributes") return { data: { data: attributes } };
+      return readOnlyGet(url);
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    await renderAndHydrate();
+    fireEvent.change(await screen.findByLabelText("Màu sắc cho biến thể 1"), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText("Size cho biến thể 1"), {
+      target: { value: "4" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants[0].attribute_value_ids).toEqual([3, 4]);
+    expect(payload.variants[1]).not.toHaveProperty("attribute_value_ids");
+  });
+
+  it("submits [] when a previously linked attribute value is deliberately cleared", async () => {
+    const attributes = [
+      {
+        id: 1,
+        name: "Màu sắc",
+        code: "color",
+        values: [{ id: 3, value: "Đỏ" }],
+      },
+    ];
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/products/7") {
+        return {
+          data: {
+            data: {
+              ...product,
+              variants: [
+                { ...product.variants[0], attribute_values: [{ id: 3 }] },
+                product.variants[1],
+              ],
+            },
+          },
+        };
+      }
+      if (url === "/admin/attributes") return { data: { data: attributes } };
+      return readOnlyGet(url);
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    await renderAndHydrate();
+    const color = (await screen.findByLabelText(
+      "Màu sắc cho biến thể 1",
+    )) as HTMLSelectElement;
+    fireEvent.change(color, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants[0].attribute_value_ids).toEqual([]);
+  });
+
+  it("omits attribute_value_ids for persisted variants when attributes permission is missing", async () => {
+    access.current = {
+      can: (permission) => permission !== "attributes.view",
+      tenantId: "tenant-1",
+      loading: false,
+    };
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    const name = await renderAndHydrate();
+    fireEvent.change(name, { target: { value: "Sản phẩm B" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(api.get).not.toHaveBeenCalledWith("/admin/attributes", expect.anything());
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants[0]).not.toHaveProperty("attribute_value_ids");
+    expect(payload.variants[1]).not.toHaveProperty("attribute_value_ids");
+  });
+
+  it("submits attribute_value_ids: [] for a newly added SKU on edit without attributes", async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { data: product } });
+
+    await renderAndHydrate();
+    fireEvent.click(screen.getByRole("button", { name: "Thêm biến thể SKU" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    const payload = vi.mocked(api.put).mock.calls[0][1] as {
+      variants: Array<Record<string, unknown>>;
+    };
+    expect(payload.variants).toHaveLength(3);
+    expect(payload.variants[0].attribute_value_ids).toEqual([3]);
+    expect(payload.variants[1]).not.toHaveProperty("attribute_value_ids");
+    expect(payload.variants[2]).not.toHaveProperty("id");
+    expect(payload.variants[2].attribute_value_ids).toEqual([]);
   });
 
   it("maps a 422 onto the matching row and keeps the typed value", async () => {

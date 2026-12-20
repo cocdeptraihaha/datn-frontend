@@ -32,12 +32,14 @@ export default function useUpdateProductSubmit({
   categories,
   productImages,
   refreshImages,
+  attributesLoaded,
 }: {
   form: UseFormReturn<ProductFormValues>;
   productId: number;
   categories: ProductCategory[];
   productImages: ProductGalleryImage[];
   refreshImages: (id: number) => Promise<void>;
+  attributesLoaded: boolean;
 }) {
   const router = useRouter();
   const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
@@ -49,7 +51,10 @@ export default function useUpdateProductSubmit({
     setSubmitting(true);
 
     try {
-      const payload = buildProductRequestPayload(values);
+      const payload = buildProductRequestPayload(values, {
+        mode: "update",
+        attributesLoaded,
+      });
       const formattedVariants = payload.variants;
 
       const id = productId;

@@ -7,6 +7,7 @@ import {
   mapProductApiErrors,
   mapVariantPayloadIndexes,
   specsToRecord,
+  type BuildVariantPayloadOptions,
   type ProductFormValues,
   type ProductVariantPayload,
 } from "@/lib/product-form-schema";
@@ -25,9 +26,10 @@ export interface ProductRequestPayload {
 
 export const buildProductRequestPayload = (
   values: ProductFormValues,
+  options?: BuildVariantPayloadOptions,
 ): ProductRequestPayload => {
   const specsObject = specsToRecord(values.specs);
-  const formattedVariants = buildVariantPayloads(values);
+  const formattedVariants = buildVariantPayloads(values, options);
 
   return {
     name: values.name,

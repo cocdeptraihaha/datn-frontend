@@ -12,6 +12,7 @@ export default function useProductAttributes() {
   const attributes = hasGrant
     ? adminRows<ProductAttribute>(attributesQuery.data)
     : [];
+  const attributesLoaded = hasGrant && attributesQuery.isSuccess;
 
   return {
     can,
@@ -20,5 +21,6 @@ export default function useProductAttributes() {
     hasGrant,
     attributesQuery,
     attributes,
+    attributesLoaded,
   };
 }

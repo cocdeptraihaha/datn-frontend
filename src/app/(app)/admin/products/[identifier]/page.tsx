@@ -17,7 +17,8 @@ export default function AdminProductDetailPage() {
   const params = useParams();
   const identifier = params.identifier as string;
 
-  const { can, tenantId, accessLoading, attributes } = useProductAttributes();
+  const { can, tenantId, accessLoading, attributes, attributesLoaded } =
+    useProductAttributes();
 
   const productForm = useProductForm();
   const { form } = productForm;
@@ -53,6 +54,7 @@ export default function AdminProductDetailPage() {
     categories,
     productImages,
     refreshImages,
+    attributesLoaded,
   });
 
   const handleRemoveVariant = (index: number) => {

@@ -99,13 +99,18 @@ export type MerchantInvoice = {
   refunded_amount?: string | number | null;
   currency?: string | null;
   coupon_code?: string | null;
+  notes?: string | null;
+  kind?: string | null;
   status?: string | null;
   payment_method?: string | null;
   paid_at?: string | null;
   expires_at?: string | null;
+  created_at?: string | null;
   billing_start?: string | null;
   billing_end?: string | null;
   environment?: string | null;
+  can_simulate?: boolean | null;
+  can_download_pdf?: boolean | null;
   tenant?: { id?: string | null; name?: string | null } | null;
   plan?: { id?: number | null; name?: string | null } | null;
   payment_instructions?: PaymentInstructionsData | null;

@@ -120,6 +120,12 @@ export default function ReviewStep({
           thể chỉnh sửa lại nội dung và bảng màu trong trình chỉnh sửa trang chủ.
         </div>
 
+        <div className="rounded-xl border border-ml-hairline bg-ml-canvas px-4 py-3 text-[13px] leading-[1.5] text-ml-slate">
+          Nếu tài khoản đủ điều kiện dùng thử, thời gian dùng thử sẽ bắt đầu ngay khi
+          bạn gửi tạo cửa hàng, kể cả khi cần chỉnh sửa lại thông tin cửa hàng. Tài
+          khoản đã dùng thử sẽ không được cấp thêm thời gian dùng thử.
+        </div>
+
         {submitError ? (
           <div
             role="alert"

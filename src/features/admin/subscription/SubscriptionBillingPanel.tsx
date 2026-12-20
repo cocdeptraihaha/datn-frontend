@@ -2,7 +2,6 @@
 
 import MerchantBillingPlanSection from "./MerchantBillingPlanSection";
 import MerchantInvoiceCreateSection from "./MerchantInvoiceCreateSection";
-import MerchantInvoiceDetailSection from "./MerchantInvoiceDetailSection";
 import MerchantInvoiceListSection from "./MerchantInvoiceListSection";
 import useMerchantBilling from "./useMerchantBilling";
 
@@ -48,22 +47,6 @@ export default function SubscriptionBillingPanel({
         onSubmit={() => void billing.submitInvoice()}
       />
 
-      {billing.selectedInvoiceId !== null ? (
-        <MerchantInvoiceDetailSection
-          tenantId={tenantId}
-          tenantName={tenantName}
-          detailPending={billing.detailPending}
-          detailError={billing.detailError}
-          detailErrorMessage={billing.detailErrorMessage}
-          detailFetching={billing.detailFetching}
-          detail={billing.detail}
-          paymentInstructions={billing.paymentInstructions}
-          reconciliation={billing.reconciliation}
-          onRefetchDetail={() => void billing.refetchDetail()}
-          onCloseDetail={() => billing.setSelectedInvoiceId(null)}
-        />
-      ) : null}
-
       <MerchantInvoiceListSection
         tenantId={tenantId}
         tenantName={tenantName}
@@ -81,7 +64,6 @@ export default function SubscriptionBillingPanel({
         page={billing.page}
         onPageChange={billing.setPage}
         onRefetchInvoices={() => void billing.refetchInvoices()}
-        onSelectInvoice={billing.setSelectedInvoiceId}
       />
     </div>
   );

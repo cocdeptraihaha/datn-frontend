@@ -15,12 +15,11 @@ import PaidPlanCard from "./PaidPlanCard";
 import TrialPlanCard from "./TrialPlanCard";
 import { useSubscriptionConfirmation } from "@/features/subscription/useSubscriptionConfirmation";
 import { useSubscriptionOverview } from "@/features/subscription/useSubscriptionOverview";
-import { formatMoney } from "@/features/subscription/subscriptionTypes";
 
 export default function SubscriptionPage() {
   const { state, plan, price, trialDays, hasAccess, trialAvailable, loading } =
     useSubscriptionOverview();
-  const { choice, submitting, openChoice, closeChoice, confirmChoice } =
+  const { open, submitting, openTrial, closeDialog, confirmTrial } =
     useSubscriptionConfirmation();
 
   return (
@@ -61,18 +60,38 @@ export default function SubscriptionPage() {
                 Chọn cách bắt đầu bán hàng
               </h1>
               <p className="mx-auto mt-3 max-w-xl text-base leading-[1.6] text-ml-slate">
-                Tài khoản cần có gói cước trước khi tạo cửa hàng đầu tiên. Dùng thử
-                7 ngày miễn phí hoặc đăng ký ngay để bắt đầu.
+                Tài khoản cần bắt đầu dùng thử để tạo cửa hàng đầu tiên. Khi hết dùng
+                thử, gói trả phí được mua hoặc gia hạn qua hoá đơn trong trang quản trị.
               </p>
             </div>
 
-            {state?.status === "expired" ? (
+            {!trialAvailable ? (
               <div className="mx-auto mt-8 flex max-w-2xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 <CalendarClock className="mt-0.5 h-4 w-4 shrink-0" />
-                <p>
-                  Gói dùng thử của bạn đã kết thúc. Đăng ký gói {formatMoney(price)}/tháng
-                  để tiếp tục tạo và vận hành cửa hàng.
-                </p>
+                <div>
+                  <p>
+                    Gói dùng thử của bạn đã kết thúc hoặc tài khoản chưa có gói hiệu
+                    lực. Mỗi tài khoản chỉ được dùng thử một lần.
+                  </p>
+                  <p className="mt-1">
+                    Nếu bạn đã có cửa hàng, hãy{" "}
+                    <Link
+                      href="/admin/subscription"
+                      className="font-semibold underline decoration-amber-400 underline-offset-4 hover:decoration-amber-900"
+                    >
+                      mở trang gói cước cửa hàng
+                    </Link>{" "}
+                    để mua hoặc gia hạn qua hoá đơn. Nếu chưa tạo được cửa hàng, hãy
+                    liên hệ{" "}
+                    <a
+                      href="mailto:support@tenantify.vn"
+                      className="font-semibold underline decoration-amber-400 underline-offset-4 hover:decoration-amber-900"
+                    >
+                      support@tenantify.vn
+                    </a>{" "}
+                    để được hỗ trợ.
+                  </p>
+                </div>
               </div>
             ) : null}
 
@@ -81,28 +100,28 @@ export default function SubscriptionPage() {
                 trialDays={trialDays}
                 price={price}
                 trialAvailable={trialAvailable}
-                onSelect={() => openChoice("trial")}
+                onSelect={openTrial}
               />
-              <PaidPlanCard plan={plan} price={price} onSelect={() => openChoice("paid")} />
+              <PaidPlanCard plan={plan} price={price} />
             </div>
 
             <p className="mx-auto mt-8 flex max-w-4xl items-center justify-center gap-2 text-center text-[13px] leading-[1.5] text-ml-stone">
               <Lock className="h-3.5 w-3.5 shrink-0" />
-              Thanh toán được mô phỏng cho môi trường đồ án — không có giao dịch thật.
+              Thanh toán gói trả phí được mô phỏng trong trang quản trị cho môi trường
+              đồ án — không có giao dịch thật.
             </p>
           </>
         )}
       </main>
 
-      {choice ? (
+      {open ? (
         <ConfirmationDialog
-          choice={choice}
           planName={plan?.name ?? "Starter"}
           price={price}
           trialDays={trialDays}
           submitting={submitting}
-          onCancel={closeChoice}
-          onConfirm={confirmChoice}
+          onCancel={closeDialog}
+          onConfirm={confirmTrial}
         />
       ) : null}
     </div>

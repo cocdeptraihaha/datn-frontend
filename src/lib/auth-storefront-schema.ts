@@ -79,6 +79,16 @@ export const registerSchema = z
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;
 
+export const registerOtpSchema = z.object({
+  otp: z.string().superRefine((value, ctx) => {
+    if (!/^\d{6}$/.test(value)) {
+      ctx.addIssue({ code: "custom", message: "Vui lòng nhập đủ 6 chữ số." });
+    }
+  }),
+});
+
+export type RegisterOtpFormValues = z.infer<typeof registerOtpSchema>;
+
 export const acceptInvitationSchema = z
   .object({
     token: z.string().superRefine((value, ctx) => {
@@ -371,6 +381,7 @@ export const REGISTER_FIELD_MAP = {
   email: "email",
   password: "password",
 } as const;
+export const REGISTER_OTP_FIELD_MAP = { otp: "otp" } as const;
 export const ACCEPT_INVITATION_FIELD_MAP = {
   token: "token",
   email: "email",

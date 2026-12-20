@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import {
   MERCHANT_INVOICE_STATUS,
@@ -29,7 +30,6 @@ export default function MerchantInvoiceListSection({
   page,
   onPageChange,
   onRefetchInvoices,
-  onSelectInvoice,
 }: {
   tenantId: string;
   tenantName: string | null;
@@ -44,7 +44,6 @@ export default function MerchantInvoiceListSection({
   page: number;
   onPageChange: (page: number) => void;
   onRefetchInvoices: () => void;
-  onSelectInvoice: (id: number) => void;
 }) {
   return (
     <section
@@ -199,15 +198,14 @@ export default function MerchantInvoiceListSection({
                     </p>
                   </td>
                   <td className="px-3 py-3 text-right align-top">
-                    <button
-                      type="button"
-                      onClick={() => onSelectInvoice(invoice.id)}
-                      className={buttonSecondary}
+                    <Link
+                      href={`/admin/subscription/invoices/${invoice.id}`}
+                      className={cn(buttonSecondary, "no-underline")}
                     >
                       {invoice.status === "pending"
                         ? "Thanh toán / chi tiết"
                         : "Xem chi tiết"}
-                    </button>
+                    </Link>
                   </td>
                 </tr>
               ))

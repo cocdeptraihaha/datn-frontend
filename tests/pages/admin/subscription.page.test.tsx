@@ -5,7 +5,7 @@ import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
 import SubscriptionPage from "@/app/(app)/admin/subscription/page";
 
-const { accessState, tokenState } = vi.hoisted(() => ({
+const { accessState, tokenState, routerPush } = vi.hoisted(() => ({
   accessState: {
     tenantId: "shop-a" as string | null,
     tenantName: "Shop A" as string | null,
@@ -15,7 +15,18 @@ const { accessState, tokenState } = vi.hoisted(() => ({
     loading: false,
   },
   tokenState: { value: "token-123" as string | null },
+  routerPush: vi.fn(),
 }));
+
+vi.mock("next/navigation", async () =>
+  (await import("../../support/test-mocks")).createNavigationMockModule({
+    push: routerPush,
+  }),
+);
+
+vi.mock("next/link", async () =>
+  (await import("../../support/test-mocks")).createLinkMockModule(),
+);
 
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => accessState,
@@ -56,34 +67,7 @@ const invoice = {
   tenant: { id: "shop-a", name: "Shop A" },
 };
 
-const detail = {
-  ...invoice,
-  payment_instructions_available: true,
-  payment_instructions: {
-    environment: "sandbox",
-    amount: "250000.00",
-    currency: "VND",
-    reference: "INV-A-5",
-    expires_at: "2026-12-30T10:00:00Z",
-    qr_url: "https://img.vietqr.io/image/demo.png",
-    transfer_content: "INV-A-5",
-    note: "Chuyển khoản đúng số tiền và nội dung.",
-    bank: {
-      bank_bin: "970422",
-      bank_name: "Ngân hàng Demo",
-      account_number: "0000000001",
-      account_holder: "DATN E2E",
-    },
-  },
-  reconciliation: {
-    status: "awaiting_payment",
-    totals: { payments: "0.00", refunds: "0.00", net: "0.00" },
-    transactions: [],
-    reconciliation_cases: [],
-  },
-};
-
-const mockGets = (overrides: Record<string, unknown> = {}) => {
+const mockGets = () => {
   vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
     const requestConfig = (config ?? {}) as {
       params?: Record<string, unknown>;
@@ -120,10 +104,6 @@ const mockGets = (overrides: Record<string, unknown> = {}) => {
         },
       } as never;
     }
-    if (url.startsWith("/subscription/invoices/")) {
-      if (overrides.detailError) throw overrides.detailError;
-      return { data: { data: overrides.detail ?? detail } } as never;
-    }
     throw new Error(`Unexpected GET ${url}`);
   });
 };
@@ -140,6 +120,7 @@ describe("Merchant SubscriptionPage", () => {
     accessState.canWrite = true;
     accessState.loading = false;
     tokenState.value = "token-123";
+    routerPush.mockReset();
   });
 
   it("loads the per-shop subscription and invoices with explicit tenant_id", async () => {
@@ -160,7 +141,7 @@ describe("Merchant SubscriptionPage", () => {
     });
   });
 
-  it("creates a sandbox invoice using only tenant_id and plan_id, then shows instructions and reconciliation", async () => {
+  it("creates a sandbox invoice and navigates to the dedicated service invoice page", async () => {
     mockGets();
     vi.mocked(api.post).mockResolvedValue({ data: { data: invoice } } as never);
 
@@ -177,38 +158,25 @@ describe("Merchant SubscriptionPage", () => {
       { tenant_id: "shop-a", plan_id: 2 },
       { headers: { "X-Tenant-Id": "shop-a" } },
     );
-    expect(await screen.findByText("Hướng dẫn thanh toán")).toBeTruthy();
-    expect(screen.getByText(/Ngân hàng Demo/)).toBeTruthy();
-    expect(screen.getAllByText("INV-A-5").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Đang chờ thanh toán").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /Làm mới đối soát/ })).toBeTruthy();
-
-    const detailCall = vi
-      .mocked(api.get)
-      .mock.calls.find(([url]) => url === "/subscription/invoices/5");
-    expect(detailCall?.[1]).toMatchObject({
-      headers: { "X-Tenant-Id": "shop-a" },
-    });
+    await waitFor(() =>
+      expect(routerPush).toHaveBeenCalledWith("/admin/subscription/invoices/5"),
+    );
+    expect(screen.queryByText("Hướng dẫn thanh toán")).toBeNull();
+    expect(
+      vi
+        .mocked(api.get)
+        .mock.calls.some(([url]) => url === "/subscription/invoices/5"),
+    ).toBe(false);
   });
 
-  it("fails closed when sandbox bank instructions are not configured", async () => {
-    mockGets({
-      detail: {
-        ...detail,
-        payment_instructions_available: false,
-        payment_instructions: null,
-      },
-    });
+  it("links invoice history rows to the dedicated service invoice page", async () => {
+    mockGets();
 
     render(<SubscriptionPage />, { wrapper: QueryWrapper });
     await screen.findByText("INV-A-5");
 
-    fireEvent.click(screen.getByRole("button", { name: "Thanh toán / chi tiết" }));
-
-    expect(
-      await screen.findByText(/chưa cấu hình tài khoản ngân hàng sandbox/i),
-    ).toBeTruthy();
-    expect(screen.queryByText("Mã VietQR sandbox cho hóa đơn")).toBeNull();
+    const link = screen.getByRole("link", { name: "Thanh toán / chi tiết" });
+    expect(link.getAttribute("href")).toBe("/admin/subscription/invoices/5");
   });
 
   it("does not show invoices from another shop after switching tenants", async () => {
@@ -318,32 +286,6 @@ describe("Merchant SubscriptionPage", () => {
         }),
         headers: { "X-Tenant-Id": "shop-a" },
       });
-    });
-  });
-
-  it("shows the tenant-scoped invoice detail error message", async () => {
-    mockGets({
-      detailError: {
-        response: {
-          status: 500,
-          data: { message: "Không thể tải chi tiết hóa đơn thử." },
-        },
-      },
-    });
-
-    render(<SubscriptionPage />, { wrapper: QueryWrapper });
-    await screen.findByText("INV-A-5");
-
-    fireEvent.click(screen.getByRole("button", { name: "Thanh toán / chi tiết" }));
-
-    expect(
-      await screen.findByText("Không thể tải chi tiết hóa đơn thử."),
-    ).toBeTruthy();
-    const detailCall = vi
-      .mocked(api.get)
-      .mock.calls.find(([url]) => url === "/subscription/invoices/5");
-    expect(detailCall?.[1]).toMatchObject({
-      headers: { "X-Tenant-Id": "shop-a" },
     });
   });
 });

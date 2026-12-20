@@ -19,8 +19,6 @@ export type SubscriptionState = {
   can_create_store: boolean;
 };
 
-export type Choice = "trial" | "paid";
-
 export const formatMoney = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -36,13 +34,6 @@ export const formatDate = (value: string | null | undefined) => {
     month: "2-digit",
     year: "numeric",
   }).format(new Date(value));
-};
-
-export const nextMonthDate = () => {
-  const date = new Date();
-  date.setMonth(date.getMonth() + 1);
-
-  return date.toISOString();
 };
 
 export const STATUS_LABEL: Record<string, string> = {

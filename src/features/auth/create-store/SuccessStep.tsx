@@ -20,6 +20,7 @@ type SuccessStepProps = {
   themeStatus: ThemeSetupStatus;
   themeError: string | null;
   onRetryTheme: () => void;
+  onSkipTheme?: () => void;
   onGoAdmin: () => void;
 };
 
@@ -29,6 +30,7 @@ export default function SuccessStep({
   themeStatus,
   themeError,
   onRetryTheme,
+  onSkipTheme,
   onGoAdmin,
 }: SuccessStepProps) {
   const themeBusy =
@@ -120,17 +122,28 @@ export default function SuccessStep({
               <span>{themeError ?? "Không hoàn tất được giao diện trang chủ."}</span>
             </span>
             {createdStore.tenantId ? (
-              <button
-                type="button"
-                onClick={onRetryTheme}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 sm:min-h-10"
-              >
-                <Loader2
-                  className={`h-3.5 w-3.5 ${themeBusy ? "animate-spin" : "hidden"}`}
-                  aria-hidden
-                />
-                Thử lại thiết lập giao diện
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={onRetryTheme}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 sm:min-h-10"
+                >
+                  <Loader2
+                    className={`h-3.5 w-3.5 ${themeBusy ? "animate-spin" : "hidden"}`}
+                    aria-hidden
+                  />
+                  Thử lại thiết lập giao diện
+                </button>
+                {onSkipTheme ? (
+                  <button
+                    type="button"
+                    onClick={onSkipTheme}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 sm:min-h-10"
+                  >
+                    Bỏ qua và chọn gói
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}

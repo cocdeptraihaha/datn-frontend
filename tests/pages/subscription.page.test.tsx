@@ -145,6 +145,11 @@ describe("SubscriptionPage", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Starter")).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        /gói dùng thử kết thúc và bạn có thể mua gói trả phí qua hoá đơn trong trang quản trị/,
+      ),
+    ).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole("button", { name: /Bắt đầu dùng thử/ }));
 
@@ -164,30 +169,30 @@ describe("SubscriptionPage", () => {
     expect(postRequest).toHaveBeenCalledTimes(1);
   });
 
-  it("subscribes to the paid plan and continues to store creation", async () => {
+  it("does not activate a paid plan before a shop exists and points to admin invoices", async () => {
     mockState(noSubscription);
-    postRequest.mockResolvedValue({ data: { meta: paidSubscription } });
 
-    const client = renderSubscription();
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
 
-    await screen.findByText("Starter");
-    fireEvent.click(screen.getByRole("button", { name: /Đăng ký ngay/ }));
-
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: /Thanh toán/ }));
-
-    await waitFor(() =>
-      expect(postRequest).toHaveBeenCalledWith("/subscription/subscribe"),
-    );
-    await waitFor(() =>
-      expect(routerMock.replace).toHaveBeenCalledWith("/auth/create-store"),
-    );
-    expect(client.getQueryData(["subscription", "state"])).toMatchObject({
-      status: "active",
-      can_create_store: true,
-    });
-    expect(toast.success).toHaveBeenCalledWith("Đăng ký gói cước thành công!");
-    expect(postRequest).toHaveBeenCalledTimes(1);
+    await screen.findByRole("heading", { name: "Starter" });
+    const paidCard = screen.getByRole("region", { name: "Starter" });
+    expect(
+      within(paidCard).getByText(
+        /Gói trả phí được mua hoặc gia hạn qua hoá đơn trong trang quản trị/,
+      ),
+    ).toBeTruthy();
+    expect(
+      within(paidCard)
+        .getByRole("link", { name: /Mở gói cước trong quản trị/ })
+        .getAttribute("href"),
+    ).toBe("/admin/subscription");
+    expect(
+      screen.queryByRole("button", { name: /Đăng ký ngay|Thanh toán/ }),
+    ).toBeNull();
+    expect(
+      screen.getByText(/Không tự chuyển sang gói trả phí khi hết 7 ngày/),
+    ).toBeTruthy();
+    expect(postRequest).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog busy and does not resubmit while the trial request is pending", async () => {
@@ -234,6 +239,11 @@ describe("SubscriptionPage", () => {
 
     await screen.findByText("Bạn đang trong thời gian dùng thử");
     expect(
+      screen.getByText(
+        /Khi hết 7 ngày dùng thử, gói dùng thử sẽ kết thúc; bạn có thể mua gói trả phí qua hoá đơn trong trang quản trị/,
+      ),
+    ).toBeTruthy();
+    expect(
       screen.getByRole("link", { name: /Tiếp tục tạo cửa hàng/ }).getAttribute("href"),
     ).toBe("/auth/create-store");
   });
@@ -274,7 +284,7 @@ describe("SubscriptionPage", () => {
     expect(screen.queryByRole("button", { name: /Đăng ký ngay/ })).toBeNull();
   });
 
-  it("disables the trial action and shows the expired notice when trial is unavailable", async () => {
+  it("disables the trial action and explains recovery when trial is unavailable", async () => {
     mockState({
       ...noSubscription,
       status: "expired",
@@ -290,6 +300,17 @@ describe("SubscriptionPage", () => {
     expect(
       screen.getByText(/Gói dùng thử của bạn đã kết thúc/),
     ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: /mở trang gói cước cửa hàng/i })
+        .getAttribute("href"),
+    ).toBe("/admin/subscription");
+    expect(
+      screen.getByRole("link", { name: "support@tenantify.vn" }).getAttribute("href"),
+    ).toBe("mailto:support@tenantify.vn");
+    expect(
+      screen.queryByRole("button", { name: /Đăng ký ngay|Thanh toán/ }),
+    ).toBeNull();
   });
 
   it("closes the dialog with Escape but ignores Escape while submitting", async () => {

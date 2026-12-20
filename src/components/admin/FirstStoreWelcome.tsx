@@ -7,7 +7,11 @@ import api from '@/lib/api';
 import { unwrapData } from '@/lib/apiEnvelope';
 import { queryKeys } from "@/lib/query-keys";
 
-type SubscriptionState = { can_create_store?: boolean };
+type SubscriptionState = {
+  can_create_store?: boolean;
+  trial_available?: boolean;
+  status?: string;
+};
 
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2';
@@ -23,7 +27,11 @@ export default function FirstStoreWelcome() {
 
   const isChecking = subscriptionQuery.isPending;
   const canCreateStore = subscriptionQuery.data?.can_create_store === true;
-  const destination = canCreateStore ? '/auth/create-store' : '/subscription';
+  const canStartTrial =
+    subscriptionQuery.data?.trial_available === true &&
+    subscriptionQuery.data?.status !== 'expired';
+  const destination =
+    canCreateStore || canStartTrial ? '/auth/create-store' : '/subscription';
 
   return (
     <div className='min-h-dvh bg-[var(--app-canvas)] text-[var(--app-card-foreground)]'>

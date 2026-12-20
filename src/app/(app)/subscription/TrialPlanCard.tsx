@@ -44,7 +44,8 @@ export default function TrialPlanCard({
         <span className="pb-1 text-sm text-ml-steel">/ {trialDays} ngày đầu</span>
       </div>
       <p className="mt-1 text-[13px] text-ml-stone">
-        Sau đó {formatMoney(price)}/tháng, tự động gia hạn.
+        Khi hết {trialDays} ngày dùng thử, mua gói {formatMoney(price)}/tháng qua hoá
+        đơn trong trang quản trị để tiếp tục.
       </p>
 
       <ul className="mt-6 space-y-3 text-sm text-ml-charcoal">
@@ -52,7 +53,7 @@ export default function TrialPlanCard({
           "Dùng đầy đủ tính năng của gói",
           "Tạo cửa hàng và đưa sản phẩm lên ngay",
           "Không cần thanh toán trước",
-          `Tự chuyển sang gói trả phí khi hết ${trialDays} ngày`,
+          `Không tự chuyển sang gói trả phí khi hết ${trialDays} ngày`,
         ].map((feature) => (
           <li key={feature} className="flex items-start gap-2.5">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-ml-mint-deep" strokeWidth={2.5} />

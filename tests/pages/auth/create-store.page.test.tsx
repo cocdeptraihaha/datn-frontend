@@ -55,6 +55,26 @@ vi.mock("@/page-builder/services/site-pages", () => ({
   saveSitePageDraft: vi.fn(),
   publishSitePage: vi.fn(),
 }));
+vi.mock("@/features/auth/create-store/StorePlanStep", () => ({
+  default: ({
+    tenantId,
+    storeName,
+    onFinish,
+  }: {
+    tenantId: string;
+    storeName?: string;
+    onFinish: () => void;
+  }) => (
+    <div>
+      <h2>Chọn gói cước</h2>
+      <p data-testid="plan-tenant">{tenantId}</p>
+      <p data-testid="plan-store">{storeName}</p>
+      <button type="button" onClick={onFinish}>
+        Hoàn tất chọn gói
+      </button>
+    </div>
+  ),
+}));
 
 const get = api.get as unknown as Mock;
 const post = api.post as unknown as Mock;
@@ -107,12 +127,18 @@ const advanceToReview = async (storeName = "My Shop", slug = "my-shop") => {
   await screen.findByRole("button", { name: /Tạo cửa hàng ngay/ });
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
+});
 
 describe("create-store page", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
+    window.history.replaceState(null, "", "/");
     tokenState.current = "token-123";
     getRootDomain.mockReturnValue("localhost");
     get.mockResolvedValue({ data: { data: { can_create_store: true } } });
@@ -287,21 +313,17 @@ describe("create-store page", () => {
     await waitFor(() =>
       expect(publishPage).toHaveBeenCalledWith("home", 2, { tenantId: "pool-new-123" }),
     );
-    await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { name: "Cửa hàng của bạn đã sẵn sàng!" }),
-      ).toBeTruthy(),
-    );
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("plan-tenant").textContent).toBe("pool-new-123");
+    expect(screen.getByTestId("plan-store").textContent).toBe("My Shop");
     expect(localStorage.getItem("tenant_id")).toBe("pool-new-123");
 
-    const openStore = screen.getByRole("link", { name: "Mở cửa hàng" });
-    expect(openStore.getAttribute("href")).toBe("https://my-shop.tenantify.id.vn");
-    expect(openStore.getAttribute("target")).toBe("_blank");
-
-    const adminButton = screen.getByRole("button", { name: /Vào trang quản trị/ });
-    fireEvent.click(adminButton);
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tất chọn gói" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
     expect(localStorage.getItem("tenant_id")).toBe("pool-new-123");
+    expect(sessionStorage.getItem("create_store_plan_resume")).toBeNull();
   });
 
   it("disables submit while creating and never creates a duplicate store", async () => {
@@ -329,7 +351,9 @@ describe("create-store page", () => {
     resolvePost({
       data: { data: { id: "pool-busy" }, meta: { store_url: "http://my-shop.localhost" } },
     });
-    expect(await screen.findByRole("heading", { name: /Cửa hàng/ })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(1);
   });
 
@@ -353,6 +377,35 @@ describe("create-store page", () => {
     expect(screen.getByLabelText("Tên cửa hàng")).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(1);
     expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("starts the trial through ensureStoreAccess before creating the store", async () => {
+    get.mockResolvedValue({
+      data: { data: { can_create_store: false, trial_available: true, status: "none" } },
+    });
+    const calls: string[] = [];
+    post.mockImplementation(async (url: string) => {
+      calls.push(url);
+      if (url === "/subscription/trial") {
+        return { data: { meta: { can_create_store: true, status: "trialing" } } };
+      }
+      return {
+        data: {
+          data: { id: "pool-trial" },
+          meta: { store_url: "http://my-shop.localhost" },
+        },
+      };
+    });
+
+    renderPage();
+    await advanceToReview();
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
+    expect(calls).toEqual(["/subscription/trial", "/auth/stores"]);
+    expect(screen.getByTestId("plan-tenant").textContent).toBe("pool-trial");
   });
 
   it("redirects to /subscription when the server returns 402", async () => {
@@ -423,11 +476,9 @@ describe("create-store page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Thử lại thiết lập giao diện" }));
 
-    await waitFor(() =>
-      expect(
-        screen.getByRole("heading", { name: "Cửa hàng của bạn đã sẵn sàng!" }),
-      ).toBeTruthy(),
-    );
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(1);
     expect(saveDraft).toHaveBeenCalledTimes(1);
     expect(fetchPage).toHaveBeenCalledTimes(2);
@@ -435,5 +486,101 @@ describe("create-store page", () => {
     expect(publishPage).toHaveBeenCalledTimes(2);
     expect(publishPage).toHaveBeenLastCalledWith("home", 2, { tenantId: "pool-partial" });
     expect(localStorage.getItem("tenant_id")).toBe("pool-partial");
+  });
+
+  it("skips theme setup from a theme error and shows the plan step for the created tenant", async () => {
+    post.mockResolvedValue({
+      data: {
+        data: { id: "pool-skip" },
+        meta: { store_url: "http://my-shop.localhost" },
+      },
+    });
+    publishPage.mockRejectedValue(new Error("network"));
+
+    renderPage();
+    await advanceToReview();
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("chưa thiết lập xong giao diện trang chủ");
+
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ qua và chọn gói" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("plan-tenant").textContent).toBe("pool-skip");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(publishPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("resumes the plan step on reload without creating a duplicate store and clears it on finish", async () => {
+    post.mockResolvedValue({
+      data: {
+        data: { id: "pool-resume" },
+        meta: { store_url: "http://my-shop.localhost" },
+      },
+    });
+
+    const first = renderPage();
+    await advanceToReview();
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem("create_store_plan_resume")).not.toBeNull();
+    expect(window.location.search).toContain("resume=plan");
+
+    first.unmount();
+    push.mockClear();
+    replace.mockClear();
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
+    expect(screen.getByTestId("plan-tenant").textContent).toBe("pool-resume");
+    expect(screen.getByTestId("plan-store").textContent).toBe("My Shop");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hoàn tất chọn gói" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin"));
+    expect(localStorage.getItem("tenant_id")).toBe("pool-resume");
+    expect(sessionStorage.getItem("create_store_plan_resume")).toBeNull();
+    expect(window.location.search).not.toContain("resume=plan");
+  });
+
+  it("does not resume a saved plan session for a different authenticated owner or a fresh additional store visit", async () => {
+    post.mockResolvedValue({
+      data: {
+        data: { id: "pool-scope" },
+        meta: { store_url: "http://my-shop.localhost" },
+      },
+    });
+
+    const first = renderPage();
+    await advanceToReview();
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+    expect(
+      await screen.findByRole("heading", { name: "Chọn gói cước" }),
+    ).toBeTruthy();
+    first.unmount();
+
+    tokenState.current = "token-other";
+    renderPage();
+    expect(await screen.findByLabelText("Tên cửa hàng")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Chọn gói cước" })).toBeNull();
+
+    cleanup();
+    tokenState.current = "token-123";
+    window.history.replaceState(null, "", "/");
+    renderPage();
+    expect(await screen.findByLabelText("Tên cửa hàng")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Chọn gói cước" })).toBeNull();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });

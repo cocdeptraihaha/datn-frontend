@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -9,14 +9,33 @@ import { unwrapData } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/query-keys";
 import { useAccessToken } from "@/lib/useAccessToken";
 
+type SubscriptionAccessState = {
+  status?: string;
+  can_create_store?: boolean;
+  can_provision_new_store?: boolean;
+  trial_available?: boolean;
+};
+
+const hasStoreAccess = (state: SubscriptionAccessState | null | undefined): boolean =>
+  state?.can_create_store === true || state?.can_provision_new_store === true;
+
+const canStartTrial = (state: SubscriptionAccessState | null | undefined): boolean =>
+  state?.trial_available === true && state?.status !== "expired";
+
+const TRIAL_UNAVAILABLE_MESSAGE =
+  "Tài khoản đã sử dụng gói dùng thử hoặc chưa có gói cước hiệu lực.";
+
 export function useCreateStoreSubscription() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const token = useAccessToken();
+  const accessEnsuredRef = useRef(false);
+  const ensureInFlightRef = useRef<Promise<void> | null>(null);
 
   const subscriptionQuery = useQuery({
     queryKey: queryKeys.subscriptionState,
     queryFn: async () =>
-      unwrapData<{ can_create_store?: boolean }>((await api.get("/subscription")).data),
+      unwrapData<SubscriptionAccessState>((await api.get("/subscription")).data) ?? {},
     enabled: Boolean(token),
   });
   const checking = !token || subscriptionQuery.isLoading;
@@ -31,10 +50,12 @@ export function useCreateStoreSubscription() {
   }, [token, router]);
 
   useEffect(() => {
-    if (subscriptionQuery.data?.can_create_store === false) {
-      toast.info("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
-      router.replace("/subscription");
-    }
+    if (accessEnsuredRef.current) return;
+    const state = subscriptionQuery.data;
+    if (!state) return;
+    if (hasStoreAccess(state) || canStartTrial(state)) return;
+    toast.info("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
+    router.replace("/subscription");
   }, [subscriptionQuery.data, router]);
 
   useEffect(() => {
@@ -46,5 +67,69 @@ export function useCreateStoreSubscription() {
     router.replace("/auth/login");
   }, [subscriptionQuery.isError, subscriptionQuery.error, router]);
 
-  return { token, checking };
+  const readSubscriptionState = useCallback(async (): Promise<SubscriptionAccessState> => {
+    const state =
+      unwrapData<SubscriptionAccessState | undefined>((await api.get("/subscription")).data) ?? {};
+    queryClient.setQueryData(queryKeys.subscriptionState, state);
+    return state;
+  }, [queryClient]);
+
+  const ensureStoreAccess = useCallback((): Promise<void> => {
+    if (ensureInFlightRef.current) return ensureInFlightRef.current;
+
+    const run = async (): Promise<void> => {
+      const cached = queryClient.getQueryData<SubscriptionAccessState>(
+        queryKeys.subscriptionState,
+      );
+      const current = cached ?? (await readSubscriptionState());
+
+      if (hasStoreAccess(current)) {
+        accessEnsuredRef.current = true;
+        return;
+      }
+
+      if (!canStartTrial(current)) {
+        throw new Error(TRIAL_UNAVAILABLE_MESSAGE);
+      }
+
+      try {
+        const response = await api.post("/subscription/trial");
+        const meta = (response.data as { meta?: SubscriptionAccessState } | undefined)?.meta;
+        let nextState: SubscriptionAccessState;
+
+        if (meta && typeof meta.can_create_store === "boolean") {
+          nextState = meta;
+          queryClient.setQueryData(queryKeys.subscriptionState, nextState);
+        } else {
+          nextState = await readSubscriptionState();
+        }
+
+        if (!hasStoreAccess(nextState)) {
+          throw new Error(TRIAL_UNAVAILABLE_MESSAGE);
+        }
+      } catch (error) {
+        let refreshed: SubscriptionAccessState | null = null;
+        try {
+          refreshed = await readSubscriptionState();
+        } catch {
+          refreshed = null;
+        }
+        if (hasStoreAccess(refreshed)) {
+          accessEnsuredRef.current = true;
+          return;
+        }
+        throw error;
+      }
+
+      accessEnsuredRef.current = true;
+    };
+
+    const pending = run().finally(() => {
+      ensureInFlightRef.current = null;
+    });
+    ensureInFlightRef.current = pending;
+    return pending;
+  }, [queryClient, readSubscriptionState]);
+
+  return { token, checking, ensureStoreAccess };
 }

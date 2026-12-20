@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -31,12 +31,120 @@ import StoreInfoStep from "./StoreInfoStep";
 import ThemeStep from "./ThemeStep";
 import ReviewStep from "./ReviewStep";
 import SuccessStep from "./SuccessStep";
+import StorePlanStep from "./StorePlanStep";
 import type { CreatedStore, WizardStep } from "./types";
+
+const RESUME_STORAGE_KEY = "create_store_plan_resume";
+const RESUME_QUERY_VALUE = "plan";
+
+type ResumeStage = "theme" | "plan";
+
+type ResumeSession = {
+  owner: string;
+  stage: ResumeStage;
+  store: CreatedStore;
+};
+
+const ownerFingerprint = (token: string): string => {
+  let hash = 5381;
+  for (let index = 0; index < token.length; index += 1) {
+    hash = ((hash << 5) + hash + token.charCodeAt(index)) >>> 0;
+  }
+  return hash.toString(36);
+};
+
+const parseResumeStore = (value: unknown): CreatedStore | null => {
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.tenantId !== "string" ||
+    !record.tenantId ||
+    typeof record.storeName !== "string" ||
+    typeof record.slug !== "string" ||
+    typeof record.storeUrl !== "string" ||
+    typeof record.themeKitId !== "string" ||
+    !getThemeKit(record.themeKitId as StoreThemeKitId)
+  ) {
+    return null;
+  }
+  return {
+    tenantId: record.tenantId,
+    storeName: record.storeName,
+    slug: record.slug,
+    storeUrl: record.storeUrl,
+    themeKitId: record.themeKitId as StoreThemeKitId,
+  };
+};
+
+const readResumeSession = (token: string): ResumeSession | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(RESUME_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      owner?: unknown;
+      stage?: unknown;
+      store?: unknown;
+    };
+    if (parsed.owner !== ownerFingerprint(token)) return null;
+    const store = parseResumeStore(parsed.store);
+    if (!store) return null;
+    return {
+      owner: parsed.owner as string,
+      stage: parsed.stage === "plan" ? "plan" : "theme",
+      store,
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeResumeSession = (token: string, store: CreatedStore, stage: ResumeStage) => {
+  if (typeof window === "undefined" || !store.tenantId) return;
+  try {
+    const session: ResumeSession = {
+      owner: ownerFingerprint(token),
+      stage,
+      store,
+    };
+    window.sessionStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify(session));
+    const url = new URL(window.location.href);
+    url.searchParams.set("resume", RESUME_QUERY_VALUE);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  } catch {
+  }
+};
+
+const clearResumeSession = () => {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(RESUME_STORAGE_KEY);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("resume")) {
+      url.searchParams.delete("resume");
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+  } catch {
+  }
+};
+
+const hasResumeQuery = () => {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("resume") === RESUME_QUERY_VALUE;
+};
 
 export default function CreateStoreWizard() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { token, checking } = useCreateStoreSubscription();
+  const { token, checking, ensureStoreAccess } = useCreateStoreSubscription();
 
   const [step, setStep] = useState<WizardStep>(0);
   const [selectedKitId, setSelectedKitId] = useState<StoreThemeKitId>("minimal");
@@ -45,6 +153,7 @@ export default function CreateStoreWizard() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdStore, setCreatedStore] = useState<CreatedStore | null>(null);
   const createdStoreRef = useRef<CreatedStore | null>(null);
+  const restoredThemeStartedRef = useRef(false);
   const { themeStatus, themeError, runThemeSetup } = useThemeSetup();
 
   const {
@@ -61,6 +170,48 @@ export default function CreateStoreWizard() {
     trigger,
   } = useCreateStoreDraft();
 
+  const restoredSession = useMemo(() => {
+    if (checking || !token || !hasResumeQuery()) return null;
+    return readResumeSession(token);
+  }, [checking, token]);
+
+  const activeStore = createdStore ?? restoredSession?.store ?? null;
+
+  let displayStep: WizardStep = step;
+  if (step === 0 && restoredSession) {
+    if (restoredSession.stage === "plan") {
+      displayStep = 4;
+    } else if (themeStatus === "done" && activeStore?.tenantId) {
+      displayStep = 4;
+    } else {
+      displayStep = 3;
+    }
+  } else if (step === 3 && themeStatus === "done" && activeStore?.tenantId) {
+    displayStep = 4;
+  }
+
+  useEffect(() => {
+    if (!restoredSession?.store.tenantId) return;
+    writeRememberedTenant(restoredSession.store.tenantId);
+  }, [restoredSession]);
+
+  useEffect(() => {
+    if (checking || !token || !hasResumeQuery() || restoredSession) return;
+    clearResumeSession();
+  }, [checking, token, restoredSession]);
+
+  useEffect(() => {
+    if (restoredSession?.stage !== "theme" || !restoredSession.store) return;
+    if (restoredThemeStartedRef.current) return;
+    restoredThemeStartedRef.current = true;
+    void runThemeSetup(restoredSession.store);
+  }, [restoredSession, runThemeSetup]);
+
+  useEffect(() => {
+    if (displayStep !== 4 || !activeStore?.tenantId || !token) return;
+    writeResumeSession(token, activeStore, "plan");
+  }, [displayStep, activeStore, token]);
+
   const submitCreate = async (values: CreateStoreFormValues) => {
     if (!token || creatingRef.current) {
       return;
@@ -75,12 +226,14 @@ export default function CreateStoreWizard() {
     setSubmitError(null);
 
     try {
+      await ensureStoreAccess();
       const created = await createStoreRequest(values, selectedKitId);
 
       createdStoreRef.current = created;
       setCreatedStore(created);
       if (created.tenantId) {
         writeRememberedTenant(created.tenantId);
+        writeResumeSession(token, created, "theme");
       }
       setStep(3);
       toast.success("Cửa hàng đã được tạo thành công!");
@@ -139,15 +292,24 @@ export default function CreateStoreWizard() {
   };
 
   const handleRetryTheme = () => {
-    if (createdStore) {
-      void runThemeSetup(createdStore);
+    if (activeStore) {
+      void runThemeSetup(activeStore);
     }
   };
 
-  const goToAdmin = () => {
-    if (createdStore?.tenantId) {
-      writeRememberedTenant(createdStore.tenantId);
+  const goToPlan = () => {
+    if (!activeStore?.tenantId) return;
+    if (token) {
+      writeResumeSession(token, activeStore, "plan");
     }
+    setStep(4);
+  };
+
+  const finishToAdmin = () => {
+    if (activeStore?.tenantId) {
+      writeRememberedTenant(activeStore.tenantId);
+    }
+    clearResumeSession();
     queryClient.clear();
     router.push("/admin");
   };
@@ -157,8 +319,8 @@ export default function CreateStoreWizard() {
   const fullPreviewUrl = getStoreUrlPreview(domainValue);
   const selectedKit = getThemeKit(selectedKitId) ?? themeKits[0];
   const previewStoreName = storeNameValue.trim() || "Cửa hàng của bạn";
-  const doneKit = createdStore
-    ? (getThemeKit(createdStore.themeKitId) ?? selectedKit)
+  const doneKit = activeStore
+    ? (getThemeKit(activeStore.themeKitId) ?? selectedKit)
     : selectedKit;
 
   if (checking) {
@@ -180,10 +342,10 @@ export default function CreateStoreWizard() {
     <AuthShell wide>
       <div className="mx-auto w-full max-w-[920px]">
         <AuthCard>
-          <WizardSteps step={step} />
+          <WizardSteps step={displayStep} />
 
           <div className="mt-5">
-            {step === 0 ? (
+            {displayStep === 0 ? (
               <StoreInfoStep
                 errors={errors}
                 storeNameField={storeNameField}
@@ -200,7 +362,7 @@ export default function CreateStoreWizard() {
               />
             ) : null}
 
-            {step === 1 ? (
+            {displayStep === 1 ? (
               <ThemeStep
                 selectedKitId={selectedKitId}
                 selectedKit={selectedKit}
@@ -214,7 +376,7 @@ export default function CreateStoreWizard() {
               />
             ) : null}
 
-            {step === 2 ? (
+            {displayStep === 2 ? (
               <ReviewStep
                 storeNameValue={storeNameValue}
                 fullPreviewUrl={fullPreviewUrl}
@@ -229,14 +391,23 @@ export default function CreateStoreWizard() {
               />
             ) : null}
 
-            {step === 3 && createdStore ? (
+            {displayStep === 3 && activeStore ? (
               <SuccessStep
-                createdStore={createdStore}
+                createdStore={activeStore}
                 doneKit={doneKit}
                 themeStatus={themeStatus}
                 themeError={themeError}
                 onRetryTheme={handleRetryTheme}
-                onGoAdmin={goToAdmin}
+                onSkipTheme={activeStore.tenantId ? goToPlan : undefined}
+                onGoAdmin={finishToAdmin}
+              />
+            ) : null}
+
+            {displayStep === 4 && activeStore?.tenantId ? (
+              <StorePlanStep
+                tenantId={activeStore.tenantId}
+                storeName={activeStore.storeName}
+                onFinish={finishToAdmin}
               />
             ) : null}
           </div>

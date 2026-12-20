@@ -1,15 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { unwrapData, unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
 import type {
   MerchantInvoice,
   MerchantPlan,
-  PaymentInstructionsData,
-  PaymentReconciliationData,
 } from "@/components/admin/MerchantBillingCards";
 import {
   PAGE_SIZE,
@@ -18,15 +17,14 @@ import {
 } from "./subscription-utils";
 
 export default function useMerchantBilling(tenantId: string) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const creatingRef = useRef(false);
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState<number | null>(
-    null,
-  );
 
   const tenantHeaders = { "X-Tenant-Id": tenantId };
 
@@ -73,25 +71,6 @@ export default function useMerchantBilling(tenantId: string) {
     },
   });
 
-  const detailQuery = useQuery({
-    queryKey: [
-      "admin",
-      "subscription",
-      tenantId,
-      "invoice",
-      selectedInvoiceId,
-    ],
-    queryFn: async () =>
-      unwrapData<MerchantInvoice | null>(
-        (
-          await api.get(`/subscription/invoices/${selectedInvoiceId}`, {
-            headers: tenantHeaders,
-          })
-        ).data,
-      ) ?? null,
-    enabled: selectedInvoiceId !== null,
-  });
-
   const plans = plansQuery.data ?? [];
   const invoices = unwrapList<MerchantInvoice>(invoicesQuery.data);
   const meta = unwrapMeta(invoicesQuery.data);
@@ -106,9 +85,6 @@ export default function useMerchantBilling(tenantId: string) {
     await Promise.all([
       subscriptionQuery.refetch(),
       invoicesQuery.refetch(),
-      selectedInvoiceId !== null
-        ? detailQuery.refetch()
-        : Promise.resolve(),
     ]);
   };
 
@@ -132,8 +108,14 @@ export default function useMerchantBilling(tenantId: string) {
       setSelectedPlanId("");
       setStatusFilter("");
       setPage(1);
-      await invoicesQuery.refetch();
-      if (created?.id) setSelectedInvoiceId(created.id);
+      void queryClient.invalidateQueries({
+        queryKey: ["admin", "subscription", tenantId, "invoices"],
+      });
+      if (created?.id !== undefined && created?.id !== null) {
+        router.push(`/admin/subscription/invoices/${created.id}`);
+      } else {
+        await invoicesQuery.refetch();
+      }
     } catch (error: unknown) {
       const info = readApiError(error, "Không thể tạo hóa đơn.");
       const fieldError = info.fieldErrors.plan_id;
@@ -158,11 +140,6 @@ export default function useMerchantBilling(tenantId: string) {
     "none";
   const currentSubscription = subscriptionQuery.data?.subscription ?? null;
   const currentPlan = currentSubscription?.plan ?? null;
-  const detail = detailQuery.data ?? null;
-  const paymentInstructions: PaymentInstructionsData | null =
-    detail?.payment_instructions ?? null;
-  const reconciliation: PaymentReconciliationData | null =
-    detail?.reconciliation ?? null;
 
   return {
     statusFilter,
@@ -174,8 +151,6 @@ export default function useMerchantBilling(tenantId: string) {
     createError,
     setCreateError,
     creating,
-    selectedInvoiceId,
-    setSelectedInvoiceId,
     plans,
     invoices,
     pageInfo,
@@ -184,9 +159,6 @@ export default function useMerchantBilling(tenantId: string) {
     currentStatus,
     currentSubscription,
     currentPlan,
-    detail,
-    paymentInstructions,
-    reconciliation,
     plansPending: plansQuery.isPending,
     plansError: plansQuery.isError,
     refetchPlans: plansQuery.refetch,
@@ -201,17 +173,7 @@ export default function useMerchantBilling(tenantId: string) {
       ? readApiError(invoicesQuery.error, "Không thể tải hóa đơn.").message
       : null,
     refetchInvoices: invoicesQuery.refetch,
-    detailPending: detailQuery.isPending,
-    detailError: detailQuery.isError,
-    detailFetching: detailQuery.isFetching,
-    detailErrorMessage: detailQuery.isError
-      ? readApiError(detailQuery.error, "Không thể tải chi tiết hóa đơn.")
-          .message
-      : null,
-    refetchDetail: detailQuery.refetch,
     isRefreshing:
-      subscriptionQuery.isFetching ||
-      invoicesQuery.isFetching ||
-      detailQuery.isFetching,
+      subscriptionQuery.isFetching || invoicesQuery.isFetching,
   };
 }

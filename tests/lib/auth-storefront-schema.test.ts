@@ -12,6 +12,7 @@ import {
   mapLaravelErrors,
   productReviewSchema,
   readApiError,
+  registerOtpSchema,
   registerSchema,
   resetPasswordSchema,
   LOGIN_FIELD_MAP,
@@ -72,6 +73,16 @@ describe("registerSchema", () => {
       });
       expect(result.success).toBe(true);
     }
+  });
+});
+
+describe("registerOtpSchema", () => {
+  it("requires exactly six digits for the registration OTP", () => {
+    expect(registerOtpSchema.safeParse({ otp: "123456" }).success).toBe(true);
+    expect(messages(registerOtpSchema.safeParse({ otp: "12345" }))).toEqual([
+      "Vui lòng nhập đủ 6 chữ số.",
+    ]);
+    expect(registerOtpSchema.safeParse({ otp: "12345a" }).success).toBe(false);
   });
 });
 

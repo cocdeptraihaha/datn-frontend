@@ -1,15 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowRight, BadgeCheck, Check, CreditCard } from "lucide-react";
 import { formatMoney, type Plan } from "@/features/subscription/subscriptionTypes";
 
 type PaidPlanCardProps = {
   plan: Plan | null;
   price: number;
-  onSelect: () => void;
 };
 
-export default function PaidPlanCard({ plan, price, onSelect }: PaidPlanCardProps) {
+export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
   return (
     <section
       aria-labelledby="paid-plan-title"
@@ -44,7 +44,7 @@ export default function PaidPlanCard({ plan, price, onSelect }: PaidPlanCardProp
         <span className="pb-1 text-sm text-white/60">/ tháng</span>
       </div>
       <p className="relative mt-1 text-[13px] text-white/50">
-        Thanh toán hàng tháng, gia hạn tự động.
+        Thanh toán hàng tháng qua hoá đơn trong trang quản trị.
       </p>
 
       <ul className="relative mt-6 space-y-3 text-sm text-white/85">
@@ -67,14 +67,17 @@ export default function PaidPlanCard({ plan, price, onSelect }: PaidPlanCardProp
       </ul>
 
       <div className="relative mt-auto pt-8">
-        <button
-          type="button"
-          onClick={onSelect}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ml-mint px-5 text-sm font-semibold text-ml-ink transition-colors duration-150 hover:bg-ml-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ml-ink"
+        <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[13px] leading-[1.5] text-white/70">
+          Gói trả phí được mua hoặc gia hạn qua hoá đơn trong trang quản trị, sau khi
+          bạn đã tạo cửa hàng bằng bản dùng thử.
+        </div>
+        <Link
+          href="/admin/subscription"
+          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ml-mint px-5 text-sm font-semibold text-ml-ink transition-colors duration-150 hover:bg-ml-mint-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ml-ink"
         >
-          Đăng ký ngay
+          Mở gói cước trong quản trị
           <ArrowRight className="h-4 w-4" />
-        </button>
+        </Link>
       </div>
     </section>
   );

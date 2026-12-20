@@ -39,7 +39,7 @@ export default function ActiveSubscription({
         </h1>
         <p className="mt-3 text-base leading-[1.6] text-ml-slate">
           {state.is_trial
-            ? `Bạn có thể tạo cửa hàng ngay. Gói tự chuyển sang ${formatMoney(price)}/tháng khi hết ${state.days_remaining ?? 0} ngày dùng thử.`
+            ? `Bạn có thể tạo cửa hàng ngay. Khi hết ${state.days_remaining ?? 0} ngày dùng thử, gói dùng thử sẽ kết thúc; bạn có thể mua gói trả phí qua hoá đơn trong trang quản trị.`
             : "Mọi tính năng đã sẵn sàng. Tiếp tục tạo cửa hàng của bạn."}
         </p>
       </div>
@@ -52,7 +52,7 @@ export default function ActiveSubscription({
             </p>
             <p className="mt-1 text-xl font-semibold">{plan?.name ?? "Starter"}</p>
             <p className="mt-1 text-sm text-ml-slate">
-              {formatMoney(price)} / tháng · Gia hạn tự động
+              {formatMoney(price)} / tháng · Gia hạn qua hoá đơn quản trị
             </p>
           </div>
 

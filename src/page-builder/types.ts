@@ -313,7 +313,7 @@ export type ProductRelatedProps = BlockStyleProps & {
   title?: string;
   limit?: number;
   columns?: number;
-  source?: "related" | "same_category" | "latest";
+  source?: "semantic" | "related" | "same_category" | "category" | "latest";
   showPrice?: boolean;
 };
 

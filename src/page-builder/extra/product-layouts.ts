@@ -163,7 +163,7 @@ const related = (
 ): LayoutBlock =>
   block(id, "ProductRelated", {
     title: "Sản phẩm liên quan",
-    source: "same_category",
+    source: "semantic",
     limit: 8,
     columns: 4,
     showPrice: true,
@@ -360,7 +360,7 @@ export const productLayouts: ProductLayoutPreset[] = [
       reviews("pl-fashion-reviews"),
       related("pl-fashion-related", {
         title: "Gợi ý phối cùng sản phẩm",
-        source: "same_category",
+        source: "semantic",
         columns: 4,
       }),
     ]),
@@ -438,7 +438,7 @@ export const productLayouts: ProductLayoutPreset[] = [
       reviews("pl-electronics-reviews"),
       related("pl-electronics-related", {
         title: "Thiết bị cùng danh mục",
-        source: "same_category",
+        source: "semantic",
         columns: 4,
       }),
     ]),
@@ -530,7 +530,7 @@ export const productLayouts: ProductLayoutPreset[] = [
       reviews("pl-beauty-reviews"),
       related("pl-beauty-related", {
         title: "Sản phẩm chăm sóc liên quan",
-        source: "same_category",
+        source: "semantic",
         columns: 4,
       }),
     ]),
@@ -625,7 +625,7 @@ export const productLayouts: ProductLayoutPreset[] = [
       reviews("pl-luxury-reviews"),
       related("pl-luxury-related", {
         title: "Khám phá thêm",
-        source: "related",
+        source: "semantic",
         columns: 4,
       }),
     ]),
@@ -747,7 +747,7 @@ export const productLayouts: ProductLayoutPreset[] = [
       reviews("pl-landing-reviews"),
       related("pl-landing-related", {
         title: "Sản phẩm liên quan",
-        source: "same_category",
+        source: "semantic",
         columns: 4,
       }),
     ]),
@@ -787,7 +787,7 @@ export const productLayouts: ProductLayoutPreset[] = [
             reviews("pl-minimal-reviews"),
             related("pl-minimal-related", {
               title: "Có thể bạn cũng thích",
-              source: "same_category",
+              source: "semantic",
               columns: 2,
             }),
           ],

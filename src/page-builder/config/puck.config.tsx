@@ -832,6 +832,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
           type: "select",
           label: "Nguồn sản phẩm",
           options: [
+            { label: "AI gợi ý", value: "semantic" },
             { label: "Liên quan theo danh mục", value: "related" },
             { label: "Cùng danh mục", value: "same_category" },
             { label: "Mới nhất", value: "latest" },
@@ -844,7 +845,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
       defaultProps: {
         ...blockStyleDefaults(),
         title: "Sản phẩm liên quan",
-        source: "same_category",
+        source: "semantic",
         limit: 8,
         columns: 4,
         showPrice: true,

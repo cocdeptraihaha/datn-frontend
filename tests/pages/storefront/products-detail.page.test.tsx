@@ -1,14 +1,20 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { QueryWrapper } from '../../support/test-utils';
 import ProductDetailFallback from '@/app/(storefront)/[store]/products/[identifier]/ProductDetailFallback';
 import { useAddCartItemMutation, useBuyNowCheckout, useCartQuery } from "@/features/cart/queries";
 import { useProductQuery } from "@/features/catalog/queries";
 
-const { pushMock, mutateAsyncMock, buyNowMock, tenantInfoMock } = vi.hoisted(() => ({
+const { pushMock, mutateAsyncMock, buyNowMock, tenantInfoMock, apiGetMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   mutateAsyncMock: vi.fn(async () => undefined),
   buyNowMock: vi.fn(),
   tenantInfoMock: vi.fn(),
+  apiGetMock: vi.fn(),
+}));
+
+vi.mock('@/lib/api', () => ({
+  default: { get: apiGetMock },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -21,7 +27,16 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/components/storefront/StoreHeader', () => ({ default: () => null }));
 vi.mock('@/components/storefront/CartDrawer', () => ({ default: () => null }));
-vi.mock('@/components/storefront/ProductReviews', () => ({ ProductReviews: () => null }));
+vi.mock('@/components/storefront/ProductReviews', () => ({
+  ProductReviews: () => <div data-testid="product-reviews" />,
+}));
+vi.mock('@/components/storefront/ProductCard', () => ({
+  default: ({ product, showPrice }: { product: { name: string }; showPrice?: boolean }) => (
+    <div data-testid="related-card" data-show-price={String(showPrice)}>
+      {product.name}
+    </div>
+  ),
+}));
 
 vi.mock("@/features/catalog/queries", () => ({
   useProductQuery: vi.fn(),
@@ -88,7 +103,11 @@ const renderPageWithProduct = async (product: Record<string, unknown>) => {
 
   let result: ReturnType<typeof render> | undefined;
   await act(async () => {
-    result = render(<ProductDetailFallback identifier="test-phone" />);
+    result = render(
+      <QueryWrapper>
+        <ProductDetailFallback identifier="test-phone" />
+      </QueryWrapper>,
+    );
   });
   return result as ReturnType<typeof render>;
 };
@@ -105,6 +124,8 @@ describe('ProductDetailPage', () => {
     tenantInfoMock.mockReturnValue({
       data: { data: { status: 'active', open_for_sales: true, notice: null } },
     });
+    apiGetMock.mockReset();
+    apiGetMock.mockResolvedValue({ data: { data: [] } });
   });
 
   afterEach(() => {
@@ -296,14 +317,22 @@ describe('ProductDetailPage', () => {
     });
     (useBuyNowCheckout as Mock).mockReturnValue(buyNowMock);
 
-    const loading = render(<ProductDetailFallback identifier="test-phone" />);
+    const loading = render(
+      <QueryWrapper>
+        <ProductDetailFallback identifier="test-phone" />
+      </QueryWrapper>,
+    );
     const spinner = loading.container.querySelector('.animate-spin');
     expect(spinner?.getAttribute('class')).toContain('text-tenant-foreground');
     expect(loading.container.innerHTML).not.toMatch(/\b(?:slate|gray|zinc|neutral|blue)-\d+/);
     loading.unmount();
 
     (useProductQuery as Mock).mockReturnValue({ data: { data: null }, isLoading: false });
-    const empty = render(<ProductDetailFallback identifier="test-phone" />);
+    const empty = render(
+      <QueryWrapper>
+        <ProductDetailFallback identifier="test-phone" />
+      </QueryWrapper>,
+    );
     expect(empty.container.innerHTML).not.toMatch(/\b(?:slate|gray|zinc|neutral|blue)-\d+/);
     expect(screen.getByText(/Sản phẩm có thể đã bị xóa/).className).toContain('sf-muted');
     expect(empty.container.querySelector('.bg-rose-50')?.getAttribute('class')).toContain(
@@ -366,6 +395,7 @@ describe('ProductDetailPage', () => {
     expect(placeholder.className).toContain('text-3xl');
     expect(placeholder.className).toContain('max-sm:text-base');
   });
+
   it('shows every unconfigured SKU and keeps price, image, stock, quantity and cart on the selected variant', async () => {
     buyNowMock.mockReturnValue('buy-session');
     const product = {
@@ -434,6 +464,48 @@ describe('ProductDetailPage', () => {
     expect(screen.getByText('Tạm hết hàng')).toBeTruthy();
     expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', true);
     expect(byRole('Mua ngay')).toHaveProperty('disabled', true);
+  });
+
+  it('renders semantic related products below reviews and hides the section when empty', async () => {
+    apiGetMock.mockImplementation(async (url: string) => {
+      if (url === '/products/test-phone/related') {
+        return {
+          data: {
+            data: [
+              buildProduct(variants),
+              { id: 2, name: 'Phụ kiện A', slug: 'phu-kien-a', base_price: 100000 },
+              { id: 2, name: 'Phụ kiện A', slug: 'phu-kien-a', base_price: 100000 },
+              { id: 3, name: 'Phụ kiện B', slug: 'phu-kien-b', base_price: 200000 },
+            ],
+          },
+        };
+      }
+      return { data: { data: [] } };
+    });
+
+    await renderPage(variants);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+
+    const cards = await screen.findAllByTestId('related-card');
+    expect(cards.map((card) => card.textContent)).toEqual(['Phụ kiện A', 'Phụ kiện B']);
+    expect(cards.every((card) => card.getAttribute('data-show-price') === 'true')).toBe(true);
+    expect(apiGetMock).toHaveBeenCalledWith('/products/test-phone/related', {
+      params: { limit: 8 },
+    });
+
+    const reviews = screen.getByTestId('product-reviews');
+    const heading = screen.getByRole('heading', { name: 'Sản phẩm liên quan' });
+    expect(
+      reviews.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    cleanup();
+    apiGetMock.mockResolvedValue({ data: { data: [] } });
+    await renderPage(variants);
+    await screen.findByRole('button', { name: 'Thêm vào giỏ' });
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Sản phẩm liên quan' })).toBeNull(),
+    );
   });
 
   it('shows the exact empty-image placeholder when no relevant image exists', async () => {

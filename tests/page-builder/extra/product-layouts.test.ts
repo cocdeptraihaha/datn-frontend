@@ -51,6 +51,23 @@ describe("product layout presets", () => {
     expect(new Set(signatures).size).toBe(7);
   });
 
+  it("defaults ProductRelated blocks in new presets to semantic without changing saved data helpers", () => {
+    for (const preset of productLayouts) {
+      const relatedBlocks = flattenBlocks(preset.product as unknown as RawData).filter(
+        (block) => block.type === "ProductRelated",
+      );
+      expect(relatedBlocks.length).toBeGreaterThan(0);
+      for (const block of relatedBlocks) {
+        expect(block.props.source).toBe("semantic");
+      }
+    }
+
+    const defaultRelated = flattenBlocks(
+      createDefaultProductLayout() as unknown as RawData,
+    ).filter((block) => block.type === "ProductRelated");
+    expect(defaultRelated[0]?.props.source).toBe("semantic");
+  });
+
   it("passes the shared schema with valid blocks and globally unique ids", () => {
     const ids = new Set<string>();
     const allBlockIds: string[] = [];

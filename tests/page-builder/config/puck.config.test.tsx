@@ -249,6 +249,29 @@ describe("puckConfig blocks", () => {
     }
   });
 
+  it("offers AI gợi ý (semantic) as the default ProductRelated source while keeping legacy options", () => {
+    const related = componentFields.ProductRelated;
+    const sourceField = related.fields?.source as unknown as {
+      options?: { label: string; value: string }[];
+    };
+    const limitField = related.fields?.limit as unknown as { min?: number; max?: number };
+
+    expect(related.defaultProps?.source).toBe("semantic");
+    expect(related.defaultProps?.limit).toBe(8);
+    expect(sourceField?.options).toEqual(
+      expect.arrayContaining([
+        { label: "AI gợi ý", value: "semantic" },
+        { label: "Liên quan theo danh mục", value: "related" },
+        { label: "Cùng danh mục", value: "same_category" },
+        { label: "Mới nhất", value: "latest" },
+      ]),
+    );
+    expect(sourceField?.options?.some((option) => option.label === "Tương tự theo ngữ nghĩa")).toBe(
+      false,
+    );
+    expect(limitField).toMatchObject({ min: 1, max: 24 });
+  });
+
   it("offers stickyColumn on GridSection in both configs", () => {
     const editorField = componentFields.GridSection.fields?.stickyColumn;
     const renderComponents = sitePageRenderConfig.components as unknown as Record<

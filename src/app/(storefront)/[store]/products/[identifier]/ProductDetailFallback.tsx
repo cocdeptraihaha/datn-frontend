@@ -19,6 +19,7 @@ import ProductPurchaseButtons from "@/features/storefront/product/ProductPurchas
 import ProductQuantitySelector from "@/features/storefront/product/ProductQuantitySelector";
 import ProductSummary from "@/features/storefront/product/ProductSummary";
 import ProductVariantSelector from "@/features/storefront/product/ProductVariantSelector";
+import RelatedProductsGrid from "@/features/storefront/product/RelatedProductsGrid";
 import { useProductSelection } from "@/features/storefront/product/use-product-selection";
 import { variantStockQuantity } from "@/features/storefront/product/variant-selection";
 import type { ProductDetail } from "@/features/storefront/product/types";
@@ -265,6 +266,18 @@ export default function ProductDetailFallback({
           <div className="mt-12 pt-10 border-t border-tenant-foreground/10 max-sm:mt-8 max-sm:pt-6">
             <ProductReviews productId={product.id} />
           </div>
+
+          <RelatedProductsGrid
+            title="Sản phẩm liên quan"
+            source="semantic"
+            identifier={identifier}
+            productId={product.id}
+            productSlug={product.slug}
+            limit={8}
+            columns={4}
+            showPrice
+            className="mt-12 border-t border-tenant-foreground/10 pt-10 max-sm:mt-8 max-sm:pt-6"
+          />
         </div>
       </main>
 

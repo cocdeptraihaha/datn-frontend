@@ -149,6 +149,14 @@ describe("extra presets", () => {
         specs?.props.mode,
       );
 
+      const relatedBlocks = productBlocks.filter(
+        (block) => block.type === "ProductRelated",
+      );
+      expect(relatedBlocks.length).toBeGreaterThan(0);
+      for (const block of relatedBlocks) {
+        expect(block.props.source).toBe("semantic");
+      }
+
       const collectionTypes = new Set(
         flattenBlocks(collectionData).map((block) => block.type),
       );

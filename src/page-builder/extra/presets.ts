@@ -439,7 +439,7 @@ const productCore = (
 
 const productTail = (prefix: string): PresetBlock[] => [
   productBlock(`${prefix}-product-reviews`, "ProductReviews"),
-  productBlock(`${prefix}-product-related`, "ProductRelated"),
+  productBlock(`${prefix}-product-related`, "ProductRelated", { source: "semantic" }),
 ];
 
 export const extraPresets: ExtraPreset[] = [

@@ -1,28 +1,81 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import axios from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
 import RegisterPage from "@/app/(app)/auth/register/page";
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+  useRouter: () => ({ push, replace }),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
   ),
 }));
+vi.mock("axios", () => ({ default: { get: vi.fn() } }));
 vi.mock("@/lib/api", () => ({
   default: { post: vi.fn() },
   TENANT_ID_KEY: "tenant_id",
+  getApiBaseUrl: () => "http://api.test/api",
+  isPlatformHost: () => false,
+  getPlatformHost: () => "platform.localhost",
+  getRootDomain: () => "localhost",
+  isTenantHost: () => false,
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 const post = api.post as unknown as ReturnType<typeof vi.fn>;
+const getRequest = axios.get as unknown as ReturnType<typeof vi.fn>;
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+const meResponse = (
+  tenants: Array<{ id: string }>,
+  overrides: Record<string, unknown> = {},
+) => ({
+  data: {
+    data: {
+      id: 1,
+      name: "Merchant",
+      email: "merchant@example.test",
+      is_super_admin: false,
+      is_platform_user: false,
+      platform_role: null,
+      tenants,
+      ...overrides,
+    },
+    meta: { expires_at: "2026-12-20T12:00:00Z" },
+  },
+});
+
+const originalLocation = window.location;
+
+const setLocationSearch = (search: string) => {
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: {
+      ...originalLocation,
+      protocol: "http:",
+      port: "",
+      hostname: "localhost",
+      search,
+      replace: vi.fn(),
+    },
+  });
+};
 
 const renderRegister = () =>
   render(
@@ -59,6 +112,10 @@ const requestOtpStep = async (
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: originalLocation,
+  });
 });
 
 describe("register page", () => {
@@ -66,6 +123,7 @@ describe("register page", () => {
     vi.resetAllMocks();
     localStorage.clear();
     vi.useRealTimers();
+    setLocationSearch("");
   });
 
   it("blocks a password mismatch client-side and never posts", async () => {
@@ -124,6 +182,8 @@ describe("register page", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/auth/create-store"));
     expect(localStorage.getItem("access_token")).toBe("register-token");
     expect(localStorage.getItem("tenant_id")).toBeNull();
+    expect(getRequest).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("maps a Laravel 422 unique-email error onto the details email field", async () => {
@@ -241,5 +301,95 @@ describe("register page", () => {
     expect(post.mock.calls[1][0]).toBe("/auth/register/otp");
     expect(resend.disabled).toBe(true);
     expect(resend.textContent).toContain("30");
+  });
+});
+
+describe("register session resume", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    vi.useRealTimers();
+    setLocationSearch("");
+  });
+
+  it("shows the registration form without calling /auth/me when no token is stored", async () => {
+    renderRegister();
+
+    expect(await screen.findByLabelText("Họ và tên")).toBeTruthy();
+    expect(getRequest).not.toHaveBeenCalled();
+  });
+
+  it("skips /auth/me when switch=1 is present", async () => {
+    localStorage.setItem("access_token", "token-123");
+    setLocationSearch("?switch=1");
+
+    renderRegister();
+
+    expect(await screen.findByLabelText("Họ và tên")).toBeTruthy();
+    expect(getRequest).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+  });
+
+  it("validates a stored token, hides the registration form while checking and routes to the admin", async () => {
+    localStorage.setItem("access_token", "token-123");
+    const pending = deferred<{ data: unknown }>();
+    getRequest.mockReturnValueOnce(pending.promise);
+
+    renderRegister();
+
+    expect(screen.queryByLabelText("Họ và tên")).toBeNull();
+    expect(screen.getByText("Đang kiểm tra phiên đăng nhập…")).toBeTruthy();
+    expect(getRequest).toHaveBeenCalledWith("http://api.test/api/auth/me", {
+      headers: { Authorization: "Bearer token-123" },
+    });
+
+    await act(async () => {
+      pending.resolve(meResponse([{ id: "shop-a" }]));
+    });
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin"));
+    expect(screen.queryByLabelText("Họ và tên")).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+    expect(localStorage.getItem("tenant_id")).toBe("shop-a");
+  });
+
+  it("clears an invalid token on 401 and shows the registration form", async () => {
+    localStorage.setItem("access_token", "expired-token");
+    getRequest.mockRejectedValueOnce({ response: { status: 401 } });
+
+    renderRegister();
+
+    expect(await screen.findByLabelText("Họ và tên")).toBeTruthy();
+    expect(localStorage.getItem("access_token")).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["network error", new Error("Network Error")],
+    ["server error", { response: { status: 503 } }],
+  ])("keeps the token and offers retry on %s", async (_label, failure) => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    localStorage.setItem("access_token", "token-123");
+    getRequest
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce(meResponse([{ id: "shop-a" }]));
+
+    renderRegister();
+
+    expect(
+      await screen.findByText("Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại."),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Họ và tên")).toBeNull();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+    expect(replace).not.toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin"));
+    expect(getRequest).toHaveBeenCalledTimes(2);
+    consoleSpy.mockRestore();
   });
 });

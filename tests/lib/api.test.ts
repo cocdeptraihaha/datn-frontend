@@ -226,6 +226,97 @@ describe("expired admin session", () => {
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem("access_token")).toBe("fixture-only");
   });
+
+  it("ignores a late 401 from a request made with an old token", async () => {
+    const replace = mockLocation("localhost", "/admin/orders");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const staleResponse: AxiosAdapter = async (config) => {
+      localStorage.setItem("access_token", "newer-token");
+      const response = { status: 401, statusText: "Unauthorized", data: {}, headers: {}, config };
+      throw new AxiosError("Unauthorized", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    };
+
+    await expect(api.get("/auth/me", { adapter: staleResponse })).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("newer-token");
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
+  });
+
+  it("ignores an unauthenticated 401 on a protected route", async () => {
+    const replace = mockLocation("localhost", "/admin/orders");
+    localStorage.removeItem("access_token");
+    localStorage.setItem(TENANT_ID_KEY, "fixture-shop");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(api.get("/auth/me", { adapter: unauthorized })).rejects.toMatchObject({
+      response: { status: 401 },
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
+  });
+
+  it.each([
+    ["403", 403],
+    ["500", 500],
+  ])("keeps an authenticated session on %s responses", async (_label, status) => {
+    const replace = mockLocation("localhost", "/admin/orders");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure: AxiosAdapter = async (config) => {
+      const response = { status, statusText: "Error", data: {}, headers: {}, config };
+      throw new AxiosError("Request failed", AxiosError.ERR_BAD_RESPONSE, config, undefined, response);
+    };
+
+    await expect(api.get("/auth/me", { adapter: failure })).rejects.toMatchObject({
+      response: { status },
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("fixture-only");
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
+  });
+
+  it("keeps an authenticated session on network failures", async () => {
+    const replace = mockLocation("localhost", "/admin/orders");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const networkFailure: AxiosAdapter = async (config) => {
+      throw new AxiosError("Network Error", AxiosError.ERR_NETWORK, config);
+    };
+
+    await expect(api.get("/auth/me", { adapter: networkFailure })).rejects.toMatchObject({
+      code: AxiosError.ERR_NETWORK,
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("fixture-only");
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
+  });
+
+  it("redirects only once when concurrent authenticated requests return 401", async () => {
+    const replace = mockLocation("localhost", "/admin/orders");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let started = 0;
+    let releaseBoth!: () => void;
+    const bothStarted = new Promise<void>((resolve) => {
+      releaseBoth = resolve;
+    });
+    const concurrentAdapter: AxiosAdapter = async (config) => {
+      started += 1;
+      if (started === 2) releaseBoth();
+      await bothStarted;
+      const response = { status: 401, statusText: "Unauthorized", data: {}, headers: {}, config };
+      throw new AxiosError("Unauthorized", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    };
+
+    const results = await Promise.allSettled([
+      api.get("/admin/orders", { adapter: concurrentAdapter }),
+      api.get("/admin/orders", { adapter: concurrentAdapter }),
+    ]);
+
+    expect(results.every((result) => result.status === "rejected")).toBe(true);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/auth/login");
+    expect(localStorage.getItem("access_token")).toBeNull();
+    expect(localStorage.getItem(TENANT_ID_KEY)).toBeNull();
+  });
 });
 
 describe("merchant admin tenant pinning", () => {

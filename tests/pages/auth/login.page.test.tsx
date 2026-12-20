@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axios from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +36,17 @@ vi.mock("@/lib/api", () => ({
 }));
 
 const postRequest = axios.post as unknown as ReturnType<typeof vi.fn>;
+const getRequest = axios.get as unknown as ReturnType<typeof vi.fn>;
+
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
 
 const loginResponse = (
   tenants: Array<{ id: string }>,
@@ -83,21 +94,26 @@ afterEach(() => {
 
 const originalLocation = window.location;
 
+const setLocationSearch = (search: string) => {
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: {
+      ...originalLocation,
+      protocol: "http:",
+      port: "",
+      hostname: "localhost",
+      search,
+      replace: locationReplace,
+    },
+  });
+};
+
 describe("login destination", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
     platformHostState.current = false;
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: {
-        ...originalLocation,
-        protocol: "http:",
-        port: "",
-        hostname: "localhost",
-        replace: locationReplace,
-      },
-    });
+    setLocationSearch("");
   });
 
   it("sends a restricted platform staff account to /superadmin on the platform host", async () => {
@@ -183,5 +199,202 @@ describe("login destination", () => {
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/admin"));
     expect(localStorage.getItem("tenant_id")).toBe("only-shop");
+  });
+});
+
+describe("session resume", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    platformHostState.current = false;
+    setLocationSearch("");
+  });
+
+  it("shows the login form without calling /auth/me when no token is stored", async () => {
+    renderLogin();
+
+    expect(await screen.findByLabelText("Email")).toBeTruthy();
+    expect(getRequest).not.toHaveBeenCalled();
+  });
+
+  it("skips /auth/me when switch=1 is present", async () => {
+    localStorage.setItem("access_token", "token-123");
+    setLocationSearch("?switch=1");
+
+    renderLogin();
+
+    expect(await screen.findByLabelText("Email")).toBeTruthy();
+    expect(getRequest).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+  });
+
+  it("validates a stored token, hides the login form while checking and routes to the admin", async () => {
+    localStorage.setItem("access_token", "token-123");
+    const pending = deferred<{ data: unknown }>();
+    getRequest.mockReturnValueOnce(pending.promise);
+
+    renderLogin();
+
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.getByText("Đang mở cửa hàng của bạn…")).toBeTruthy();
+    expect(getRequest).toHaveBeenCalledWith("http://api.test/api/auth/me", {
+      headers: { Authorization: "Bearer token-123" },
+    });
+
+    await act(async () => {
+      pending.resolve(loginResponse([{ id: "shop-a" }]));
+    });
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/admin"));
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+    expect(localStorage.getItem("tenant_id")).toBe("shop-a");
+  });
+
+  it("clears an invalid token on 401 and shows the login form", async () => {
+    localStorage.setItem("access_token", "expired-token");
+    getRequest.mockRejectedValueOnce({ response: { status: 401 } });
+
+    renderLogin();
+
+    expect(await screen.findByLabelText("Email")).toBeTruthy();
+    expect(localStorage.getItem("access_token")).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(locationReplace).not.toHaveBeenCalled();
+  });
+
+  it("ignores a stale /auth/me response after the account token changes", async () => {
+    localStorage.setItem("access_token", "token-a");
+    const first = deferred<{ data: unknown }>();
+    const second = deferred<{ data: unknown }>();
+    getRequest
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+
+    renderLogin();
+    expect(getRequest).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem("access_token", "token-b");
+    await act(async () => {
+      first.resolve(loginResponse([{ id: "shop-a" }]));
+    });
+
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    expect(getRequest.mock.calls[1]).toEqual([
+      "http://api.test/api/auth/me",
+      { headers: { Authorization: "Bearer token-b" } },
+    ]);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(localStorage.getItem("access_token")).toBe("token-b");
+
+    await act(async () => {
+      second.resolve(loginResponse([{ id: "shop-a" }, { id: "shop-b" }]));
+    });
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/admin/select-store"));
+    expect(localStorage.getItem("access_token")).toBe("token-b");
+  });
+
+  it("revalidates when another tab changes the stored token", async () => {
+    localStorage.setItem("access_token", "token-a");
+    const first = deferred<{ data: unknown }>();
+    const second = deferred<{ data: unknown }>();
+    getRequest
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+
+    renderLogin();
+    localStorage.setItem("access_token", "token-b");
+    await act(async () => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "access_token", newValue: "token-b" }),
+      );
+    });
+
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    expect(getRequest.mock.calls[1]).toEqual([
+      "http://api.test/api/auth/me",
+      { headers: { Authorization: "Bearer token-b" } },
+    ]);
+
+    await act(async () => {
+      first.resolve(loginResponse([{ id: "shop-a" }]));
+    });
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      second.resolve(loginResponse([{ id: "shop-a" }, { id: "shop-b" }]));
+    });
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/admin/select-store"));
+  });
+
+  it("does not clear a newer token when a stale /auth/me request returns 401", async () => {
+    localStorage.setItem("access_token", "token-a");
+    const first = deferred<{ data: unknown }>();
+    const second = deferred<{ data: unknown }>();
+    getRequest
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+
+    renderLogin();
+    localStorage.setItem("access_token", "token-b");
+    await act(async () => {
+      first.reject({ response: { status: 401 } });
+    });
+
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    expect(localStorage.getItem("access_token")).toBe("token-b");
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    await act(async () => {
+      second.resolve(loginResponse([{ id: "shop-a" }]));
+    });
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/admin"));
+  });
+
+  it.each([
+    ["network error", new Error("Network Error")],
+    ["server error", { response: { status: 503 } }],
+  ])("keeps the token and offers retry on %s", async (_label, failure) => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    localStorage.setItem("access_token", "token-123");
+    getRequest
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce(loginResponse([{ id: "shop-a" }]));
+
+    renderLogin();
+
+    expect(
+      await screen.findByText("Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại."),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(locationReplace).not.toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/admin"));
+    expect(getRequest).toHaveBeenCalledTimes(2);
+    consoleSpy.mockRestore();
+  });
+
+  it("keeps the token and offers retry when /auth/me returns a malformed payload", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    localStorage.setItem("access_token", "token-123");
+    getRequest.mockResolvedValueOnce({ data: { data: null } });
+
+    renderLogin();
+
+    expect(
+      await screen.findByText("Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại."),
+    ).toBeTruthy();
+    expect(localStorage.getItem("access_token")).toBe("token-123");
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalled();
+    consoleSpy.mockRestore();
   });
 });

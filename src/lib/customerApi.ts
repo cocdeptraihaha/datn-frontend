@@ -1,6 +1,12 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 import { getApiBaseUrl, getRequestedTenantHost } from "@/lib/api";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
+
+export const CUSTOMER_SESSION_INVALIDATED_EVENT = "customer-session-invalidated";
+
+type CustomerRequestConfig = InternalAxiosRequestConfig & {
+  __customerToken?: string | null;
+};
 
 const tokenKey = () => `customer_token:${window.location.hostname}`;
 
@@ -15,6 +21,12 @@ export const setCustomerToken = (token: string) => {
 
 export const clearCustomerToken = () => {
   sessionStorage.removeItem(tokenKey());
+};
+
+const notifyCustomerSessionInvalidated = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(CUSTOMER_SESSION_INVALIDATED_EVENT));
+  }
 };
 
 export const customerApi = axios.create({
@@ -34,6 +46,7 @@ customerApi.interceptors.request.use((config) => {
       config.headers["X-Tenant-Host"] = tenantHost;
     }
     const token = getCustomerToken();
+    (config as CustomerRequestConfig).__customerToken = token;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -45,7 +58,12 @@ customerApi.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      clearCustomerToken();
+      const requestToken =
+        (error.config as CustomerRequestConfig | undefined)?.__customerToken ?? null;
+      if (requestToken && getCustomerToken() === requestToken) {
+        clearCustomerToken();
+        notifyCustomerSessionInvalidated();
+      }
     }
     return Promise.reject(error);
   },

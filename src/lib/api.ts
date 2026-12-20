@@ -1,6 +1,15 @@
 import axios, { isCancel } from "axios";
 import { attachNetworkRetry } from "@/lib/axiosRetry";
 import { notifyStorefrontSuspensionFromError } from "@/lib/storefront-suspension";
+import {
+  ACCESS_TOKEN_KEY,
+  TENANT_ID_KEY,
+  expireAdminSession,
+  readAccessToken,
+  readBearerToken,
+} from "@/lib/admin-session";
+
+export { ACCESS_TOKEN_KEY, TENANT_ID_KEY };
 
 const logRequestError = (source: string, error: unknown) => {
   if (isCancel(error)) return;
@@ -18,8 +27,6 @@ const logRequestError = (source: string, error: unknown) => {
     err.response?.data ?? err.message,
   );
 };
-
-export const TENANT_ID_KEY = "tenant_id";
 
 export const getRootDomain = () =>
   process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
@@ -116,7 +123,7 @@ api.interceptors.request.use((config) => {
     // customer client when signed in, and guest checkout must not send a
     // merchant admin token.
     const isCheckoutRequest = (config.url ?? "") === "/checkout";
-    const token = localStorage.getItem("access_token");
+    const token = readAccessToken();
     if (token && !isCheckoutRequest) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -144,10 +151,11 @@ api.interceptors.response.use(
       !error.config?.url?.includes("/auth/logout") &&
       (isMerchantAdminPage || isSuperAdminPage)
     ) {
-      localStorage.removeItem("access_token");
-      localStorage.removeItem(TENANT_ID_KEY);
-      window.location.replace("/auth/login");
-      return Promise.reject(error);
+      const requestToken = readBearerToken(error.config);
+      if (requestToken && readAccessToken() === requestToken) {
+        expireAdminSession(requestToken);
+        return Promise.reject(error);
+      }
     }
 
     logRequestError("api", error);

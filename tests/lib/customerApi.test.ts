@@ -1,6 +1,7 @@
 import { AxiosError, type AxiosAdapter } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import customerApi, {
+  CUSTOMER_SESSION_INVALIDATED_EVENT,
   clearCustomerToken,
   getCustomerToken,
   setCustomerToken,
@@ -133,6 +134,109 @@ describe("customer API session boundaries", () => {
     ).rejects.toMatchObject({ response: { status: 500 } });
 
     expect(getCustomerToken()).toBe("customer-a");
+  });
+
+  it("notifies storefront listeners when the current customer session gets 401", async () => {
+    setHostname("shop-a.localhost");
+    setCustomerToken("customer-a");
+    const invalidated = vi.fn();
+    window.addEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+
+    try {
+      await expect(
+        customerApi.get("/customer/orders", { adapter: errorAdapter(401) }),
+      ).rejects.toMatchObject({ response: { status: 401 } });
+
+      expect(getCustomerToken()).toBeNull();
+      expect(invalidated).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+    }
+  });
+
+  it("does not clear a newer customer session when an older request gets 401", async () => {
+    setHostname("shop-a.localhost");
+    setCustomerToken("older-token");
+    let release: (() => void) | undefined;
+    const adapter: AxiosAdapter = (config) =>
+      new Promise((_, reject) => {
+        release = () =>
+          reject(
+            new AxiosError(
+              "Request failed",
+              AxiosError.ERR_BAD_REQUEST,
+              config,
+              undefined,
+              { status: 401, statusText: "Unauthorized", data: {}, headers: {}, config },
+            ),
+          );
+      });
+    const invalidated = vi.fn();
+    window.addEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+
+    try {
+      const pending = customerApi.get("/customer/orders", { adapter });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      setCustomerToken("newer-token");
+      release?.();
+
+      await expect(pending).rejects.toMatchObject({ response: { status: 401 } });
+      expect(getCustomerToken()).toBe("newer-token");
+      expect(invalidated).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+    }
+  });
+
+  it("does not treat a guest 401 as the current customer session", async () => {
+    setHostname("shop-a.localhost");
+    let release: (() => void) | undefined;
+    const adapter: AxiosAdapter = (config) =>
+      new Promise((_, reject) => {
+        release = () =>
+          reject(
+            new AxiosError(
+              "Request failed",
+              AxiosError.ERR_BAD_REQUEST,
+              config,
+              undefined,
+              { status: 401, statusText: "Unauthorized", data: {}, headers: {}, config },
+            ),
+          );
+      });
+    const invalidated = vi.fn();
+    window.addEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+
+    try {
+      const pending = customerApi.get("/customer/orders", { adapter });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      setCustomerToken("newer-token");
+      release?.();
+
+      await expect(pending).rejects.toMatchObject({ response: { status: 401 } });
+      expect(getCustomerToken()).toBe("newer-token");
+      expect(invalidated).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+    }
+  });
+
+  it("keeps the customer session and stays quiet on network failures", async () => {
+    setHostname("shop-a.localhost");
+    setCustomerToken("customer-a");
+    const invalidated = vi.fn();
+    window.addEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+
+    try {
+      await expect(
+        customerApi.post("/customer/orders/1/reviews", {}, { adapter: errorAdapter(null) }),
+      ).rejects.toMatchObject({ code: AxiosError.ERR_NETWORK });
+
+      expect(getCustomerToken()).toBe("customer-a");
+      expect(invalidated).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener(CUSTOMER_SESSION_INVALIDATED_EVENT, invalidated);
+    }
   });
 
   it("does not retry customer writes on network failure", async () => {

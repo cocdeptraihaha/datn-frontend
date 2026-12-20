@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { writeRememberedTenant } from "@/lib/useStoreStatus";
@@ -18,6 +19,7 @@ import {
   OrDivider,
   SocialButtons,
 } from "@/components/auth/auth-ui";
+import { useAuthPageSession } from "./useAuthPageSession";
 import {
   REGISTER_FIELD_MAP,
   REGISTER_OTP_FIELD_MAP,
@@ -49,6 +51,7 @@ const buildDetailsPayload = (values: RegisterFormValues) => ({
 export default function RegisterForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { status: sessionStatus, retry, complete } = useAuthPageSession();
   const [step, setStep] = useState<"details" | "otp">("details");
   const [otpEmail, setOtpEmail] = useState("");
   const [notice, setNotice] = useState("");
@@ -170,6 +173,7 @@ export default function RegisterForm() {
       });
       const token = response?.data?.meta?.token;
 
+      complete();
       if (typeof token === "string" && token) {
         localStorage.setItem("access_token", token);
       }
@@ -211,6 +215,32 @@ export default function RegisterForm() {
       );
     }
   });
+
+  if (sessionStatus !== "ready") {
+    return (
+      <AuthShell>
+        <AuthCard>
+          {sessionStatus === "checking" ? (
+            <div className="flex flex-col items-center gap-4 py-16 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
+              <p className="text-sm text-slate-500">
+                Đang kiểm tra phiên đăng nhập…
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <p className="text-sm text-ml-slate">
+                Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.
+              </p>
+              <PrimaryButton type="button" onClick={retry} className="max-w-[200px]">
+                Thử lại
+              </PrimaryButton>
+            </div>
+          )}
+        </AuthCard>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell>

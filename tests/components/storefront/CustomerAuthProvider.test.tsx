@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({ token: null as string | null }));
 const apiMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 
 vi.mock("@/lib/customerApi", () => ({
+  CUSTOMER_SESSION_INVALIDATED_EVENT: "customer-session-invalidated",
   default: apiMock,
   getCustomerToken: () => state.token,
   setCustomerToken: (token: string) => {

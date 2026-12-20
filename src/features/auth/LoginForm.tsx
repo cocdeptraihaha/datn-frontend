@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
@@ -29,41 +28,12 @@ import {
   type LoginFormValues,
 } from "@/lib/auth-storefront-schema";
 import { adminDestination, type LoginUser } from "./loginDestination";
-
-type Router = ReturnType<typeof useRouter>;
-
-const enterAdmin = (router: Router, destination: string) => {
-  if (destination.startsWith("/")) {
-    router.replace(destination);
-  } else {
-    window.location.replace(destination);
-  }
-};
-
-const subscribeToStorage = () => () => {};
-
-const hasResumableSession = () => {
-  if (typeof window === "undefined") return false;
-  if (new URLSearchParams(window.location.search).get("switch") === "1") {
-    return false;
-  }
-  return Boolean(localStorage.getItem("access_token"));
-};
-
-const noSessionOnServer = () => false;
+import { enterAdmin, useAuthPageSession } from "./useAuthPageSession";
 
 export default function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [sessionRejected, setSessionRejected] = useState(false);
-  const [loginCompleted, setLoginCompleted] = useState(false);
-  const rawResumableSession = useSyncExternalStore(
-    subscribeToStorage,
-    hasResumableSession,
-    noSessionOnServer,
-  );
-  const canResumeSession = !loginCompleted && rawResumableSession;
-  const checkingSession = canResumeSession && !sessionRejected;
+  const { status: sessionStatus, retry, complete } = useAuthPageSession();
 
   const {
     register,
@@ -76,35 +46,6 @@ export default function LoginForm() {
     defaultValues: { email: "", password: "" },
     mode: "onTouched",
   });
-
-  useEffect(() => {
-    if (!canResumeSession) return;
-
-    const token = localStorage.getItem("access_token");
-    if (!token) return;
-
-    let active = true;
-    axios
-      .get(`${getApiBaseUrl()}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      .then((response) => {
-        if (!active) return;
-        const user: LoginUser = unwrapData<LoginUser>(response.data);
-        const destination = adminDestination(user);
-        if (destination.message) toast.error(destination.message);
-        enterAdmin(router, destination.url);
-      })
-      .catch(() => {
-        if (!active) return;
-        localStorage.removeItem("access_token");
-        setSessionRejected(true);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [router, canResumeSession]);
 
   const onSubmit = async (values: LoginFormValues) => {
     try {
@@ -120,11 +61,10 @@ export default function LoginForm() {
       // failure could otherwise drop a multi-shop account on a random dashboard.
       const user = unwrapData<LoginUser>(response.data);
 
+      complete();
       localStorage.setItem("access_token", token);
 
       queryClient.clear();
-
-      setLoginCompleted(true);
 
       toast.success("Đăng nhập thành công!");
 
@@ -151,16 +91,27 @@ export default function LoginForm() {
     }
   };
 
-  if (checkingSession) {
+  if (sessionStatus !== "ready") {
     return (
       <AuthShell>
         <AuthCard>
-          <div className="flex flex-col items-center gap-4 py-16 text-center">
-            <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
-            <p className="text-sm text-slate-500">
-              Đang mở cửa hàng của bạn…
-            </p>
-          </div>
+          {sessionStatus === "checking" ? (
+            <div className="flex flex-col items-center gap-4 py-16 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
+              <p className="text-sm text-slate-500">
+                Đang mở cửa hàng của bạn…
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-4 py-12 text-center">
+              <p className="text-sm text-ml-slate">
+                Không thể kiểm tra phiên đăng nhập. Vui lòng thử lại.
+              </p>
+              <PrimaryButton type="button" onClick={retry} className="max-w-[200px]">
+                Thử lại
+              </PrimaryButton>
+            </div>
+          )}
         </AuthCard>
       </AuthShell>
     );

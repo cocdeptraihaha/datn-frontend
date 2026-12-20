@@ -34,9 +34,11 @@ describe("AdminLayout store gate", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "localhost");
     vi.stubEnv("NEXT_PUBLIC_PLATFORM_DOMAIN", "platform.localhost");
+    localStorage.setItem("access_token", "fixture-token");
   });
 
   afterEach(() => {
+    localStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     Object.defineProperty(window, "location", {
@@ -74,7 +76,7 @@ describe("AdminLayout store gate", () => {
     expect(createStoreLink.getAttribute("href")).toBe("/subscription");
 
     const calledUrls = getSpy.mock.calls.map(([url]) => String(url));
-    expect(calledUrls.some((url) => url.includes("/auth/me"))).toBe(true);
+    expect(calledUrls.filter((url) => url.includes("/auth/me"))).toHaveLength(1);
     expect(
       calledUrls.some((url) => url.includes("/admin/access-context"))
     ).toBe(false);
@@ -107,7 +109,7 @@ describe("AdminLayout store gate", () => {
 
     await waitFor(() => expect(getSpy).toHaveBeenCalled());
     const calledUrls = getSpy.mock.calls.map(([url]) => String(url));
-    expect(calledUrls.some((url) => url.includes("/auth/me"))).toBe(true);
+    expect(calledUrls.filter((url) => url.includes("/auth/me"))).toHaveLength(1);
     expect(calledUrls.some((url) => url.includes("/admin/access-context"))).toBe(false);
   });
 });

@@ -70,6 +70,12 @@ test("customer uses OTP, adds to cart and completes a QR payment through the san
   await page.route(apiRoute("/products/san-pham-mock"), (route) =>
     route.fulfill({ json: { data: product } }),
   );
+  await page.route(apiRoute("/products/30/reviews"), (route) =>
+    route.fulfill({ json: { data: [], meta: { average_rating: 0, total_reviews: 0 } } }),
+  );
+  await page.route(apiRoute("/products/san-pham-mock/related"), (route) =>
+    route.fulfill({ json: { data: [] } }),
+  );
 
   await page.route(apiRoute("/customer/otp/request"), (route) =>
     route.fulfill({ json: { message: "Mã đăng nhập đã được gửi tới email." } }),

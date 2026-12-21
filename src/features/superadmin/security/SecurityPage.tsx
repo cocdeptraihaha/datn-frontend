@@ -34,7 +34,7 @@ type LoginAttempt = {
   created_at?: string | null;
 };
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 
 const dateTime = (value?: string | null): string => {
   if (!value) return "—";

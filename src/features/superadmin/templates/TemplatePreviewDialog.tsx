@@ -3,6 +3,7 @@
 import { Modal, Notice, SA_MUTED, StatusBadge } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 import { templateDateTime as dateTime, templatePages, type TemplateItem } from "./types";
+import LayoutPreview from "./LayoutPreview";
 
 export default function TemplatePreviewDialog({
   template,
@@ -25,6 +26,7 @@ export default function TemplatePreviewDialog({
         <div><dt className={cn("text-xs", SA_MUTED)}>Phiên bản</dt><dd className="mt-0.5">{template.version ? `v${template.version}` : "—"}</dd></div>
         <div><dt className={cn("text-xs", SA_MUTED)}>Xuất bản lúc</dt><dd className="mt-0.5">{dateTime(template.published_at)}</dd></div>
       </dl>
+      <LayoutPreview data={template.data} />
       <div className="mt-4">
         <h3 className={cn("mb-2 text-xs font-semibold uppercase tracking-wide", SA_MUTED)}>Trang trong mẫu</h3>
         {pages.length === 0 ? (

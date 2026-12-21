@@ -23,10 +23,12 @@ import {
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 import {
+  templatePages,
   templateDateTime as dateTime,
   type TemplateActionKind,
   type TemplateItem,
 } from "./types";
+import ImportPresets from "./ImportPresets";
 import TemplateCreateDialog from "./TemplateCreateDialog";
 import TemplateActionDialog from "./TemplateActionDialog";
 import TemplatePreviewDialog from "./TemplatePreviewDialog";
@@ -149,7 +151,7 @@ export default function TemplatesList() {
                   Ẩn mẫu
                 </button>
               )}
-              {!template.is_default ? (
+              {!template.is_default && template.status === 'published' && templatePages(template.data).some((page) => page.slug === 'home') ? (
                 <button
                   type="button"
                   onClick={() => setActionTarget({ kind: "set-default", template })}
@@ -181,6 +183,7 @@ export default function TemplatesList() {
         description="Quản lý mẫu Puck theo ngành, xem nội dung trang, xuất bản/ẩn, mẫu mặc định và phiên bản có thể khôi phục. Ẩn mẫu không làm hỏng trang đang chạy."
         actions={
           <>
+            {canManage && !statusFilter && !industryFilter && !list.isFetching && !list.isError && (<ImportPresets rows={list.rows} onDone={() => { setSearch(""); void list.refetch(); }} />)}
             {canManage ? (
               <button
                 type="button"

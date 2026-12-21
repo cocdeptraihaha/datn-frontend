@@ -12,11 +12,9 @@ import {
   CreditCard,
   ExternalLink,
   FileClock,
-  FileText,
   Gauge,
   Globe2,
   LayoutDashboard,
-  LayoutTemplate,
   Lock,
   Megaphone,
   Menu,
@@ -154,19 +152,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    id: "website-builder",
-    label: "Website Builder",
-    items: [
-      {
-        name: "Mẫu giao diện",
-        short: "Mẫu",
-        href: "/superadmin/templates",
-        icon: LayoutTemplate,
-        permission: PERMISSIONS.templatesView,
-      },
-    ],
-  },
-  {
     id: "support",
     label: "Hỗ trợ khách hàng",
     items: [
@@ -203,13 +188,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         href: "/superadmin/resource-usage",
         icon: Gauge,
         permission: PERMISSIONS.resourceUsageView,
-      },
-      {
-        name: "Nhật ký kiểm toán",
-        short: "Kiểm toán",
-        href: "/superadmin/audit-logs",
-        icon: FileText,
-        permission: PERMISSIONS.auditLogsView,
       },
       {
         name: "Bảo mật",

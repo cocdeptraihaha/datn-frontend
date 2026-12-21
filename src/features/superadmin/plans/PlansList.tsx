@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Check, Edit2, Layers, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
@@ -15,7 +14,6 @@ import {
   SA_BTN,
   SA_BTN_SECONDARY,
   SA_FOCUS,
-  SA_LINK,
   SA_MUTED,
   SA_PANEL,
 } from "@/components/superadmin/ui";
@@ -191,14 +189,6 @@ export default function PlansList() {
                 <div className="text-xs">
                   <strong className="text-[var(--sa-text)]">{plan.subscriptions_count ?? 0}</strong>
                   <span className={SA_MUTED}> cửa hàng dùng</span>
-                  <div>
-                    <Link
-                      href={`/superadmin/audit-logs?target_type=plan&target_id=${plan.id}`}
-                      className={cn(SA_LINK, "min-h-8 text-xs", SA_FOCUS)}
-                    >
-                      Lịch sử thay đổi
-                    </Link>
-                  </div>
                 </div>
                 {canManage ? (
                   <div className="flex items-center gap-1.5">

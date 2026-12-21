@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Lock, RefreshCw, ScrollText, ShieldAlert } from "lucide-react";
+import { Lock, RefreshCw, ShieldAlert } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
@@ -152,7 +152,7 @@ export default function SecurityPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Bảo mật"
-        description="Theo dõi lần đăng nhập nền tảng (thành công/thất bại/bị khóa). Thao tác khóa/mở tài khoản, xác minh email và thu hồi phiên thực hiện tại chi tiết tài khoản."
+        description="Xem lịch sử đăng nhập, khóa hoặc mở khóa tài khoản và thu hồi các phiên đăng nhập trên trang chi tiết tài khoản."
         actions={
           <button
             type="button"
@@ -170,7 +170,7 @@ export default function SecurityPage() {
         Khóa tài khoản sẽ vô hiệu hóa toàn bộ token hiện có; mở khóa yêu cầu đăng nhập lại. Tài khoản bị khóa trả 403 `account_locked` khi đăng nhập và được ghi vào danh sách này.
       </Notice>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid">
         <Link
           href="/superadmin/users?locked=true"
           className={cn("flex min-h-16 items-center gap-3 rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel)] px-4 py-3 transition-colors hover:bg-[var(--sa-panel-raised)]", SA_FOCUS)}
@@ -179,16 +179,6 @@ export default function SecurityPage() {
           <span>
             <span className="block text-sm font-semibold">Tài khoản đang bị khóa</span>
             <span className={cn("block text-xs", SA_MUTED)}>Mở danh sách tài khoản lọc `locked=true`</span>
-          </span>
-        </Link>
-        <Link
-          href="/superadmin/audit-logs?status=denied"
-          className={cn("flex min-h-16 items-center gap-3 rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel)] px-4 py-3 transition-colors hover:bg-[var(--sa-panel-raised)]", SA_FOCUS)}
-        >
-          <ScrollText className="h-5 w-5 shrink-0 text-[var(--sa-accent)]" aria-hidden="true" />
-          <span>
-            <span className="block text-sm font-semibold">Thao tác bị từ chối</span>
-            <span className={cn("block text-xs", SA_MUTED)}>Nhật ký kiểm toán lọc `status=denied`</span>
           </span>
         </Link>
       </div>

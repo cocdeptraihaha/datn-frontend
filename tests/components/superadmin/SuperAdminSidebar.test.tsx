@@ -30,14 +30,14 @@ describe("SuperAdminSidebar", () => {
     expect(screen.getByRole("link", { name: "Tên miền" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Truy cập hỗ trợ" })).toBeNull();
     expect(screen.getByRole("link", { name: "Giám sát thanh toán" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Mẫu giao diện" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Mẫu giao diện" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Thành phần Puck" })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Cờ tính năng' })).toBeNull()
     expect(screen.getByRole("link", { name: "Yêu cầu hỗ trợ" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Thông báo" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sức khỏe hệ thống" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tài nguyên & hạn mức" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Nhật ký kiểm toán" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Nhật ký kiểm toán" })).toBeNull();
     expect(screen.getByRole("link", { name: "Bảo mật" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sao lưu & khôi phục" })).toBeNull();
     expect(screen.getByRole("link", { name: "Cài đặt nền tảng" })).toBeTruthy();

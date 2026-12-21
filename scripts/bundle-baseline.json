@@ -71,11 +71,6 @@
       "raw": 790038,
       "gzip": 246193
     },
-    "/admin/apps": {
-      "chunks": 13,
-      "raw": 775625,
-      "gzip": 241674
-    },
     "/admin/attributes": {
       "chunks": 14,
       "raw": 788907,

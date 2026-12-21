@@ -35,7 +35,6 @@ import {
   SA_BTN,
   SA_BTN_SECONDARY,
   SA_FOCUS,
-  SA_LINK,
   SA_MUTED,
   SA_TD,
   SA_TH,
@@ -325,14 +324,6 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
                 <dd className="mt-1 text-xl font-semibold tabular-nums">{formatCount(stats?.orders_count)}</dd>
               </div>
             </dl>
-            <div className="mt-3">
-              <Link
-                href={`/superadmin/audit-logs?target_id=${encodeURIComponent(String(tenant.id))}`}
-                className={cn(SA_LINK, SA_FOCUS)}
-              >
-                Xem nhật ký thao tác của cửa hàng
-              </Link>
-            </div>
           </Panel>
 
           <Panel title="Lịch sử đăng ký gói" className="sm:col-span-2" actions={<History className="h-4 w-4 text-[var(--sa-accent)]" aria-hidden="true" />}>
@@ -418,7 +409,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
               </ul>
             ) : (
               <Notice tone="muted">
-                Chưa có nguồn lịch sử chuyển chủ sở hữu từ API. Nhật ký kiểm toán tổng hợp xem tại mục Nhật ký kiểm toán.
+                Chưa có thông tin về lịch sử chuyển chủ sở hữu.
               </Notice>
             )}
           </Panel>

@@ -110,7 +110,7 @@ export default function UsersList() {
       <PageHeader
         eyebrow="Quản lý nền tảng"
         title="Tài khoản"
-        description="Tài khoản trung tâm trên toàn nền tảng, xác minh email, quyền nền tảng và membership theo cửa hàng. Quyền cửa hàng không cộng vào quyền nền tảng."
+        description="Quản lý tài khoản, theo dõi trạng thái xác minh email và phân biệt vai trò nền tảng với vai trò cửa hàng."
         actions={
           <>
             {canManageAccounts ? (

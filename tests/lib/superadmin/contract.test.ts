@@ -27,7 +27,7 @@ describe("superadmin permission matching", () => {
 
   it("read-only preset never grants manage/write permissions", () => {
     expect(READ_ONLY_PERMISSIONS.every((p) => p.endsWith(".view"))).toBe(true);
-    expect(hasPermission(READ_ONLY_PERMISSIONS, PERMISSIONS.auditLogsView)).toBe(true);
+    expect(hasPermission(READ_ONLY_PERMISSIONS, PERMISSIONS.tenantsView)).toBe(true);
     expect(hasPermission(READ_ONLY_PERMISSIONS, PERMISSIONS.tenantsManage)).toBe(false);
   });
 });
@@ -45,7 +45,7 @@ describe("normalizePermissions", () => {
 
 describe("contract helpers", () => {
   it("builds kebab-case endpoints with encoded ids", () => {
-    expect(superadminEndpoint("feature-flags")).toBe("/superadmin/feature-flags");
+    expect(superadminEndpoint("support-tickets")).toBe("/superadmin/support-tickets");
     expect(superadminEndpoint("tenants", "shop a/b")).toBe("/superadmin/tenants/shop%20a%2Fb");
   });
 

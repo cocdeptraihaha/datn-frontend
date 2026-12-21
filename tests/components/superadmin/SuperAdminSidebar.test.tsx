@@ -39,7 +39,7 @@ describe("SuperAdminSidebar", () => {
     expect(screen.getByRole("link", { name: "Tài nguyên & hạn mức" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Nhật ký kiểm toán" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Bảo mật" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Sao lưu & khôi phục" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Sao lưu & khôi phục" })).toBeNull();
     expect(screen.getByRole("link", { name: "Cài đặt nền tảng" })).toBeTruthy();
   });
 

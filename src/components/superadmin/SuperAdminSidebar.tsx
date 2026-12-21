@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  Archive,
   ArrowLeftRight,
   BarChart3,
   Blocks,
@@ -236,13 +235,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         href: "/superadmin/security",
         icon: Lock,
         permission: PERMISSIONS.securityView,
-      },
-      {
-        name: "Sao lưu & khôi phục",
-        short: "Sao lưu",
-        href: "/superadmin/backups",
-        icon: Archive,
-        permission: PERMISSIONS.backupsView,
       },
       {
         name: "Cài đặt nền tảng",

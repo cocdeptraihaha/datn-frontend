@@ -6,7 +6,6 @@ import {
   AlertCircle,
   ArrowLeft,
   Lock,
-  MailCheck,
   MonitorSmartphone,
   Pencil,
   RefreshCw,
@@ -16,10 +15,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
-import api from "@/lib/api";
-import { toast } from "sonner";
 import {
-  describeMutationError,
   isApiUnavailable,
   isNotFound,
   useSuperAdminDetail,
@@ -82,7 +78,6 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
     canView && Boolean(user?.email),
   );
 
-  const [verifyBusy, setVerifyBusy] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<{ session: UserSession | null; all: boolean } | null>(null);
   const [roleOpen, setRoleOpen] = useState(false);
@@ -110,20 +105,6 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
   const refresh = () => {
     void detailQuery.refetch();
     void attemptsList.refetch();
-  };
-
-  const verifyEmail = async () => {
-    if (!user || verifyBusy) return;
-    setVerifyBusy(true);
-    try {
-      await api.post(`${superadminEndpoint("users", String(user.id))}/verify-email`);
-      toast.success("Đã đánh dấu email đã xác minh.");
-      void detailQuery.refetch();
-    } catch (error: unknown) {
-      toast.error(describeMutationError(error, "Xác minh email thất bại."));
-    } finally {
-      setVerifyBusy(false);
-    }
   };
 
   return (
@@ -156,18 +137,10 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
               </button>
             ) : null}
             {user && canManage ? (
-              <>
-                {!user.email_verified_at ? (
-                  <button type="button" onClick={() => void verifyEmail()} disabled={verifyBusy} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
-                    <MailCheck className="h-4 w-4" aria-hidden="true" />
-                    {verifyBusy ? "Đang xác minh…" : "Xác minh email"}
-                  </button>
-                ) : null}
-                <button type="button" onClick={() => setStatusOpen(true)} className={cn(SA_BTN, SA_FOCUS)}>
-                  {locked ? <Unlock className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
-                  {locked ? "Mở khóa tài khoản" : "Khóa tài khoản"}
-                </button>
-              </>
+              <button type="button" onClick={() => setStatusOpen(true)} className={cn(SA_BTN, SA_FOCUS)}>
+                {locked ? <Unlock className="h-4 w-4" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
+                {locked ? "Mở khóa tài khoản" : "Khóa tài khoản"}
+              </button>
             ) : null}
           </>
         }

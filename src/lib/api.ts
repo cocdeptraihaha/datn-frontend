@@ -167,7 +167,18 @@ attachNetworkRetry(axios);
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
-    logRequestError("axios", error);
+    const pathname = typeof window === "undefined" ? "" : window.location.pathname;
+    const config = error?.config;
+    const shouldSkipAuthMeLog =
+      (pathname === "/auth/login" || pathname === "/auth/register") &&
+      error?.response?.status === 401 &&
+      config != null &&
+      String(config.method ?? "").toLowerCase() === "get" &&
+      Boolean(readBearerToken(config)) &&
+      axios.getUri(config) === `${getApiBaseUrl()}/auth/me`;
+    if (!shouldSkipAuthMeLog) {
+      logRequestError("axios", error);
+    }
     return Promise.reject(error);
   },
 );

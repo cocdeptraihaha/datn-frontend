@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
 import { Eye, History, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
@@ -58,6 +60,19 @@ export default function TemplatesList() {
       `${template.name || ""} ${template.slug || ""} ${template.description || ""}`.toLowerCase().includes(query),
     );
   }, [list.rows, search]);
+  const [requestedPage, setPage] = useState(1);
+  const perPage = 5;
+  const lastPage = Math.max(1, Math.ceil(rows.length / perPage));
+  const page = Math.min(requestedPage, lastPage);
+  const client = useQueryClient();
+  const onImported = (item: TemplateItem) => {
+    setSearch("");
+    setPage(1);
+    client.setQueryData<{ data: TemplateItem[] }>(
+      queryKeys.superadminList("templates", {}),
+      (prev) => ({ ...prev, data: [item, ...(prev?.data ?? []).filter((x) => x.id !== item.id)] }),
+    );
+  };
 
   const [previewTarget, setPreviewTarget] = useState<TemplateItem | null>(null);
   const [versionsTarget, setVersionsTarget] = useState<TemplateItem | null>(null);
@@ -183,7 +198,15 @@ export default function TemplatesList() {
         description="Quản lý mẫu Puck theo ngành, xem nội dung trang, xuất bản/ẩn, mẫu mặc định và phiên bản có thể khôi phục. Ẩn mẫu không làm hỏng trang đang chạy."
         actions={
           <>
-            {canManage && !statusFilter && !industryFilter && !list.isFetching && !list.isError && (<ImportPresets rows={list.rows} onDone={() => { setSearch(""); void list.refetch(); }} />)}
+            {canManage && !statusFilter && !industryFilter && !list.isLoading && !list.isError && (
+              <ImportPresets
+                rows={list.rows}
+                onImported={onImported}
+                onDone={() => {
+                  void client.invalidateQueries({ queryKey: ["superadmin", "templates"] });
+                }}
+              />
+            )}
             {canManage ? (
               <button
                 type="button"
@@ -213,7 +236,7 @@ export default function TemplatesList() {
               id="template-search"
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
               placeholder="Tên, slug, mô tả…"
               className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
             />
@@ -223,7 +246,7 @@ export default function TemplatesList() {
             <select
               id="template-status"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(e) => { setPage(1); setStatusFilter(e.target.value); }}
               className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
             >
               <option value="">Tất cả</option>
@@ -237,7 +260,7 @@ export default function TemplatesList() {
             <input
               id="template-industry"
               value={industryFilter}
-              onChange={(event) => setIndustryFilter(event.target.value)}
+              onChange={(e) => { setPage(1); setIndustryFilter(e.target.value); }}
               placeholder="Thời trang, bán lẻ…"
               className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
             />
@@ -247,7 +270,11 @@ export default function TemplatesList() {
 
       <ResourceTable
         label="Danh sách mẫu giao diện"
-        rows={rows}
+        rows={[...rows]
+          .sort((a, b) => Number(b.id) - Number(a.id))
+          .slice((page - 1) * perPage, page * perPage)}
+        pageInfo={{ page, lastPage, total: rows.length, perPage }}
+        onPageChange={setPage}
         columns={columns}
         rowKey={(template) => template.id}
         loading={list.isLoading}

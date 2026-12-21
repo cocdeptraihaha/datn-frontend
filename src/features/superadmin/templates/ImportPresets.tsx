@@ -6,6 +6,7 @@ import { productLayouts } from "@/page-builder/extra/product-layouts";
 import api from "@/lib/api";
 import { superadminEndpoint } from "@/lib/superadmin/contract";
 import { SA_BTN_SECONDARY, SA_FOCUS } from "@/components/superadmin/ui";
+import type { TemplateItem } from "./types";
 
 type Preset = {
   id: string;
@@ -16,7 +17,11 @@ type Preset = {
   product?: unknown;
   collection?: unknown;
 };
-type Props = { rows: { slug?: string | null }[]; onDone: () => void };
+type Props = {
+  rows: { slug?: string | null }[];
+  onDone: () => void;
+  onImported?: (item: TemplateItem) => void;
+};
 const TARGETS = ["home", "product", "collection"] as const;
 const PAGE_SLUGS: Record<(typeof TARGETS)[number], string> = {
   home: "home",
@@ -31,7 +36,7 @@ const PRESETS: Preset[] = [
   })),
 ];
 
-export default function ImportPresets({ rows, onDone }: Props) {
+export default function ImportPresets({ rows, onDone, onImported }: Props) {
   const [busy, setBusy] = useState(false);
   const existing = new Set(rows.map((r) => r.slug).filter(Boolean));
   const missing = PRESETS.filter((p) => !existing.has(`puck-${p.id}`));
@@ -55,13 +60,16 @@ export default function ImportPresets({ rows, onDone }: Props) {
           data: p[t],
         }));
         try {
-          await api.post(superadminEndpoint("templates"), {
+          const response = await api.post(superadminEndpoint("templates"), {
             slug: `puck-${p.id}`,
             name: p.name,
             description: p.description,
             industry: p.industry,
             data: { pages },
           });
+          if (response.data?.data?.id) {
+            onImported?.(response.data.data);
+          }
           ok++;
         } catch (e) {
           failed.push(p.name);

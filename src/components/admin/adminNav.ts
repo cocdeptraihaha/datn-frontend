@@ -227,13 +227,6 @@ export const adminNavGroups: AdminNavGroup[] = [
         permission: "staff.manage",
         description: "Thành viên và phân quyền",
       },
-      {
-        name: "Ứng dụng",
-        href: "/admin/apps",
-        icon: Blocks,
-        permission: "apps.view",
-        description: "Ứng dụng mở rộng",
-      },
     ],
   },
 ];

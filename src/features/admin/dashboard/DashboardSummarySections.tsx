@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import Link from "next/link";
-import { ArrowRight, Banknote, FlaskConical, History, TriangleAlert } from "lucide-react";
+import { ArrowRight, Banknote, History, TriangleAlert } from "lucide-react";
 import { AdminCard, StatCard } from "@/components/admin/AdminUI";
 import { formatMoney, type DashboardMeasures } from "./dashboard-format";
 
@@ -25,39 +25,21 @@ export default function DashboardSummarySections({
         ))}
       </section>
 
-      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-5 md:grid-cols-3">
         {secondaryCards.map((card) => (
           <StatCard key={card.label} {...card} />
         ))}
-        <AdminCard>
-          <div className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
-              <Banknote className="h-4 w-4 text-[var(--app-muted-foreground)]" />
-              Đã chuyển khoản (thật)
-            </div>
-            <p className="text-2xl font-semibold tabular-nums tracking-tight text-[var(--app-card-foreground)]">
-              {formatMoney(measures?.bank_received_dong ?? 0)}
-            </p>
-            <p className="text-xs text-[var(--app-muted-foreground)]">
-              Chỉ giao dịch ngân hàng đã xác thực, không gồm sandbox.
-            </p>
-          </div>
-        </AdminCard>
-        <AdminCard>
-          <div className="flex h-full flex-col justify-between gap-2 p-5">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
-              <FlaskConical className="h-4 w-4 text-[var(--app-muted-foreground)]" />
-              Sandbox (không tính thật)
-            </div>
-            <p className="text-2xl font-semibold tabular-nums tracking-tight text-[var(--app-card-foreground)]">
-              {formatMoney(measures?.sandbox_received_dong ?? 0)}
-            </p>
-            <p className="text-xs text-[var(--app-muted-foreground)]">
-              {Number(measures?.sandbox_orders ?? 0).toLocaleString("vi-VN")}{" "}
-              đơn QR sandbox, tách khỏi tiền thực thu.
-            </p>
-          </div>
-        </AdminCard>
+        <StatCard
+          label="Chuyển khoản đã nhận"
+          icon={Banknote}
+          value={formatMoney(measures?.bank_received_dong ?? 0)}
+          hint={
+            Number(measures?.sandbox_orders ?? 0) > 0 ||
+            Number(measures?.sandbox_received_dong ?? 0) > 0
+              ? `Sandbox · ${Number(measures?.sandbox_orders ?? 0).toLocaleString("vi-VN")} đơn · ${formatMoney(measures?.sandbox_received_dong ?? 0)}`
+              : "Giao dịch đã xác thực"
+          }
+        />
       </section>
 
       <section className="grid gap-5 sm:grid-cols-2">

@@ -1,0 +1,63 @@
+name: Reverb Check
+
+on:
+  push:
+    branches:
+      - ops/reverb-check-064
+
+permissions:
+  contents: read
+
+jobs:
+  reverb-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check remote services read-only
+        shell: bash
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY_FILE=""
+          KNOWN_HOSTS_FILE=""
+          cleanup() {
+            [ -z "$KEY_FILE" ] || rm -f "$KEY_FILE"
+            [ -z "$KNOWN_HOSTS_FILE" ] || rm -f "$KNOWN_HOSTS_FILE"
+          }
+          trap cleanup EXIT
+          KEY_FILE="$(mktemp "${RUNNER_TEMP}/reverb_key.XXXXXX")"
+          KNOWN_HOSTS_FILE="$(mktemp "${RUNNER_TEMP}/reverb_known_hosts.XXXXXX")"
+          chmod 600 "$KEY_FILE" "$KNOWN_HOSTS_FILE"
+          printf '%s\n' "$(printf '%s' "$VPS_SSH_KEY" | tr -d '\r')" > "$KEY_FILE"
+          printf '%s\n' "$(printf '%s' "$VPS_KNOWN_HOSTS" | tr -d '\r')" > "$KNOWN_HOSTS_FILE"
+          HOST="$(printf '%s' "$VPS_HOST" | tr -d '\r\n ')"
+          USER_NAME="$(printf '%s' "$VPS_USER" | tr -d '\r\n ')"
+          PORT="$(printf '%s' "$VPS_PORT" | tr -d '\r\n ')"
+          PORT="${PORT:-22}"
+          case "$PORT" in *[!0-9]*) exit 1 ;; esac
+          ssh -T \
+            -i "$KEY_FILE" \
+            -p "$PORT" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$KNOWN_HOSTS_FILE" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o LogLevel=ERROR \
+            "$USER_NAME@$HOST" 'bash -s' 2>/dev/null <<'REMOTE'
+          set -uo pipefail
+          admin=no
+          backend=no
+          nginx=no
+          if sudo -n true >/dev/null 2>&1; then admin=yes; fi
+          if sudo -n test -f /var/www/datn/backend/artisan >/dev/null 2>&1 || test -f /var/www/datn/backend/artisan >/dev/null 2>&1; then backend=yes; fi
+          if systemctl is-active --quiet nginx >/dev/null 2>&1 || sudo -n systemctl is-active --quiet nginx >/dev/null 2>&1; then nginx=yes; fi
+          echo "WSS_ADMIN=$admin"
+          echo "WSS_BACKEND=$backend"
+          echo "WSS_NGINX=$nginx"
+          REMOTE

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminAccessBanners from "@/components/admin/AdminAccessBanners";
+import PlatformAnnouncementBanner from "@/components/admin/PlatformAnnouncementBanner";
 import { cn } from "@/lib/utils";
 
 const PAGE_EDITOR_ROUTE = /^\/admin\/online-store\/pages\/[^/]+$/;
@@ -74,6 +75,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           <>
             <AdminHeader />
             <AdminAccessBanners />
+            <PlatformAnnouncementBanner />
           </>
         ) : null}
         <main

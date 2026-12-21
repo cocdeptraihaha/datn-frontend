@@ -8,6 +8,14 @@ vi.mock("@/lib/api", () => ({
   default: { get: vi.fn() },
 }));
 
+vi.mock("@/components/admin/AdminAccessProvider", () => ({
+  useAdminAccess: () => ({ tenantId: "store-a" }),
+}));
+
+vi.mock("@/lib/auth-queries", () => ({
+  useAuthMeQuery: () => ({ data: { data: { id: 1 } } }),
+}));
+
 afterEach(cleanup);
 
 describe("AdminAnnouncementsPage", () => {

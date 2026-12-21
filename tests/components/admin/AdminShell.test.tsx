@@ -21,6 +21,8 @@ vi.mock("@/components/admin/AdminAccessBanners", () => ({
   default: () => <div data-testid="admin-banners" />,
 }));
 
+vi.mock("@/components/admin/PlatformAnnouncementBanner", () => ({ default: () => null }));
+
 function StatefulChild() {
   const [count, setCount] = useState(0);
   return (

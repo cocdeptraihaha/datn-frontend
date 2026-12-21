@@ -53,7 +53,7 @@ export default function AnnouncementsList({
   return (
     <ul className="space-y-3">
       {announcements.map((announcement) => (
-        <li key={String(announcement.id)} className="admin-card p-4 sm:p-5">
+        <li key={String(announcement.id)} id={`announcement-${announcement.id}`} className="admin-card p-4 sm:p-5 scroll-mt-28 [&:target]:ring-2 [&:target]:ring-[var(--app-primary)]">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="break-words text-base font-semibold text-[var(--app-card-foreground)]">
               {announcement.title?.trim() || `Thông báo #${announcement.id}`}

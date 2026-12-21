@@ -3,17 +3,26 @@
 import { useRef, type Dispatch, type SetStateAction } from "react";
 import type { UseFormSetError } from "react-hook-form";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   useCheckoutMutation,
   type CheckoutQuote,
 } from "@/features/checkout/queries";
 import type { AddressValue } from "@/lib/provinces";
+import customerApi from "@/lib/customerApi";
+import {
+  appendCheckoutAddress,
+  buildAddressesPutPayload,
+  customerAddressesQueryKey,
+  parseCustomerAddressesResponse,
+} from "@/lib/customer-addresses";
 import {
   mapCheckoutValidationErrors,
   normalizePhone,
   type CheckoutAddressErrors,
 } from "@/lib/form-validation";
-import type { CheckoutFormValues } from "@/lib/auth-storefront-schema";
+import { readApiError, type CheckoutFormValues } from "@/lib/auth-storefront-schema";
 import { sepayPaymentTokenKey } from "./sepay-payment-token";
 import type { CheckoutSubmitValues } from "./checkout-helpers";
 
@@ -32,6 +41,9 @@ export type UseCheckoutSubmitOptions = {
   markQuoteExpired: () => void;
   idempotencyKey: string;
   couponCode: string;
+  signedIn?: boolean;
+  customerId?: number | null;
+  saveAddressOnSuccess?: boolean;
 };
 
 export function useCheckoutSubmit({
@@ -49,8 +61,12 @@ export function useCheckoutSubmit({
   markQuoteExpired,
   idempotencyKey,
   couponCode,
+  signedIn = false,
+  customerId = null,
+  saveAddressOnSuccess = false,
 }: UseCheckoutSubmitOptions) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const checkoutMutation = useCheckoutMutation();
   const submitting = checkoutMutation.isPending;
   const submitInFlightRef = useRef(false);
@@ -89,6 +105,42 @@ export function useCheckoutSubmit({
 
       const orderNumber = (res as { data?: { order_number?: string } })?.data
         ?.order_number;
+
+      if (signedIn && saveAddressOnSuccess) {
+        try {
+          const queryKey = customerAddressesQueryKey(customerId);
+          await queryClient.cancelQueries({ queryKey });
+          const bookRes = await customerApi.get("/customer/addresses");
+          if (!bookRes || bookRes.data === undefined) {
+            toast.error("Không thể tải sổ địa chỉ. Địa chỉ mới chưa được lưu.");
+          } else {
+            const fresh = parseCustomerAddressesResponse(bookRes.data);
+            const next = appendCheckoutAddress(fresh, {
+              name: values.name,
+              phone: values.phone,
+              street: shipAddress.street.trim(),
+              city: shipAddress.provinceName,
+              ward: shipAddress.wardName,
+              province_code: shipAddress.provinceCode,
+              ward_code: shipAddress.wardCode,
+            });
+            if (next !== fresh) {
+              await customerApi.put(
+                "/customer/addresses",
+                buildAddressesPutPayload(next),
+              );
+              queryClient.setQueryData(queryKey, next);
+              void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
+            }
+          }
+        } catch (saveErr: unknown) {
+          console.error(
+            "checkout address save failed",
+            readApiError(saveErr).status ?? "network",
+          );
+          toast.error("Không thể lưu địa chỉ vào sổ địa chỉ. Đơn hàng vẫn được tạo.");
+        }
+      }
 
       if (!buySession) {
         localStorage.removeItem("cart_session_id");

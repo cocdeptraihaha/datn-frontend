@@ -16,6 +16,15 @@ const baseOrder: OrderItem = {
   shipping_total: 0,
   grand_total: 360000,
   created_at: "2026-11-26T08:00:00Z",
+  allowed_actions: [
+    "confirm",
+    "complete",
+    "cancel",
+    "dispatch",
+    "mark_delivered",
+    "record_cod_collection",
+    "record_cod_remittance",
+  ],
   shipping_address: { address: "12 Đường Test", city: "TP.HCM" },
   items: [
     {
@@ -207,5 +216,75 @@ describe("OrderDetailDialog status actions", () => {
     expect(screen.getAllByText("Đã xác nhận").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Đã thanh toán").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Đang giao").length).toBeGreaterThan(0);
+  });
+  it("offers no order actions when allowed_actions is missing", () => {
+    render(
+      <OrderDetailDialog
+        order={{ ...baseOrder, allowed_actions: undefined }}
+        isUpdating={false}
+        onClose={vi.fn()}
+        onUpdateStatus={vi.fn()}
+        onCodCollect={vi.fn()}
+        onCodRemit={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Xác nhận đơn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hủy đơn (hoàn tồn kho)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Đã thu tiền từ khách" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Shop đã nhận tiền" })).toBeNull();
+  });
+
+  it("shows saving feedback and disables conflicting actions while pending", () => {
+    render(
+      <OrderDetailDialog
+        order={{
+          ...baseOrder,
+          allowed_actions: ["confirm", "record_cod_collection", "record_cod_remittance"],
+        }}
+        isUpdating
+        onClose={vi.fn()}
+        onUpdateStatus={vi.fn()}
+        onCodCollect={vi.fn()}
+        onCodRemit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("status").textContent).toContain("Đang lưu");
+    expect((screen.getByRole("button", { name: "Xác nhận đơn" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Đã thu tiền từ khách" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Shop đã nhận tiền" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+  it("shows the return link only when return_to_inventory is allowed and not updating", () => {
+    const { unmount } = render(
+      <OrderDetailDialog
+        order={{ ...baseOrder, allowed_actions: ["return_to_inventory"] }}
+        isUpdating={false}
+        onClose={vi.fn()}
+        onUpdateStatus={vi.fn()}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Trả hàng về kho" });
+    expect(link.getAttribute("href")).toBe("/admin/orders/11");
+    unmount();
+    const { unmount: unmountUpdating } = render(
+      <OrderDetailDialog
+        order={{ ...baseOrder, allowed_actions: ["return_to_inventory"] }}
+        isUpdating
+        onClose={vi.fn()}
+        onUpdateStatus={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Trả hàng về kho" })).toBeNull();
+    unmountUpdating();
+    render(
+      <OrderDetailDialog
+        order={{ ...baseOrder, allowed_actions: ["confirm"] }}
+        isUpdating={false}
+        onClose={vi.fn()}
+        onUpdateStatus={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: "Trả hàng về kho" })).toBeNull();
   });
 });

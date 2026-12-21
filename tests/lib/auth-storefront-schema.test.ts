@@ -4,6 +4,7 @@ import {
   acceptInvitationSchema,
   checkoutSchema,
   createStoreSchema,
+  customerAddressBookFormSchema,
   customerAddressFormSchema,
   customerOtpCodeSchema,
   customerProfileSchema,
@@ -214,17 +215,27 @@ describe("customerAddressFormSchema", () => {
 });
 
 describe("checkoutSchema", () => {
-  it("accepts a formatted phone and blank optional email", () => {
+  it("accepts a formatted phone and valid email", () => {
     const result = checkoutSchema.safeParse({
       name: "Nguyễn Văn A",
       phone: "090 123 4567",
-      email: "",
+      email: "buyer@example.test",
       notes: "",
     });
     expect(result.success).toBe(true);
   });
 
-  it("rejects an invalid phone and malformed optional email", () => {
+  it("requires a valid email for guests as well", () => {
+    const result = checkoutSchema.safeParse({
+      name: "A",
+      phone: "0901234567",
+      email: "",
+      notes: "",
+    });
+    expect(messages(result)).toContain("Vui lòng nhập email.");
+  });
+
+  it("rejects an invalid phone and malformed email", () => {
     const result = checkoutSchema.safeParse({
       name: "A",
       phone: "090abc1234",
@@ -234,6 +245,38 @@ describe("checkoutSchema", () => {
     expect(messages(result)).toEqual(
       expect.arrayContaining(["Số điện thoại không hợp lệ.", "Email không đúng định dạng."]),
     );
+  });
+});
+
+describe("customerAddressBookFormSchema", () => {
+  it("requires recipient name, valid phone and full address", () => {
+    const bad = customerAddressBookFormSchema.safeParse({
+      name: " ",
+      phone: "090abc1234",
+      address: { street: "", provinceCode: null, provinceName: "", wardCode: null, wardName: "" },
+      is_default: false,
+    });
+    expect(messages(bad)).toEqual(
+      expect.arrayContaining([
+        "Vui lòng nhập tên người nhận.",
+        "Số điện thoại không hợp lệ.",
+        "Vui lòng nhập địa chỉ chi tiết.",
+      ]),
+    );
+
+    const ok = customerAddressBookFormSchema.safeParse({
+      name: "Nguyễn Văn A",
+      phone: "090 123 4567",
+      address: {
+        street: "12 Lê Lợi",
+        provinceCode: 79,
+        provinceName: "TP.HCM",
+        wardCode: 26743,
+        wardName: "Bến Thành",
+      },
+      is_default: true,
+    });
+    expect(ok.success).toBe(true);
   });
 });
 

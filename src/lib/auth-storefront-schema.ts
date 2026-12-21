@@ -24,14 +24,6 @@ const emailText = (emptyMessage: string) =>
     .max(EMAIL_MAX, `Email tối đa ${EMAIL_MAX} ký tự.`)
     .regex(EMAIL_PATTERN, "Email không đúng định dạng.");
 
-const optionalEmailText = z
-  .string()
-  .trim()
-  .max(EMAIL_MAX, `Email tối đa ${EMAIL_MAX} ký tự.`)
-  .refine(
-    (value) => value === "" || EMAIL_PATTERN.test(value),
-    "Email không đúng định dạng.",
-  );
 
 const passwordText = (emptyMessage: string, minimum: number) =>
   minimum <= 1
@@ -261,22 +253,39 @@ export const customerAddressFormSchema = z.object({
 
 export type CustomerAddressFormValues = z.infer<typeof customerAddressFormSchema>;
 
+const phoneText = z.string().superRefine((raw, ctx) => {
+  if (!raw.trim()) {
+    ctx.addIssue({ code: "custom", message: "Vui lòng nhập số điện thoại." });
+    return;
+  }
+  if (!normalizePhone(raw)) {
+    ctx.addIssue({ code: "custom", message: "Số điện thoại không hợp lệ." });
+  }
+});
+
+export const customerAddressBookFormSchema = z.object({
+  name: requiredText(
+    "Vui lòng nhập tên người nhận.",
+    NAME_MAX,
+    `Tên người nhận tối đa ${NAME_MAX} ký tự.`,
+  ),
+  phone: phoneText,
+  address: customerAddressValueSchema,
+  is_default: z.boolean(),
+});
+
+export type CustomerAddressBookFormValues = z.infer<
+  typeof customerAddressBookFormSchema
+>;
+
 export const checkoutSchema = z.object({
   name: requiredText(
     "Vui lòng nhập họ và tên.",
     NAME_MAX,
     `Họ tên tối đa ${NAME_MAX} ký tự.`,
   ),
-  phone: z.string().superRefine((raw, ctx) => {
-    if (!raw.trim()) {
-      ctx.addIssue({ code: "custom", message: "Vui lòng nhập số điện thoại." });
-      return;
-    }
-    if (!normalizePhone(raw)) {
-      ctx.addIssue({ code: "custom", message: "Số điện thoại không hợp lệ." });
-    }
-  }),
-  email: optionalEmailText,
+  phone: phoneText,
+  email: emailText("Vui lòng nhập email."),
   notes: z.string(),
 });
 
@@ -405,6 +414,15 @@ export const CUSTOMER_PROFILE_FIELD_MAP = {
   gender: "gender",
 } as const;
 export const CUSTOMER_ADDRESS_FIELD_MAP = {
+  "address.street": "address.street",
+  "address.city": "address.provinceCode",
+  "address.province_code": "address.provinceCode",
+  "address.ward": "address.wardCode",
+  "address.ward_code": "address.wardCode",
+} as const;
+export const CUSTOMER_ADDRESS_BOOK_FIELD_MAP = {
+  name: "name",
+  phone: "phone",
   "address.street": "address.street",
   "address.city": "address.provinceCode",
   "address.province_code": "address.provinceCode",

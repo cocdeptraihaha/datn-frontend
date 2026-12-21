@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { formatDate } from "@/lib/format";
 import type { CustomerHistoryOrder } from "@/features/customer-orders/queries";
 import { OrderHistoryTable } from "@/components/storefront/OrderHistoryTable";
 
@@ -37,24 +38,25 @@ const renderTable = () =>
       )}
     />,
   );
-
 describe("OrderHistoryTable", () => {
-  it("uses tenant palette tokens for the table chrome", () => {
+  it("renders compact order cards with tenant palette tokens and header details", () => {
     const { container } = renderTable();
 
-    const table = screen.getByRole("table", { name: "Lịch sử đơn hàng" });
-    expect(table.className).toContain("text-tenant-foreground/80");
-    expect(table.className).not.toMatch(/slate-|gray-/);
+    const list = screen.getByRole("list", { name: "Lịch sử đơn hàng" });
+    expect(list.className).toContain("space-y-3");
 
-    const wrapper = table.parentElement;
-    expect(wrapper?.className).toContain("bg-tenant-surface");
-    expect(wrapper?.className).toContain("border-tenant-foreground/10");
+    const code = screen.getByText("ORD-1001");
+    expect(code.className).toContain("break-all");
+    expect(code.className).toContain("text-tenant-foreground");
+    expect(code.className).not.toContain("text-slate-900");
 
-    const header = screen.getByRole("columnheader", { name: "Mã đơn" });
-    expect(header.className).toContain("text-tenant-foreground/70");
+    const card = code.closest("article") as HTMLElement;
+    expect(card.className).toContain("bg-tenant-surface");
+    expect(card.className).toContain("border-tenant-foreground/10");
+    expect(card.className).toContain("rounded-xl");
 
-    expect(screen.getByText("ORD-1001").className).toContain("text-tenant-foreground");
-    expect(screen.getByText("ORD-1001").className).not.toContain("text-slate-900");
+    expect(screen.getByText(formatDate(orders[0].created_at))).toBeTruthy();
+    expect(screen.getByText("Trà")).toBeTruthy();
 
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text|border)-(?:slate|gray)-\d/);
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-white\b/);
@@ -80,5 +82,61 @@ describe("OrderHistoryTable", () => {
     expect(badgeClass("Chưa giao")).toContain("bg-tenant-background");
     expect(badgeClass("Chưa giao")).toContain("text-tenant-foreground/80");
     expect(badgeClass("Chưa giao")).not.toMatch(/slate-|gray-/);
+  });
+  it("shows up to two product rows with variant, unit price, quantity and summed footer quantity", () => {
+    const manyOrders: CustomerHistoryOrder[] = [
+      {
+        ...orders[0],
+        id: 3,
+        order_number: "ORD-2001",
+        grand_total: 610000,
+        items: [
+          { id: 11, product_name: "Trà sen", variant_title: "Hộp 250g", price: 120000, quantity: 2, total: 240000 },
+          { id: 12, product_name: "Bánh pía", variant_title: "Gói 4 cái", price: 90000, quantity: 3, total: 270000 },
+          { id: 13, product_name: "Mứt gừng", price: 50000, quantity: 1, total: 50000 },
+        ],
+      },
+    ];
+
+    render(
+      <OrderHistoryTable
+        orders={manyOrders}
+        renderAction={() => <button type="button">Chi tiết</button>}
+      />,
+    );
+
+    expect(screen.getByText("Trà sen")).toBeTruthy();
+    expect(screen.getByText("Hộp 250g")).toBeTruthy();
+    expect(screen.getByText(/Đơn giá 120\.000/)).toBeTruthy();
+    expect(screen.getByText("SL 2")).toBeTruthy();
+    expect(screen.getByText("Bánh pía")).toBeTruthy();
+    expect(screen.getByText("Gói 4 cái")).toBeTruthy();
+    expect(screen.getByText(/Đơn giá 90\.000/)).toBeTruthy();
+    expect(screen.getByText("SL 3")).toBeTruthy();
+    expect(screen.queryByText("Mứt gừng")).toBeNull();
+    expect(screen.getByText("+1 sản phẩm khác")).toBeTruthy();
+    expect(screen.getByText("6 sản phẩm")).toBeTruthy();
+    expect(screen.getByText(/610\.000/)).toBeTruthy();
+  });
+  it("renders one Chi tiết action per card and keeps long order codes inside the card", () => {
+    const longCode = `ORD-${"X".repeat(48)}`;
+    const longOrders: CustomerHistoryOrder[] = [
+      { ...orders[0], order_number: longCode },
+    ];
+    render(
+      <OrderHistoryTable
+        orders={longOrders}
+        renderAction={() => <button type="button">Chi tiết</button>}
+      />,
+    );
+
+    const code = screen.getByText(longCode);
+    expect(code.className).toContain("break-all");
+
+    const card = code.closest("article") as HTMLElement;
+    expect(card.className).toContain("overflow-hidden");
+    expect(within(card).getAllByRole("button", { name: "Chi tiết" })).toHaveLength(1);
+    expect(within(card).getAllByText("Chi tiết")).toHaveLength(1);
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });

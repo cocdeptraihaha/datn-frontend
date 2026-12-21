@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import customerApi from "@/lib/customerApi";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
@@ -9,9 +9,65 @@ import { adminPageInfo, type AdminPageInfo } from "@/lib/query-results";
 
 export type CustomerHistoryOrderItem = {
   id: number | string;
+  variant_id?: number | string | null;
   product_name: string;
+  variant_title?: string | null;
+  sku?: string | null;
+  price?: number | string | null;
   quantity: number;
   total?: number | string | null;
+  options_snapshot?: Record<string, string> | null;
+};
+
+export type CustomerOrderRequestItem = {
+  order_item_id: number | string;
+  quantity: number;
+};
+
+export type CustomerOrderRequest = {
+  id: number | string;
+  type: "return" | "refund" | string;
+  status: "pending" | "approved" | "rejected" | string;
+  reason: string;
+  items?: CustomerOrderRequestItem[] | null;
+  amount_dong?: number | string | null;
+  decision_note?: string | null;
+  created_at: string;
+};
+
+export type CustomerOrderReturnRow = {
+  id: number | string;
+  status?: string | null;
+  items?: CustomerOrderRequestItem[] | null;
+  created_at?: string | null;
+};
+
+export type CustomerOrderRefundRow = {
+  id: number | string;
+  status?: string | null;
+  amount_dong?: number | string | null;
+  items?: CustomerOrderRequestItem[] | null;
+  created_at?: string | null;
+};
+
+export type CustomerOrderActions = {
+  can_cancel: boolean;
+  can_request_return: boolean;
+  can_request_refund: boolean;
+  refundable_dong: number | string;
+  requests: CustomerOrderRequest[];
+  returns: CustomerOrderReturnRow[];
+  refunds: CustomerOrderRefundRow[];
+  returnable_items: CustomerOrderRequestItem[];
+};
+
+export type CustomerHistoryAddress = {
+  name?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  ward?: string | null;
+  district?: string | null;
+  city?: string | null;
 };
 
 export type CustomerHistoryOrder = {
@@ -20,9 +76,21 @@ export type CustomerHistoryOrder = {
   status: string;
   grand_total: number | string;
   created_at: string;
+  updated_at?: string | null;
   financial_status?: string | null;
   fulfillment_status?: string | null;
+  payment_method?: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  customer_email?: string | null;
+  subtotal?: number | string | null;
+  discount_total?: number | string | null;
+  shipping_total?: number | string | null;
+  shipping_address?: CustomerHistoryAddress | null;
   items?: CustomerHistoryOrderItem[];
+  requests?: CustomerOrderRequest[];
+  returns?: CustomerOrderReturnRow[];
+  refunds?: CustomerOrderRefundRow[];
 };
 
 export const useCustomerOrdersQuery = (enabled = true) =>
@@ -126,3 +194,72 @@ export const useCustomerOrderDetailQuery = (orderNumber: string | null) =>
     },
     enabled: orderNumber !== null,
   });
+
+export const newCustomerRequestIdempotencyKey = () => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const value = Math.floor(Math.random() * 16);
+    const hex = char === "x" ? value : (value & 0x3) | 0x8;
+    return hex.toString(16);
+  });
+};
+
+export const useCustomerOrderActionsQuery = (
+  orderNumber: string | null,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: [...queryKeys.customerOrders, "actions", orderNumber] as const,
+    queryFn: async ({ signal }) => {
+      const response = await customerApi.get(
+        `/customer/orders/${encodeURIComponent(orderNumber ?? "")}/actions`,
+        { signal },
+      );
+      return unwrapData<CustomerOrderActions>(response.data);
+    },
+    enabled: enabled && orderNumber !== null && orderNumber !== "",
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+
+export const useCancelCustomerOrderMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderNumber: string) =>
+      (
+        await customerApi.post(
+          `/customer/orders/${encodeURIComponent(orderNumber)}/cancel`,
+        )
+      ).data,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.customerOrders }),
+  });
+};
+
+export type CustomerOrderRequestInput = {
+  type: "return" | "refund";
+  reason: string;
+  items?: CustomerOrderRequestItem[];
+  amount_dong?: number;
+  idempotency_key: string;
+};
+
+export const useCreateCustomerOrderRequestMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      orderNumber,
+      ...body
+    }: CustomerOrderRequestInput & { orderNumber: string }) =>
+      (
+        await customerApi.post(
+          `/customer/orders/${encodeURIComponent(orderNumber)}/requests`,
+          body,
+        )
+      ).data,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.customerOrders }),
+  });
+};

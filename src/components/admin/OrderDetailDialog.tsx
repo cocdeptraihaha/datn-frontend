@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { MapPin, Phone, User, X } from "lucide-react";
 import {
@@ -12,6 +13,7 @@ import {
 import CodEvidenceDialog, { type CodEvidenceConfirmPayload } from "@/components/admin/CodEvidenceDialog";
 import OrderInvoicePanel from "@/components/admin/OrderInvoicePanel";
 import OrderRefundPanel from "@/components/admin/OrderRefundPanel";
+import OrderRequestPanel from "@/features/admin/orders/OrderRequestPanel";
 import { formatMoney } from "@/lib/format";
 import type { CodEvidenceKind } from "@/lib/payment-form-schema";
 import type { OrderInvoice, OrderRefundRow } from "@/components/admin/paymentOperations";
@@ -123,8 +125,9 @@ export default function OrderDetailDialog({
 }) {
   const cancelled = order.status === "cancelled";
   const update = (updates: OrderStatusUpdate) => onUpdateStatus(order.id, updates);
-  const allowed = order.allowed_actions ?? null;
-  const can = (action: string) => (allowed ? allowed.includes(action) : true);
+  const can = (action: string) =>
+    Array.isArray(order.allowed_actions) &&
+    order.allowed_actions.includes(action);
 
   const codCollectedDong = Number(order.cod?.collected_dong ?? order.grand_total ?? 0);
   const codExpectedDong = Number(order.grand_total ?? 0);
@@ -237,10 +240,18 @@ export default function OrderDetailDialog({
         </div>
 
         <div className="rounded-xl border border-[var(--app-border)] overflow-hidden">
-          <div className="bg-[var(--app-muted)] px-4 py-2.5 border-b border-[var(--app-border)]">
+          <div className="bg-[var(--app-muted)] px-4 py-2.5 border-b border-[var(--app-border)] flex items-center justify-between gap-2">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--app-popover-foreground)]">
               Trạng thái &amp; Xử lý
             </h4>
+            {isUpdating ? (
+              <span
+                role="status"
+                className="text-[11px] font-semibold text-[var(--app-muted-foreground)]"
+              >
+                Đang lưu...
+              </span>
+            ) : null}
           </div>
           <div className="divide-y divide-[var(--app-border)]">
             <StatusRow
@@ -350,6 +361,14 @@ export default function OrderDetailDialog({
                   Xác nhận đã giao
                 </button>
               )}
+              {can("return_to_inventory") && !isUpdating && (
+                <Link
+                  href={`/admin/orders/${order.id}`}
+                  className={actionClass.neutral}
+                >
+                  Trả hàng về kho
+                </Link>
+              )}
             </StatusRow>
           </div>
         </div>
@@ -357,6 +376,7 @@ export default function OrderDetailDialog({
         <div className="grid grid-cols-1 gap-4">
           <OrderInvoicePanel order={order} />
           <OrderRefundPanel order={order} />
+          <OrderRequestPanel orderId={order.id} items={order.items} disabled={isUpdating} />
         </div>
       </div>
     </ModalOverlay>

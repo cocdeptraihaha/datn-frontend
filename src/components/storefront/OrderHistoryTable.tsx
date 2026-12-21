@@ -26,14 +26,11 @@ const TONE_CLASS: Record<StatusTone, string> = {
 function orderBadgeMeta(map: Record<string, StatusMeta>, value?: string | null): StatusMeta {
   return value ? statusMeta(map, value) : FALLBACK_STATUS;
 }
-
-const CELL_CLASS = "block min-w-0 align-top lg:table-cell lg:px-2 lg:py-3 xl:px-3";
-const LABEL_CLASS =
-  "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-tenant-foreground/70 lg:hidden";
-
-function StatusBadge({ meta }: { meta: StatusMeta }) {
+function StatusBadge({ meta, scope }: { meta: StatusMeta; scope: string }) {
   return (
     <span
+      title={`${scope}: ${meta.label}`}
+      aria-label={`${scope}: ${meta.label}`}
       className={`inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-xs font-medium leading-5 ${TONE_CLASS[meta.tone]}`}
     >
       {meta.label}
@@ -48,112 +45,94 @@ interface OrderHistoryTableProps {
 
 export function OrderHistoryTable({ orders, renderAction }: OrderHistoryTableProps) {
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-tenant-foreground/10 bg-tenant-surface">
-      <table
-        role="table"
-        aria-label="Lịch sử đơn hàng"
-        className="block w-full border-collapse text-sm text-tenant-foreground/80 lg:table lg:table-fixed"
-      >
-        <thead
-          role="rowgroup"
-          className="hidden border-b border-tenant-foreground/10 bg-tenant-background lg:table-header-group"
-        >
-          <tr role="row">
-            <th
-              role="columnheader"
-              scope="col"
-              className="w-[27%] px-2 py-3 text-left text-xs xl:px-3 font-semibold uppercase tracking-wide text-tenant-foreground/70"
-            >
-              Mã đơn
-            </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className="w-[14%] px-2 py-3 text-left text-xs xl:px-3 font-semibold uppercase tracking-wide text-tenant-foreground/70"
-            >
-              Đơn hàng
-            </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className="w-[14%] px-2 py-3 text-left text-xs xl:px-3 font-semibold uppercase tracking-wide text-tenant-foreground/70"
-            >
-              Giao hàng
-            </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className="w-[16%] px-2 py-3 text-left text-xs xl:px-3 font-semibold uppercase tracking-wide text-tenant-foreground/70"
-            >
-              Thanh toán
-            </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className="w-[16%] px-2 py-3 text-left text-xs xl:px-3 font-semibold uppercase tracking-wide text-tenant-foreground/70"
-            >
-              Tổng tiền
-            </th>
-            <th
-              role="columnheader"
-              scope="col"
-              className="w-[13%] px-2 py-3 text-left text-xs xl:px-3 font-semibold uppercase tracking-wide text-tenant-foreground/70"
-            >
-              Chi tiết
-            </th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup" className="block lg:table-row-group">
-          {orders.map((order) => {
-            const quantity = order.items?.length ?? 0;
-            const orderStatus = orderBadgeMeta(ORDER_STATUS, order.status);
-            const fulfillment = orderBadgeMeta(FULFILLMENT_STATUS, order.fulfillment_status);
-            const financial = orderBadgeMeta(FINANCIAL_STATUS, order.financial_status);
+    <div role="list" aria-label="Lịch sử đơn hàng" className="space-y-3">
+      {orders.map((order) => {
+        const items = order.items ?? [];
+        const visibleItems = items.slice(0, 2);
+        const remainingCount = Math.max(items.length - visibleItems.length, 0);
+        const totalQuantity = items.reduce(
+          (sum, item) => sum + (Number(item.quantity) || 0),
+          0,
+        );
+        const orderStatus = orderBadgeMeta(ORDER_STATUS, order.status);
+        const fulfillment = orderBadgeMeta(FULFILLMENT_STATUS, order.fulfillment_status);
+        const financial = orderBadgeMeta(FINANCIAL_STATUS, order.financial_status);
 
-            return (
-              <tr
-                key={order.id}
-                role="row"
-                className="grid grid-cols-2 items-start gap-x-4 gap-y-3 border-t border-tenant-foreground/10 px-4 py-4 first:border-t-0 lg:table-row lg:px-0 lg:py-0"
-              >
-                <td role="cell" className={`col-span-2 ${CELL_CLASS}`}>
-                  <span className={LABEL_CLASS}>Mã đơn</span>
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="break-all font-mono text-sm font-semibold text-tenant-foreground">
-                      {order.order_number}
-                    </span>
-                    <span className="text-xs text-tenant-foreground/70">
-                      {formatDate(order.created_at ?? "")} · {quantity} sản phẩm
-                    </span>
-                  </div>
-                </td>
-                <td role="cell" className={CELL_CLASS}>
-                  <span className={LABEL_CLASS}>Đơn hàng</span>
-                  <StatusBadge meta={orderStatus} />
-                </td>
-                <td role="cell" className={CELL_CLASS}>
-                  <span className={LABEL_CLASS}>Giao hàng</span>
-                  <StatusBadge meta={fulfillment} />
-                </td>
-                <td role="cell" className={CELL_CLASS}>
-                  <span className={LABEL_CLASS}>Thanh toán</span>
-                  <StatusBadge meta={financial} />
-                </td>
-                <td role="cell" className={CELL_CLASS}>
-                  <span className={LABEL_CLASS}>Tổng tiền</span>
-                  <span className="break-words font-semibold tabular-nums text-tenant-foreground">
-                    {formatMoney(order.grand_total)}
-                  </span>
-                </td>
-                <td role="cell" className={`col-span-2 ${CELL_CLASS}`}>
-                  <span className={LABEL_CLASS}>Chi tiết</span>
-                  <div className="flex min-w-0 flex-wrap items-center">{renderAction(order)}</div>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+        return (
+          <article
+            key={order.id}
+            role="listitem"
+            className="min-w-0 overflow-hidden rounded-xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm"
+          >
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 p-4">
+              <div className="min-w-0">
+                <p className="break-all font-mono text-sm font-semibold text-tenant-foreground">
+                  {order.order_number}
+                </p>
+                <p className="mt-0.5 text-xs text-tenant-foreground/70">
+                  {formatDate(order.created_at ?? "")}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <StatusBadge meta={orderStatus} scope="Đơn hàng" />
+                <StatusBadge meta={fulfillment} scope="Giao hàng" />
+                <StatusBadge meta={financial} scope="Thanh toán" />
+              </div>
+            </div>
+            {visibleItems.length > 0 ? (
+              <div className="border-t border-tenant-foreground/10 bg-tenant-background px-4 py-3">
+                <ul className="divide-y divide-tenant-foreground/10">
+                  {visibleItems.map((item) => (
+                    <li
+                      key={String(item.id)}
+                      className="flex min-w-0 items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="break-words text-sm font-medium text-tenant-foreground">
+                          {item.product_name}
+                        </p>
+                        {item.variant_title ? (
+                          <p className="break-words text-xs text-tenant-foreground/70">
+                            {item.variant_title}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="shrink-0 text-right text-xs text-tenant-foreground/80">
+                        {item.price !== undefined && item.price !== null ? (
+                          <p className="whitespace-nowrap tabular-nums">
+                            {`Đơn giá ${formatMoney(item.price)}`}
+                          </p>
+                        ) : null}
+                        <p className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-tenant-foreground">
+                          {`SL ${item.quantity}`}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {remainingCount > 0 ? (
+                  <p className="mt-2 text-xs font-medium text-tenant-foreground/70">
+                    {`+${remainingCount} sản phẩm khác`}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="border-t border-tenant-foreground/10 bg-tenant-background px-4 py-3 text-xs text-tenant-foreground/70">
+                Chưa có chi tiết sản phẩm
+              </div>
+            )}
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-tenant-foreground/10 p-4">
+              <div className="min-w-0">
+                <p className="text-xs text-tenant-foreground/70">{`${totalQuantity} sản phẩm`}</p>
+                <p className="break-words text-base font-semibold tabular-nums text-tenant-foreground">
+                  {formatMoney(order.grand_total)}
+                </p>
+              </div>
+              <div className="w-full min-w-0 sm:w-auto">{renderAction(order)}</div>
+            </div>
+          </article>
+        );
+      })}
     </div>
   );
 }

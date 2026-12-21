@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -8,9 +8,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, ShoppingBag } from "lucide-react";
 import StoreHeader from "@/components/storefront/StoreHeader";
+import { useCustomerAuth } from "@/components/storefront/CustomerAuthProvider";
 import { useStorefrontSuspension } from "@/components/storefront/useStorefrontSuspension";
 import api from "@/lib/api";
+import customerApi from "@/lib/customerApi";
 import { unwrapData } from "@/lib/apiEnvelope";
+import {
+  addressToValue,
+  customerAddressesQueryKey,
+  parseCustomerAddressesResponse,
+  parseLegacyAddress,
+} from "@/lib/customer-addresses";
 import { useCartQuery } from "@/features/cart/queries";
 import { cartSubtotal } from "@/features/storefront/cart/cart-math";
 import type { CartItemData } from "@/features/storefront/cart/cart-types";
@@ -41,23 +49,54 @@ export default function CheckoutView() {
   const loading = cartQuery.isLoading;
   const syncing = items.some((item) => item.id < 0);
 
+  const { account, customer } = useCustomerAuth();
+  const signedIn = Boolean(customer);
   const [shipAddress, setShipAddress] = useState<AddressValue>(emptyAddress());
   const [paymentMethod, setPaymentMethod] = useState("cod");
   const [addressErrors, setAddressErrors] = useState<CheckoutAddressErrors>(
     {},
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState("");
+  const [saveAddressOnSuccess, setSaveAddressOnSuccess] = useState(false);
+  const addressTouchedRef = useRef(false);
 
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors },
+    setValue,
+    formState: { errors, dirtyFields },
   } = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutSchema),
     defaultValues: { name: "", phone: "", email: "", notes: "" },
     mode: "onTouched",
   });
+
+  const savedAddressesQuery = useQuery({
+    queryKey: customerAddressesQueryKey(customer?.id),
+    queryFn: async () => {
+      const res = await customerApi.get("/customer/addresses");
+      return parseCustomerAddressesResponse(res?.data, {
+        name: customer?.name ?? "",
+        phone: customer?.phone ?? "",
+      });
+    },
+    enabled: signedIn,
+    retry: false,
+  });
+
+  const legacySavedAddresses = useMemo(() => {
+    if (!customer) return [];
+    const parsed = parseLegacyAddress(customer.default_address, {
+      name: customer.name,
+      phone: customer.phone ?? "",
+    });
+    return parsed ? [parsed] : [];
+  }, [customer]);
+  const savedAddresses = savedAddressesQuery.data ?? legacySavedAddresses;
+  const defaultSavedAddress =
+    savedAddresses.find((item) => item.is_default) ?? savedAddresses[0] ?? null;
 
   const subtotal = cartSubtotal(items);
   const shippingFee = 0;
@@ -84,6 +123,33 @@ export default function CheckoutView() {
   const effectivePaymentMethod =
     sepayAvailable && paymentMethod === "banking" ? "banking" : "cod";
 
+  useEffect(() => {
+    if (!customer) return;
+    if (account?.email && !dirtyFields.email) {
+      setValue("email", account.email, { shouldDirty: false });
+    }
+    if (selectedSavedAddressId || !defaultSavedAddress) return;
+    if (defaultSavedAddress.name && !dirtyFields.name) {
+      setValue("name", defaultSavedAddress.name, { shouldDirty: false });
+    }
+    if (defaultSavedAddress.phone && !dirtyFields.phone) {
+      setValue("phone", defaultSavedAddress.phone, { shouldDirty: false });
+    }
+    if (!addressTouchedRef.current) {
+      setShipAddress(addressToValue(defaultSavedAddress));
+      setAddressErrors({});
+    }
+  }, [
+    customer,
+    account?.email,
+    defaultSavedAddress,
+    selectedSavedAddressId,
+    dirtyFields.name,
+    dirtyFields.phone,
+    dirtyFields.email,
+    setValue,
+  ]);
+
   const { submitting, onValidSubmit } = useCheckoutSubmit({
     buySession,
     salesBlocked,
@@ -99,10 +165,25 @@ export default function CheckoutView() {
     markQuoteExpired: quoteState.markQuoteExpired,
     idempotencyKey: quoteState.idempotencyKey,
     couponCode: quoteState.couponCode,
+    signedIn,
+    customerId: customer?.id ?? null,
+    saveAddressOnSuccess,
   });
 
   const handleAddressChange = (next: AddressValue) => {
+    addressTouchedRef.current = true;
     setShipAddress(next);
+    setAddressErrors({});
+  };
+
+  const handleSelectSavedAddress = (id: string) => {
+    const item = savedAddresses.find((address) => address.id === id);
+    if (!item) return;
+    setSelectedSavedAddressId(id);
+    setValue("name", item.name, { shouldDirty: true });
+    setValue("phone", item.phone, { shouldDirty: true });
+    addressTouchedRef.current = true;
+    setShipAddress(addressToValue(item));
     setAddressErrors({});
   };
 
@@ -176,6 +257,14 @@ export default function CheckoutView() {
               addressValue={shipAddress}
               onAddressChange={handleAddressChange}
               addressErrors={addressErrors}
+              signedIn={signedIn}
+              savedAddresses={savedAddresses}
+              selectedSavedAddressId={
+                selectedSavedAddressId || defaultSavedAddress?.id || ""
+              }
+              onSelectSavedAddress={handleSelectSavedAddress}
+              saveAddressOnSuccess={saveAddressOnSuccess}
+              onSaveAddressOnSuccessChange={setSaveAddressOnSuccess}
             />
             <PaymentMethodSection
               paymentMethod={paymentMethod}

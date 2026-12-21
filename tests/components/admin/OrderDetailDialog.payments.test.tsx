@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import OrderDetailDialog, { type OrderItem } from "@/components/admin/OrderDetailDialog";
+import { QueryWrapper } from "../../support/test-utils";
 
 const accessState = vi.hoisted(() => ({
   role: "owner" as string | null,
@@ -57,7 +58,12 @@ afterEach(() => {
 
 beforeEach(() => {
   accessState.permissions = ["*"];
-  vi.mocked(api.get).mockResolvedValue({ data: { data: [], meta: {} } } as never);
+  vi.mocked(api.get).mockImplementation(async (url: string) => {
+    if (url === "/admin/orders/11/requests") {
+      return { data: { data: [], meta: {} } } as never;
+    }
+    return { data: { data: [], meta: {} } } as never;
+  });
 });
 
 describe("OrderDetailDialog payment operations", () => {
@@ -67,12 +73,14 @@ describe("OrderDetailDialog payment operations", () => {
     } as never);
 
     render(
-      <OrderDetailDialog
-        order={order}
-        isUpdating={false}
-        onClose={vi.fn()}
-        onUpdateStatus={vi.fn()}
-      />,
+      <QueryWrapper>
+        <OrderDetailDialog
+          order={order}
+          isUpdating={false}
+          onClose={vi.fn()}
+          onUpdateStatus={vi.fn()}
+        />
+      </QueryWrapper>,
     );
 
     expect(screen.getByRole("button", { name: "Xuất hóa đơn" })).toBeTruthy();
@@ -92,12 +100,14 @@ describe("OrderDetailDialog payment operations", () => {
     accessState.permissions = ["orders.view"];
 
     render(
-      <OrderDetailDialog
-        order={order}
-        isUpdating={false}
-        onClose={vi.fn()}
-        onUpdateStatus={vi.fn()}
-      />,
+      <QueryWrapper>
+        <OrderDetailDialog
+          order={order}
+          isUpdating={false}
+          onClose={vi.fn()}
+          onUpdateStatus={vi.fn()}
+        />
+      </QueryWrapper>,
     );
 
     expect(screen.queryByRole("button", { name: "Xuất hóa đơn" })).toBeNull();

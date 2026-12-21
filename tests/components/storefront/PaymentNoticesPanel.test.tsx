@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { CanceledError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
 import customerApi from "@/lib/customerApi";
@@ -129,5 +130,30 @@ describe("PaymentNoticesPanel", () => {
     expect(screen.queryByText("ORD-MINE")).toBeNull();
     expect(screen.getByText("Đã hoàn tiền")).toBeTruthy();
     expect(getRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps expected Axios cancellations silent while genuine errors still surface", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    getRequest
+      .mockRejectedValueOnce(new CanceledError())
+      .mockRejectedValueOnce({ response: { status: 503, data: {} } });
+
+    render(
+      <QueryWrapper>
+        <PaymentNoticesPanel tenantKey="shop-a" customerId={9} accountId={1} />
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByText("Không thể tải thông báo thanh toán")).toBeTruthy();
+    expect(errorSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    await waitFor(() =>
+      expect(errorSpy).toHaveBeenCalledWith(
+        "customer payment notices load failed",
+        "status 503",
+      ),
+    );
   });
 });

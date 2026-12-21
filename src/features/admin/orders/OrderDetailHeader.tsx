@@ -1,7 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
-import { ArrowLeft, UploadCloud } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { CodEvidenceKind } from "@/lib/payment-form-schema";
 import {
   OrderDetailFinancialBadge,
@@ -13,20 +12,19 @@ export default function OrderDetailHeader({
   typedOrder,
   identifier,
   allowedActions,
-  rmaFileCount,
-  rmaInputRef,
+  isUpdating,
+  returnPanelOpen,
   onBack,
   onUpdateStatus,
   onOpenCod,
   onRefused,
-  onRmaFiles,
-  onRMA,
+  onToggleReturn,
 }: {
   typedOrder: Record<string, unknown>;
   identifier: string | string[] | undefined;
   allowedActions: string[];
-  rmaFileCount: number;
-  rmaInputRef: RefObject<HTMLInputElement | null>;
+  isUpdating: boolean;
+  returnPanelOpen: boolean;
   onBack: () => void;
   onUpdateStatus: (updates: {
     status?: string;
@@ -34,8 +32,7 @@ export default function OrderDetailHeader({
   }) => void;
   onOpenCod: (kind: CodEvidenceKind) => void;
   onRefused: () => void;
-  onRmaFiles: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onRMA: () => void;
+  onToggleReturn: () => void;
 }) {
   return (
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -81,8 +78,17 @@ export default function OrderDetailHeader({
       {/* Actions — driven by the backend's allowed_actions so the UI never
           offers a transition (or a bare "mark paid") the API would reject. */}
       <div className="flex flex-wrap gap-2 justify-end">
+        {isUpdating ? (
+          <span
+            role="status"
+            className="self-center text-sm font-medium text-[var(--app-muted-foreground)]"
+          >
+            Đang lưu...
+          </span>
+        ) : null}
         {allowedActions.includes("confirm") && (
           <button
+            disabled={isUpdating}
             onClick={() => onUpdateStatus({ status: "confirmed" })}
             className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
           >
@@ -91,6 +97,7 @@ export default function OrderDetailHeader({
         )}
         {allowedActions.includes("complete") && (
           <button
+            disabled={isUpdating}
             onClick={() => onUpdateStatus({ status: "completed" })}
             className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
           >
@@ -99,6 +106,7 @@ export default function OrderDetailHeader({
         )}
         {allowedActions.includes("cancel") && (
           <button
+            disabled={isUpdating}
             onClick={() => onUpdateStatus({ status: "cancelled" })}
             className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-danger-border)] text-[var(--app-danger)] rounded-md text-sm font-medium hover:bg-[var(--app-danger-bg)] transition-colors"
           >
@@ -107,6 +115,7 @@ export default function OrderDetailHeader({
         )}
         {allowedActions.includes("dispatch") && (
           <button
+            disabled={isUpdating}
             onClick={() =>
               onUpdateStatus({ fulfillment_status: "fulfilled" })
             }
@@ -117,6 +126,7 @@ export default function OrderDetailHeader({
         )}
         {allowedActions.includes("mark_delivered") && (
           <button
+            disabled={isUpdating}
             onClick={() =>
               onUpdateStatus({ fulfillment_status: "delivered" })
             }
@@ -127,6 +137,7 @@ export default function OrderDetailHeader({
         )}
         {allowedActions.includes("record_cod_collection") && (
           <button
+            disabled={isUpdating}
             onClick={() => onOpenCod("collection")}
             className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-input)] text-[var(--app-card-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-muted)] transition-colors"
           >
@@ -135,50 +146,36 @@ export default function OrderDetailHeader({
         )}
         {allowedActions.includes("record_cod_remittance") && (
           <button
+            disabled={isUpdating}
             onClick={() => onOpenCod("remittance")}
             className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
           >
             Shop đã nhận tiền
           </button>
         )}
-        {["unfulfilled", "shipped"].includes(
-          typedOrder.fulfillment_status as string,
-        ) &&
+        {allowedActions.includes("cancel") &&
+          ["unfulfilled", "shipped"].includes(
+            typedOrder.fulfillment_status as string,
+          ) &&
           typedOrder.status === "confirmed" && (
             <button
+              disabled={isUpdating}
               onClick={onRefused}
               className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-danger-border)] text-[var(--app-danger)] rounded-md text-sm font-medium hover:bg-[var(--app-danger-bg)] transition-colors"
             >
               Report Refused (Báo Bom Hàng)
             </button>
           )}
-        {["delivered", "shipped", "fulfilled"].includes(
-          typedOrder.fulfillment_status as string,
-        ) && (
-          <>
-            <button
-              type="button"
-              onClick={() => rmaInputRef.current?.click()}
-              className="px-4 py-2 bg-[var(--app-card)] border border-[var(--app-info-border)] text-[var(--app-info)] rounded-md text-sm font-medium hover:bg-[var(--app-info-bg)] transition-colors inline-flex items-center gap-1.5"
-            >
-              <UploadCloud className="w-4 h-4" />
-              Ảnh minh chứng ({rmaFileCount})
-            </button>
-            <input
-              ref={rmaInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              onChange={onRmaFiles}
-              className="hidden"
-            />
-            <button
-              onClick={onRMA}
-              className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
-            >
-              Return to Inventory (RMA)
-            </button>
-          </>
+        {allowedActions.includes("return_to_inventory") && (
+          <button
+            type="button"
+            disabled={isUpdating}
+            aria-expanded={returnPanelOpen}
+            onClick={onToggleReturn}
+            className="px-4 py-2 bg-[var(--app-primary)] text-[var(--app-primary-foreground)] rounded-md text-sm font-medium hover:bg-[var(--app-primary-hover)] transition-colors"
+          >
+            Trả hàng về kho
+          </button>
         )}
       </div>
     </div>

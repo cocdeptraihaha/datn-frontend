@@ -313,7 +313,7 @@ describe("AdminOrdersPage order links and action state", () => {
     expect(afterCloseCall?.[1]).toMatchObject({ params: { page: 2, search: "12" } });
   });
 
-  it("keeps the in-progress action dialog state while filters change and updates badges after confirming", async () => {
+  it("keeps the confirmed state and locks conflicting actions while a status update is pending", async () => {
     const pendingUpdate = Promise.withResolvers<{ data: { data: unknown } }>();
     vi.mocked(api.put).mockReturnValue(pendingUpdate.promise);
 
@@ -321,22 +321,31 @@ describe("AdminOrdersPage order links and action state", () => {
     await screen.findByText("ORD-11");
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
     expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    await screen.findByRole("button", { name: "Xác nhận đơn" });
 
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
     await waitFor(() =>
       expect(
-        screen.getByRole("button", { name: "Hoàn thành đơn" }).hasAttribute("disabled"),
+        screen.getByRole("button", { name: "Xác nhận đơn" }).hasAttribute("disabled"),
       ).toBe(true),
     );
+    expect(screen.getByRole("status").textContent).toContain("Đang lưu");
+    expect(screen.queryByRole("button", { name: "Hoàn thành đơn" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Đã thu tiền từ khách" }).hasAttribute("disabled"),
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
 
     fireEvent.change(
       screen.getByPlaceholderText("Tìm theo mã đơn, người nhận, SĐT..."),
       { target: { value: "abc" } },
     );
 
+    expect(api.put).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Hoàn thành đơn" }).hasAttribute("disabled"),
+      screen.getByRole("button", { name: "Xác nhận đơn" }).hasAttribute("disabled"),
     ).toBe(true);
 
     currentStatus = "confirmed";
@@ -355,6 +364,8 @@ describe("AdminOrdersPage order links and action state", () => {
         screen.getByRole("button", { name: /Đã xác nhận/ }).textContent,
       ).toMatch(/1$/),
     );
+    expect(screen.queryByRole("button", { name: "Xác nhận đơn" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Hoàn thành đơn" })).toBeTruthy();
     expect(screen.getByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
   });
 
@@ -363,6 +374,7 @@ describe("AdminOrdersPage order links and action state", () => {
     await screen.findByText("ORD-11");
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
     expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    await screen.findByRole("button", { name: "Đã thu tiền từ khách" });
 
     fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
     const dialog = await screen.findByRole("dialog");
@@ -475,5 +487,64 @@ describe("AdminOrdersPage order links and action state", () => {
     expect(
       vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders/11"),
     ).toHaveLength(1);
+  });
+
+  it("resyncs via GET and refreshes the list after a lost status response without retrying", async () => {
+    const resync = Promise.withResolvers<{ data: { data: unknown } }>();
+    let detailCalls = 0;
+    const listResponse = { data: { data: [makeListRow(11)], meta: { current_page: 1, last_page: 1, per_page: 15, total: 1, status_counts: { all: 1, open: 1, confirmed: 0, completed: 0, cancelled: 0 } } } };
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") return listResponse;
+      if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/orders/11") {
+        detailCalls += 1;
+        return detailCalls === 1 ? { data: { data: makeOrder(11) } } : resync.promise;
+      }
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    vi.mocked(api.put).mockRejectedValue(new Error("Network Error"));
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-11");
+    fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
+    await screen.findByRole("button", { name: "Xác nhận đơn" });
+    const listCallsBefore = vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders").length;
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
+    await waitFor(() => expect(detailCalls).toBe(2));
+    expect(screen.getByRole("status").textContent).toContain("Đang lưu");
+    expect(screen.getByRole("button", { name: "Đã thu tiền từ khách" }).hasAttribute("disabled")).toBe(true);
+    expect(api.put).toHaveBeenCalledTimes(1);
+    resync.resolve({ data: { data: { ...makeOrder(11), status: "confirmed", allowed_actions: ["dispatch"] } } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Bắt đầu giao hàng" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Xác nhận đơn" })).toBeNull();
+    expect(api.put).toHaveBeenCalledTimes(1);
+    const resyncCall = vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders/11")[1];
+    expect(resyncCall?.[1]).toMatchObject({ headers: { "X-Tenant-Id": "tenant-1" } });
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders").length).toBeGreaterThan(listCallsBefore));
+  });
+
+  it("closes a stale COD dialog and resyncs when collection was already recorded", async () => {
+    let detailCalls = 0;
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") return { data: { data: [makeListRow(11)], meta: { current_page: 1, last_page: 1, per_page: 15, total: 1, status_counts: { all: 1, open: 1, confirmed: 0, completed: 0, cancelled: 0 } } } };
+      if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/orders/11") {
+        detailCalls += 1;
+        if (detailCalls === 1) return { data: { data: makeOrder(11) } };
+        return { data: { data: { ...makeOrder(11), allowed_actions: ["record_cod_remittance"], cod: { collected_at: "2026-12-21T00:00:00Z", collected_dong: 360000, collection_reference: "COURIER-7", remitted_at: null, remitted_dong: null, remittance_reference: null, pending_remittance: true } } } };
+      }
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 422, data: { code: "already_collected", message: "Đơn này đã được ghi nhận khách đã trả tiền." } } });
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-11");
+    fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Đã thu tiền từ khách" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Đã thu tiền từ khách" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Shop đã nhận tiền" })).toBeTruthy();
+    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(detailCalls).toBe(2);
   });
 });

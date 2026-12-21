@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { isCancel } from "axios";
 import { Bell, Loader2, RefreshCw } from "lucide-react";
 
 import customerApi from "@/lib/customerApi";
@@ -91,10 +92,12 @@ export function PaymentNoticesPanel({
         )?.notices;
         return Array.isArray(nested) ? nested : listed;
       } catch (error) {
-        console.error(
-          "customer payment notices load failed",
-          describeRequestError(error),
-        );
+        if (!isCancel(error)) {
+          console.error(
+            "customer payment notices load failed",
+            describeRequestError(error),
+          );
+        }
         throw error;
       }
     },

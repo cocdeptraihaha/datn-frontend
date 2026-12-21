@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import type { StorefrontBanner, StorefrontBannerPlacement, CampaignSlide } from "@/page-builder/types";
 import { queryKeys } from "@/lib/query-keys";
 import { unwrapList } from "@/lib/apiEnvelope";
@@ -300,11 +301,15 @@ export default function StorefrontBannersField({ value = [], onChange, readOnly 
                   <>
                     <p className="truncate text-xs font-semibold">{banner.content.title || "Chưa có tiêu đề"}</p>
                     {banner.content.desktopImage?.media?.url ? (
-                      <img
-                        src={banner.content.desktopImage.media.url}
-                        alt={banner.content.desktopImage.alt || ""}
-                        className="mt-1 h-16 w-full rounded object-cover"
-                      />
+                      <div className="relative mt-1 h-16 w-full">
+                        <Image
+                          src={banner.content.desktopImage.media.url}
+                          alt={banner.content.desktopImage.alt || ""}
+                          fill
+                          unoptimized
+                          className="rounded object-cover"
+                        />
+                      </div>
                     ) : null}
                   </>
                 )}
@@ -340,7 +345,7 @@ export default function StorefrontBannersField({ value = [], onChange, readOnly 
                 onClick={() => selectMedia(row)}
                 className="relative aspect-square overflow-hidden rounded border border-[var(--app-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
               >
-                <img src={row.url} alt={row.alt_text || ""} className="h-full w-full object-cover" />
+                <Image src={row.url} alt={row.alt_text || ""} fill unoptimized className="h-full w-full object-cover" />
               </button>
             ))}
           </div>

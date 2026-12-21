@@ -3,7 +3,12 @@ const RESERVED_SHOP_LABELS = ["www", "api", "platform", "ipn-sandbox"] as const;
 const HOSTNAME_PATTERN =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-const HOST_GUARD_TIMEOUT_MS = 2_000;
+const hostGuardTimeout = (endpoint: URL) =>
+  process.env.NODE_ENV === "development" &&
+  ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname) &&
+  endpoint.port === "8000"
+    ? 5_000
+    : 2_000;
 
 export type HostHeaderParts = {
   hostname: string;
@@ -169,7 +174,7 @@ export const checkShopHost = async (shopHost: string): Promise<ShopHostCheckResu
 
   const signal =
     typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-      ? AbortSignal.timeout(HOST_GUARD_TIMEOUT_MS)
+      ? AbortSignal.timeout(hostGuardTimeout(endpoint))
       : undefined;
 
   try {
@@ -224,6 +229,7 @@ const renderStandalonePage = (
   heading: string,
   message: string,
   rootOrigin: string,
+  retry = false,
 ): string => {
   const href = `${rootOrigin.replace(/\/+$/, "")}/`;
 
@@ -239,13 +245,14 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f8faf
 main{max-width:32rem;margin:1.5rem;padding:2rem;border-radius:1rem;background:#fff;box-shadow:0 10px 30px rgba(15,23,42,.08);text-align:center}
 h1{margin:0 0 .75rem;font-size:1.5rem}
 p{margin:0 0 1.5rem;line-height:1.6;color:#475569}
-a{display:inline-block;padding:.65rem 1.1rem;border-radius:.6rem;background:#0f172a;color:#fff;text-decoration:none;font-weight:600}
+a{display:inline-flex;align-items:center;min-height:44px;margin:0 8px 8px 0;flex-wrap:wrap;padding:.65rem 1.1rem;border-radius:.6rem;background:#0f172a;color:#fff;text-decoration:none;font-weight:600}
 </style>
 </head>
 <body>
 <main>
 <h1>${escapeHtml(heading)}</h1>
 <p>${escapeHtml(message)}</p>
+${retry ? '<a href="">Thử lại</a>' : ""}
 <a href="${escapeHtml(href)}">Về trang chủ</a>
 </main>
 </body>
@@ -266,4 +273,5 @@ export const standaloneUnavailableHtml = (rootOrigin: string): string =>
     "Chưa thể kiểm tra cửa hàng",
     "Hệ thống chưa thể xác minh cửa hàng lúc này. Vui lòng thử lại sau ít phút.",
     rootOrigin,
+    true,
   );

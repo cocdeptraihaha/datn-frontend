@@ -18,10 +18,6 @@ vi.mock("@/components/superadmin/SuperAdminHeader", () => ({
   default: () => <div data-testid="superadmin-header" />,
 }));
 
-vi.mock("@/components/superadmin/SupportAccessBanner", () => ({
-  default: () => <div data-testid="support-access-banner" />,
-}));
-
 vi.mock("@/components/superadmin/SuperAdminAccess", () => ({
   SuperAdminAccessProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));

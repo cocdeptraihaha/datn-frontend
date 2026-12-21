@@ -21,7 +21,6 @@ export const SUPERADMIN_RESOURCES = {
   analytics: "analytics",
   tenants: "tenants",
   tenantExport: "tenants/export",
-  apps: "apps",
   users: "users",
   roles: "roles",
   domains: "domains",
@@ -36,7 +35,6 @@ export const SUPERADMIN_RESOURCES = {
   featureFlags: "feature-flags",
   supportTickets: "support-tickets",
   announcements: "announcements",
-  supportAccess: "support-access",
   systemHealth: "system-health",
   resources: "resources",
   auditLogs: "audit-logs",
@@ -59,8 +57,6 @@ export const PERMISSIONS = {
   tenantsCreate: "tenants.manage",
   tenantsExport: "tenants.view",
   tenantsTransfer: "tenants.manage",
-  appsView: "apps.view",
-  appsManage: "apps.manage",
   usersView: "users.view",
   usersManage: "users.manage",
   usersSessionsManage: "users.manage",
@@ -91,9 +87,6 @@ export const PERMISSIONS = {
   ticketsManage: "tickets.manage",
   announcementsView: "announcements.view",
   announcementsManage: "announcements.manage",
-  supportAccessView: "support.access",
-  supportAccessManage: "support.access",
-  supportAccessWrite: "support.write",
   systemHealthView: "system.health.view",
   resourceUsageView: "operations.view",
   resourceUsageManage: "operations.manage",
@@ -111,7 +104,7 @@ export type SuperAdminPermission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS
 export const ALL_PERMISSIONS: SuperAdminPermission[] = [...new Set(Object.values(PERMISSIONS))];
 
 export const READ_ONLY_PERMISSIONS: SuperAdminPermission[] = ALL_PERMISSIONS.filter(
-  (p) => p.endsWith(".view") && p !== PERMISSIONS.appsView,
+  (p) => p.endsWith(".view"),
 );
 
 /** Nhãn quyền theo đúng mô tả trong `config/platform_rbac.php`. */
@@ -119,8 +112,6 @@ export const BACKEND_PERMISSION_LABELS: Record<string, string> = {
   "platform.view": "Xem tổng quan nền tảng",
   "tenants.view": "Xem shop",
   "tenants.manage": "Tạo/sửa trạng thái shop, domain, chuyển chủ",
-  "apps.view": "Xem ứng dụng OAuth",
-  "apps.manage": "Tạo, sửa, xóa ứng dụng OAuth",
   "subscriptions.view": "Xem gói và đăng ký",
   "subscriptions.manage": "Quản lý gói và đăng ký",
   "billing.view": "Xem hóa đơn, giao dịch, mã giảm giá",
@@ -144,14 +135,11 @@ export const BACKEND_PERMISSION_LABELS: Record<string, string> = {
   "system.health.view": "Xem tình trạng hệ thống",
   "backups.view": "Xem backup",
   "backups.manage": "Tạo backup và diễn tập phục hồi",
-  "support.access": "Truy cập hỗ trợ chỉ đọc dưới danh nghĩa shop",
-  "support.write": "Cho phép ghi trong phiên truy cập hỗ trợ",
 };
 
 export const PERMISSION_GROUP_LABELS: Record<string, string> = {
   platform: "Tổng quan nền tảng",
   tenants: "Cửa hàng & tên miền",
-  apps: "Ứng dụng",
   subscriptions: "Gói cước & đăng ký",
   billing: "Hóa đơn & thanh toán",
   users: "Tài khoản",
@@ -165,7 +153,6 @@ export const PERMISSION_GROUP_LABELS: Record<string, string> = {
   flags: "Cờ tính năng",
   system: "Sức khỏe hệ thống",
   backups: "Sao lưu",
-  support: "Truy cập hỗ trợ",
 };
 
 export const describePermission = (key: string): { group: string; label: string } => {
@@ -194,22 +181,6 @@ export const hasPermission = (
   return mode === "all" ? requirements.every(check) : requirements.some(check);
 };
 
-export type SupportAccessSession = {
-  id: string | number;
-  tenant_id?: string | null;
-  tenant_name?: string | null;
-  reason?: string | null;
-  mode?: string | null;
-  read_only?: boolean | null;
-  expires_at?: string | null;
-  started_at?: string | null;
-  ended_at?: string | null;
-  revoked_at?: string | null;
-  actions_count?: number | null;
-  active?: boolean | null;
-  is_active?: boolean | null;
-};
-
 export type SuperAdminUser = {
   id?: string | number;
   name?: string | null;
@@ -229,7 +200,6 @@ export type SuperAdminAccessPayload = {
   platform_role?: string | null;
   roles_grantable?: string[] | null;
   user?: SuperAdminUser | null;
-  support_access?: SupportAccessSession | null;
 };
 
 export const normalizePermissions = (value: SuperAdminAccessPayload["permissions"]): string[] => {
@@ -287,7 +257,6 @@ export const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     "system.health.view",
     "backups.view",
     "backups.manage",
-    "support.access",
   ],
   platform_viewer: [
     "platform.view",
@@ -339,7 +308,6 @@ export const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     "users.view",
     "tickets.view",
     "tickets.manage",
-    "support.access",
     "audit.view",
   ],
 };

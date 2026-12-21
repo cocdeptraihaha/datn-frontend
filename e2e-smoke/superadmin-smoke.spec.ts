@@ -61,14 +61,13 @@ function platformApi(
 
 test.describe.configure({ mode: "serial" });
 
-test("superadmin portal and platform-origin support workspace use real backend", async ({ page }) => {
+test("superadmin opens tenants through the portal", async ({ page }) => {
   await login(page, PLATFORM, SUPER_ADMIN);
   await expect(page).toHaveURL(`${PLATFORM}/superadmin`, { timeout: 120_000 });
   await expect(
     page.getByRole("heading", { name: "Tổng quan nền tảng", exact: true }),
   ).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("link", { name: "Cửa hàng (Tenants)" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Truy cập hỗ trợ" })).toBeVisible();
 
   await page.getByRole("link", { name: "Cửa hàng (Tenants)" }).click();
   await expect(page).toHaveURL(`${PLATFORM}/superadmin/tenants`);
@@ -76,40 +75,6 @@ test("superadmin portal and platform-origin support workspace use real backend",
     timeout: 60_000,
   });
   await expect(page.getByText("Bếp Nhà").first()).toBeVisible({ timeout: 60_000 });
-
-  await page.goto(`${PLATFORM}/superadmin/support-access?tenant_id=bep-nha`);
-  await expect(
-    page.getByRole("heading", { name: "Không gian hỗ trợ dưới danh nghĩa cửa hàng" }),
-  ).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Bắt đầu hỗ trợ" }).click();
-  const createDialog = page.getByRole("dialog");
-  await expect(createDialog.getByLabel(/Cửa hàng/)).toHaveValue("bep-nha");
-  await createDialog
-    .getByLabel(/Lý do/)
-    .fill("E2E smoke kiểm tra không gian hỗ trợ trên origin nền tảng");
-  await createDialog.getByRole("button", { name: "Bắt đầu hỗ trợ" }).click();
-  await expect(page.getByText("Phiên hỗ trợ vừa bắt đầu")).toBeVisible({
-    timeout: 60_000,
-  });
-
-  await page.getByRole("link", { name: /Mở không gian hỗ trợ/ }).first().click();
-  await expect(page).toHaveURL(/\/superadmin\/support-access\/\d+$/);
-  expect(page.url()).not.toContain("support_session");
-  await expect(
-    page.getByRole("heading", { name: "Không gian hỗ trợ chỉ đọc" }),
-  ).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("Bếp Nhà").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/Hết hạn:/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sản phẩm" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Đơn hàng" })).toBeVisible();
-  await expect(page.getByText(/Không gửi mã phiên sang Merchant Admin/)).toBeVisible();
-
-  await page.getByRole("button", { name: "Thoát hỗ trợ" }).click();
-  const endDialog = page.getByRole("dialog");
-  await endDialog.getByRole("button", { name: "Kết thúc phiên" }).click();
-  await expect(page).toHaveURL(`${PLATFORM}/superadmin/support-access`, {
-    timeout: 60_000,
-  });
 });
 
 test("restricted platform staff enters portal with backend RBAC and token stays on platform", async ({
@@ -175,9 +140,6 @@ test("restricted platform staff enters portal with backend RBAC and token stays 
   await expect(restrictedPage.getByText("Chỉ đọc").first()).toBeVisible({
     timeout: 60_000,
   });
-  await expect(
-    restrictedPage.getByRole("link", { name: "Truy cập hỗ trợ" }),
-  ).toHaveCount(0);
 
   await restrictedPage.goto(`${PLATFORM}/superadmin/tenants`);
   await expect(

@@ -206,11 +206,6 @@
       "raw": 760554,
       "gzip": 237112
     },
-    "/superadmin/apps": {
-      "chunks": 13,
-      "raw": 753473,
-      "gzip": 235005
-    },
     "/superadmin/plans": {
       "chunks": 14,
       "raw": 767409,

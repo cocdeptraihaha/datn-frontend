@@ -21,7 +21,6 @@ export const createSuperAdminAccess = (
   permissions: [...ALL_PERMISSIONS],
   grantableRoles: ["super_admin", "platform_admin", "platform_viewer"],
   user: { id: 1, name: "Test Admin", email: "admin@example.com", is_super_admin: true, is_platform_user: true },
-  supportAccess: null,
   isLegacyFallback: false,
   apiAvailable: true,
   error: null,

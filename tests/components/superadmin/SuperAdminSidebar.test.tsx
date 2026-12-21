@@ -24,11 +24,11 @@ describe("SuperAdminSidebar", () => {
 
     expect(screen.getByRole("link", { name: "Tổng quan nền tảng" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Cửa hàng (Tenants)" }).getAttribute("href")).toBe("/superadmin/tenants");
-    expect(screen.getByRole("link", { name: "Ứng dụng" }).getAttribute("href")).toBe("/superadmin/apps");
+    expect(screen.queryByRole("link", { name: "Ứng dụng" })).toBeNull();
     expect(screen.getByRole("link", { name: "Tài khoản" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Vai trò & quyền" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tên miền" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Truy cập hỗ trợ" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Truy cập hỗ trợ" })).toBeNull();
     expect(screen.getByRole("link", { name: "Giám sát thanh toán" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Mẫu giao diện" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Thành phần Puck" })).toBeNull();
@@ -51,12 +51,5 @@ describe("SuperAdminSidebar", () => {
     expect(screen.queryByRole("link", { name: "Ứng dụng" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Giám sát thanh toán" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Cài đặt nền tảng" })).toBeNull();
-  });
-
-  it("shows the Apps module only to the super_admin role", () => {
-    renderSidebar(createSuperAdminAccess({ role: "platform_admin" }));
-
-    expect(screen.getByRole("link", { name: "Tài khoản" })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Ứng dụng" })).toBeNull();
   });
 });

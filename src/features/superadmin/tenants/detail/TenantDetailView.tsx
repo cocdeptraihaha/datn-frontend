@@ -9,7 +9,6 @@ import {
   CreditCard,
   Globe2,
   History,
-  LifeBuoy,
   Package,
   RefreshCw,
   ShieldAlert,
@@ -61,7 +60,6 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
   const canView = access.can(PERMISSIONS.tenantsView);
   const canManage = access.can(PERMISSIONS.tenantsManage);
   const canTransfer = access.can(PERMISSIONS.tenantsTransfer);
-  const canSupport = access.can(PERMISSIONS.supportAccessManage);
 
   const query = useQuery({
     queryKey: ["superadmin", "tenants", "detail", tenantId],
@@ -176,17 +174,6 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
             title="Trạng thái cửa hàng"
             description="Tách biệt với trạng thái đăng ký gói."
             className="sm:col-span-2"
-            actions={
-              canSupport ? (
-                <Link
-                  href={`/superadmin/support-access?tenant_id=${encodeURIComponent(String(tenant.id))}`}
-                  className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
-                >
-                  <LifeBuoy className="h-4 w-4" aria-hidden="true" />
-                  Truy cập hỗ trợ
-                </Link>
-              ) : null
-            }
           >
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={tenant.status} />

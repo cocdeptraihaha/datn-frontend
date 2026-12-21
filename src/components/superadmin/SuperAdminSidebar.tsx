@@ -7,7 +7,6 @@ import {
   Activity,
   ArrowLeftRight,
   BarChart3,
-  Blocks,
   Building2,
   ClipboardList,
   CreditCard,
@@ -18,7 +17,6 @@ import {
   Globe2,
   LayoutDashboard,
   LayoutTemplate,
-  LifeBuoy,
   Lock,
   Megaphone,
   Menu,
@@ -44,7 +42,6 @@ type NavItem = {
   href: string;
   icon: LucideIcon;
   permission: string;
-  superAdminOnly?: boolean;
 };
 
 type NavGroup = {
@@ -86,14 +83,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         permission: PERMISSIONS.tenantsView,
       },
       {
-        name: "Ứng dụng",
-        short: "Ứng dụng",
-        href: "/superadmin/apps",
-        icon: Blocks,
-        permission: PERMISSIONS.appsView,
-        superAdminOnly: true,
-      },
-      {
         name: "Tài khoản",
         short: "Tài khoản",
         href: "/superadmin/users",
@@ -113,13 +102,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         href: "/superadmin/domains",
         icon: Globe2,
         permission: PERMISSIONS.domainsView,
-      },
-      {
-        name: "Truy cập hỗ trợ",
-        short: "Hỗ trợ",
-        href: "/superadmin/support-access",
-        icon: LifeBuoy,
-        permission: PERMISSIONS.supportAccessView,
       },
     ],
   },
@@ -252,13 +234,11 @@ export const NAV_TIMESTAMP_ICON = FileClock;
 export default function SuperAdminSidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { can, role, roleLabel, apiAvailable } = useSuperAdminAccess();
+  const { can, roleLabel, apiAvailable } = useSuperAdminAccess();
 
   const visibleGroups = SUPERADMIN_NAVIGATION.map((group) => ({
     ...group,
-    items: group.items.filter(
-      (item) => (!item.superAdminOnly || role === "super_admin") && can(item.permission),
-    ),
+    items: group.items.filter((item) => can(item.permission)),
   })).filter((group) => group.items.length > 0);
 
   return (

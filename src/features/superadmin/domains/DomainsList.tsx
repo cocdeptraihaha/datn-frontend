@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw, Trash2 } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
@@ -12,7 +12,6 @@ import {
   PageHeader,
   Panel,
   ResourceTable,
-  SA_BTN,
   SA_BTN_SECONDARY,
   SA_FOCUS,
   SA_INPUT,
@@ -28,9 +27,7 @@ import {
   domainKindLabel as kindLabel,
   type DomainAction,
   type DomainItem,
-  type TenantOption,
 } from "./types";
-import AddDomainDialog from "./AddDomainDialog";
 import DomainActionDialog from "./DomainActionDialog";
 
 export default function DomainsList() {
@@ -43,11 +40,6 @@ export default function DomainsList() {
   const [statusFilter, setStatusFilter] = useState("");
 
   const list = useSuperAdminList<DomainItem>("domains", undefined, canView);
-  const tenantsQuery = useSuperAdminList<TenantOption>(
-    "tenants",
-    { per_page: 100 },
-    canView && canManage,
-  );
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -62,7 +54,6 @@ export default function DomainsList() {
     });
   }, [list.rows, search, kindFilter, statusFilter]);
 
-  const [addOpen, setAddOpen] = useState(false);
   const [actionTarget, setActionTarget] = useState<DomainAction | null>(null);
 
   if (!canView) {
@@ -193,24 +184,17 @@ export default function DomainsList() {
       <PageHeader
         eyebrow="Quản lý nền tảng"
         title="Tên miền"
-        description="Quản lý subdomain, custom domain, xác minh DNS và trạng thái SSL. Custom domain mới tạo ở trạng thái chờ; chỉ được định tuyến sau khi xác minh bản ghi TXT."
+        description="Theo dõi tên miền của cửa hàng, xác minh DNS và kiểm tra trạng thái SSL."
         actions={
-          <>
-            {canManage ? (
-              <button type="button" onClick={() => setAddOpen(true)} className={cn(SA_BTN, SA_FOCUS)}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> Thêm tên miền
-              </button>
-            ) : null}
-            <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
-              <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
-              Làm mới
-            </button>
-          </>
+          <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+            <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
+            Làm mới
+          </button>
         }
       />
 
       <Notice tone="muted">
-        Chưa chứng minh sở hữu DNS thì chưa trỏ cửa hàng. Một tên miền không gắn hai cửa hàng (trùng trả 422). Lỗi SSL giữ đường truy cập cũ.
+        Tên miền riêng chỉ được định tuyến sau khi xác minh quyền sở hữu qua DNS.
       </Notice>
 
       <Panel title="Bộ lọc tên miền">
@@ -268,17 +252,6 @@ export default function DomainsList() {
         emptyMessage="Chưa có tên miền nào."
         minWidth={980}
       />
-
-      {addOpen ? (
-        <AddDomainDialog
-          tenants={tenantsQuery.rows}
-          onClose={() => setAddOpen(false)}
-          onDone={() => {
-            setAddOpen(false);
-            void list.refetch();
-          }}
-        />
-      ) : null}
 
       {actionTarget ? (
         <DomainActionDialog

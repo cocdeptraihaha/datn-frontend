@@ -12,12 +12,6 @@ export type DomainItem = {
   tenant?: { id?: string; name?: string | null; status?: string | null } | null;
 };
 
-export type TenantOption = {
-  id: string;
-  store_name?: string | null;
-  data?: { store_name?: string | null } | null;
-};
-
 export type DomainAction = { kind: "verify" | "check-ssl" | "delete"; domain: DomainItem };
 
 export const domainDateTime = (value?: string | null): string => {

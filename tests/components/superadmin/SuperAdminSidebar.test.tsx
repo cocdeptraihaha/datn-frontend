@@ -31,7 +31,7 @@ describe("SuperAdminSidebar", () => {
     expect(screen.getByRole("link", { name: "Truy cập hỗ trợ" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Giám sát thanh toán" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Mẫu giao diện" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Thành phần Puck" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Thành phần Puck" })).toBeNull();
     expect(screen.getByRole("link", { name: "Cờ tính năng" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Yêu cầu hỗ trợ" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Thông báo" })).toBeTruthy();

@@ -185,13 +185,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         permission: PERMISSIONS.templatesView,
       },
       {
-        name: "Thành phần Puck",
-        short: "Puck",
-        href: "/superadmin/components",
-        icon: Blocks,
-        permission: PERMISSIONS.componentsView,
-      },
-      {
         name: "Cờ tính năng",
         short: "Cờ",
         href: "/superadmin/feature-flags",

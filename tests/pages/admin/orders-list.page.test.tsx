@@ -382,4 +382,98 @@ describe("AdminOrdersPage order links and action state", () => {
       }),
     );
   });
+
+  it("refreshes dialog actions from each PUT response across a paid bank transfer without refetching", async () => {
+    const initialOrder = {
+      ...makeOrder(11),
+      payment_method: "banking",
+      financial_status: "paid",
+      status: "open",
+      fulfillment_status: "unfulfilled",
+      allowed_actions: ["confirm"],
+      cod: null,
+    };
+    const listResponse = {
+      data: {
+        data: [makeListRow(11)],
+        meta: {
+          current_page: 1,
+          last_page: 1,
+          per_page: 15,
+          total: 1,
+          status_counts: {
+            all: 1,
+            open: 1,
+            confirmed: 0,
+            completed: 0,
+            cancelled: 0,
+          },
+        },
+      },
+    };
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") return listResponse;
+      if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/orders/11") return { data: { data: { ...initialOrder } } };
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    let refreshed = { ...initialOrder };
+    vi.mocked(api.put).mockImplementation(async (url: string, payload: unknown) => {
+      if (url !== "/admin/orders/11/status") throw new Error(`Unexpected PUT ${url}`);
+      const body = payload as { status?: string; fulfillment_status?: string };
+      if (body.status === "confirmed") {
+        refreshed = { ...refreshed, status: "confirmed", allowed_actions: ["dispatch"] };
+      } else if (body.fulfillment_status === "fulfilled") {
+        refreshed = { ...refreshed, fulfillment_status: "fulfilled", allowed_actions: ["mark_delivered"] };
+      } else if (body.fulfillment_status === "delivered") {
+        refreshed = { ...refreshed, fulfillment_status: "delivered", allowed_actions: ["complete"] };
+      } else if (body.status === "completed") {
+        refreshed = { ...refreshed, status: "completed", allowed_actions: [] };
+      } else {
+        throw new Error(`Unexpected PUT payload ${JSON.stringify(body)}`);
+      }
+      return {
+        data: {
+          data: { ...refreshed },
+          message: "Cập nhật trạng thái đơn hàng thành công.",
+        },
+      };
+    });
+
+    const clickEnabledAction = async (
+      name: string,
+      expectedPayload: Record<string, string>,
+    ) => {
+      const button = await waitFor(() => {
+        const element = screen.getByRole("button", { name }) as HTMLButtonElement;
+        expect(element.disabled).toBe(false);
+        return element;
+      });
+      fireEvent.click(button);
+      await waitFor(() =>
+        expect(api.put).toHaveBeenCalledWith("/admin/orders/11/status", expectedPayload),
+      );
+    };
+
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    await screen.findByText("ORD-11");
+    fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
+    expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+
+    await clickEnabledAction("Xác nhận đơn", { status: "confirmed" });
+    await clickEnabledAction("Bắt đầu giao hàng", { fulfillment_status: "fulfilled" });
+    await clickEnabledAction("Xác nhận đã giao", { fulfillment_status: "delivered" });
+    await clickEnabledAction("Hoàn thành đơn", { status: "completed" });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Xác nhận đơn" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Bắt đầu giao hàng" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Xác nhận đã giao" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Hoàn thành đơn" })).toBeNull();
+    });
+    expect(api.put).toHaveBeenCalledTimes(4);
+    expect(
+      vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders/11"),
+    ).toHaveLength(1);
+  });
 });

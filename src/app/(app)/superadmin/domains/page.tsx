@@ -1,7 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import DomainsList from "@/features/superadmin/domains/DomainsList";
-
-export default function SuperAdminDomainsPage() {
-  return <DomainsList />;
+export default function Page() {
+  redirect("/superadmin/resource-usage/domains");
 }

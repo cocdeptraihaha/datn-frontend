@@ -1,5 +1,6 @@
 "use client";
 
+import ResourceTabs from "@/features/superadmin/resource-usage/ResourceTabs";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Gauge, RefreshCw } from "lucide-react";
@@ -70,7 +71,7 @@ export default function ResourceUsagePage() {
   if (!canView) {
     return (
       <div className="space-y-4">
-        <PageHeader eyebrow="Quản trị hệ thống" title="Tài nguyên & hạn mức" />
+        <PageHeader eyebrow="Quản lý nền tảng" title="Tài nguyên & hạn mức" />
         <AccessDeniedBlock message="Bạn không có quyền xem tài nguyên (operations.view)." />
       </div>
     );
@@ -102,7 +103,7 @@ export default function ResourceUsagePage() {
         );
       },
     },
-    ...RESOURCE_DEFINITIONS.map((resource) => ({
+    ...RESOURCE_DEFINITIONS.filter((resource) => resource.key !== "domains").map((resource) => ({
       key: resource.key,
       header: resource.label,
       render: (row: ResourceRow) => (
@@ -142,15 +143,17 @@ export default function ResourceUsagePage() {
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
-        eyebrow="Quản trị hệ thống"
-        title="Tài nguyên & hạn mức theo gói"
-        description="Theo dõi sản phẩm, nhân viên, storage, database và tên miền theo cửa hàng; điều chỉnh ngoại lệ hạn mức. Hạ gói không xóa dữ liệu; ghi vượt hạn mức bị API chặn 422."
+        eyebrow="Quản lý nền tảng"
+        title="Tài nguyên & hạn mức"
+        description="Theo dõi mức sử dụng sản phẩm, nhân viên, dung lượng lưu trữ và cơ sở dữ liệu của từng cửa hàng. Hỗ trợ ghi đè hạn mức và giữ nguyên dữ liệu khi hạ gói."
         actions={
           <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", query.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
           </button>
         }
       />
+
+      <ResourceTabs active="usage" />
 
       <Notice tone="muted">
         Hạn mức hiệu lực = gói của đăng ký hiện tại, ghi đè bởi ngoại lệ theo cửa hàng. Kiểm tra dưới ngưỡng, đúng ngưỡng và suất cuối được backend khóa giao dịch để tránh hai yêu cầu đồng thời cùng vượt.

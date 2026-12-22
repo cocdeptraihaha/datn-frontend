@@ -13,7 +13,6 @@ import {
   ExternalLink,
   FileClock,
   Gauge,
-  Globe2,
   LayoutDashboard,
   Lock,
   Megaphone,
@@ -40,6 +39,7 @@ type NavItem = {
   href: string;
   icon: LucideIcon;
   permission: string;
+  fallback?: { permission: string; href: string };
 };
 
 type NavGroup = {
@@ -95,11 +95,12 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         permission: PERMISSIONS.rolesView,
       },
       {
-        name: "Tên miền",
-        short: "Tên miền",
-        href: "/superadmin/domains",
-        icon: Globe2,
-        permission: PERMISSIONS.domainsView,
+        name: "Tài nguyên & hạn mức",
+        short: "Tài nguyên",
+        href: "/superadmin/resource-usage",
+        icon: Gauge,
+        permission: PERMISSIONS.resourceUsageView,
+        fallback: { permission: PERMISSIONS.domainsView, href: "/superadmin/resource-usage/domains" },
       },
     ],
   },
@@ -183,13 +184,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         permission: PERMISSIONS.systemHealthView,
       },
       {
-        name: "Tài nguyên & hạn mức",
-        short: "Tài nguyên",
-        href: "/superadmin/resource-usage",
-        icon: Gauge,
-        permission: PERMISSIONS.resourceUsageView,
-      },
-      {
         name: "Bảo mật",
         short: "Bảo mật",
         href: "/superadmin/security",
@@ -216,7 +210,10 @@ export default function SuperAdminSidebar() {
 
   const visibleGroups = SUPERADMIN_NAVIGATION.map((group) => ({
     ...group,
-    items: group.items.filter((item) => can(item.permission)),
+    items: group.items.flatMap((item) => {
+      if (can(item.permission)) return [item];
+      return item.fallback && can(item.fallback.permission) ? [{ ...item, ...item.fallback }] : [];
+    }),
   })).filter((group) => group.items.length > 0);
 
   return (

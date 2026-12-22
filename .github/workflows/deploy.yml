@@ -363,4 +363,51 @@ jobs:
           health_check || rollback
 
           echo "deployed $sha; login returned HTTP 200"
+          (
+            set -euo pipefail
+            root=/srv/tenantify-frontend
+            [ -d "$root" ] || exit 1
+            [ ! -L "$root" ] || exit 1
+            cd -P "$root" || exit 1
+            [ "$PWD" = "$root" ] || exit 1
+            [ -d releases ] || exit 1
+            [ ! -L releases ] || exit 1
+            [ -L current ] || exit 1
+            active=$(realpath -e current) || exit 1
+            [[ "$active" =~ ^/srv/tenantify-frontend/releases/[0-9a-f]{40}$ ]] || exit 1
+            [ -d "$active" ] || exit 1
+            [ ! -L "$active" ] || exit 1
+            prev=${previous:-}
+            keep=2
+            if [ -n "$prev" ]; then
+              [[ "$prev" =~ ^releases/[0-9a-f]{40}$ ]] || exit 1
+              [ -d "$prev" ] || exit 1
+              [ ! -L "$prev" ] || exit 1
+              prev_abs=$(realpath -e "$prev") || exit 1
+              [[ "$prev_abs" =~ ^/srv/tenantify-frontend/releases/[0-9a-f]{40}$ ]] || exit 1
+              if [ "$prev_abs" != "$active" ]; then
+                keep=1
+              fi
+            fi
+            sorted=$(find releases -regextype posix-extended -mindepth 1 -maxdepth 1 -type d -regex 'releases/[0-9a-f]{40}' -printf '%T@ %p\n' | sort -rn) || exit 1
+            removed=0
+            while read -r timestamp dir; do
+              [[ "$dir" =~ ^releases/[0-9a-f]{40}$ ]] || continue
+              p="$root/$dir"
+              [[ -d "$p" && ! -L "$p" && -f "$p/package.json" && -d "$p/.next" && -d "$p/node_modules" ]] || continue
+              if [[ "$p" == "$active" || "$dir" == "$prev" ]]; then
+                continue
+              fi
+              if (( keep > 0 )); then
+                keep=$((keep - 1))
+                continue
+              fi
+              [[ "$(realpath -e current)" == "$active" ]] || exit 1
+              [[ "$(realpath -e "$dir")" == "$p" ]] || exit 1
+              rm -rf --one-file-system -- "$p" || exit 1
+              removed=$((removed + 1))
+            done <<< "$sorted"
+            printf 'removed=%s\n' "$removed"
+            df -Pm . | awk 'NR==2 { print "avail_mb=" $4 }'
+          )
           REMOTE

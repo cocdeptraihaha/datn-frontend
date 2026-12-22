@@ -49,7 +49,7 @@ export default function RestoreSettingsDialog({
       onConfirm={() => void confirmRestore()}
     >
       <p className={cn("text-sm", SA_MUTED)}>
-        Giá trị hiện tại sẽ được thay bằng giá trị trước đó; phiên bản hiện tại vẫn được lưu vào lịch sử. Bí mật chỉ khôi phục bản mã hóa cũ, không hiển thị.
+        Khôi phục phiên bản này sẽ thay thế giá trị hiện tại nhưng vẫn giữ lại giá trị đó trong lịch sử.
       </p>
     </ConfirmDialog>
   );

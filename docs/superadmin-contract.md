@@ -38,7 +38,7 @@ Merchant Admin gửi `X-Tenant-Id` theo cửa hàng đang chọn). Response đ�
 | `/superadmin/resource-usage` | `GET /resources*`, `PUT /tenants/{id}/limits` | `operations.view`, `operations.manage` | usage/limits/exceeded | build/typecheck |
 | `/superadmin/system-health` | `GET /system-health`, `POST /system-health/check` | `system.health.view` | metric `ok|missing|error`, alerts, `missing_sources` | build/typecheck |
 | `/superadmin/security` | `GET /security/login-attempts` | `users.view` | attempts; sessions theo từng user | per-user sessions |
-| `/superadmin/settings` | `GET/PUT /settings`, history/restore, test-email | `settings.view`, `settings.manage` | masked secrets, maintenance scopes | build/typecheck |
+| `/superadmin/settings` | `GET/PUT /settings`, history/restore | `settings.view`, `settings.manage` | support_email, maintenance scopes | build/typecheck |
 
 ## Merchant integrations
 

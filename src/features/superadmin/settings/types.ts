@@ -1,7 +1,5 @@
-export const SETTINGS_KEY_NAME = "platform.name";
 export const SETTINGS_KEY_SUPPORT_EMAIL = "platform.support_email";
 export const SETTINGS_KEY_MAINTENANCE = "platform.maintenance";
-export const SETTINGS_KEY_TEST_SECRET = "platform.test_secret";
 export const MAINTENANCE_SCOPES = [
   { value: "storefront", label: "Storefront (khách)" },
   { value: "merchant_admin", label: "Merchant Admin" },
@@ -37,12 +35,10 @@ export type SettingsHistory = {
 };
 
 export type SettingsFormState = {
-  platformName: string;
   supportEmail: string;
   maintenanceEnabled: boolean;
   maintenanceScopes: string[];
   maintenanceMessage: string;
-  testSecret: string;
   reason: string;
 };
 
@@ -60,14 +56,12 @@ export const settingsToForm = (payload: SettingsPayload): SettingsFormState => {
     payload.maintenance ??
     {};
   return {
-    platformName: settingValueText(settings[SETTINGS_KEY_NAME]?.value),
     supportEmail: settingValueText(settings[SETTINGS_KEY_SUPPORT_EMAIL]?.value),
     maintenanceEnabled: Boolean(maintenanceValue.enabled),
     maintenanceScopes: Array.isArray(maintenanceValue.scopes) && maintenanceValue.scopes.length > 0
       ? maintenanceValue.scopes
       : ["storefront", "merchant_admin"],
     maintenanceMessage: maintenanceValue.message || "Hệ thống đang bảo trì.",
-    testSecret: "",
     reason: "",
   };
 };

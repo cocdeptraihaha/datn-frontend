@@ -118,7 +118,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Cài đặt nền tảng"
-        description="Cấu hình chung, email thử nghiệm, bật/tắt bảo trì theo phạm vi (storefront/merchant_admin) và lịch sử thay đổi có thể khôi phục. Bí mật được che và không trả về từ API."
+        description="Quản lý email hỗ trợ, thông báo bảo trì, lịch sử thay đổi và khôi phục cài đặt."
         actions={
           <button
             type="button"

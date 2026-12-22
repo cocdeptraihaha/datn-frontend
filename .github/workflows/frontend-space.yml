@@ -1,0 +1,70 @@
+name: Frontend space
+
+on:
+  push:
+    branches:
+      - ops/frontend-space-133
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-space:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check remote services read-only
+        shell: bash
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY_FILE=""
+          KNOWN_HOSTS_FILE=""
+          cleanup() {
+            [ -z "$KEY_FILE" ] || rm -f "$KEY_FILE"
+            [ -z "$KNOWN_HOSTS_FILE" ] || rm -f "$KNOWN_HOSTS_FILE"
+          }
+          trap cleanup EXIT
+          KEY_FILE="$(mktemp "${RUNNER_TEMP}/reverb_key.XXXXXX")"
+          KNOWN_HOSTS_FILE="$(mktemp "${RUNNER_TEMP}/reverb_known_hosts.XXXXXX")"
+          chmod 600 "$KEY_FILE" "$KNOWN_HOSTS_FILE"
+          printf '%s\n' "$(printf '%s' "$VPS_SSH_KEY" | tr -d '\r')" > "$KEY_FILE"
+          printf '%s\n' "$(printf '%s' "$VPS_KNOWN_HOSTS" | tr -d '\r')" > "$KNOWN_HOSTS_FILE"
+          HOST="$(printf '%s' "$VPS_HOST" | tr -d '\r\n ')"
+          USER_NAME="$(printf '%s' "$VPS_USER" | tr -d '\r\n ')"
+          PORT="$(printf '%s' "$VPS_PORT" | tr -d '\r\n ')"
+          PORT="${PORT:-22}"
+          case "$PORT" in *[!0-9]*) exit 1 ;; esac
+          ssh -T \
+            -i "$KEY_FILE" \
+            -p "$PORT" \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$KNOWN_HOSTS_FILE" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o LogLevel=ERROR \
+            "$USER_NAME@$HOST" 'bash -s' 2>/dev/null <<'REMOTE'
+          set -euo pipefail
+          cd /srv/tenantify-frontend
+          cur=$(basename "$(readlink current)")
+          [[ "$cur" =~ ^[0-9a-f]{40}$ ]] || { echo "invalid current sha: $cur" >&2; exit 1; }
+          echo "current_sha=$cur"
+          df -Pm . | awk 'NR==2{print "avail_mb=" $4}'
+          df -Pi . | awk 'NR==2{print "avail_inodes=" $4}'
+          count=0; total=0
+          for d in releases/*; do
+            b=${d##*/}
+            [[ -d "$d" && ! -L "$d" ]] || continue
+            [[ "$b" =~ ^[0-9a-f]{40}$ ]] || continue
+            m=$(du -sm -- "$d" | awk '{print $1}')
+            count=$((count+1)); total=$((total+m))
+          done
+          echo "physical_release_count=$count"
+          echo "physical_release_total_mb=$total"
+          REMOTE

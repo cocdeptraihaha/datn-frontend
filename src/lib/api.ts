@@ -176,7 +176,13 @@ axios.interceptors.response.use(
       String(config.method ?? "").toLowerCase() === "get" &&
       Boolean(readBearerToken(config)) &&
       axios.getUri(config) === `${getApiBaseUrl()}/auth/me`;
-    if (!shouldSkipAuthMeLog) {
+    const shouldSkipLoginValidationLog =
+      error?.response?.status === 422 &&
+      error.config != null &&
+      error.config.method?.toLowerCase() === "post" &&
+      axios.getUri(error.config) === getApiBaseUrl() + "/auth/login";
+
+    if (!shouldSkipAuthMeLog && !shouldSkipLoginValidationLog) {
       logRequestError("axios", error);
     }
     return Promise.reject(error);

@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { RefreshCw, ShieldCheck, UserCog } from "lucide-react";
+import { RefreshCw, ShieldCheck } from "lucide-react";
 import { isApiUnavailable, useSuperAdminSingleton } from "@/lib/superadmin/api";
 import {
   BACKEND_PERMISSION_LABELS,
@@ -21,7 +20,6 @@ import {
   Panel,
   SA_BTN_SECONDARY,
   SA_FOCUS,
-  SA_LINK,
   SA_MUTED,
   StatusBadge,
 } from "@/components/superadmin/ui";
@@ -72,13 +70,8 @@ export default function RolesPage() {
       <PageHeader
         eyebrow="Quản lý nền tảng"
         title="Vai trò & quyền nền tảng"
-        description="Vai trò nền tảng được định nghĩa trong cấu hình RBAC của backend. Cổng quản trị hiển thị danh mục quyền và phân bổ từng vai trò; gán vai trò thực hiện tại chi tiết tài khoản (yêu cầu roles.manage)."
+        description="Quản lý vai trò tại Tài khoản > Cấp quyền."
         actions={
-          <>
-            <Link href="/superadmin/users" className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
-              <UserCog className="h-4 w-4" aria-hidden="true" />
-              Gán vai trò tại tài khoản
-            </Link>
             <button
               type="button"
               onClick={() => void payload.refetch()}
@@ -88,7 +81,6 @@ export default function RolesPage() {
               <RefreshCw className={cn("h-4 w-4", payload.isFetching && "motion-safe:animate-spin")} aria-hidden="true" />
               Làm mới
             </button>
-          </>
         }
       />
 
@@ -164,10 +156,6 @@ export default function RolesPage() {
                 </section>
               ))}
             </div>
-            <p className={cn("mt-4 text-xs", SA_MUTED)}>
-              Xem thêm chi tiết tài khoản để biết vai trò hiệu lực và{" "}
-              <Link href="/superadmin/users" className={cn(SA_LINK, SA_FOCUS)}>roles_grantable</Link> hiện có của bạn.
-            </p>
           </Panel>
         </>
       )}

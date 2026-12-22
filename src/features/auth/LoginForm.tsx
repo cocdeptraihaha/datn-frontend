@@ -73,6 +73,20 @@ export default function LoginForm() {
       enterAdmin(router, destination.url);
     } catch (error: unknown) {
       const info = readApiError(error);
+      if (
+        axios.isAxiosError(error) &&
+        error.response?.status === 422 &&
+        (info.message === "The provided credentials are incorrect." ||
+          info.errors?.email?.[0] === "The provided credentials are incorrect.")
+      ) {
+        setError("email", {
+          type: "server",
+          message: "Email hoặc mật khẩu không đúng.",
+        });
+        setFocus("email");
+        toast.error("Email hoặc mật khẩu không đúng.");
+        return;
+      }
       const mapped = mapLaravelErrors(info.errors, LOGIN_FIELD_MAP);
 
       mapped.fields.forEach((field) => {

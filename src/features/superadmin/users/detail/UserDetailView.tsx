@@ -20,7 +20,6 @@ import {
   isNotFound,
   useSuperAdminDetail,
   useSuperAdminList,
-  useSuperAdminSingleton,
 } from "@/lib/superadmin/api";
 import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
@@ -47,17 +46,18 @@ import {
   MAX_LOGIN_ATTEMPTS,
   roleLabel,
   type LoginAttempt,
-  type RolesPayload,
   type UserDetail,
   type UserSession,
 } from "./types";
 import UserStatusDialog from "./UserStatusDialog";
 import RevokeSessionDialog from "./RevokeSessionDialog";
 import PlatformRoleDialog from "./PlatformRoleDialog";
+import { useSuperadminInvalidate } from "@/lib/superadmin-queries";
 
 export default function UserDetailView({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = use(params);
   const access = useSuperAdminAccess();
+  const invalidate = useSuperadminInvalidate();
   const canView = access.can(PERMISSIONS.usersView);
   const canManage = access.can(PERMISSIONS.usersManage);
   const canManageAccounts = access.role === "super_admin" && canManage;
@@ -65,12 +65,6 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
   const canRoles = access.can(PERMISSIONS.rolesManage);
 
   const detailQuery = useSuperAdminDetail<UserDetail>("users", userId, canView);
-  const rolesQuery = useSuperAdminSingleton<RolesPayload>(
-    "roles",
-    undefined,
-    canView && canRoles,
-  );
-
   const user = detailQuery.data ?? null;
   const attemptsList = useSuperAdminList<LoginAttempt>(
     "security/login-attempts",
@@ -96,11 +90,6 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
   const memberships = Array.isArray(user?.memberships) ? user.memberships : [];
   const sessions = Array.isArray(user?.sessions) ? user.sessions : [];
   const attempts = attemptsList.rows;
-  const roleOptions = (() => {
-    const grantable = access.grantableRoles;
-    if (grantable.length > 0) return grantable;
-    return (rolesQuery.data?.roles ?? []).map((role) => role.name);
-  })();
 
   const refresh = () => {
     void detailQuery.refetch();
@@ -195,10 +184,10 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
                     </span>
                   ) : null}
                   <span>{roleLabel(user.effective_platform_role || user.platform_role)}</span>
-                  {canRoles ? (
+                  {canRoles && access.user?.id != null && String(user.id) !== String(access.user.id) ? (
                     <button type="button" onClick={() => setRoleOpen(true)} className={cn(SA_BTN_SECONDARY, "min-h-8 px-2 text-xs", SA_FOCUS)}>
                       <UserCog className="h-3.5 w-3.5" aria-hidden="true" />
-                      Gán vai trò
+                      Cấp quyền
                     </button>
                   ) : null}
                 </dd>
@@ -370,12 +359,10 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
         <PlatformRoleDialog
           key={`role-${user.id}`}
           user={user}
-          roleOptions={roleOptions}
-          loading={rolesQuery.isLoading}
           onClose={() => setRoleOpen(false)}
           onDone={() => {
             setRoleOpen(false);
-            void detailQuery.refetch();
+            invalidate("users");
           }}
         />
       ) : null}

@@ -73,25 +73,16 @@ export default function TicketDetailView({ params }: { params: Promise<{ ticketI
     setReplyBusy(true);
     setReplyError(null);
     try {
-      const response = await api.post<{ data?: TicketDetail }>(
-        `${superadminEndpoint("support-tickets", String(ticket.id))}/messages`,
-        {
-          body: replyBody.trim(),
-          is_internal: internalOnly,
-        },
-      );
-      const reopened =
-        ticket.status === "closed" && response.data?.data?.status === "open";
+      await api.post(`${superadminEndpoint("support-tickets", String(ticket.id))}/messages`, {
+        body: replyBody.trim(),
+        is_internal: internalOnly,
+      });
       toast.success(
         internalOnly
           ? "Đã thêm ghi chú nội bộ."
-          : "Đã gửi phản hồi tới merchant.",
-        reopened
-          ? {
-              description: internalOnly
-                ? "Ticket đã tự mở lại do có ghi chú nội bộ."
-                : "Ticket đã tự mở lại do có phản hồi mới.",
-            }
+          : "Đã gửi phản hồi tới cửa hàng.",
+        ticket.status === "closed"
+          ? { description: "Ticket vẫn ở trạng thái đã đóng." }
           : undefined,
       );
       setReplyBody("");
@@ -264,7 +255,7 @@ export default function TicketDetailView({ params }: { params: Promise<{ ticketI
                     {replyBusy ? "Đang gửi…" : internalOnly ? "Lưu ghi chú nội bộ" : "Gửi phản hồi"}
                   </button>
                 </div>
-                <p className={cn("mt-3 text-xs", SA_MUTED)}>Nội dung được giữ nguyên khi gửi lỗi để gửi lại. Ticket đã đóng sẽ tự mở lại khi có phản hồi nền tảng.</p>
+                <p className={cn("mt-3 text-xs", SA_MUTED)}>Nội dung được giữ nguyên khi gửi lỗi để gửi lại. Phản hồi và ghi chú nội bộ không thay đổi trạng thái ticket. Ticket đã đóng sẽ mở lại khi cửa hàng phản hồi hoặc khi bạn chọn “Mở lại ticket”.</p>
               </Panel>
             </>
           ) : (

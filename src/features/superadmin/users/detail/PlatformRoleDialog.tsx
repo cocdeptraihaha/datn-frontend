@@ -24,38 +24,41 @@ import {
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 import type { UserDetail } from "./types";
+import { useRoleChoices } from "./useRoleChoices";
+import PermissionPreview from "./PermissionPreview";
 
 export default function PlatformRoleDialog({
   user,
-  roleOptions,
-  loading,
   onClose,
   onDone,
 }: {
   user: UserDetail;
-  roleOptions: string[];
-  loading: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [roleName, setRoleName] = useState(user.platform_role || user.effective_platform_role || "");
+  const [roleName, setRoleName] = useState(
+    user.effective_platform_role ||
+      user.platform_role ||
+      (user.is_super_admin ? "super_admin" : ""),
+  );
+  const { query, options, selected, canRemove, canSubmit, catalog } =
+    useRoleChoices(user, roleName);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const confirm = async () => {
-    if (busy) return;
-    if (!roleName) {
-      setError("Vui lòng chọn vai trò nền tảng.");
-      return;
-    }
+    if (busy || !canSubmit) return;
     setBusy(true);
     setError(null);
     try {
-      await api.put(`${superadminEndpoint("users", String(user.id))}/platform-role`, {
-        platform_role: roleName,
-        reason: reason.trim() || undefined,
-      });
+      await api.put(
+        `${superadminEndpoint("users", String(user.id))}/platform-role`,
+        {
+          platform_role: roleName === "__remove" ? null : roleName,
+          reason: reason.trim() || undefined,
+        },
+      );
       toast.success("Đã cập nhật vai trò nền tảng.");
       onDone();
     } catch (caught: unknown) {
@@ -72,38 +75,65 @@ export default function PlatformRoleDialog({
 
   return (
     <Modal
-      title="Gán vai trò nền tảng"
+      title="Cấp quyền"
+      busy={busy}
+      wide
       description={`Tài khoản: ${user.email || user.name}. Chỉ gán được vai trò trong nhóm quyền hiện có của bạn.`}
       onClose={onClose}
     >
       <div className="space-y-4">
-        {loading ? (
+        {query.isLoading ? (
           <LoadingBlock label="Đang tải vai trò…" />
+        ) : query.isError ? (
+          <button
+            type="button"
+            className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
+            onClick={() => query.refetch()}
+          >
+            Không tải được vai trò. Thử lại
+          </button>
         ) : (
-          <div>
-            <label htmlFor="user-platform-role" className={SA_LABEL}>Vai trò nền tảng</label>
+          <div className="space-y-2">
+            <label htmlFor="user-platform-role" className={SA_LABEL}>
+              Vai trò nền tảng
+            </label>
             <select
               id="user-platform-role"
               value={roleName}
-              onChange={(event) => setRoleName(event.target.value)}
-              className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+              onChange={(event) => {
+                setRoleName(event.target.value);
+                setError(null);
+              }}
+              disabled={busy}
+              className={cn(SA_SELECT, SA_FOCUS)}
             >
-              <option value="">-- Chọn vai trò --</option>
-              {roleOptions.map((name) => (
+              <option value="" disabled>
+                Chọn vai trò
+              </option>
+              {options.map(({ name }) => (
                 <option key={name} value={name}>
-                  {ROLE_LABELS[name] ?? name} ({name})
+                  {ROLE_LABELS[name] ?? name}
                 </option>
               ))}
+              {canRemove ? (
+                <option value="__remove">Thu hồi quyền nền tảng</option>
+              ) : null}
             </select>
-            {roleOptions.length === 0 ? (
-              <p className={cn("mt-1 text-xs", SA_MUTED)}>Không có vai trò nào được phép gán ngoài phạm vi quyền của bạn.</p>
+            {selected || roleName === "__remove" ? (
+              <PermissionPreview
+                permissions={selected?.permissions ?? []}
+                catalog={catalog}
+              />
             ) : null}
           </div>
         )}
         <div>
-          <label htmlFor="user-role-reason" className={SA_LABEL}>Lý do (không bắt buộc)</label>
+          <label htmlFor="user-role-reason" className={SA_LABEL}>
+            Lý do (không bắt buộc)
+          </label>
           <textarea
             id="user-role-reason"
+            disabled={busy}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
@@ -112,13 +142,24 @@ export default function PlatformRoleDialog({
         </div>
         {error ? <FieldError id="user-role-error" message={error} /> : null}
         <p className={cn("text-xs", SA_MUTED)}>
-          Không thể tự thay đổi vai trò của mình hoặc hạ quyền super admin cuối cùng.
+          Không thể tự thay đổi vai trò của mình hoặc hạ quyền super admin cuối
+          cùng.
         </p>
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
+          >
             Hủy
           </button>
-          <button type="button" onClick={() => void confirm()} disabled={busy} className={cn(SA_BTN, SA_FOCUS)}>
+          <button
+            type="button"
+            onClick={() => void confirm()}
+            disabled={busy || !canSubmit}
+            className={cn(SA_BTN, SA_FOCUS)}
+          >
             <KeyRound className="h-4 w-4" aria-hidden="true" />
             {busy ? "Đang lưu…" : "Lưu vai trò"}
           </button>

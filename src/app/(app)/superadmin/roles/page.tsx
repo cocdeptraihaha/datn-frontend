@@ -1,7 +1,4 @@
-"use client";
-
-import RolesPage from "@/features/superadmin/roles/RolesPage";
-
-export default function SuperAdminRolesPage() {
-  return <RolesPage />;
+import { redirect } from "next/navigation";
+export default function Page() {
+  redirect("/superadmin/users/roles");
 }

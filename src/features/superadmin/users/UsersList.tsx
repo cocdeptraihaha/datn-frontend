@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
-import { PERMISSIONS, ROLE_OPTIONS } from "@/lib/superadmin/contract";
+import { PERMISSIONS, ROLE_LABELS, ROLE_OPTIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import UserAccountModal from "@/components/superadmin/UserAccountModal";
 import {
@@ -39,7 +39,8 @@ import {
   TableShell,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
-import ToggleSuperAdminDialog from "./ToggleSuperAdminDialog";
+import PlatformRoleDialog from "./detail/PlatformRoleDialog";
+import { useSuperadminInvalidate } from "@/lib/superadmin-queries";
 
 export interface UserItem {
   id: number;
@@ -60,6 +61,7 @@ const PER_PAGE = 15;
 
 export default function UsersList() {
   const access = useSuperAdminAccess();
+  const invalidate = useSuperadminInvalidate();
   const canView = access.can(PERMISSIONS.usersView);
   const canManage = access.can(PERMISSIONS.usersManage);
   const isSuperAdmin = access.role === "super_admin";
@@ -75,7 +77,7 @@ export default function UsersList() {
   const [filterLocked, setFilterLocked] = useState("");
   const [page, setPage] = useState(1);
 
-  const [toggleTarget, setToggleTarget] = useState<UserItem | null>(null);
+  const [roleTarget, setRoleTarget] = useState<UserItem | null>(null);
 
   const params = useMemo(() => {
     const next: Record<string, string | number> = { page, per_page: PER_PAGE };
@@ -162,11 +164,11 @@ export default function UsersList() {
             />
           </form>
           <div>
-            <label htmlFor="user-role-filter" className={SA_LABEL}>
+            <label htmlFor="user-super-filter" className={SA_LABEL}>
               Quyền nền tảng
             </label>
             <select
-              id="user-role-filter"
+              id="user-super-filter"
               value={filterSuperAdmin}
               onChange={(event) => {
                 setFilterSuperAdmin(event.target.value);
@@ -176,7 +178,7 @@ export default function UsersList() {
             >
               <option value="">Tất cả quyền hạn</option>
               <option value="true">Chỉ Super Admin</option>
-              <option value="false">Merchant / Người dùng thường</option>
+              <option value="false">Không phải Super Admin</option>
             </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -277,9 +279,8 @@ export default function UsersList() {
                             Super Admin
                           </span>
                         ) : (
-                          <span className={cn("text-xs", SA_MUTED)}>Người dùng / Merchant</span>
+                          <span className={cn("text-xs", SA_MUTED)}>{roleName ? (ROLE_LABELS[roleName] ?? roleName) : "Merchant"}</span>
                         )}
-                        {roleName ? <div className={cn("mt-1 text-xs", SA_MUTED)}>Vai trò: {roleName}</div> : null}
                       </td>
                       <td className={SA_TD}>
                         {user.tenants && user.tenants.length > 0 ? (
@@ -325,13 +326,13 @@ export default function UsersList() {
                           >
                             Chi tiết
                           </Link>
-                          {canManage ? (
+                          {access.can(PERMISSIONS.rolesManage) && access.user?.id != null && String(user.id) !== String(access.user.id) ? (
                             <button
                               type="button"
-                              onClick={() => setToggleTarget(user)}
+                              onClick={() => setRoleTarget(user)}
                               className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
                             >
-                              {user.is_super_admin ? "Hạ quyền" : "Cấp Super Admin"}
+                              Cấp quyền
                             </button>
                           ) : null}
                         </div>
@@ -356,14 +357,14 @@ export default function UsersList() {
         </div>
       )}
 
-      {toggleTarget ? (
-        <ToggleSuperAdminDialog
-          key={`toggle-${toggleTarget.id}`}
-          user={toggleTarget}
-          onClose={() => setToggleTarget(null)}
+      {roleTarget ? (
+        <PlatformRoleDialog
+          key={`role-${roleTarget.id}`}
+          user={{ ...roleTarget, platform_role: typeof roleTarget.platform_role === "string" ? roleTarget.platform_role : roleTarget.platform_role?.slug ?? roleTarget.platform_role?.name ?? null }}
+          onClose={() => setRoleTarget(null)}
           onDone={() => {
-            setToggleTarget(null);
-            void usersQuery.refetch();
+            setRoleTarget(null);
+            invalidate("users");
           }}
         />
       ) : null}

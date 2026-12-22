@@ -23,7 +23,6 @@ import {
   ShieldCheck,
   Tag,
   Ticket,
-  UserCog,
   Users,
   X,
   type LucideIcon,
@@ -86,13 +85,7 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         href: "/superadmin/users",
         icon: Users,
         permission: PERMISSIONS.usersView,
-      },
-      {
-        name: "Vai trò & quyền",
-        short: "Vai trò",
-        href: "/superadmin/roles",
-        icon: UserCog,
-        permission: PERMISSIONS.rolesView,
+        fallback: { permission: PERMISSIONS.rolesView, href: "/superadmin/users/roles" },
       },
       {
         name: "Tài nguyên cửa hàng",

@@ -26,7 +26,7 @@ describe("SuperAdminSidebar", () => {
     expect(screen.getByRole("link", { name: "Cửa hàng (Tenants)" }).getAttribute("href")).toBe("/superadmin/tenants");
     expect(screen.queryByRole("link", { name: "Ứng dụng" })).toBeNull();
     expect(screen.getByRole("link", { name: "Tài khoản" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Vai trò & quyền" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Vai trò & quyền" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Tên miền" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Truy cập hỗ trợ" })).toBeNull();
     expect(screen.getByRole("link", { name: "Giám sát thanh toán" })).toBeTruthy();

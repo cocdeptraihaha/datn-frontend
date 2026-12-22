@@ -1,4 +1,5 @@
 import type { DiscountFormInput } from "@/lib/merchant-form-schema";
+import { formatVnDate, getVietnamDefaultDateRange } from "@/lib/date-utils";
 
 export const DISCOUNT_API_FIELD_MAP: Record<string, keyof DiscountFormInput> = {
   code: "code",
@@ -23,6 +24,21 @@ export interface Discount {
   end_date: string | null;
   status: DiscountStatus;
 }
+
+export const createEmptyDiscountForm = (
+  now: Date = new Date(),
+): DiscountFormInput => {
+  const range = getVietnamDefaultDateRange(now);
+  return {
+    code: "",
+    type: "percentage",
+    value: null,
+    minOrderValue: null,
+    usageLimit: null,
+    startDate: range.from,
+    endDate: range.to,
+  };
+};
 
 export const emptyForm: DiscountFormInput = {
   code: "",
@@ -61,7 +77,7 @@ export const formatDiscountCurrency = (value: number) =>
 
 export const formatDiscountDate = (value: string | null) => {
   if (!value) return "Không giới hạn";
-  return new Date(value).toLocaleDateString("vi-VN");
+  return formatVnDate(value);
 };
 
 export const getDiscountValueDisplay = (

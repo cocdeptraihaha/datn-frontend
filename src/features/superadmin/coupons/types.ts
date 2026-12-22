@@ -1,3 +1,9 @@
+import {
+  formatVnDateTime,
+  getVietnamDefaultDateTimeRange,
+  utcIsoToVnWallClock,
+} from "@/lib/date-utils";
+
 export type CouponItem = {
   id: number;
   code?: string | null;
@@ -39,29 +45,21 @@ export const couponStatus = (coupon: CouponItem): string => {
   return "active";
 };
 
-export const couponDateTime = (value?: string | null): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-};
+export const couponDateTime = (value?: string | null): string =>
+  formatVnDateTime(value);
 
 export const toLocalInputValue = (value?: string | null): string =>
-  value
-    ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 16)
-    : "";
+  utcIsoToVnWallClock(value);
 
 export function couponToForm(coupon: CouponItem | null): CouponForm {
-  if (!coupon) return { ...EMPTY_COUPON_FORM };
+  if (!coupon) {
+    const range = getVietnamDefaultDateTimeRange();
+    return {
+      ...EMPTY_COUPON_FORM,
+      startsAt: range.from,
+      expiresAt: range.to,
+    };
+  }
   return {
     code: coupon.code || "",
     discountType: coupon.discount_type === "fixed" ? "fixed" : "percent",

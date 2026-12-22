@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Megaphone } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { DatePicker } from "@/components/ui/date-picker";
+import { isValidWallClockDateTime, vnWallClockToUtcIso } from "@/lib/date-utils";
 import {
   describeMutationError,
   firstFieldError,
@@ -35,6 +37,7 @@ export default function AnnouncementCreateDialog({
   const [errors, setErrors] = useState<Partial<Record<keyof AnnouncementForm, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const scheduledInvalidRef = useRef(false);
 
   const update = <K extends keyof AnnouncementForm>(key: K, value: AnnouncementForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -52,8 +55,11 @@ export default function AnnouncementCreateDialog({
         next.targetIds = "Mã gói dịch vụ phải là số.";
       }
     }
+    if (form.scheduledAt && !isValidWallClockDateTime(form.scheduledAt)) {
+      next.scheduledAt = "Ngày giờ không hợp lệ.";
+    }
     setErrors(next);
-    return Object.keys(next).length === 0;
+    return !scheduledInvalidRef.current && Object.keys(next).length === 0;
   };
 
   const submitCreate = async () => {
@@ -69,7 +75,7 @@ export default function AnnouncementCreateDialog({
         audience_type: form.audienceType,
         audience_ids: ids,
         channel: form.channel,
-        scheduled_at: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null,
+        scheduled_at: vnWallClockToUtcIso(form.scheduledAt),
       });
       toast.success(form.scheduledAt ? "Đã tạo thông báo và lên lịch phát." : "Đã lưu thông báo ở trạng thái nháp.");
       onDone();
@@ -131,8 +137,22 @@ export default function AnnouncementCreateDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="announcement-scheduled" className={SA_LABEL}>Lên lịch phát (không bắt buộc)</label>
-            <input id="announcement-scheduled" type="datetime-local" value={form.scheduledAt} onChange={(event) => update("scheduledAt", event.target.value)} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
-            <FieldError id="announcement-scheduled-error" message={errors.scheduledAt} />
+            <DatePicker
+              id="announcement-scheduled"
+              mode="datetime"
+              tone="superadmin"
+              value={form.scheduledAt}
+              onChange={(value) => {
+                if (errors.scheduledAt) update("scheduledAt", value);
+                else setForm((prev) => ({ ...prev, scheduledAt: value }));
+              }}
+              error={errors.scheduledAt}
+              errorId="announcement-scheduled-error"
+              onInvalidChange={(invalid) => {
+                scheduledInvalidRef.current = invalid;
+              }}
+              className="mt-1.5"
+            />
           </div>
           {form.audienceType !== "all" ? (
             <div>

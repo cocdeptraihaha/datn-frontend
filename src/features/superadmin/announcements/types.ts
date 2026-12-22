@@ -1,3 +1,5 @@
+import { formatVnDateTime } from "@/lib/date-utils";
+
 export type AnnouncementRow = {
   id: string | number;
   title?: string | null;
@@ -33,19 +35,8 @@ export const EMPTY_ANNOUNCEMENT_FORM: AnnouncementForm = {
   scheduledAt: "",
 };
 
-export const announcementDateTime = (value?: string | null): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-};
+export const announcementDateTime = (value?: string | null): string =>
+  formatVnDateTime(value);
 
 export const audienceSummary = (row: AnnouncementRow): string => {
   const type = row.audience_type || "all";

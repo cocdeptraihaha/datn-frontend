@@ -2,7 +2,8 @@
 
 import { Download } from "lucide-react";
 import { EmptyState, SectionCard } from "@/components/admin/AdminUI";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatVnDateTime } from "@/lib/date-utils";
+import { formatMoney } from "@/lib/format";
 import {
   CATEGORY_LABEL,
   METHOD_LABEL,
@@ -83,7 +84,7 @@ export default function PaymentReportTable({
                     {row.reference ?? "—"}
                   </td>
                   <td className="px-5 py-3 text-right text-xs text-[var(--app-muted-foreground)]">
-                    {formatDateTime(row.occurred_at)}
+                    {formatVnDateTime(row.occurred_at)}
                   </td>
                 </tr>
               ))}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { EmptyBlock, SA_FOCUS, SA_LINK, SA_MUTED, SA_PANEL, SA_TD, SA_TH, StatusBadge, TableShell } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import { formatVnDate } from "@/lib/date-utils";
 import type { RecentTenant } from "./types";
 
 export default function RecentTenantsPanel({ recent }: { recent: RecentTenant[] }) {
@@ -55,7 +56,7 @@ export default function RecentTenantsPanel({ recent }: { recent: RecentTenant[] 
                     </td>
                     <td className={SA_TD}>{tenant.active_subscription?.plan?.name || "Chưa gán"}</td>
                     <td className={cn(SA_TD, SA_MUTED)}>
-                      {tenant.created_at ? new Date(tenant.created_at).toLocaleDateString("vi-VN") : "—"}
+                      {tenant.created_at ? formatVnDate(tenant.created_at) : "—"}
                     </td>
                     <td className={cn(SA_TD, "text-right")}>
                       <StatusBadge status={tenant.status} />

@@ -1,6 +1,8 @@
 "use client";
 
 import { SectionCard } from "@/components/admin/AdminUI";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePresets } from "@/components/ui/date-range-presets";
 import {
   METHOD_LABEL,
   STATUS_LABEL,
@@ -30,12 +32,13 @@ export default function PaymentReportFiltersSection({
           >
             Từ ngày
           </label>
-          <input
+          <DatePicker
             id="report-from"
-            type="date"
+            mode="date"
             value={filters.from}
-            onChange={(event) => filters.setFrom(event.target.value)}
-            className={`mt-1 ${reportSelectClass}`}
+            onChange={filters.setFrom}
+            errorId="report-from-error"
+            className="mt-1"
           />
         </div>
         <div>
@@ -45,12 +48,13 @@ export default function PaymentReportFiltersSection({
           >
             Đến ngày
           </label>
-          <input
+          <DatePicker
             id="report-to"
-            type="date"
+            mode="date"
             value={filters.to}
-            onChange={(event) => filters.setTo(event.target.value)}
-            className={`mt-1 ${reportSelectClass}`}
+            onChange={filters.setTo}
+            errorId="report-to-error"
+            className="mt-1"
           />
         </div>
         <div>
@@ -96,6 +100,7 @@ export default function PaymentReportFiltersSection({
           </select>
         </div>
       </div>
+      <DateRangePresets className="mt-3" onSelect={filters.setRange} />
       {filters.hasFilters ? (
         <div className="mt-3">
           <button

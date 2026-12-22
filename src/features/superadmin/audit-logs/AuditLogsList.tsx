@@ -21,6 +21,10 @@ import {
   type ResourceColumn,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePresets } from "@/components/ui/date-range-presets";
+import { formatVnDateTime } from "@/lib/date-utils";
+import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 
 type AuditLogItem = {
   id?: string | number;
@@ -48,19 +52,7 @@ type AuditLogItem = {
 
 const PER_PAGE = 20;
 
-const dateTime = (value?: string | null): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-};
+const dateTime = (value?: string | null): string => formatVnDateTime(value);
 
 const actorText = (log: AuditLogItem): string => {
   if (typeof log.actor === "string") return log.actor;
@@ -116,8 +108,21 @@ export default function AuditLogsList({
   const [status, setStatus] = useState("");
   const [targetType, setTargetType] = useState(initialTargetType);
   const [targetId, setTargetId] = useState(initialTargetId);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const {
+    from,
+    to,
+    setFrom: setFromFilter,
+    setTo: setToFilter,
+    setRange: setDateRange,
+  } = useDateRangeFilter();
+  const setFrom = (value: string) => {
+    setFromFilter(value);
+    setPage(1);
+  };
+  const setTo = (value: string) => {
+    setToFilter(value);
+    setPage(1);
+  };
   const [page, setPage] = useState(1);
 
   const params = useMemo(() => {
@@ -306,13 +311,35 @@ export default function AuditLogsList({
           </div>
           <div>
             <label htmlFor="audit-from" className={SA_LABEL}>Từ ngày</label>
-            <input id="audit-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
+            <DatePicker
+              id="audit-from"
+              mode="date"
+              tone="superadmin"
+              value={from}
+              onChange={setFrom}
+              className="mt-1.5"
+            />
           </div>
           <div>
             <label htmlFor="audit-to" className={SA_LABEL}>Đến ngày</label>
-            <input id="audit-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
+            <DatePicker
+              id="audit-to"
+              mode="date"
+              tone="superadmin"
+              value={to}
+              onChange={setTo}
+              className="mt-1.5"
+            />
           </div>
         </div>
+        <DateRangePresets
+          tone="superadmin"
+          className="mt-3"
+          onSelect={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
       </Panel>
 
       <Notice tone="muted">

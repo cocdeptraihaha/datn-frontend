@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { nullableNumberInput } from "./product-form-schema";
+import { isValidIsoDate } from "./date-utils";
 import { STAFF_PERMISSION_GROUPS, type StaffGroupKey } from "./staffPermissions";
 
 export const TEXT_MAX = 255;
@@ -142,8 +143,12 @@ export const discountFormSchema = z
       .min(1, "Giới hạn sử dụng phải là số nguyên dương.")
       .max(INTEGER_MAX, "Giới hạn sử dụng vượt quá giới hạn cho phép.")
       .nullable(),
-    startDate: z.string(),
-    endDate: z.string(),
+    startDate: z
+      .string()
+      .refine((value) => !value || isValidIsoDate(value), "Ngày không hợp lệ."),
+    endDate: z
+      .string()
+      .refine((value) => !value || isValidIsoDate(value), "Ngày không hợp lệ."),
   })
   .superRefine((values, ctx) => {
     if (values.type === "percentage" && values.value > 100) {

@@ -1,3 +1,9 @@
+import {
+  reportRangeParamsForPreset,
+  type ReportPreset,
+  vietnamTodayIso,
+} from "@/lib/date-utils";
+
 export type PlanFeeMonth = { month: string; amount: number };
 
 export type RecentTenant = {
@@ -88,28 +94,10 @@ export const dashboardNumberFmt = new Intl.NumberFormat("vi-VN");
 
 export const monthLabel = (month: string) => `${month.slice(5, 7)}/${month.slice(0, 4)}`;
 
-export const toIsoDate = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+export const toIsoDate = (date: Date) => vietnamTodayIso(date);
 
-export const rangeParams = (preset: RangePreset, customFrom: string, customTo: string) => {
-  if (preset === "all") return {} as Record<string, string>;
-  if (preset === "custom") {
-    const params: Record<string, string> = {};
-    if (customFrom) params.from = customFrom;
-    if (customTo) params.to = customTo;
-    return params;
-  }
-  const today = new Date();
-  const start = new Date(today);
-  if (preset === "30d") start.setDate(today.getDate() - 30);
-  else if (preset === "90d") start.setDate(today.getDate() - 90);
-  else start.setMonth(today.getMonth() - 12);
-  return { from: toIsoDate(start), to: toIsoDate(today) };
-};
+export const rangeParams = (preset: RangePreset, customFrom: string, customTo: string) =>
+  reportRangeParamsForPreset(preset as ReportPreset, customFrom, customTo);
 
 export const readNumber = (
   source: Record<string, unknown> | undefined,

@@ -1,6 +1,5 @@
 "use client";
 
-import ResourceTabs from "@/features/superadmin/resource-usage/ResourceTabs";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { RefreshCw, Trash2 } from "lucide-react";
@@ -184,7 +183,7 @@ export default function DomainsList() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Quản lý nền tảng"
-        title="Tài nguyên & hạn mức"
+        title="Tài nguyên cửa hàng"
         description="Theo dõi tên miền của cửa hàng, xác minh DNS và kiểm tra trạng thái SSL."
         actions={
           <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
@@ -194,7 +193,6 @@ export default function DomainsList() {
         }
       />
 
-      <ResourceTabs active="domains" />
 
       <Notice tone="muted">
         Tên miền riêng chỉ được định tuyến sau khi xác minh quyền sở hữu qua DNS.

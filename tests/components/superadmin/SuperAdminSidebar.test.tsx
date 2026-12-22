@@ -36,7 +36,7 @@ describe("SuperAdminSidebar", () => {
     expect(screen.getByRole("link", { name: "Yêu cầu hỗ trợ" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Thông báo" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Sức khỏe hệ thống" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Tài nguyên & hạn mức" }).closest("section")?.textContent).toContain("Quản lý nền tảng");
+    expect(screen.getByRole("link", { name: "Tài nguyên cửa hàng" }).closest("section")?.textContent).toContain("Quản lý nền tảng");
     expect(screen.queryByRole("link", { name: "Nhật ký kiểm toán" })).toBeNull();
     expect(screen.getByRole("link", { name: "Bảo mật" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sao lưu & khôi phục" })).toBeNull();
@@ -53,17 +53,17 @@ describe("SuperAdminSidebar", () => {
     expect(screen.queryByRole("link", { name: "Cài đặt nền tảng" })).toBeNull();
   });
 
-  it("liên kết Tài nguyên & hạn mức tới domains khi có tenants.view", () => {
+  it("liên kết Tài nguyên cửa hàng tới domains khi có tenants.view", () => {
     renderSidebar(createSuperAdminAccess({ permissions: ["tenants.view"] }));
     expect(
-      screen.getByRole("link", { name: "Tài nguyên & hạn mức" }).getAttribute("href"),
-    ).toBe("/superadmin/resource-usage/domains");
+      screen.getByRole("link", { name: "Tài nguyên cửa hàng" }).getAttribute("href"),
+    ).toBe("/superadmin/resource-usage");
   });
 
-  it("liên kết Tài nguyên & hạn mức tới resource-usage khi có operations.view", () => {
+  it("liên kết Tài nguyên cửa hàng tới resource-usage khi có operations.view", () => {
     renderSidebar(createSuperAdminAccess({ permissions: ["operations.view"] }));
     expect(
-      screen.getByRole("link", { name: "Tài nguyên & hạn mức" }).getAttribute("href"),
+      screen.getByRole("link", { name: "Tài nguyên cửa hàng" }).getAttribute("href"),
     ).toBe("/superadmin/resource-usage");
   });
 });

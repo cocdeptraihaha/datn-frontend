@@ -1,6 +1,10 @@
 "use client";
 
-import ResourceTabs from "@/features/superadmin/resource-usage/ResourceTabs";
+import DomainsList from "../domains/DomainsList";
+import DomainCell from "./DomainCell";
+import { groupDomains, matchesDomain } from "./groupDomains";
+import type { DomainItem } from "../domains/types";
+import { useSuperAdminList } from "@/lib/superadmin/api";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Gauge, RefreshCw } from "lucide-react";
@@ -48,6 +52,20 @@ export default function ResourceUsagePage() {
 
   const query = useSuperAdminSingleton<ResourcesPayload>("resources", undefined, canView);
   const tenantsData = query.data?.tenants;
+  const canDomains = access.can(PERMISSIONS.domainsView);
+  const domains = useSuperAdminList<DomainItem>(
+    "domains",
+    undefined,
+    canDomains && canView,
+  );
+  const byTenant = useMemo(
+    () => (canDomains ? groupDomains(domains.rows) : groupDomains([])),
+    [canDomains, domains.rows],
+  );
+  const refreshAll = () => {
+    void query.refetch();
+    if (canDomains) void domains.refetch();
+  };
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -58,20 +76,21 @@ export default function ResourceUsagePage() {
     return allRows.filter((row) => {
       const id = String(row.tenant?.id ?? "");
       const name = row.tenant?.name || "";
-      if (needle && !`${id} ${name}`.toLowerCase().includes(needle)) return false;
+      if (needle && ![id, name].join(" ").toLowerCase().includes(needle) && !matchesDomain(byTenant.get(id), needle)) return false;
       if (statusFilter === "over" && rowStatus(row).status !== "over") return false;
       if (statusFilter === "near" && rowStatus(row).status !== "near") return false;
       if (statusFilter === "ok" && rowStatus(row).status !== "ok") return false;
       return true;
     });
-  }, [tenantsData, search, statusFilter]);
+  }, [tenantsData, search, statusFilter, byTenant]);
 
   const [editTarget, setEditTarget] = useState<ResourceRow | null>(null);
 
+  if (!canView && canDomains) return <DomainsList />;
   if (!canView) {
     return (
       <div className="space-y-4">
-        <PageHeader eyebrow="Quản lý nền tảng" title="Tài nguyên & hạn mức" />
+        <PageHeader eyebrow="Quản lý nền tảng" title="Tài nguyên cửa hàng" />
         <AccessDeniedBlock message="Bạn không có quyền xem tài nguyên (operations.view)." />
       </div>
     );
@@ -103,6 +122,32 @@ export default function ResourceUsagePage() {
         );
       },
     },
+    ...(canDomains
+      ? [
+          {
+            key: "domains",
+            header: "Tên miền",
+            render: (row: ResourceRow) =>
+              domains.isLoading ? (
+                "Đang tải..."
+              ) : domains.isError ? (
+                <button
+                  type="button"
+                  className={SA_FOCUS}
+                  onClick={() => void domains.refetch()}
+                >
+                  Thử lại
+                </button>
+              ) : (
+                <DomainCell
+                  items={byTenant.get(String(row.tenant?.id ?? "")) ?? []}
+                  canManage={access.can(PERMISSIONS.domainsManage)}
+                  refresh={() => void domains.refetch()}
+                />
+              ),
+          },
+        ]
+      : []),
     ...RESOURCE_DEFINITIONS.filter((resource) => resource.key !== "domains").map((resource) => ({
       key: resource.key,
       header: resource.label,
@@ -144,16 +189,14 @@ export default function ResourceUsagePage() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Quản lý nền tảng"
-        title="Tài nguyên & hạn mức"
-        description="Theo dõi mức sử dụng sản phẩm, nhân viên, dung lượng lưu trữ và cơ sở dữ liệu của từng cửa hàng. Hỗ trợ ghi đè hạn mức và giữ nguyên dữ liệu khi hạ gói."
+        title="Tài nguyên cửa hàng"
+        description="Theo dõi tài nguyên và hạn mức sử dụng của cửa hàng."
         actions={
-          <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+          <button type="button" onClick={refreshAll} disabled={query.isFetching || (canDomains && domains.isFetching)} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", query.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
           </button>
         }
       />
-
-      <ResourceTabs active="usage" />
 
       <Notice tone="muted">
         Hạn mức hiệu lực = gói của đăng ký hiện tại, ghi đè bởi ngoại lệ theo cửa hàng. Kiểm tra dưới ngưỡng, đúng ngưỡng và suất cuối được backend khóa giao dịch để tránh hai yêu cầu đồng thời cùng vượt.
@@ -173,7 +216,7 @@ export default function ResourceUsagePage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-              placeholder="Tên hoặc mã cửa hàng…"
+              placeholder={canDomains ? "Tên, mã cửa hàng hoặc tên miền…" : "Tên hoặc mã cửa hàng…"}
             />
           </div>
           <div>

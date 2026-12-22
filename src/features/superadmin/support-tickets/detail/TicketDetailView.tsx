@@ -73,11 +73,27 @@ export default function TicketDetailView({ params }: { params: Promise<{ ticketI
     setReplyBusy(true);
     setReplyError(null);
     try {
-      await api.post(`${superadminEndpoint("support-tickets", String(ticket.id))}/messages`, {
-        body: replyBody.trim(),
-        is_internal: internalOnly,
-      });
-      toast.success(internalOnly ? "Đã thêm ghi chú nội bộ." : "Đã gửi phản hồi tới merchant.");
+      const response = await api.post<{ data?: TicketDetail }>(
+        `${superadminEndpoint("support-tickets", String(ticket.id))}/messages`,
+        {
+          body: replyBody.trim(),
+          is_internal: internalOnly,
+        },
+      );
+      const reopened =
+        ticket.status === "closed" && response.data?.data?.status === "open";
+      toast.success(
+        internalOnly
+          ? "Đã thêm ghi chú nội bộ."
+          : "Đã gửi phản hồi tới merchant.",
+        reopened
+          ? {
+              description: internalOnly
+                ? "Ticket đã tự mở lại do có ghi chú nội bộ."
+                : "Ticket đã tự mở lại do có phản hồi mới.",
+            }
+          : undefined,
+      );
       setReplyBody("");
       setInternalOnly(false);
       void query.refetch();

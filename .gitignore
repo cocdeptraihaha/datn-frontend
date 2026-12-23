@@ -44,3 +44,24 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local AI agent files (untracked per PO decision 2026-12-24)
+/AGENTS.md
+/CLAUDE.md
+/.agents/skills/
+/.codex/
+/.claude/
+/.opencode/
+/.cursor/
+
+# internal R12 refactor artifacts (local only)
+/docs/FRONTEND_REFACTOR_PLAN.md
+/docs/FRONTEND_SIMPLIFICATION_R12.md
+/docs/R12_G0.md
+/docs/R12_G2.md
+/docs/R12_G3.md
+/docs/R12_G4.md
+/docs/R12_G5.md
+/docs/R12_G6.md
+/docs/R12_G7.md
+/docs/REFACTOR_UI_INVENTORY.md

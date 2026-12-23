@@ -20,6 +20,8 @@ import type { AttributeValueFormValues } from "@/lib/merchant-form-schema";
 import type { Attribute, AttributeValue } from "./types";
 
 const VALUES_PER_PAGE = 5;
+const colorCodeFallback = "#000000";
+const colorCodePlaceholder = "#FF0000, #F0A hoặc #FF0000CC";
 
 const normalizeSearch = (value: string): string =>
   value
@@ -47,7 +49,7 @@ const colorPickerValue = (colorCode: string | undefined): string => {
       .join("")}`;
   }
   if (/^#[0-9a-f]{8}$/i.test(value)) return value.slice(0, 7);
-  return "#000000";
+  return colorCodeFallback;
 };
 
 export default function AttributeValuesDialog({
@@ -279,7 +281,7 @@ export default function AttributeValuesDialog({
                           : undefined
                       }
                       {...register("color_code")}
-                      placeholder="#FF0000, #F0A hoặc #FF0000CC"
+                      placeholder={colorCodePlaceholder}
                       className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] disabled:opacity-60"
                     />
                   </div>

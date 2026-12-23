@@ -65,9 +65,11 @@ export const attributeValueFormSchema = z.object({
     .string()
     .trim()
     .max(50, "Mã màu tối đa 50 ký tự.")
-    .refine(
-      (value) => value === "" || HEX_COLOR_PATTERN.test(value),
-      "Mã màu HEX không hợp lệ. Nhập #RGB, #RGBA, #RRGGBB hoặc #RRGGBBAA.",
+    .pipe(
+      z.string().refine(
+        (value) => value === "" || HEX_COLOR_PATTERN.test(value),
+        "Mã màu HEX không hợp lệ. Nhập #RGB, #RGBA, #RRGGBB hoặc #RRGGBBAA.",
+      ),
     ),
 });
 

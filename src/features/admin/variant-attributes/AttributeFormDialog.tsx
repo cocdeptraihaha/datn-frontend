@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEventHandler } from "react";
+import { useEffect, type FormEventHandler } from "react";
 import type { FieldErrors, UseFormRegister } from "react-hook-form";
 import FormFieldError from "@/components/admin/FormFieldError";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
@@ -22,10 +22,28 @@ export default function AttributeFormDialog({
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || submitting) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, submitting]);
+
   return (
     <ModalOverlay onClose={onClose} className="bg-[var(--app-overlay)]">
-      <div className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
-        <h2 className="text-lg font-bold text-[var(--app-card-foreground)]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="attribute-form-title"
+        className="bg-[var(--app-popover)] text-[var(--app-popover-foreground)] rounded-xl shadow-xl max-w-md w-full p-6 space-y-4"
+      >
+        <h2
+          id="attribute-form-title"
+          className="text-lg font-bold text-[var(--app-card-foreground)]"
+        >
           {editingId ? "Cập nhật thuộc tính" : "Thêm thuộc tính mới"}
         </h2>
 
@@ -41,13 +59,14 @@ export default function AttributeFormDialog({
               id="attribute-name"
               type="text"
               required
+              disabled={submitting}
               aria-invalid={errors.name ? true : undefined}
               aria-describedby={
                 errors.name ? "attribute-name-error" : undefined
               }
               {...register("name")}
               placeholder="Ví dụ: Kích cỡ, Màu sắc, Dung lượng..."
-              className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
+              className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] disabled:opacity-60"
             />
             <FormFieldError
               id="attribute-name-error"
@@ -66,13 +85,14 @@ export default function AttributeFormDialog({
               id="attribute-code"
               type="text"
               required
+              disabled={submitting}
               aria-invalid={errors.code ? true : undefined}
               aria-describedby={
                 errors.code ? "attribute-code-error" : undefined
               }
               {...register("code")}
               placeholder="Ví dụ: size, color, storage, ram..."
-              className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
+              className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] disabled:opacity-60"
             />
             <FormFieldError
               id="attribute-code-error"
@@ -89,12 +109,13 @@ export default function AttributeFormDialog({
             </label>
             <select
               id="attribute-type"
+              disabled={submitting}
               aria-invalid={errors.type ? true : undefined}
               aria-describedby={
                 errors.type ? "attribute-type-error" : undefined
               }
               {...register("type")}
-              className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
+              className="w-full px-3 py-2 text-sm border border-[var(--app-input)] rounded-lg focus:ring-2 focus:ring-[var(--app-focus)] focus:border-[var(--app-focus)] bg-[var(--app-card)] text-[var(--app-card-foreground)] disabled:opacity-60"
             >
               <option value="select">
                 Dropdown / Danh sách lựa chọn (select)
@@ -113,7 +134,8 @@ export default function AttributeFormDialog({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] rounded-lg transition-colors"
+              disabled={submitting}
+              className="px-4 py-2 text-sm font-medium text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)] rounded-lg transition-colors disabled:opacity-50"
             >
               Hủy
             </button>

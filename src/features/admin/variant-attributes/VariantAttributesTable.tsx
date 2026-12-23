@@ -1,13 +1,16 @@
 "use client";
 
-import { Edit2, Loader2, Plus, Sliders, Trash2 } from "lucide-react";
+import { Edit2, Loader2, Sliders, Trash2 } from "lucide-react";
 import type { Attribute } from "./types";
+
+const PREVIEW_LIMIT = 5;
 
 export default function VariantAttributesTable({
   attributes,
   loading,
   isPending,
   submitting,
+  canManage,
   onOpenEdit,
   onDelete,
   onOpenValues,
@@ -16,6 +19,7 @@ export default function VariantAttributesTable({
   loading: boolean;
   isPending: (id: number) => boolean;
   submitting: boolean;
+  canManage: boolean;
   onOpenEdit: (attr: Attribute) => void;
   onDelete: (id: number) => void;
   onOpenValues: (attr: Attribute) => void;
@@ -37,84 +41,155 @@ export default function VariantAttributesTable({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-[var(--app-muted-foreground)]">
-            <thead className="bg-[var(--app-muted)] text-xs uppercase text-[var(--app-muted-foreground)] font-semibold border-b border-[var(--app-border)]">
-              <tr>
-                <th className="px-6 py-3">Tên thuộc tính</th>
-                <th className="px-6 py-3">Mã Code</th>
-                <th className="px-6 py-3">Kiểu hiển thị</th>
-                <th className="px-6 py-3">Các giá trị (Values)</th>
-                <th className="px-6 py-3 text-right">Hành động</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--app-border)]">
-              {attributes.map((attr) => (
+        <table className="block w-full text-left text-sm text-[var(--app-muted-foreground)] md:table">
+          <thead className="hidden md:table-header-group bg-[var(--app-muted)] text-xs uppercase text-[var(--app-muted-foreground)] font-semibold border-b border-[var(--app-border)]">
+            <tr>
+              <th className="px-6 py-3">Tên thuộc tính</th>
+              <th className="px-6 py-3">Mã Code</th>
+              <th className="px-6 py-3">Kiểu hiển thị</th>
+              <th className="px-6 py-3">Các giá trị (Values)</th>
+              <th className="px-6 py-3 text-right">Hành động</th>
+            </tr>
+          </thead>
+          <tbody className="block divide-y divide-[var(--app-border)] md:table-row-group">
+            {attributes.map((attr) => {
+              const values = attr.values ?? [];
+              const previewValues = values.slice(0, PREVIEW_LIMIT);
+              const hiddenCount = values.length - previewValues.length;
+              const hasUsedValue = values.some(
+                (value) => (value.products_count ?? 0) > 0,
+              );
+              const deleteReason = !canManage
+                ? "Bạn không có quyền quản lý thuộc tính."
+                : hasUsedValue
+                  ? "Không thể xóa thuộc tính vì đang có giá trị được sử dụng cho sản phẩm."
+                  : null;
+              const rowBusy = submitting || isPending(attr.id);
+
+              return (
                 <tr
                   key={attr.id}
                   aria-busy={isPending(attr.id)}
-                  className="hover:bg-[var(--app-muted)] transition-colors"
+                  className="block px-4 py-4 space-y-2 hover:bg-[var(--app-muted)] transition-colors md:table-row md:space-y-0 md:p-0"
                 >
-                  <td className="px-6 py-4 font-semibold text-[var(--app-card-foreground)]">
-                    {attr.name}
+                  <td className="block font-semibold text-[var(--app-card-foreground)] md:table-cell md:px-6 md:py-4">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)] md:hidden">
+                      Tên
+                    </span>
+                    <span className="break-words [overflow-wrap:anywhere]">
+                      {attr.name}
+                    </span>
                   </td>
-                  <td className="px-6 py-4 font-mono text-xs text-[var(--app-accent-foreground)]">
-                    {attr.code}
+                  <td className="block md:table-cell md:px-6 md:py-4">
+                    <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)] md:hidden">
+                      Mã
+                    </span>
+                    <span className="font-mono text-xs text-[var(--app-accent-foreground)] break-all">
+                      {attr.code}
+                    </span>
                   </td>
-                  <td className="px-6 py-4 capitalize">
-                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-[var(--app-muted)] text-[var(--app-card-foreground)]">
+                  <td className="block md:table-cell md:px-6 md:py-4">
+                    <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)] md:hidden">
+                      Kiểu
+                    </span>
+                    <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-[var(--app-muted)] text-[var(--app-card-foreground)] capitalize">
                       {attr.type}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-wrap gap-1.5 items-center">
-                      {attr.values?.map((val) => (
+                  <td className="block md:table-cell md:px-6 md:py-4">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)] md:hidden">
+                      Giá trị
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 items-center min-w-0">
+                      {previewValues.map((val) => {
+                        const display = val.label?.trim() || val.value;
+                        const title = val.label?.trim()
+                          ? `${val.label} — ${val.value}`
+                          : val.value;
+                        return (
+                          <span
+                            key={val.id}
+                            title={title}
+                            className="inline-flex max-w-full items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--app-accent)] text-[var(--app-accent-foreground)] border border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)]"
+                          >
+                            {val.color_code && (
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full border border-[var(--app-input)]"
+                                style={{ backgroundColor: val.color_code }}
+                              />
+                            )}
+                            <span className="max-w-[11rem] truncate">
+                              {display}
+                            </span>
+                          </span>
+                        );
+                      })}
+                      {hiddenCount > 0 && (
                         <span
-                          key={val.id}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--app-accent)] text-[var(--app-accent-foreground)] border border-[color:color-mix(in_oklab,var(--app-accent-foreground)_25%,transparent)]"
+                          className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[var(--app-muted)] text-[var(--app-card-foreground)] border border-[var(--app-border)]"
+                          title={`Còn ${hiddenCount} giá trị khác`}
                         >
-                          {val.color_code && (
-                            <span
-                              className="w-2.5 h-2.5 rounded-full border border-[var(--app-input)]"
-                              style={{ backgroundColor: val.color_code }}
-                            />
-                          )}
-                          {val.value}
+                          +{hiddenCount}
                         </span>
-                      ))}
+                      )}
+                      <span className="text-xs text-[var(--app-muted-foreground)] whitespace-nowrap">
+                        Tổng {values.length} giá trị
+                      </span>
                       <button
+                        type="button"
                         onClick={() => onOpenValues(attr)}
-                        disabled={submitting || isPending(attr.id)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-xs text-[var(--app-muted-foreground)] hover:text-[var(--app-accent-foreground)] hover:bg-[var(--app-muted)] rounded border border-dashed border-[var(--app-input)]"
+                        disabled={rowBusy}
+                        aria-label={`Quản lý giá trị của ${attr.name}`}
+                        title="Quản lý giá trị"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-[var(--app-card-foreground)] hover:text-[var(--app-accent-foreground)] hover:bg-[var(--app-muted)] rounded border border-dashed border-[var(--app-input)] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Plus className="h-3 w-3" />
-                        Thêm giá trị
+                        <Sliders className="h-3 w-3" />
+                        Quản lý giá trị
                       </button>
                     </div>
                   </td>
-                  <td className="px-6 py-4 text-right space-x-2">
-                    <button
-                      onClick={() => onOpenEdit(attr)}
-                      disabled={submitting || isPending(attr.id)}
-                      className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-accent-foreground)] hover:bg-[var(--app-muted)] rounded-md transition-colors"
-                      title="Chỉnh sửa"
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => onDelete(attr.id)}
-                      disabled={submitting || isPending(attr.id)}
-                      className="p-1.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)] hover:bg-[var(--app-danger-bg)] rounded-md transition-colors"
-                      title="Xóa"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                  <td className="block md:table-cell md:px-6 md:py-4 md:text-right">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)] md:hidden">
+                      Thao tác
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 md:justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onOpenEdit(attr)}
+                        disabled={!canManage || rowBusy}
+                        aria-label={`Chỉnh sửa thuộc tính ${attr.name}`}
+                        title={
+                          canManage
+                            ? "Chỉnh sửa"
+                            : "Bạn không có quyền quản lý thuộc tính."
+                        }
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--app-muted-foreground)] hover:text-[var(--app-accent-foreground)] hover:bg-[var(--app-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Edit2 className="h-4 w-4" />
+                        <span>Sửa</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDelete(attr.id)}
+                        disabled={Boolean(deleteReason) || rowBusy}
+                        aria-label={
+                          deleteReason
+                            ? `Không thể xóa thuộc tính ${attr.name}: ${deleteReason}`
+                            : `Xóa thuộc tính ${attr.name}`
+                        }
+                        title={deleteReason ?? "Xóa"}
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)] hover:bg-[var(--app-danger-bg)] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        <span>Xóa</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+          </tbody>
+        </table>
       )}
     </div>
   );

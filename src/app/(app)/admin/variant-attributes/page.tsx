@@ -44,9 +44,15 @@ function AdminAttributesContent() {
           </p>
         </div>
         <button
+          type="button"
           onClick={() => manager.handleOpenModal()}
-          disabled={manager.submitting}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] text-[var(--app-primary-foreground)] text-sm font-semibold rounded-lg shadow-sm transition-colors"
+          disabled={!manager.canManage || manager.submitting}
+          title={
+            manager.canManage
+              ? "Thêm thuộc tính"
+              : "Bạn không có quyền quản lý thuộc tính."
+          }
+          className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] text-[var(--app-primary-foreground)] text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus className="h-4 w-4" />
           Thêm thuộc tính
@@ -58,6 +64,7 @@ function AdminAttributesContent() {
         loading={manager.loading}
         isPending={manager.isPending}
         submitting={manager.submitting}
+        canManage={manager.canManage}
         onOpenEdit={manager.handleOpenModal}
         onDelete={manager.handleDelete}
         onOpenValues={manager.openValueModal}
@@ -76,14 +83,19 @@ function AdminAttributesContent() {
 
       {manager.valueModalAttr && (
         <AttributeValuesDialog
+          key={manager.valueModalAttr.id}
           attribute={manager.valueModalAttr}
           register={manager.registerValue}
           errors={manager.valueErrors}
           colorCode={manager.colorCode}
           submitting={manager.submittingValue}
           isPending={manager.isPending(manager.valueModalAttr.id)}
+          canManage={manager.canManage}
+          editingValue={manager.editingValue}
           setValue={manager.setValueField}
           onSubmit={manager.onSubmitValue}
+          onEditValue={manager.openEditValue}
+          onCancelEdit={manager.cancelEditValue}
           onDeleteValue={manager.onDeleteValue}
           onClose={manager.closeValueModal}
         />

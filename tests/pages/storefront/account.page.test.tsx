@@ -29,7 +29,7 @@ const { authMock, ordersMock, routerMock, loginMock, historyMock } = vi.hoisted(
     requestOtp: vi.fn(),
     verifyOtp: vi.fn(),
   },
-  ordersMock: { orders: [] as Array<Record<string, unknown>> },
+  ordersMock: { orders: [] as Array<Record<string, unknown>>, pageInfo: null as { page: number; lastPage: number; perPage: number; total: number } | null },
   routerMock: { push: vi.fn() },
   loginMock: vi.fn(),
   historyMock: { calls: [] as unknown[][] },
@@ -56,8 +56,9 @@ vi.mock("@/features/customer-orders/queries", async () => {
     ...actual,
     useCustomerOrderHistoryQuery: (...args: unknown[]) => {
       historyMock.calls.push(args);
+      const page = typeof args[0] === "number" ? args[0] : 1;
       return {
-        data: { orders: ordersMock.orders, pageInfo: null },
+        data: { orders: ordersMock.orders, pageInfo: ordersMock.pageInfo ? { ...ordersMock.pageInfo, page } : null },
         isLoading: false,
         isError: false,
         refetch: vi.fn(),
@@ -138,6 +139,7 @@ describe("account page", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     ordersMock.orders = [];
+    ordersMock.pageInfo = null;
     authMock.refresh.mockResolvedValue(undefined);
     (parseStoredAddress as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
       street: "",
@@ -220,7 +222,7 @@ describe("account page", () => {
     }));
   });
 
-  it("uses tenant palette tokens for account links, controls and active tabs", () => {
+  it("uses tenant palette tokens for account links, controls and search without filters", () => {
     const { container } = renderAccount();
 
     const homeLink = screen.getByRole("link", { name: "Quay lại cửa hàng" });
@@ -248,26 +250,11 @@ describe("account page", () => {
     expect(activeTab.className).toContain("bg-tenant-primary");
     expect(activeTab.className).toContain("text-tenant-primary-foreground");
 
-    const tablist = screen.getByRole("tablist", { name: "Trạng thái đơn hàng" });
-    expect(tablist.className).toContain("flex-nowrap");
-    expect(tablist.className).toContain("overflow-x-auto");
-
-    const allTab = screen.getByRole("tab", { name: "Tất cả" });
-    expect(allTab.className).toContain("bg-tenant-primary");
-    expect(allTab.className).toContain("text-tenant-primary-foreground");
-    expect(allTab.className).toContain("focus:ring-tenant-primary");
-    expect(allTab.className).toContain("shrink-0");
-    expect(allTab.getAttribute("aria-selected")).toBe("true");
-    const cancelledTab = screen.getByRole("tab", { name: "Đã hủy" });
-    expect(cancelledTab.className).toContain("bg-tenant-surface");
-    expect(cancelledTab.className).toContain("focus:ring-tenant-primary");
-    expect(cancelledTab.className).toContain("shrink-0");
-    expect(screen.getAllByRole("combobox")).toHaveLength(3);
-
-    const sort = screen.getByDisplayValue("Mới nhất");
-    expect(sort.className).toContain("bg-tenant-surface");
-    expect(sort.className).not.toContain("bg-white");
-    expect(sort.className).toContain("h-11");
+    expect(screen.queryByRole("tablist", { name: "Trạng thái đơn hàng" })).toBeNull();
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bộ lọc" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xóa bộ lọc" })).toBeNull();
 
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text|border)-(?:slate|gray)-\d/);
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-white\b/);
@@ -370,29 +357,46 @@ describe("account page", () => {
     expect(deletePayload.addresses.some((item) => item.name === "An")).toBe(false);
   });
 
-  it("filters orders through status tabs, delivery, payment, sort and search", async () => {
+  it("searches orders by code, clears search, and has no status tabs or filters", async () => {
     renderAccount();
     historyMock.calls.length = 0;
-    const lastFilters = () => historyMock.calls[historyMock.calls.length - 1]?.[3];
+    const lastCall = () => historyMock.calls[historyMock.calls.length - 1];
 
-    fireEvent.click(screen.getByRole("tab", { name: "Đã hủy" }));
-    await waitFor(() => expect(lastFilters()).toEqual({ status: "cancelled" }));
-    expect(screen.getByRole("tab", { name: "Đã hủy" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bộ lọc" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xóa bộ lọc" })).toBeNull();
 
-    fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "delivered" } });
-    await waitFor(() => expect(lastFilters()).toEqual({ status: "cancelled", fulfillment_status: "delivered" }));
-    fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "refunded" } });
-    await waitFor(() => expect(lastFilters()).toEqual({ status: "cancelled", fulfillment_status: "delivered", financial_status: "refunded" }));
-    fireEvent.change(screen.getAllByRole("combobox")[2], { target: { value: "oldest" } });
-    await waitFor(() => expect(lastFilters()).toEqual({ status: "cancelled", fulfillment_status: "delivered", financial_status: "refunded", sort: "oldest" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
-    await waitFor(() => expect(lastFilters()).toEqual({}));
-    expect(screen.getByRole("tab", { name: "Tất cả" }).getAttribute("aria-selected")).toBe("true");
-
-    fireEvent.change(screen.getByPlaceholderText("ORD-..."), { target: { value: " ord-77 " } });
+    const search = screen.getByPlaceholderText("ORD-...");
+    fireEvent.change(search, { target: { value: " ord-77 " } });
+    expect(screen.getByRole("button", { name: "Xóa tìm kiếm" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tìm" }));
-    await waitFor(() => expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 3)).toEqual([1, true, "ORD-77"]));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([1, true, "ORD-77", {}]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Xóa tìm kiếm" }));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([1, true, null, {}]));
+    expect(search).toHaveProperty("value", "");
+    expect(screen.queryByRole("button", { name: "Xóa tìm kiếm" })).toBeNull();
+  });
+
+  it("paginates all orders with default empty filters", async () => {
+    ordersMock.orders = [
+      { id: 1, order_number: "ORD-1", status: "open", grand_total: 1000, created_at: "2026-12-18T10:00:00Z" },
+    ];
+    ordersMock.pageInfo = { page: 1, lastPage: 2, perPage: 1, total: 2 };
+    renderAccount();
+    expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 4)).toEqual([1, true, null, {}]);
+
+    expect(screen.getByText("Trang 1/2")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Trước" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
+    await waitFor(() => expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 4)).toEqual([2, true, null, {}]));
+    expect(screen.getByText("Trang 2/2")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Sau" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Trước" }));
+    await waitFor(() => expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 4)).toEqual([1, true, null, {}]));
+    expect(screen.getByText("Trang 1/2")).toBeTruthy();
   });
 
   it("opens details before showing resume and paid-only receipt actions for matching orders", async () => {

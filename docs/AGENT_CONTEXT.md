@@ -1,5 +1,14 @@
 # AGENT_CONTEXT — Frontend handoff (2026-11-17)
 
+## 19/12/2026 · Bàn giao E2E sau R11
+
+PO yêu cầu bàn giao vì hết usage. Đã dừng 3 phiên CommandCode, không chạy thêm. Frontend main có commit local `9a4b35f` R0–R11, chưa push. E2E đang sửa trên cây làm việc, chưa commit. Giữ nguyên WIP, không reset. Không đổi giao diện hoặc backend.
+
+- Đã kiểm tra sau R11 ngày 19/12. `npm run test:e2e` 4/4, `npm run test:e2e:journey:mock` 2/2, `npm run test:e2e:journey:real` 1/1 (10 bước Apache + SQLite tạm, 3,8 phút), VPS chỉ đọc 1/1 trang đăng nhập. Chưa kiểm tra storefront VPS. Nhật ký local trong `%TEMP%/datn-r11-20261219-182122` gồm default-run.log, mock-run.log, real-journey-run.log, vpscheck.log.
+- Đã kiểm tra tăng số lượng, dữ liệu báo giá, COD và QR. Sau đặt hàng kiểm tra không dùng lại mã giỏ cũ vì API có thể tạo mã mới. Runner có chế độ real/mock rõ ràng và kiểm tra URL VPS. Không dùng thông tin đăng nhập thật.
+- Tiếp tục bằng việc đọc kết quả `frontend/e2e-artifacts/full-workflow/report/index.html`. Playwright riêng chạy cổng 18470/18471 lúc bàn giao, chưa xác nhận kết quả. Kiểm tra tiến trình và dọn thư mục tạm riêng sau khi kết thúc, cẩn thận junction vendor. Chỉ chạy lại workflow với E2E_JOURNEY_RUN_ROOT là thư mục tạm mới, tránh chế độ PostgreSQL dùng chung. Cần hoàn thiện lệnh chạy cô lập và cập nhật README.
+- Còn xử lý log ECONNREFUSED từ SSR ở hai bộ mock bằng cách thử BACKEND_API_URL rỗng riêng cho mock, giữ NEXT_PUBLIC_API_BASE_URL. Cấu hình mặc định đang chỉ chọn cross-role-checkout. Rà phạm vi test mặc định, chạy lại hai bộ mock, TypeScript, lint và git diff --check trước khi commit riêng theo yêu cầu PO. Không tự push.
+
 ## 19/12/2026 · R11 sau R0–R10
 
 Đọc mục R11 của [kế hoạch](FRONTEND_REFACTOR_PLAN.md) trước phụ lục lịch sử R0–R10. Cả 82 route được giữ, 14 file page đã thay đổi, các lời gọi API trực tiếp đã chuyển sang hook. Đợt cuối đạt 1.079 Vitest, TypeScript, production build và 2 journey mock. ESLint có 16 cảnh báo. [Ảnh so sánh R11](../e2e-artifacts/refactor-review/r11/index.html) ở máy local.
@@ -12,6 +21,10 @@
 - Nghiệm thu local đạt 1.030 Vitest, TypeScript, lint (16 cảnh báo), build, 2 journey mock. Lượt bổ sung đã so 164 cặp ảnh trên 82 route desktop/mobile, sửa thứ tự class nút trạng thái tenant và chạy lại 5 test liên quan. Xem mục 8 của kế hoạch về giới hạn và bằng chứng. Hướng dẫn cấu trúc mới, thêm field/feature, lệnh kiểm thử và quay lui nằm trong [README](../README.md).
 
 Tài liệu bàn giao cho phiên làm việc tiếp theo. Tổng quan dự án nằm ở `../context.md`; hướng dẫn vận hành nằm ở `../README.md`.
+
+## 19/12/2026 · Bàn giao sau tối ưu kiểm thử
+
+Frontend main `212f6dc` đã push. Vitest 719 test đạt, TypeScript đạt, ESLint 0 lỗi và 16 cảnh báo. Đã dùng chung mock trong 21 file. VPS mode gọi https://api.tenantify.id.vn/api. Chờ hosting và DNS frontend root, platform, wildcard để nghiệm thu đăng nhập và các luồng Super Admin, Merchant, Staff, Customer.
 
 ## Mobile và tìm kiếm ngày 2026-12-18
 

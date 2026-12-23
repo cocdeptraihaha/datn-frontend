@@ -90,13 +90,13 @@ export async function waitForMerchantRegistrationOtpCode(
   email: string,
   timeoutMs = 60_000,
 ): Promise<string> {
-  const runRoot = process.env.E2E_JOURNEY_RUN_ROOT ?? "";
+  const runRoot = process.env.E2E_RUN_ROOT ?? "";
   const logPath = runRoot
     ? path.join(runRoot, "backend", "storage", "logs", "laravel.log")
     : "";
 
   if (!logPath) {
-    throw new Error("E2E_JOURNEY_RUN_ROOT is required for real registration OTP log lookup.");
+    throw new Error("E2E_RUN_ROOT is required for real registration OTP log lookup.");
   }
 
   const deadline = Date.now() + timeoutMs;

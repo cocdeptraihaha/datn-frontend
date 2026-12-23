@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "e2e-artifacts/**",
+    "e2e/artifacts/**",
   ]),
 ]);
 

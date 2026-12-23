@@ -9,11 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
-    "test:e2e:journey": "node scripts/e2e-journey.cjs",
-    "test:e2e:smoke": "node scripts/e2e-run.cjs smoke",
-    "test:e2e:puck": "node scripts/e2e-run.cjs puck",
-    "test:e2e:perf": "node scripts/e2e-run.cjs perf",
+    "test:e2e": "node scripts/e2e-run.cjs",
     "measure:load": "node scripts/measure-load.mjs",
     "bundle:report": "node scripts/bundle-report.mjs",
     "bundle:report:compare": "node scripts/bundle-report.mjs --compare scripts/bundle-baseline.json"

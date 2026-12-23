@@ -106,11 +106,7 @@ Checkout COD là luồng độc lập: khách guest hoặc customer thêm SKU v�
 | `npm run lint` | ESLint |
 | `npm run test` | Vitest (`vitest run`) |
 | `npm run test:watch` | Vitest watch |
-| `npm run test:e2e` | Playwright mock: cross-role, admin review, journey mock, QR, subscription invoice và host guard |
-| `npm run test:e2e:journey` | Playwright journey thật cô lập (Apache + SQLite tạm): `datn-journey.real.spec.ts` và `guest-cod.real.spec.ts` |
-| `npm run test:e2e:smoke` | Playwright smoke thật (Apache + SQLite demo cô lập): platform/root/tenant, support workspace, billing, suspension |
-| `npm run test:e2e:puck` | Playwright Puck thật cô lập: bố cục sản phẩm, trang tùy biến, trang mẫu và xuất bản trang about |
-| `npm run test:e2e:perf` | Đo Core Web Vitals trên storefront thật |
+| `npm run test:e2e` | Playwright hợp nhất chạy thật cô lập (Apache + SQLite tạm): 8 miền nghiệp vụ, mô phỏng lớp thanh toán SePay khi cần |
 | `npm run measure:load <url> [runs] [selector]` | Đo chi tiết từng pha tải trang: TTFB, JS, paint, API, long tasks |
 | `npm run bundle:report` | Báo cáo client JS từng route (raw + gzip) từ build trong `.next` |
 | `npm run bundle:report:compare` | So sánh bundle hiện tại với snapshot `scripts/bundle-baseline.json` |
@@ -214,45 +210,19 @@ git status -sb
 
 Vitest chỉ chạy `tests/**/*.test.{ts,tsx}` theo `vitest.config.mts`. Nếu npm shim lỗi trên Windows, dùng `node node_modules/vitest/vitest.mjs run --configLoader runner <filter...>`. Không chạy build đồng thời với dev dùng chung `.next`.
 
-Giả lập đầy đủ, không cần backend:
+Bộ E2E hợp nhất, chạy với backend thật cô lập (Apache + SQLite tạm, không fallback):
 
 ```powershell
 npm run test:e2e
 ```
 
-- Một lần chạy gồm 6 spec mock: `cross-role-checkout.spec.ts`, `admin-review.spec.ts`, `datn-journey.mock.spec.ts`, `qr-payment.mock.spec.ts`, `subscription-invoice.mock.spec.ts` và `host-guard.mock.spec.ts`.
-- Các spec giả lập API trong trình duyệt. SSR trỏ `BACKEND_API_URL` tới mock host guard tại `http://127.0.0.1:18302/api` thay vì backend thật; host guard trả `204` cho host fixture (`demo-shop.localhost`, `e2emockmock1.localhost`, ...) và `404` cho host lạ hoặc đường dẫn khác.
-- Báo cáo HTML ở `e2e-artifacts/mock/report/`; lỗi có screenshot và trace.
-
-Hành trình thật cô lập (Apache + SQLite tạm, không fallback):
-
-```powershell
-npm run test:e2e:journey
-```
-
-- Chỉ chạy chế độ thật: thiếu PHP/Apache/vendor là lỗi ngay, không chuyển sang mock. Cần backend ở `../backend` có `vendor/autoload.php`, PHP có module Apache `php8apache2_4.dll` và Apache tìm được qua `APACHE_HTTPD_BIN` hoặc mặc định Laragon `C:/laragon/bin/apache` (có thể đặt `PHP_BIN`).
-- Mỗi lần chạy tạo thư mục tạm mới, seed SQLite tạm, sao chép backend, dùng junction cho vendor/node_modules và dọn an toàn khi kết thúc.
-- Chỉ gồm `datn-journey.real.spec.ts` và `guest-cod.real.spec.ts`.
-- `datn-journey.real.spec.ts` gồm onboarding/trial/wizard/tạo shop mới, storefront, Puck draft/publish, cách ly A/B, sản phẩm mẫu của shop mới, khách đăng nhập OTP và mua hàng trên shop mới, COD và hoàn tất đơn trong quản trị. `guest-cod.real.spec.ts` kiểm tra mã đơn `ORD-XXXX-YYYYMMDDHHMMSS`, tên/số điện thoại và "thanh toán tiền mặt" trên storefront cô lập.
-- OTP thật được đọc từ log Laravel trong workspace tạm; không bật `CUSTOMER_OTP_LOG` ngoài môi trường test.
-- Báo cáo HTML ở `e2e-artifacts/journey-real/`; `/e2e-artifacts/` nằm trong `.gitignore`.
-
-Smoke, Puck và hiệu năng:
-
-```powershell
-npm run test:e2e:smoke
-npm run test:e2e:puck
-$env:E2E_PERF = '1'
-$env:E2E_REAL_STORE_URL = 'http://bep-nha.localhost:3000'
-npm run test:e2e:perf
-```
-
-- `test:e2e:smoke` dùng Apache + SQLite demo cô lập cho platform/root/tenant, support workspace, billing và suspension.
-- `test:e2e:puck` dùng cùng kiểu cô lập cho bố cục sản phẩm, trang tùy biến, trang mẫu và xuất bản trang about.
-- `test:e2e:perf` đo Core Web Vitals khi đặt `E2E_PERF=1` và trỏ tới storefront thật.
-- Các bộ real (journey/smoke/puck) cần backend và Apache/PHP module như mô tả trên; bộ mock không cần backend.
-- `test:e2e:smoke` và `test:e2e:puck` đăng nhập bằng tài khoản do `demo:seed` tạo. Mật khẩu lấy từ `E2E_DEMO_PASSWORD` (mặc định `E2e-Demo-Pass-123456`) và được truyền thành `DATN_DEMO_PASSWORD` khi seed; phải khớp mật khẩu đã dùng cho lần seed đó. Bộ mock không cần đăng nhập demo.
+- Chỉ chạy chế độ thật: thiếu PHP/Apache/vendor là lỗi ngay. Cần backend ở `../backend` có `vendor/autoload.php`, PHP có module Apache `php8apache2_4.dll` và Apache tìm được qua `APACHE_HTTPD_BIN` hoặc mặc định Laragon `C:/laragon/bin/apache` (có thể đặt `PHP_BIN`).
+- Mỗi lần chạy tạo thư mục tạm mới, seed SQLite tạm bằng `demo:seed`, sao chép backend, dùng junction cho vendor/node_modules và dọn an toàn khi kết thúc.
+- Một lần chạy gồm 9 test trong 8 spec, phủ 8 miền: đăng ký tenant bằng OTP (`onboarding.real.spec.ts`), đăng nhập và chặn theo vai trò (`auth-roles.real.spec.ts`), chặn truy cập dữ liệu khác tenant (`tenant-isolation.real.spec.ts`), CRUD sản phẩm và hiển thị storefront (`catalog.real.spec.ts`), giỏ hàng COD và hoàn tất đơn (`cart-cod-fulfillment.real.spec.ts`), thanh toán QR từ chờ sang đã xác nhận (`qr-payment.real.spec.ts`, mô phỏng lớp thanh toán SePay trong trình duyệt), biên tập nháp/xuất bản Puck và storefront (`editor-publish.real.spec.ts`), nền tảng tạm khóa/khôi phục cửa hàng (`platform-suspend.real.spec.ts`).
+- OTP đăng ký merchant được đọc từ log Laravel trong workspace tạm; không bật `CUSTOMER_OTP_LOG` ngoài môi trường test.
+- Tài khoản demo dùng mật khẩu từ `E2E_DEMO_PASSWORD` (mặc định `E2e-Demo-Pass-123456`) và được truyền thành `DATN_DEMO_PASSWORD` khi seed; phải khớp mật khẩu đã dùng cho lần seed đó.
 - Playwright cần Chromium (`npx playwright install chromium` nếu máy chưa có).
+- Kết quả (HTML report, ảnh lỗi, trace) ghi trong `e2e/artifacts/` và đã nằm trong `.gitignore`; các artifact lịch sử trong `e2e-artifacts/` được giữ nguyên.
 
 ## CI/CD
 
@@ -285,8 +255,7 @@ src/
 └── page-builder/             # config, components, editor, renderer, fields, services, extra
 
 tests/                        # Vitest (G7): tests/**/*.test.{ts,tsx}
-e2e/                          # Playwright specs (mock, journey thật, guest COD)
-e2e-admin-review/             # Playwright admin review spec (mock)
-e2e-smoke/                    # Playwright smoke và Puck layouts (Apache + SQLite tạm)
+e2e/                          # Playwright hợp nhất (Apache + SQLite tạm); support/ chứa helper
+e2e/artifacts/                # Report/trace sinh ra (ignored)
 docs/                         # kiến trúc R12, kế hoạch refactor, hợp đồng Super Admin
 ```

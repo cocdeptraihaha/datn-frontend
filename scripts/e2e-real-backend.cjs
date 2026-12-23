@@ -7,8 +7,8 @@ const { removeTreeSafely } = require("./e2e-fs-safe.cjs");
 
 const frontendDir = path.resolve(__dirname, "..");
 const backendSource = path.resolve(frontendDir, "..", "backend");
-const apiPort = Number(process.env.E2E_JOURNEY_API_PORT || 18460);
-const appPort = Number(process.env.E2E_JOURNEY_APP_PORT || 18461);
+const apiPort = Number(process.env.E2E_API_PORT || 18460);
+const appPort = Number(process.env.E2E_APP_PORT || 18461);
 const password = process.env.E2E_DEMO_PASSWORD || "E2e-Demo-Pass-123456";
 const phpBin = process.env.PHP_BIN || "php";
 
@@ -54,14 +54,14 @@ if (!phpDir || !phpModule || !fs.existsSync(phpModule)) {
   process.exit(1);
 }
 
-const ownsRoot = !process.env.E2E_JOURNEY_RUN_ROOT;
-const runRoot = process.env.E2E_JOURNEY_RUN_ROOT
-  ? path.resolve(process.env.E2E_JOURNEY_RUN_ROOT)
-  : fs.mkdtempSync(path.join(os.tmpdir(), "datn-journey-"));
+const ownsRoot = !process.env.E2E_RUN_ROOT;
+const runRoot = process.env.E2E_RUN_ROOT
+  ? path.resolve(process.env.E2E_RUN_ROOT)
+  : fs.mkdtempSync(path.join(os.tmpdir(), "datn-e2e-"));
 if (!ownsRoot && fs.existsSync(runRoot)) {
   const existingEntries = fs.readdirSync(runRoot);
   if (existingEntries.length > 0) {
-    console.error(`[e2e-real] E2E_JOURNEY_RUN_ROOT must be a fresh empty directory: ${runRoot}`);
+    console.error(`[e2e-real] E2E_RUN_ROOT must be a fresh empty directory: ${runRoot}`);
     process.exit(1);
   }
 }
@@ -71,7 +71,6 @@ const apachePrefix = path.join(runRoot, "apache");
 
 const cleanupRoot = () => {
   if (!ownsRoot) return;
-  removeTreeSafely(runRoot);
   removeTreeSafely(runRoot);
 };
 

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS launcher must keep require() for runtime compatibility */
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS launcher for the disposable E2E Next.js workspace */
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -6,9 +6,9 @@ const path = require("node:path");
 const { removeTreeSafely } = require("./e2e-fs-safe.cjs");
 
 const sourceDir = path.resolve(__dirname, "..");
-const appPort = Number(process.env.E2E_SMOKE_APP_PORT || 18350);
+const appPort = Number(process.env.E2E_APP_PORT || 18461);
 const nextBin = path.join(sourceDir, "node_modules", "next", "dist", "bin", "next");
-const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), "datn-smoke-next-"));
+const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), "datn-e2e-next-"));
 
 for (const entry of ["src", "public"]) {
   const source = path.join(sourceDir, entry);
@@ -37,12 +37,12 @@ try {
     "junction",
   );
 } catch (error) {
-  console.error("[e2e-smoke-next] could not link node_modules:", error);
+  console.error("[e2e-frontend] could not link node_modules:", error);
   removeTreeSafely(workspaceDir);
   process.exit(1);
 }
 
-console.log(`[e2e-smoke-next] disposable Next workspace: ${workspaceDir}`);
+console.log(`[e2e-frontend] disposable Next workspace: ${workspaceDir}`);
 const child = spawn(
   process.execPath,
   [nextBin, "dev", "--webpack", "-p", String(appPort), "-H", "127.0.0.1"],
@@ -57,7 +57,7 @@ const child = spawn(
   },
 );
 
-const watchdogScript = path.join(__dirname, "e2e-smoke-watchdog.cjs");
+const watchdogScript = path.join(__dirname, "e2e-watchdog.cjs");
 const watchdog = spawn(
   process.execPath,
   [watchdogScript, String(process.pid), String(child.pid || ""), workspaceDir],
@@ -83,7 +83,6 @@ const killChild = (child) => {
 
 const stop = () => {
   killChild(child);
-  removeTreeSafely(workspaceDir);
   removeTreeSafely(workspaceDir);
   process.exit(0);
 };

@@ -23,12 +23,12 @@ try {
   realTempRoot = tempRoot;
 }
 
-function isRemovableSmokeDirectory(directory) {
+function isRemovableE2eDirectory(directory) {
   if (typeof directory !== "string" || directory.trim() === "") return false;
 
   const resolved = path.resolve(directory);
   const base = path.basename(resolved);
-  if (!/^datn-smoke-[A-Za-z0-9_-]+$/.test(base)) return false;
+  if (!/^datn-e2e-[A-Za-z0-9_-]+$/.test(base)) return false;
 
   const parent = path.dirname(resolved);
   if (
@@ -58,12 +58,12 @@ function isRemovableSmokeDirectory(directory) {
   }
 }
 
-const removableDirectories = directories.filter(isRemovableSmokeDirectory);
+const removableDirectories = directories.filter(isRemovableE2eDirectory);
 
 const removeDirectories = () => {
   for (const directory of removableDirectories) {
     try {
-      if (!isRemovableSmokeDirectory(directory)) continue;
+      if (!isRemovableE2eDirectory(directory)) continue;
       removeTreeSafely(path.resolve(directory));
     } catch {
       // Best-effort cleanup; the OS temp directory is disposable.

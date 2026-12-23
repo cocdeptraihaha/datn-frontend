@@ -229,7 +229,7 @@ describe("expired admin session", () => {
 
   it("ignores a late 401 from a request made with an old token", async () => {
     const replace = mockLocation("localhost", "/admin/orders");
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const staleResponse: AxiosAdapter = async (config) => {
       localStorage.setItem("access_token", "newer-token");
       const response = { status: 401, statusText: "Unauthorized", data: {}, headers: {}, config };
@@ -242,19 +242,21 @@ describe("expired admin session", () => {
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem("access_token")).toBe("newer-token");
     expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("ignores an unauthenticated 401 on a protected route", async () => {
     const replace = mockLocation("localhost", "/admin/orders");
     localStorage.removeItem("access_token");
     localStorage.setItem(TENANT_ID_KEY, "fixture-shop");
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(api.get("/auth/me", { adapter: unauthorized })).rejects.toMatchObject({
       response: { status: 401 },
     });
     expect(replace).not.toHaveBeenCalled();
     expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
+    expect(log).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -291,9 +293,24 @@ describe("expired admin session", () => {
     expect(localStorage.getItem(TENANT_ID_KEY)).toBe("fixture-shop");
   });
 
+  it("redirects protected superadmin requests to login on 401", async () => {
+    const replace = mockLocation("platform.localhost", "/superadmin");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const paths = ["/auth/me", "/superadmin/access-context", "/superadmin/dashboard"];
+
+    const results = await Promise.allSettled(
+      paths.map((path) => api.get(path, { adapter: unauthorized })),
+    );
+
+    expect(results.every((result) => result.status === "rejected")).toBe(true);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/auth/login");
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it("redirects only once when concurrent authenticated requests return 401", async () => {
     const replace = mockLocation("localhost", "/admin/orders");
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     let started = 0;
     let releaseBoth!: () => void;
     const bothStarted = new Promise<void>((resolve) => {
@@ -316,6 +333,7 @@ describe("expired admin session", () => {
     expect(replace).toHaveBeenCalledExactlyOnceWith("/auth/login");
     expect(localStorage.getItem("access_token")).toBeNull();
     expect(localStorage.getItem(TENANT_ID_KEY)).toBeNull();
+    expect(log).not.toHaveBeenCalled();
   });
 });
 

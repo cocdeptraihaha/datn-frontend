@@ -166,8 +166,8 @@ api.interceptors.response.use(
       const requestToken = readBearerToken(error.config);
       if (requestToken && readAccessToken() === requestToken) {
         expireAdminSession(requestToken);
-        return Promise.reject(error);
       }
+      return Promise.reject(error);
     }
 
     if (!isHandledQuoteValidationError(error)) {

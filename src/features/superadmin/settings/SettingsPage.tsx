@@ -28,7 +28,8 @@ import {
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 import {
-  settingValueText as valueText,
+  historyValue,
+  settingLabel,
   settingsDateTime as dateTime,
   type SettingsHistory,
   type SettingsPayload,
@@ -72,7 +73,7 @@ export default function SettingsPage() {
       header: "Cấu hình",
       render: (entry) => (
         <div>
-          <p className="font-mono text-xs font-semibold">{entry.key || "—"}</p>
+          <p className="text-xs font-semibold">{settingLabel(entry.key)}</p>
           {entry.reason ? <p className={cn("text-xs", SA_MUTED)}>Lý do: {entry.reason}</p> : null}
         </div>
       ),
@@ -81,9 +82,9 @@ export default function SettingsPage() {
       key: "values",
       header: "Trước → Sau",
       render: (entry) => (
-        <div className="max-w-[360px] break-all text-xs">
-          <p className={SA_MUTED}>Trước: {entry.is_secret ? "********" : valueText(entry.old_value) || "—"}</p>
-          <p>Sau: {entry.is_secret ? "********" : valueText(entry.new_value) || "—"}</p>
+        <div className="max-w-[360px] break-words text-xs">
+          <p className={SA_MUTED}>Trước: {entry.is_secret ? "********" : historyValue(entry.key, entry.old_value) || "—"}</p>
+          <p>Sau: {entry.is_secret ? "********" : historyValue(entry.key, entry.new_value) || "—"}</p>
         </div>
       ),
     },
@@ -91,7 +92,7 @@ export default function SettingsPage() {
       key: "actor",
       header: "Người thực hiện",
       render: (entry) => (
-        <span className="text-xs">{entry.actor_id !== null && entry.actor_id !== undefined ? `#${entry.actor_id}` : "Hệ thống"}</span>
+        <span className="text-xs">{entry.actor_name?.trim() || (entry.actor_id !== null && entry.actor_id !== undefined ? `#${entry.actor_id}` : "Hệ thống")}</span>
       ),
     },
   ];
@@ -149,7 +150,15 @@ export default function SettingsPage() {
       ) : !settingsQuery.data ? (
         <EmptyBlock>API chưa trả dữ liệu cấu hình.</EmptyBlock>
       ) : (
-        <SettingsEditor initial={settingsQuery.data} canManage={canManage} />
+        <SettingsEditor
+          key={JSON.stringify(settingsQuery.data)}
+          initial={settingsQuery.data}
+          canManage={canManage}
+          onSaved={() => {
+            void historyList.refetch();
+            void settingsQuery.refetch();
+          }}
+        />
       )}
 
       <Panel title="Lịch sử thay đổi cấu hình" actions={<History className="h-4 w-4 text-[var(--sa-accent)]" aria-hidden="true" />}>

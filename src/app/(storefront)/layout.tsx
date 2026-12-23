@@ -1,3 +1,4 @@
+import MaintenanceGate from "@/components/MaintenanceGate";
 import type { CSSProperties } from "react";
 import { Toaster } from "sonner";
 import { CustomerAuthProvider } from "@/components/storefront/CustomerAuthProvider";
@@ -16,16 +17,18 @@ export default async function StorefrontLayout({
   const themeStyle = getStorefrontThemeStyle(theme) as CSSProperties | undefined;
 
   return (
-    <div className="storefront-layout" style={themeStyle}>
-      <CustomerAuthProvider>
-        <StorefrontThemeProvider theme={theme} banners={banners}>
-          <CustomerLoginProvider>
-            {children}
-            <StorefrontOverlayHost />
-          </CustomerLoginProvider>
-        </StorefrontThemeProvider>
-      </CustomerAuthProvider>
-      <Toaster richColors position="top-center" />
-    </div>
+    <MaintenanceGate scope="storefront">
+      <div className="storefront-layout" style={themeStyle}>
+        <CustomerAuthProvider>
+          <StorefrontThemeProvider theme={theme} banners={banners}>
+            <CustomerLoginProvider>
+              {children}
+              <StorefrontOverlayHost />
+            </CustomerLoginProvider>
+          </StorefrontThemeProvider>
+        </CustomerAuthProvider>
+        <Toaster richColors position="top-center" />
+      </div>
+    </MaintenanceGate>
   );
 }

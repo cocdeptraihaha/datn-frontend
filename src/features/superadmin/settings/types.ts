@@ -30,6 +30,7 @@ export type SettingsHistory = {
   new_value?: unknown;
   is_secret?: boolean;
   actor_id?: string | number | null;
+  actor_name?: string | null;
   reason?: string | null;
   created_at?: string | null;
 };
@@ -79,3 +80,62 @@ export const settingsDateTime = (value?: string | null): string => {
         minute: "2-digit",
       });
 };
+
+export function settingLabel(key?: string | null): string {
+  if (key === SETTINGS_KEY_SUPPORT_EMAIL) {
+    return "Email hỗ trợ";
+  }
+
+  if (key === SETTINGS_KEY_MAINTENANCE) {
+    return "Chế độ bảo trì";
+  }
+
+  return "—";
+}
+
+export function historyValue(
+  key: string | null | undefined,
+  value: unknown,
+): string {
+  if (key === SETTINGS_KEY_SUPPORT_EMAIL) {
+    if (typeof value !== "string") {
+      return "—";
+    }
+
+    return value.trim().length > 0 ? value : "—";
+  }
+
+  if (key === SETTINGS_KEY_MAINTENANCE) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return "—";
+    }
+
+    const maintenance = value as MaintenanceValue;
+    const parts: string[] = [];
+
+    if (typeof maintenance.enabled === "boolean") {
+      parts.push(maintenance.enabled ? "Bật" : "Tắt");
+    }
+
+    if (Array.isArray(maintenance.scopes)) {
+      for (const scope of maintenance.scopes) {
+        if (scope === "storefront") {
+          parts.push("Cửa hàng trực tuyến");
+        } else if (scope === "merchant_admin") {
+          parts.push("Trang quản trị cửa hàng");
+        }
+      }
+    }
+
+    if (typeof maintenance.message === "string") {
+      const message = maintenance.message.trim();
+      if (message.length > 0) {
+        parts.push(message);
+      }
+    }
+
+    return parts.length > 0 ? parts.join(" · ") : "—";
+  }
+
+  return "—";
+}

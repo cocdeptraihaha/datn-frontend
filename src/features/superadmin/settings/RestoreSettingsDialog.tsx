@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { describeMutationError } from "@/lib/superadmin/api";
 import { ConfirmDialog, SA_MUTED } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
-import { settingsDateTime as dateTime, type SettingsHistory } from "./types";
+import { settingLabel, settingsDateTime as dateTime, type SettingsHistory } from "./types";
 
 export default function RestoreSettingsDialog({
   entry,
@@ -40,7 +40,7 @@ export default function RestoreSettingsDialog({
   return (
     <ConfirmDialog
       title="Khôi phục cấu hình"
-      description={`Khôi phục cấu hình "${entry.key || "—"}" về giá trị lúc ${dateTime(entry.created_at)}?`}
+      description={`Khôi phục cấu hình "${settingLabel(entry.key)}" về giá trị lúc ${dateTime(entry.created_at)}?`}
       confirmLabel="Khôi phục"
       tone="danger"
       busy={busy}

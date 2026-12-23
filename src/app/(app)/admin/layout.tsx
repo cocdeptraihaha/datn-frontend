@@ -1,3 +1,4 @@
+import MaintenanceGate from "@/components/MaintenanceGate";
 import { Metadata } from "next";
 import AdminShell from "@/components/admin/AdminShell";
 import AdminStoreGate from "@/components/admin/AdminStoreGate";
@@ -15,13 +16,13 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    <MaintenanceGate scope="merchant_admin">
       <AdminSessionGuard />
       <AdminStoreGate>
         <AdminAccessProvider>
           <AdminShell>{children}</AdminShell>
         </AdminAccessProvider>
       </AdminStoreGate>
-    </>
+    </MaintenanceGate>
   );
 }

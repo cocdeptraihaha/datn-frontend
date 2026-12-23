@@ -32,9 +32,11 @@ import {
 export default function SettingsEditor({
   initial,
   canManage,
+  onSaved,
 }: {
   initial: SettingsPayload;
   canManage: boolean;
+  onSaved: () => void;
 }) {
   const [form, setForm] = useState<SettingsFormState>(() => settingsToForm(initial));
   const [errors, setErrors] = useState<Partial<Record<keyof SettingsFormState, string>>>({});
@@ -91,6 +93,7 @@ export default function SettingsEditor({
       });
       toast.success("Đã lưu cấu hình nền tảng.");
       setForm((prev) => ({ ...prev, reason: "" }));
+      onSaved();
     } catch (error: unknown) {
       const fieldErrors = getApiFieldErrors(error);
       const map: Record<string, keyof SettingsFormState> = {

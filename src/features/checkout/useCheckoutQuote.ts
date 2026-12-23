@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useCheckoutQuoteMutation,
   type CheckoutQuote,
@@ -15,6 +15,52 @@ export type UseCheckoutQuoteOptions = {
   suspensionMessage: string;
 };
 
+const LOAD_QUOTE_FALLBACK =
+  "Không thể tính giá đơn hàng. Vui lòng thử lại.";
+const APPLY_COUPON_FALLBACK =
+  "Không thể áp dụng mã giảm giá. Vui lòng kiểm tra lại mã hoặc xóa mã để dùng giá gốc.";
+
+const readQuoteErrorMessage = (error: unknown, fallback: string): string => {
+  const info = readApiError(error);
+  const firstValidation = info.errors
+    ? Object.values(info.errors)
+        .flatMap((value) => (Array.isArray(value) ? value : [value]))
+        .find((message) => typeof message === "string" && message.trim().length > 0)
+    : undefined;
+  const serverMessage = info.message?.trim();
+
+  if (serverMessage && !/^The given data was invalid\.?$/i.test(serverMessage)) {
+    return serverMessage;
+  }
+  if (firstValidation) return firstValidation;
+  if (serverMessage) return serverMessage;
+  return fallback;
+};
+
+const readSuspensionError = (
+  error: unknown,
+  suspensionMessage: string,
+): string | null => {
+  const response = (
+    error as {
+      response?: {
+        status?: number;
+        data?: { code?: string; message?: string };
+      };
+    }
+  )?.response;
+  const blocked =
+    response?.status === 423 || response?.data?.code === "tenant_suspended";
+  if (!blocked) return null;
+  return response?.data?.message || suspensionMessage;
+};
+
+const resolveSessionId = (buySession: string | null): string => {
+  if (buySession) return buySession;
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem("cart_session_id") || "";
+};
+
 export function useCheckoutQuote({
   cartReady,
   salesBlocked,
@@ -24,35 +70,57 @@ export function useCheckoutQuote({
   const quoteMutation = useCheckoutQuoteMutation();
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [couponCode, setCouponCode] = useState("");
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [repriceNotice, setRepriceNotice] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const [pendingCount, setPendingCount] = useState(0);
 
-  // Fetch the live quote whenever the real cart is ready or the coupon changes,
-  // so the shopper sees server-authoritative totals before ever submitting.
+  const sessionId = resolveSessionId(buySession);
+  const mountedRef = useRef(true);
+  const activeRequestIdRef = useRef(0);
+  const applyRequestIdRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (!cartReady || salesBlocked) return;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
+  // Fetch a fresh base quote whenever the cart becomes ready or the session
+  // changes. Any pending quote and previous token are invalidated first.
+  useEffect(() => {
+    activeRequestIdRef.current += 1;
+    const requestId = activeRequestIdRef.current;
     let cancelled = false;
-    const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
-    if (!sessionId) return;
 
     (async () => {
+      setQuote(null);
+      setAppliedCouponCode(null);
+      setQuoteError(null);
+
+      if (!cartReady || salesBlocked || !sessionId) return;
+
+      setPendingCount((count) => count + 1);
       try {
         const fresh = (await quoteMutation.mutateAsync({
           session_id: sessionId,
-          coupon_code: couponCode.trim() || null,
+          coupon_code: null,
         })) as CheckoutQuote;
 
-        if (!cancelled) {
-          setQuote(fresh);
-          setQuoteError(null);
-        }
+        if (cancelled || requestId !== activeRequestIdRef.current) return;
+        setQuote(fresh);
+        setAppliedCouponCode(null);
+        setQuoteError(null);
       } catch (err: unknown) {
-        if (cancelled) return;
-        const data = readApiError(err);
-        setQuoteError(data.message || "Không thể tính giá đơn hàng.");
+        if (cancelled || requestId !== activeRequestIdRef.current) return;
+        setQuoteError(readQuoteErrorMessage(err, LOAD_QUOTE_FALLBACK));
         setQuote(null);
+      } finally {
+        if (mountedRef.current) {
+          setPendingCount((count) => Math.max(0, count - 1));
+        }
       }
     })();
 
@@ -60,14 +128,14 @@ export function useCheckoutQuote({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartReady, couponCode, buySession, salesBlocked]);
+  }, [cartReady, salesBlocked, buySession, sessionId]);
 
   const activeQuote = salesBlocked ? null : quote;
   const activeQuoteError = salesBlocked ? suspensionMessage : quoteError;
 
   const setCouponInput = (value: string) => {
     setCouponCode(value.toUpperCase());
-    setQuote(null);
+    setQuoteError(null);
   };
 
   const refreshQuote = async () => {
@@ -76,28 +144,49 @@ export function useCheckoutQuote({
       setQuoteError(suspensionMessage);
       return;
     }
-    const sessionId = buySession || localStorage.getItem("cart_session_id") || "";
+    if (!sessionId) return;
+    if (
+      applyRequestIdRef.current !== null &&
+      applyRequestIdRef.current === activeRequestIdRef.current
+    ) {
+      return;
+    }
+
+    const desiredCoupon = couponCode.trim() || null;
+
+    if (desiredCoupon === appliedCouponCode && quote) {
+      setQuoteError(null);
+      return;
+    }
+
+    const requestId = ++activeRequestIdRef.current;
+    applyRequestIdRef.current = requestId;
+    setPendingCount((count) => count + 1);
+    setQuoteError(null);
 
     try {
       const fresh = (await quoteMutation.mutateAsync({
         session_id: sessionId,
-        coupon_code: couponCode.trim() || null,
+        coupon_code: desiredCoupon,
       })) as CheckoutQuote;
+
+      if (!mountedRef.current || requestId !== activeRequestIdRef.current) return;
       setQuote(fresh);
+      setAppliedCouponCode(desiredCoupon);
       setQuoteError(null);
     } catch (err: unknown) {
-      const data = readApiError(err);
-      const response = (err as {
-        response?: { status?: number; data?: { code?: string; message?: string } };
-      })?.response;
-      const blocked =
-        response?.status === 423 || response?.data?.code === "tenant_suspended";
+      if (!mountedRef.current || requestId !== activeRequestIdRef.current) return;
+      const blocked = readSuspensionError(err, suspensionMessage);
       setQuoteError(
-        blocked
-          ? response?.data?.message || suspensionMessage
-          : data.message || "Không thể tính giá. Vui lòng kiểm tra mã giảm giá.",
+        blocked ?? readQuoteErrorMessage(err, APPLY_COUPON_FALLBACK),
       );
-      setQuote(null);
+    } finally {
+      if (applyRequestIdRef.current === requestId) {
+        applyRequestIdRef.current = null;
+      }
+      if (mountedRef.current) {
+        setPendingCount((count) => Math.max(0, count - 1));
+      }
     }
   };
 
@@ -119,9 +208,10 @@ export function useCheckoutQuote({
 
   return {
     couponCode,
+    appliedCouponCode,
     repriceNotice,
     idempotencyKey,
-    quotePending: quoteMutation.isPending,
+    quotePending: pendingCount > 0,
     activeQuote,
     activeQuoteError,
     setCouponInput,

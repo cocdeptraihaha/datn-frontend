@@ -369,9 +369,16 @@ describe("storefront checkout validation", () => {
     fireEvent.change(screen.getByPlaceholderText("VD: SAVE10"), {
       target: { value: "save10" },
     });
-    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
-
-    submit();
+    expect(
+      vi
+        .mocked(api.post)
+        .mock.calls.some(
+          ([url, body]) =>
+            url === "/checkout/quote" &&
+            (body as { coupon_code?: string | null }).coupon_code === "SAVE10",
+        ),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
 
     await waitFor(() =>
       expect(
@@ -384,6 +391,17 @@ describe("storefront checkout validation", () => {
           ),
       ).toBe(true),
     );
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("button", {
+            name: /Hoàn tất đặt hàng/,
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+
+    submit();
     await waitFor(() => expect(push).toHaveBeenCalledWith("/checkout/payment?order_number=ORD-QR"));
 
     const orderCall = vi
@@ -864,5 +882,144 @@ describe("storefront checkout validation", () => {
 
     const submitButton = screen.getByRole("button", { name: /Hoàn tất đặt hàng/ });
     expect(submitButton.className).toContain("max-sm:min-h-14");
+  });
+
+  it("keeps the initial quote while editing the coupon draft and shows an invalid coupon 422 once", async () => {
+    const orderBodies: Array<Record<string, unknown>> = [];
+    vi.mocked(api.post).mockImplementation((url: string, body: unknown) => {
+      if (url === "/checkout/quote") {
+        const coupon = (body as { coupon_code: string | null }).coupon_code;
+        if (coupon === "ZZQ") {
+          return Promise.reject({
+            response: {
+              status: 422,
+              data: {
+                message: 'Mã giảm giá "ZZQ" không tồn tại.',
+                code: "discount_unknown",
+              },
+            },
+          });
+        }
+        return Promise.resolve({ data: { data: quote } });
+      }
+      if (url === "/checkout") {
+        orderBodies.push(body as Record<string, unknown>);
+        return Promise.resolve({ data: { data: { order_number: "ORD-BASE" } } });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+    const quoteCalls = () =>
+      vi.mocked(api.post).mock.calls.filter(([url]) => url === "/checkout/quote");
+    expect(quoteCalls()).toHaveLength(1);
+
+    const coupon = screen.getByPlaceholderText("VD: SAVE10");
+    for (const value of ["Z", "ZZ", "ZZQ", "ZZQ pasted", ""]) {
+      fireEvent.change(coupon, { target: { value } });
+    }
+    fireEvent.blur(coupon);
+    expect(quoteCalls()).toHaveLength(1);
+
+    fireEvent.change(coupon, { target: { value: "zzq" } });
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() => expect(quoteCalls()).toHaveLength(2));
+
+    const error = await screen.findByText('Mã giảm giá "ZZQ" không tồn tại.');
+    expect(screen.getAllByText('Mã giảm giá "ZZQ" không tồn tại.')).toHaveLength(1);
+    expect(error.getAttribute("role")).toBe("alert");
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("button", {
+            name: /Hoàn tất đặt hàng/,
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+
+    fillValidForm();
+    submit();
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/checkout/success?order_number=ORD-BASE"),
+    );
+    expect(orderBodies[0]).toMatchObject({
+      coupon_code: null,
+      quote_token: "quote-token-1",
+    });
+  });
+
+  it("requests a fresh base quote when clearing an applied coupon", async () => {
+    const orderBodies: Array<Record<string, unknown>> = [];
+    let baseQuotes = 0;
+    vi.mocked(api.post).mockImplementation((url: string, body: unknown) => {
+      if (url === "/checkout/quote") {
+        const coupon = (body as { coupon_code: string | null }).coupon_code;
+        if (coupon === "SAVE10") {
+          return Promise.resolve({
+            data: {
+              data: { ...quote, token: "quote-coupon", grand_total_dong: 90000 },
+            },
+          });
+        }
+        baseQuotes += 1;
+        return Promise.resolve({
+          data: {
+            data: {
+              ...quote,
+              token: baseQuotes === 1 ? "quote-token-1" : "quote-token-fresh",
+              grand_total_dong: 100000,
+            },
+          },
+        });
+      }
+      if (url === "/checkout") {
+        orderBodies.push(body as Record<string, unknown>);
+        return Promise.resolve({ data: { data: { order_number: "ORD-CLEAR" } } });
+      }
+      return Promise.resolve({ data: { data: null } });
+    });
+
+    render(<CheckoutPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
+    const quoteCalls = () =>
+      vi.mocked(api.post).mock.calls.filter(([url]) => url === "/checkout/quote");
+
+    const coupon = screen.getByPlaceholderText("VD: SAVE10");
+    fireEvent.change(coupon, { target: { value: "save10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() => expect(quoteCalls()).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: /Hoàn tất đặt hàng/ }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+
+    fireEvent.change(coupon, { target: { value: "" } });
+    expect(quoteCalls()).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await waitFor(() => expect(quoteCalls()).toHaveLength(3));
+    expect(quoteCalls()[2][1]).toMatchObject({ coupon_code: null });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: /Hoàn tất đặt hàng/ }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+
+    fireEvent.change(coupon, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(quoteCalls()).toHaveLength(3);
+
+    fillValidForm();
+    submit();
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith("/checkout/success?order_number=ORD-CLEAR"),
+    );
+    expect(orderBodies[0]).toMatchObject({
+      coupon_code: null,
+      quote_token: "quote-token-fresh",
+    });
   });
 });

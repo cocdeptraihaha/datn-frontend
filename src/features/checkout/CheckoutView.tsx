@@ -164,7 +164,7 @@ export default function CheckoutView() {
     adoptStaleQuote: quoteState.adoptStaleQuote,
     markQuoteExpired: quoteState.markQuoteExpired,
     idempotencyKey: quoteState.idempotencyKey,
-    couponCode: quoteState.couponCode,
+    couponCode: quoteState.appliedCouponCode ?? "",
     signedIn,
     customerId: customer?.id ?? null,
     saveAddressOnSuccess,

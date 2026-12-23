@@ -474,4 +474,77 @@ describe("write and conflict error handling", () => {
     expect(adapter).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalled();
   });
+
+  it("does not log a handled checkout quote 422 but still rejects it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = {
+        status: 422,
+        statusText: "Unprocessable Entity",
+        data: { message: 'Mã giảm giá "ZZQ" không tồn tại.', code: "discount_unknown" },
+        headers: {},
+        config,
+      };
+      throw new AxiosError("Request failed", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    });
+
+    await expect(
+      api.post("/checkout/quote", { session_id: "session-1", coupon_code: "ZZQ" }, { adapter }),
+    ).rejects.toMatchObject({ response: { status: 422 } });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("still logs an unexpected checkout quote failure", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = { status: 500, statusText: "Internal Server Error", data: {}, headers: {}, config };
+      throw new AxiosError("Server error", AxiosError.ERR_BAD_RESPONSE, config, undefined, response);
+    });
+
+    await expect(
+      api.post("/checkout/quote", { session_id: "session-1", coupon_code: null }, { adapter }),
+    ).rejects.toMatchObject({ response: { status: 500 } });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[api]", "POST", expect.stringContaining("/checkout/quote"), 500, {});
+  });
+
+  it("still logs a 422 from a non-quote checkout request", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = { status: 422, statusText: "Unprocessable Entity", data: { message: "Fixture" }, headers: {}, config };
+      throw new AxiosError("Request failed", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    });
+
+    await expect(
+      api.post("/checkout", { session_id: "session-1" }, { adapter }),
+    ).rejects.toMatchObject({ response: { status: 422 } });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[api]", "POST", expect.stringContaining("/checkout"), 422, { message: "Fixture" });
+  });
+  it("still logs a checkout quote 422 through the global axios client", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = {
+        status: 422,
+        statusText: "Unprocessable Entity",
+        data: { message: 'Mã giảm giá "ZZQ" không tồn tại.', code: "discount_unknown" },
+        headers: {},
+        config,
+      };
+      throw new AxiosError("Request failed", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    });
+
+    await expect(
+      axios.post("/checkout/quote", { session_id: "session-1", coupon_code: "ZZQ" }, { adapter }),
+    ).rejects.toMatchObject({ response: { status: 422 } });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      "[axios]",
+      "POST",
+      expect.stringContaining("/checkout/quote"),
+      422,
+      expect.objectContaining({ code: "discount_unknown" }),
+    );
+  });
 });

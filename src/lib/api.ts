@@ -28,6 +28,18 @@ const logRequestError = (source: string, error: unknown) => {
   );
 };
 
+const isHandledQuoteValidationError = (error: unknown) => {
+  const err = error as {
+    config?: { method?: string; url?: string };
+    response?: { status?: number };
+  };
+  return (
+    err.response?.status === 422 &&
+    String(err.config?.method ?? "").toLowerCase() === "post" &&
+    (err.config?.url ?? "") === "/checkout/quote"
+  );
+};
+
 export const getRootDomain = () =>
   process.env.NEXT_PUBLIC_ROOT_DOMAIN || "localhost";
 
@@ -158,7 +170,9 @@ api.interceptors.response.use(
       }
     }
 
-    logRequestError("api", error);
+    if (!isHandledQuoteValidationError(error)) {
+      logRequestError("api", error);
+    }
     return Promise.reject(error);
   }
 );

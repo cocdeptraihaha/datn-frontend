@@ -195,7 +195,7 @@ export default function CheckoutSummarySection({
 
         <button
           type="submit"
-          disabled={submitting || syncing || !activeQuote}
+          disabled={submitting || syncing || quotePending || !activeQuote}
           className="w-full py-4 max-sm:min-h-14 bg-tenant-primary text-tenant-primary-foreground font-bold rounded-2xl hover:bg-tenant-primary/90 transition-colors shadow-lg flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface"
         >
           {salesBlocked ? (
@@ -216,14 +216,6 @@ export default function CheckoutSummarySection({
             className="text-[11px] text-center sf-muted max-sm:text-xs"
           >
             Đang tải giá chính thức từ cửa hàng…
-          </p>
-        )}
-        {activeQuoteError && (
-          <p
-            role="alert"
-            className="text-[11px] text-center text-rose-600 max-sm:text-xs"
-          >
-            {activeQuoteError}
           </p>
         )}
 

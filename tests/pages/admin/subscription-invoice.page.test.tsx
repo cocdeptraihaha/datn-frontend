@@ -460,6 +460,46 @@ describe("AdminSubscriptionInvoicePage", () => {
     printSpy.mockRestore();
   });
 
+  it("renders a print-only A4 invoice sheet with safe break and wrapping styles", async () => {
+    mockDetail(paidDetail);
+
+    render(<AdminSubscriptionInvoicePage />, { wrapper: QueryWrapper });
+    await screen.findByText("Thanh toán thành công");
+
+    const sheet = document.querySelector(
+      ".merchant-invoice-print-sheet",
+    ) as HTMLElement | null;
+    expect(sheet).toBeTruthy();
+    expect(sheet?.getAttribute("aria-hidden")).toBe("true");
+    expect(sheet?.textContent).toContain("Hóa đơn dịch vụ");
+    expect(sheet?.textContent).toContain("INV-202612-ABC123");
+    expect(sheet?.textContent).toContain("Shop A");
+    expect(sheet?.textContent).toContain("Starter");
+    expect(sheet?.textContent).toContain("Đây là hóa đơn dịch vụ mô phỏng");
+    expect(
+      sheet?.querySelector(".merchant-invoice-print-total-row")?.textContent,
+    ).toContain("Tổng thanh toán");
+
+    const styles = sheet?.querySelector("style")?.textContent ?? "";
+    expect(styles).toContain("@page { size: A4; margin: 14mm; }");
+    expect(styles).toContain("@media print");
+    expect(styles).toContain("display: none !important");
+    expect(styles).toContain(":has(.merchant-invoice-print-sheet)");
+    expect(styles).toContain("overflow-wrap: anywhere");
+    expect(styles).toContain("break-inside: avoid");
+    expect(styles).toContain("text-align: right");
+    expect(document.querySelectorAll(".merchant-invoice-print-sheet")).toHaveLength(1);
+  });
+
+  it("does not render the print sheet before the invoice is paid", async () => {
+    mockDetail();
+
+    render(<AdminSubscriptionInvoicePage />, { wrapper: QueryWrapper });
+    await screen.findByText("Chờ thanh toán");
+
+    expect(document.querySelector(".merchant-invoice-print-sheet")).toBeNull();
+  });
+
   it("hides PDF download when the server disallows it", async () => {
     mockDetail({
       ...pendingDetail,

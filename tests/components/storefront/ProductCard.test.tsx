@@ -21,7 +21,7 @@ const product: ProductData = {
 describe("ProductCard mobile layout", () => {
   afterEach(() => cleanup());
 
-  it("keeps title and secondary text readable and gives the buy action a full-width touch target", () => {
+  it("keeps title and secondary text readable, keeps product links and compacts the footer without the buy action", () => {
     render(
       <QueryWrapper>
         <ProductCard product={product} />
@@ -37,7 +37,8 @@ describe("ProductCard mobile layout", () => {
     expect(brand.className).toContain("max-sm:text-sm");
     expect(brand.className).toContain("break-words");
 
-    expect(screen.getByText("2 biến thể").className).toContain("max-sm:text-sm");
+    const variantCount = screen.getByText("2 biến thể");
+    expect(variantCount.className).toContain("max-sm:text-sm");
 
     const badge = screen.getByText("Áo thun");
     expect(badge.className).toContain("max-sm:text-xs");
@@ -45,14 +46,50 @@ describe("ProductCard mobile layout", () => {
     expect(badge.parentElement?.className).toContain("right-3");
     expect(badge.parentElement?.className).toContain("max-sm:right-2");
 
-    const buy = screen.getByRole("link", { name: "Chọn mua Áo thun cotton dài tay" });
-    expect(buy.className).toContain("max-sm:h-11");
-    expect(buy.className).toContain("max-sm:min-h-11");
-    expect(buy.className).toContain("max-sm:w-full");
-    expect(buy.className).toContain("max-sm:justify-center");
-    expect(buy.parentElement?.className).toContain("max-sm:flex-col");
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link.getAttribute("href")).toBe("/products/ao-thun");
+    }
+    expect(title.closest("a")?.getAttribute("href")).toBe("/products/ao-thun");
 
-    const buyLabel = screen.getByText("Chọn mua");
-    expect(buyLabel.className).toContain("max-sm:inline");
+    expect(screen.queryByRole("link", { name: /Chọn mua/ })).toBeNull();
+    expect(screen.queryByText("Chọn mua")).toBeNull();
+
+    const price = screen.getByText(/250\.000/);
+    const footer = price.parentElement;
+    expect(footer?.className).toContain("mt-auto");
+    expect(footer?.className).toContain("pt-2");
+    expect(footer?.className).not.toContain("pt-4");
+    expect(footer?.className).not.toContain("max-sm:pt-3");
+    expect(footer?.className).not.toContain("max-sm:flex-col");
+    expect(footer?.className).not.toContain("max-sm:items-stretch");
+    expect(footer?.className).not.toContain("max-sm:gap-2");
+    expect(footer?.contains(variantCount)).toBe(true);
+  });
+
+  it("omits the footer when price is hidden and there is no variant count", () => {
+    const { container } = render(
+      <QueryWrapper>
+        <ProductCard product={{ ...product, variants: [product.variants![0]] }} showPrice={false} />
+      </QueryWrapper>,
+    );
+
+    expect(screen.queryByText(/250\.000/)).toBeNull();
+    expect(screen.queryByText(/biến thể/)).toBeNull();
+    expect(container.querySelector(".mt-auto")).toBeNull();
+  });
+
+  it("keeps variant count and hides price when price is hidden", () => {
+    render(
+      <QueryWrapper>
+        <ProductCard product={product} showPrice={false} />
+      </QueryWrapper>,
+    );
+
+    expect(screen.queryByText(/250\.000/)).toBeNull();
+    const variantCount = screen.getByText("2 biến thể");
+    expect(variantCount.className).toContain("max-sm:text-sm");
+    expect(variantCount.parentElement?.className).toContain("mt-auto");
   });
 });

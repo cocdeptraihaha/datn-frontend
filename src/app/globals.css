@@ -348,3 +348,16 @@ html[data-app-theme="dark"] .app-layout .bg-white {
     transition: none;
   }
 }
+
+@media print {
+  .merchant-invoice-print-sheet {
+    --merchant-invoice-print-paper: #ffffff;
+    --merchant-invoice-print-ink: #10233f;
+    --merchant-invoice-print-ink-soft: #2f4258;
+    --merchant-invoice-print-muted: #4a5b70;
+    --merchant-invoice-print-accent: #0f6b66;
+    --merchant-invoice-print-rule: #c7d2df;
+    --merchant-invoice-print-rule-soft: #d6dee8;
+    --merchant-invoice-print-surface: #f7f9fc;
+  }
+}

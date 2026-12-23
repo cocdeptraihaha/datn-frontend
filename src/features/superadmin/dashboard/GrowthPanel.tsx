@@ -1,6 +1,7 @@
 "use client";
 
 import { Notice, Panel } from "@/components/superadmin/ui";
+import { formatVnDate } from "@/lib/date-utils";
 import { dashboardNumberFmt, type GrowthPoint } from "./types";
 
 export default function GrowthPanel({
@@ -30,7 +31,7 @@ export default function GrowthPanel({
             point.label?.trim() ||
             point.month?.trim() ||
             point.period?.trim() ||
-            (point.date ? new Date(point.date).toLocaleDateString("vi-VN") : "") ||
+            (point.date ? formatVnDate(point.date) : "") ||
             `Kỳ ${index + 1}`;
           const value = Number(point.new_tenants ?? point.tenants ?? 0);
           const width = max > 0 ? Math.round((value / max) * 100) : 0;

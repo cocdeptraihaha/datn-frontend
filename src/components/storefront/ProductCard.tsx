@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
-import { ShoppingCart, Eye, ImageOff } from "lucide-react";
+import { Eye, ImageOff } from "lucide-react";
 import api from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 
@@ -63,6 +63,9 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
       : 10;
 
   const isOutOfStock = totalStock <= 0;
+  const variantCount = product.variants?.length ?? 0;
+  const hasVariantCount = variantCount > 1;
+  const showFooter = showPrice || hasVariantCount;
 
   return (
     <article
@@ -124,30 +127,20 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
           </Link>
         </div>
 
-        <div className="mt-auto flex items-end justify-between gap-2 pt-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-2 max-sm:pt-3">
-          <div className="min-w-0 max-sm:w-full">
+        {showFooter && (
+          <div className="mt-auto min-w-0 pt-2">
             {showPrice ? (
               <div className="whitespace-nowrap text-base font-bold tracking-tight text-tenant-foreground sm:text-lg max-sm:whitespace-normal max-sm:break-words max-sm:text-base">
                 {formatPrice(minPrice)}
               </div>
             ) : null}
-            {product.variants && product.variants.length > 1 && (
+            {hasVariantCount && (
               <span className="text-[11px] sf-muted max-sm:text-sm">
-                {product.variants.length} biến thể
+                {variantCount} biến thể
               </span>
             )}
           </div>
-
-          <Link
-            href={productHref}
-            aria-label={`Chọn mua ${product.name}`}
-            title="Chọn mua"
-            className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-tenant-primary px-2.5 text-xs font-semibold text-tenant-primary-foreground transition-colors hover:bg-tenant-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2 focus-visible:ring-offset-tenant-surface max-sm:h-11 max-sm:min-h-11 max-sm:w-full max-sm:justify-center max-sm:px-3 max-sm:text-sm"
-          >
-            <ShoppingCart className="h-4 w-4" />
-            <span className="hidden @[13.5rem]:inline max-sm:inline">Chọn mua</span>
-          </Link>
-        </div>
+        )}
       </div>
     </article>
   );

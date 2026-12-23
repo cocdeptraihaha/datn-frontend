@@ -1,23 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api from "@/lib/api";
-import { adminPageInfo } from "@/lib/query-results";
+import { adminPageInfo, adminRows } from "@/lib/query-results";
 import { useAdminListQuery } from "@/features/admin/queries";
 import { unwrapEntity, unwrapMessage, unwrapMeta } from "@/lib/apiEnvelope";
-import {
-  updateAdminRow,
-  useAdminListMutation,
-  useOptimisticAdminRows,
-} from "@/lib/admin-list-mutations";
 import type {
   OrderItem,
   OrderStatusUpdate,
 } from "@/components/admin/OrderDetailDialog";
-import { matchesOrder } from "./order-list-utils";
+
+type OrderWriteError = {
+  response?: { status?: number; data?: { message?: string; code?: string } };
+} | null;
+
+const isAmbiguousWriteError = (error: unknown) => {
+  const status = (error as OrderWriteError)?.response?.status;
+  return typeof status !== "number" || status === 0 || status >= 500;
+};
+
+const errorMessage = (error: unknown, fallback: string) =>
+  (error as OrderWriteError)?.response?.data?.message || fallback;
+
+const errorCode = (error: unknown) =>
+  (error as OrderWriteError)?.response?.data?.code;
+
+const isStaleMoneyError = (error: unknown) => {
+  const code = errorCode(error);
+  return (
+    code === "already_collected" ||
+    code === "already_remitted" ||
+    code === "already_paid"
+  );
+};
+
+const staleMoneyActions = (error: unknown) => {
+  const code = errorCode(error);
+  if (code === "already_collected") return ["record_cod_collection"];
+  if (code === "already_remitted") return ["record_cod_remittance"];
+  if (code === "already_paid") {
+    return ["record_cod_collection", "record_cod_remittance"];
+  }
+  return [];
+};
+
+const syncFailureMessage =
+  "Không thể đồng bộ lại đơn hàng. Vui lòng mở lại đơn hàng để kiểm tra.";
+const staleMoneySyncMessage =
+  "Đơn hàng đã thay đổi. Đã đồng bộ lại trạng thái.";
 
 export default function useAdminOrders({
   tenantId,
@@ -47,6 +80,7 @@ export default function useAdminOrders({
 
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const writeInFlightRef = useRef(false);
 
   const params: Record<string, string | number> = {};
   if (page > 1) params.page = page;
@@ -56,12 +90,7 @@ export default function useAdminOrders({
   if (fulfillmentFilter) params.fulfillment_status = fulfillmentFilter;
 
   const ordersQuery = useAdminListQuery("orders", params);
-  const mutateOrder = useAdminListMutation<OrderItem>("orders", true);
-  const { rows: orders, isPending } = useOptimisticAdminRows<OrderItem>(
-    "orders",
-    ordersQuery.data,
-    params,
-  );
+  const orders = adminRows<OrderItem>(ordersQuery.data);
   // The list rows do not carry COD evidence or allowed actions (they are
   // admin-detail-only). When a merchant opens a row or follows an orderId deep
   // link, fetch the full detail so the dialog can show evidence and only the
@@ -91,10 +120,8 @@ export default function useAdminOrders({
   const detailOrder =
     detailQuery.data ??
     (linkedId === null && tenantId && canView ? selectedOrder : null);
-  const { rows: orderInDialog } = useOptimisticAdminRows<OrderItem>(
-    "orders",
-    detailOrder ? [detailOrder] : [],
-  );
+  const orderInDialog = detailOrder ? [detailOrder] : [];
+  const isPending = (id: number) => isUpdating && openOrderId === id;
   const pageInfo = adminPageInfo(ordersQuery.data);
   const statusCounts: Record<string, number> =
     (unwrapMeta(ordersQuery.data).status_counts as Record<string, number>) ?? {
@@ -109,6 +136,75 @@ export default function useAdminOrders({
     search || financialFilter || fulfillmentFilter,
   );
 
+  const mergeIntoOrder = (orderId: number, updates: Partial<OrderItem>) => {
+    setSelectedOrder((order) =>
+      order?.id === orderId ? { ...order, ...updates } : order,
+    );
+    queryClient.setQueryData<OrderItem>(
+      ["admin-order-detail", tenantId, orderId],
+      (order) => (order ? { ...order, ...updates } : order),
+    );
+  };
+
+  const replaceOrder = (orderId: number, order: OrderItem) => {
+    setSelectedOrder((current) => (current?.id === orderId ? order : current));
+    queryClient.setQueryData<OrderItem>(
+      ["admin-order-detail", tenantId, orderId],
+      order,
+    );
+  };
+  const refreshOrderQueries = async () => {
+    await queryClient.cancelQueries({ queryKey: ["admin", "orders"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin", "orders"] }),
+      queryClient.invalidateQueries({ queryKey: ["products"] }),
+      queryClient.invalidateQueries({ queryKey: ["categories"] }),
+    ]);
+  };
+
+  const removeOrderActions = (orderId: number, actions: string[]) => {
+    if (actions.length === 0) return;
+    setSelectedOrder((order) =>
+      order?.id === orderId && Array.isArray(order.allowed_actions)
+        ? {
+            ...order,
+            allowed_actions: order.allowed_actions.filter(
+              (action) => !actions.includes(action),
+            ),
+          }
+        : order,
+    );
+    queryClient.setQueryData<OrderItem>(
+      ["admin-order-detail", tenantId, orderId],
+      (order) =>
+        order && Array.isArray(order.allowed_actions)
+          ? {
+              ...order,
+              allowed_actions: order.allowed_actions.filter(
+                (action) => !actions.includes(action),
+              ),
+            }
+          : order,
+    );
+  };
+
+  const resyncOrder = async (orderId: number): Promise<boolean> => {
+    let synced = false;
+    try {
+      const response = await api.get(`/admin/orders/${orderId}`, {
+        headers: { "X-Tenant-Id": tenantId },
+      });
+      const fresh = unwrapEntity<OrderItem>(response.data);
+      if (fresh) {
+        replaceOrder(orderId, fresh);
+        synced = true;
+      }
+    } catch {
+      // Keep the last confirmed order when the resync GET fails.
+    }
+    await refreshOrderQueries().catch(() => undefined);
+    return synced;
+  };
   const removeOrderId = () => {
     if (rawOrderId === null) return;
     const nextParams = new URLSearchParams(searchParams.toString());
@@ -147,86 +243,101 @@ export default function useAdminOrders({
     e.preventDefault();
     resetPage();
   };
-
   const handleCodEvent = async (
     orderId: number,
     kind: "collection" | "remittance",
     reference: string | null,
     amountDong: number,
   ) => {
-    if (isUpdating) return;
+    if (writeInFlightRef.current) {
+      throw new Error("Thao tác khác đang được xử lý.");
+    }
+    writeInFlightRef.current = true;
     setIsUpdating(true);
     try {
       const response = await api.post(`/admin/orders/${orderId}/cod/${kind}`, {
         reference: reference || null,
         amount_dong: amountDong,
       });
-      const saved = unwrapEntity<OrderItem>(response.data);
-      if (saved) {
-        setSelectedOrder((order) => (order?.id === orderId ? saved : order));
-        queryClient.setQueryData<OrderItem>(
-          ["admin-order-detail", tenantId, orderId],
-          saved,
-        );
-      }
+      const saved = unwrapEntity<Partial<OrderItem>>(response.data);
+      if (saved) mergeIntoOrder(orderId, saved);
       toast.success(
         unwrapMessage(response.data) || "Đã ghi nhận sự kiện COD.",
       );
+      const synced = await resyncOrder(orderId);
+      if (!synced) {
+        removeOrderActions(orderId, [
+          "record_cod_collection",
+          "record_cod_remittance",
+        ]);
+        toast.error(syncFailureMessage);
+      }
+    } catch (error: unknown) {
+      const duplicate = isStaleMoneyError(error);
+      if (isAmbiguousWriteError(error) || duplicate) {
+        const synced = await resyncOrder(orderId);
+        if (!synced) {
+          const attempted =
+            kind === "collection"
+              ? "record_cod_collection"
+              : "record_cod_remittance";
+          removeOrderActions(orderId, [
+            ...new Set([attempted, ...staleMoneyActions(error)]),
+          ]);
+        }
+        toast.error(
+          synced
+            ? duplicate
+              ? staleMoneySyncMessage
+              : "Không xác nhận được phản hồi từ máy chủ. Đã đồng bộ lại đơn hàng."
+            : syncFailureMessage,
+        );
+        return;
+      }
+      throw error;
     } finally {
+      writeInFlightRef.current = false;
       setIsUpdating(false);
     }
   };
-
   const handleUpdateStatus = async (
     orderId: number,
     updates: OrderStatusUpdate,
   ) => {
-    if (isUpdating) return;
+    if (writeInFlightRef.current) return;
+    writeInFlightRef.current = true;
     setIsUpdating(true);
-    const preview = updateAdminRow(
-      orderId,
-      (order: OrderItem) => ({ ...order, ...updates }),
-      matchesOrder,
-    );
     try {
-      const response = await mutateOrder(
-        orderId,
-        preview,
-        () => api.put(`/admin/orders/${orderId}/status`, updates),
-        (result) => {
-          const saved = unwrapEntity<Partial<OrderItem>>(result.data);
-          return saved
-            ? updateAdminRow(
-                orderId,
-                (order: OrderItem) => ({ ...order, ...saved }),
-                matchesOrder,
-              )
-            : undefined;
-        },
+      const response = await api.put(
+        `/admin/orders/${orderId}/status`,
+        updates,
       );
       const saved = unwrapEntity<Partial<OrderItem>>(response.data);
-      if (saved) {
-        setSelectedOrder((order) =>
-          order?.id === orderId ? { ...order, ...saved } : order,
-        );
-        queryClient.setQueryData<OrderItem>(
-          ["admin-order-detail", tenantId, orderId],
-          (order) => (order ? { ...order, ...saved } : order),
-        );
-      }
+      if (saved) mergeIntoOrder(orderId, saved);
       toast.success(
         unwrapMessage(response.data) || "Cập nhật đơn hàng thành công!",
       );
+      await refreshOrderQueries().catch(() => undefined);
     } catch (error: unknown) {
-      toast.error(
-        (error as { response?: { data?: { message?: string } } }).response
-          ?.data?.message || "Cập nhật trạng thái thất bại",
-      );
+      const duplicate = isStaleMoneyError(error);
+      if (isAmbiguousWriteError(error) || duplicate) {
+        const synced = await resyncOrder(orderId);
+        if (!synced) removeOrderActions(orderId, staleMoneyActions(error));
+        toast.error(
+          synced
+            ? duplicate
+              ? staleMoneySyncMessage
+              : "Không xác nhận được phản hồi từ máy chủ. Đã đồng bộ lại đơn hàng."
+            : syncFailureMessage,
+        );
+      } else {
+        toast.error(errorMessage(error, "Cập nhật trạng thái thất bại"));
+      }
     } finally {
+      writeInFlightRef.current = false;
       setIsUpdating(false);
     }
   };
-
   return {
     rawOrderId,
     detailQuery,

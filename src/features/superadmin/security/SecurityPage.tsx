@@ -22,6 +22,10 @@ import {
   type ResourceColumn,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePresets } from "@/components/ui/date-range-presets";
+import { formatVnDateTime } from "@/lib/date-utils";
+import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 
 type LoginAttempt = {
   id: string | number;
@@ -36,19 +40,7 @@ type LoginAttempt = {
 
 const PER_PAGE = 10;
 
-const dateTime = (value?: string | null): string => {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : date.toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-};
+const dateTime = (value?: string | null): string => formatVnDateTime(value);
 
 export default function SecurityPage() {
   const access = useSuperAdminAccess();
@@ -56,8 +48,21 @@ export default function SecurityPage() {
 
   const [email, setEmail] = useState("");
   const [outcome, setOutcome] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const {
+    from,
+    to,
+    setFrom: setFromFilter,
+    setTo: setToFilter,
+    setRange: setDateRange,
+  } = useDateRangeFilter();
+  const setFrom = (value: string) => {
+    setFromFilter(value);
+    setPage(1);
+  };
+  const setTo = (value: string) => {
+    setToFilter(value);
+    setPage(1);
+  };
   const [page, setPage] = useState(1);
 
   const params = useMemo(() => {
@@ -218,31 +223,35 @@ export default function SecurityPage() {
           </div>
           <div>
             <label htmlFor="security-from" className={SA_LABEL}>Từ ngày</label>
-            <input
+            <DatePicker
               id="security-from"
-              type="date"
+              mode="date"
+              tone="superadmin"
               value={from}
-              onChange={(event) => {
-                setFrom(event.target.value);
-                setPage(1);
-              }}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              onChange={setFrom}
+              className="mt-1.5"
             />
           </div>
           <div>
             <label htmlFor="security-to" className={SA_LABEL}>Đến ngày</label>
-            <input
+            <DatePicker
               id="security-to"
-              type="date"
+              mode="date"
+              tone="superadmin"
               value={to}
-              onChange={(event) => {
-                setTo(event.target.value);
-                setPage(1);
-              }}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              onChange={setTo}
+              className="mt-1.5"
             />
           </div>
         </div>
+        <DateRangePresets
+          tone="superadmin"
+          className="mb-4"
+          onSelect={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
 
         <ResourceTable
           label="Danh sách lần đăng nhập nền tảng"

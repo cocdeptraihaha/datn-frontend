@@ -1,9 +1,10 @@
 "use client";
 
 import type { FormEventHandler } from "react";
-import type { FieldErrors, UseFormRegister } from "react-hook-form";
+import { Controller, type Control, type FieldErrors, type UseFormRegister } from "react-hook-form";
 import { Plus } from "lucide-react";
 import FormFieldError from "@/components/admin/FormFieldError";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,7 +26,9 @@ export default function DiscountCreateDialog({
   onOpenChange,
   saving,
   register,
+  control,
   errors,
+  onDateInvalidChange,
   onSubmit,
   onCancel,
 }: {
@@ -33,7 +36,9 @@ export default function DiscountCreateDialog({
   onOpenChange: (open: boolean) => void;
   saving: boolean;
   register: UseFormRegister<DiscountFormInput>;
+  control: Control<DiscountFormInput>;
   errors: FieldErrors<DiscountFormInput>;
+  onDateInvalidChange: (field: "startDate" | "endDate", invalid: boolean) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onCancel: () => void;
 }) {
@@ -143,7 +148,7 @@ export default function DiscountCreateDialog({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <label
                   htmlFor="discount-start-date"
@@ -151,20 +156,25 @@ export default function DiscountCreateDialog({
                 >
                   Ngày bắt đầu
                 </label>
-                <Input
-                  id="discount-start-date"
-                  type="date"
-                  aria-invalid={errors.startDate ? true : undefined}
-                  aria-describedby={
-                    errors.startDate
-                      ? "discount-start-date-error"
-                      : undefined
-                  }
-                  {...register("startDate")}
-                />
-                <FormFieldError
-                  id="discount-start-date-error"
-                  message={errors.startDate?.message}
+                <Controller
+                  control={control}
+                  name="startDate"
+                  render={({ field, fieldState }) => (
+                    <DatePicker
+                      id="discount-start-date"
+                      name={field.name}
+                      mode="date"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={fieldState.error?.message}
+                      errorId="discount-start-date-error"
+                      placeholder="dd/mm/yyyy"
+                      onInvalidChange={(invalid) =>
+                        onDateInvalidChange("startDate", invalid)
+                      }
+                    />
+                  )}
                 />
               </div>
               <div className="space-y-2">
@@ -174,18 +184,25 @@ export default function DiscountCreateDialog({
                 >
                   Ngày kết thúc
                 </label>
-                <Input
-                  id="discount-end-date"
-                  type="date"
-                  aria-invalid={errors.endDate ? true : undefined}
-                  aria-describedby={
-                    errors.endDate ? "discount-end-date-error" : undefined
-                  }
-                  {...register("endDate")}
-                />
-                <FormFieldError
-                  id="discount-end-date-error"
-                  message={errors.endDate?.message}
+                <Controller
+                  control={control}
+                  name="endDate"
+                  render={({ field, fieldState }) => (
+                    <DatePicker
+                      id="discount-end-date"
+                      name={field.name}
+                      mode="date"
+                      value={field.value ?? ""}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      error={fieldState.error?.message}
+                      errorId="discount-end-date-error"
+                      placeholder="dd/mm/yyyy"
+                      onInvalidChange={(invalid) =>
+                        onDateInvalidChange("endDate", invalid)
+                      }
+                    />
+                  )}
                 />
               </div>
             </div>

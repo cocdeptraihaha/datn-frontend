@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2, Package } from "lucide-react";
+import { Loader2, Package, X } from "lucide-react";
 import { OrderHistoryTable } from "@/components/storefront/OrderHistoryTable";
 import { OrderReceiptActions } from "@/components/storefront/OrderReceiptActions";
 import {
@@ -15,11 +15,6 @@ import {
 } from "@/features/customer-orders/queries";
 import type { CustomerOrderHistoryFilters } from "@/features/customer-orders/queries";
 import {
-  FINANCIAL_STATUS,
-  FULFILLMENT_STATUS,
-  ORDER_STATUS,
-} from "@/lib/orderStatus";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -28,40 +23,30 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import AccountOrderDetail from "./AccountOrderDetail";
+import { useStorefrontTheme } from "@/components/storefront/StorefrontThemeProvider";
+import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
 
-const toStatusOptions = (source: Record<string, { label: string }>) =>
-  Object.entries(source).map(([value, meta]) => ({ value, label: meta.label }));
+const NO_ORDER_FILTERS: CustomerOrderHistoryFilters = {};
 
 export default function AccountOrdersPanel({ active }: { active: boolean }) {
+  const { theme } = useStorefrontTheme();
   const [ordersPage, setOrdersPage] = useState(1);
   const [orderSearchDraft, setOrderSearchDraft] = useState("");
   const [appliedOrderNumber, setAppliedOrderNumber] = useState<string | null>(null);
-  const [orderFilters, setOrderFilters] = useState<CustomerOrderHistoryFilters>({});
   const ordersQuery = useCustomerOrderHistoryQuery(
     ordersPage,
     active,
     appliedOrderNumber,
-    orderFilters,
+    NO_ORDER_FILTERS,
   );
   const orders = ordersQuery.data?.orders ?? [];
   const pageInfo = ordersQuery.data?.pageInfo ?? null;
   const ordersLoading = ordersQuery.isLoading;
   const trimmedOrderSearch = orderSearchDraft.trim();
   const isOrderSearchActive = appliedOrderNumber !== null;
-  const hasStatusFilters = Boolean(
-    orderFilters.status ||
-      orderFilters.fulfillment_status ||
-      orderFilters.financial_status,
-  );
-  const hasOrderFilters = Boolean(
-    hasStatusFilters ||
-      (orderFilters.sort !== undefined && orderFilters.sort !== "newest"),
-  );
-  const ordersEmpty = ordersQuery.isSuccess && orders.length === 0;
-  const orderFilterNoMatch = hasStatusFilters && ordersEmpty;
+  const showOrderSearchClear = isOrderSearchActive || trimmedOrderSearch !== "";
   const orderSearchNotFound =
     isOrderSearchActive &&
-    !hasStatusFilters &&
     ordersQuery.isSuccess &&
     orders.length === 0;
 
@@ -75,47 +60,9 @@ export default function AccountOrdersPanel({ active }: { active: boolean }) {
     setOrdersPage(1);
   };
 
-  const handleOrderFilterChange = (
-    key: "status" | "fulfillment_status" | "financial_status",
-    value: string,
-  ) => {
-    setOrderFilters((current) => {
-      const next: CustomerOrderHistoryFilters = { ...current };
-      if (value) {
-        next[key] = value;
-      } else {
-        delete next[key];
-      }
-      return next;
-    });
-    setOrdersPage(1);
-  };
-
-  const handleOrderSortChange = (value: string) => {
-    setOrderFilters((current) => {
-      const next: CustomerOrderHistoryFilters = { ...current };
-      if (value === "oldest") {
-        next.sort = "oldest";
-      } else {
-        delete next.sort;
-      }
-      return next;
-    });
-    setOrdersPage(1);
-  };
-
-  const handleOrderFiltersClear = () => {
-    setOrderFilters({});
-    setOrdersPage(1);
-  };
-
-  const orderStatusOptions = toStatusOptions(ORDER_STATUS);
-  const fulfillmentOptions = toStatusOptions(FULFILLMENT_STATUS);
-  const financialOptions = toStatusOptions(FINANCIAL_STATUS);
-
   return (
     <>
-      <section className="space-y-5">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-xl font-semibold text-tenant-foreground">Lịch sử đơn hàng</h2>
           {ordersQuery.isSuccess && (
@@ -124,7 +71,7 @@ export default function AccountOrdersPanel({ active }: { active: boolean }) {
             </p>
           )}
         </div>
-        <div className="grid grid-cols-1 gap-4 rounded-lg border border-tenant-foreground/10 bg-tenant-surface p-4 xl:grid-cols-3">
+        <div className="min-w-0 rounded-lg border border-tenant-foreground/10 bg-tenant-surface p-3">
           <form
             role="search"
             aria-label="Tìm theo mã đơn hàng"
@@ -134,42 +81,44 @@ export default function AccountOrdersPanel({ active }: { active: boolean }) {
               setAppliedOrderNumber(nextOrderNumber === "" ? null : nextOrderNumber);
               setOrdersPage(1);
             }}
-            className="min-w-0 space-y-4 xl:col-span-1"
+            className="min-w-0 sm:max-w-xl"
           >
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-              <div className="min-w-0 flex-1">
-                <label
-                  htmlFor="order-number-search"
-                  className="mb-1 block text-sm font-medium text-tenant-foreground"
-                >
-                  Tìm theo mã đơn hàng
-                </label>
-                <input
-                  id="order-number-search"
-                  type="search"
-                  value={orderSearchDraft}
-                  onChange={(event) => setOrderSearchDraft(event.target.value)}
-                  placeholder="ORD-..."
-                  autoComplete="off"
-                  className="min-h-11 w-full rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                />
-              </div>
-              <div className="flex gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <label
+                htmlFor="order-number-search"
+                className="block text-xs font-medium leading-4 text-tenant-foreground"
+              >
+                Tìm theo mã đơn hàng
+              </label>
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    id="order-number-search"
+                    type="search"
+                    value={orderSearchDraft}
+                    onChange={(event) => setOrderSearchDraft(event.target.value)}
+                    placeholder="ORD-..."
+                    autoComplete="off"
+                    className={`h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface text-sm text-tenant-foreground placeholder:text-tenant-foreground/50 focus:border-tenant-primary focus:outline-none focus:ring-2 focus:ring-tenant-primary ${showOrderSearchClear ? "pl-3 pr-12" : "px-3"}`}
+                  />
+                  {showOrderSearchClear && (
+                    <button
+                      type="button"
+                      onClick={handleOrderSearchClear}
+                      aria-label="Xóa tìm kiếm"
+                      title="Xóa tìm kiếm"
+                      className="absolute right-0.5 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md text-tenant-foreground/70 transition hover:bg-tenant-background hover:text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                    >
+                      <X aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
                 <button
                   type="submit"
-                  className="min-h-11 rounded-md bg-tenant-primary px-4 text-sm font-medium text-tenant-primary-foreground hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                  className="inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-md bg-tenant-primary px-4 text-sm font-medium text-tenant-primary-foreground hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-tenant-primary"
                 >
                   Tìm
                 </button>
-                {(isOrderSearchActive || trimmedOrderSearch !== "") && (
-                  <button
-                    type="button"
-                    onClick={handleOrderSearchClear}
-                    className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-4 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                  >
-                    Xóa tìm kiếm
-                  </button>
-                )}
               </div>
             </div>
             <p aria-live="polite" className="sr-only">
@@ -178,92 +127,10 @@ export default function AccountOrdersPanel({ active }: { active: boolean }) {
                 : ""}
             </p>
           </form>
-          <div className="min-w-0 space-y-3 xl:col-span-2">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
-                Đơn hàng
-                <select
-                  value={orderFilters.status ?? ""}
-                  onChange={(event) => handleOrderFilterChange("status", event.target.value)}
-                  className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                >
-                  <option value="">Tất cả</option>
-                  {orderStatusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
-                Giao hàng
-                <select
-                  value={orderFilters.fulfillment_status ?? ""}
-                  onChange={(event) =>
-                    handleOrderFilterChange("fulfillment_status", event.target.value)
-                  }
-                  className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                >
-                  <option value="">Tất cả</option>
-                  {fulfillmentOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
-                Thanh toán
-                <select
-                  value={orderFilters.financial_status ?? ""}
-                  onChange={(event) =>
-                    handleOrderFilterChange("financial_status", event.target.value)
-                  }
-                  className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                >
-                  <option value="">Tất cả</option>
-                  {financialOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-tenant-foreground">
-                Sắp xếp
-                <select
-                  value={orderFilters.sort ?? "newest"}
-                  onChange={(event) => handleOrderSortChange(event.target.value)}
-                  className="min-h-11 w-full min-w-0 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 text-sm text-tenant-foreground focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                >
-                  <option value="newest">Mới nhất</option>
-                  <option value="oldest">Cũ nhất</option>
-                </select>
-              </label>
-            </div>
-            {hasOrderFilters && (
-              <div>
-                <button
-                  type="button"
-                  onClick={handleOrderFiltersClear}
-                  className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-4 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
-                >
-                  Xóa bộ lọc
-                </button>
-              </div>
-            )}
-          </div>
         </div>
       </section>
 
-      {orderFilterNoMatch ? (
-        <div className="bg-tenant-surface rounded-lg border border-dashed border-tenant-foreground/10 px-6 py-16 text-center">
-          <Package className="w-10 h-10 text-tenant-foreground/30 mx-auto mb-3" />
-          <h2 className="font-semibold text-tenant-foreground">
-            Không có đơn hàng phù hợp với bộ lọc
-          </h2>
-        </div>
-      ) : orderSearchNotFound ? (
+      {orderSearchNotFound ? (
         <div className="bg-tenant-surface rounded-lg border border-dashed border-tenant-foreground/10 px-6 py-16 text-center">
           <Package className="w-10 h-10 text-tenant-foreground/30 mx-auto mb-3" />
           <h2 className="font-semibold text-tenant-foreground">
@@ -302,31 +169,38 @@ export default function AccountOrdersPanel({ active }: { active: boolean }) {
         <div className="space-y-3">
           <OrderHistoryTable
             orders={orders}
-            renderAction={(order) => (
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+            renderAction={(order) => {
+              return (
                 <Dialog>
                   <DialogTrigger asChild>
                     <button
                       type="button"
-                      className="min-h-11 rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background focus:outline-none focus:ring-2 focus:ring-tenant-primary"
+                      className="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-md bg-tenant-primary px-4 text-sm font-medium text-tenant-primary-foreground transition hover:bg-tenant-primary/90 focus:outline-none focus:ring-2 focus:ring-tenant-primary focus:ring-offset-2 focus:ring-offset-tenant-surface sm:w-auto"
                     >
                       Chi tiết
                     </button>
                   </DialogTrigger>
-                  <DialogContent className="app-light max-h-[85dvh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto bg-tenant-surface text-tenant-foreground">
-                    <DialogHeader>
+                  <DialogContent
+                    style={getStorefrontThemeStyle(theme)}
+                    className="app-light grid-cols-1 min-w-0 w-[calc(100vw-1rem)] max-w-[760px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-xl sm:rounded-xl bg-tenant-surface p-4 text-tenant-foreground shadow-xl sm:p-6 [&>button]:inline-flex [&>button]:h-10 [&>button]:w-10 [&>button]:items-center [&>button]:justify-center [&>button]:right-2 [&>button]:top-2 [&>button]:rounded-lg [&>button]:border [&>button]:border-tenant-primary/30 [&>button]:text-tenant-foreground [&>button]:hover:bg-tenant-primary/10 [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-tenant-primary [&_button.border:not(.border-red-200):not(.border-tenant-primary)]:border-tenant-primary/40 [&_button.border:not(.border-red-200):not(.border-tenant-primary):not(:disabled)]:hover:bg-tenant-primary/10"
+                  >
+                    <DialogHeader className="min-w-0 text-left pr-12">
                       <DialogTitle>Chi tiết đơn hàng</DialogTitle>
-                      <DialogDescription className="text-tenant-foreground/70">Mã đơn {order.order_number}</DialogDescription>
+                      <DialogDescription className="break-all text-tenant-foreground/70">Mã đơn {order.order_number}</DialogDescription>
                     </DialogHeader>
+                    <div className="empty:hidden rounded-lg border border-tenant-foreground/10 bg-tenant-background p-3 [&_button]:whitespace-nowrap">
+                      <OrderResumePaymentButton
+                        order={order as CustomerOrderWithPayment}
+                      />
+                    </div>
                     <AccountOrderDetail order={order} />
+                    <div className="empty:hidden border-t border-tenant-foreground/10 pt-3 [&_button]:whitespace-nowrap">
+                      <OrderReceiptActions order={order} />
+                    </div>
                   </DialogContent>
                 </Dialog>
-                <OrderResumePaymentButton
-                  order={order as CustomerOrderWithPayment}
-                />
-                <OrderReceiptActions order={order} />
-              </div>
-            )}
+              );
+            }}
           />
           {pageInfo && pageInfo.lastPage > 1 && (
             <div className="flex items-center justify-center gap-3 pt-2">

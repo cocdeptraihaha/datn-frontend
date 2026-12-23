@@ -266,111 +266,298 @@ function InvoicePrintSheet({
 .merchant-invoice-print-sheet { display: none; }
 @media print {
   @page { size: A4; margin: 14mm; }
-  :root, html, body, .merchant-invoice-print-sheet { color-scheme: light !important; }
-  html, body { background: Canvas !important; }
+  :root, html, body {
+    color-scheme: light !important;
+    background: Canvas !important;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   body * { visibility: hidden !important; }
-  .merchant-invoice-print-sheet, .merchant-invoice-print-sheet * { visibility: visible !important; }
+  body *:not(.merchant-invoice-print-sheet):not(.merchant-invoice-print-sheet *):not(:has(.merchant-invoice-print-sheet)) {
+    display: none !important;
+  }
+  body :has(.merchant-invoice-print-sheet):not(.merchant-invoice-print-sheet) {
+    display: block !important;
+    position: static !important;
+    float: none !important;
+    transform: none !important;
+    filter: none !important;
+    contain: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .merchant-invoice-print-sheet,
+  .merchant-invoice-print-sheet * {
+    visibility: visible !important;
+  }
   .merchant-invoice-print-sheet {
     display: block !important;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    padding: 0;
-    background: Canvas !important;
-    color: CanvasText !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: var(--merchant-invoice-print-paper) !important;
+    color: var(--merchant-invoice-print-ink) !important;
+    font-family: "Segoe UI", ui-sans-serif, system-ui, -apple-system, Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    orphans: 3;
+    widows: 3;
   }
-  .merchant-invoice-print-muted { color: GrayText !important; }
-  .merchant-invoice-print-rule { border-color: color-mix(in srgb, CanvasText 20%, Canvas) !important; }
+  .merchant-invoice-print-sheet h1,
+  .merchant-invoice-print-sheet p,
+  .merchant-invoice-print-sheet dl,
+  .merchant-invoice-print-sheet dd,
+  .merchant-invoice-print-sheet dt {
+    margin: 0;
+  }
+  .merchant-invoice-print-page {
+    display: block;
+    width: 100%;
+  }
+  .merchant-invoice-print-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16pt;
+    padding-bottom: 12pt;
+    border-bottom: 2pt solid var(--merchant-invoice-print-ink);
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .merchant-invoice-print-header-main {
+    min-width: 0;
+  }
+  .merchant-invoice-print-brand {
+    color: var(--merchant-invoice-print-accent) !important;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  .merchant-invoice-print-title {
+    margin-top: 4pt !important;
+    color: var(--merchant-invoice-print-ink);
+    font-size: 22pt;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+  }
+  .merchant-invoice-print-header-meta {
+    flex: 0 1 45%;
+    min-width: 0;
+    text-align: right;
+  }
+  .merchant-invoice-print-label {
+    color: var(--merchant-invoice-print-muted);
+    font-size: 8pt;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .merchant-invoice-print-invoice-number {
+    margin-top: 2pt !important;
+    color: var(--merchant-invoice-print-ink);
+    font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace;
+    font-size: 11pt;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .merchant-invoice-print-sandbox {
+    display: inline-block;
+    margin-top: 6pt !important;
+    padding: 2pt 7pt;
+    border: 0.75pt solid var(--merchant-invoice-print-accent);
+    border-radius: 999px;
+    color: var(--merchant-invoice-print-accent);
+    font-size: 8pt;
+    font-weight: 600;
+  }
+  .merchant-invoice-print-metadata {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10pt 20pt;
+    margin-top: 16pt !important;
+    padding: 12pt 14pt;
+    border: 0.75pt solid var(--merchant-invoice-print-rule);
+    border-left: 3pt solid var(--merchant-invoice-print-accent);
+    border-radius: 4pt;
+    background: var(--merchant-invoice-print-surface) !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .merchant-invoice-print-metadata-item {
+    min-width: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .merchant-invoice-print-metadata dt {
+    color: var(--merchant-invoice-print-muted);
+    font-size: 8pt;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .merchant-invoice-print-metadata dd {
+    margin-top: 2pt;
+    color: var(--merchant-invoice-print-ink);
+    font-size: 10.5pt;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .merchant-invoice-print-charges {
+    width: 100%;
+    margin-top: 16pt !important;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .merchant-invoice-print-charges tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .merchant-invoice-print-charges td {
+    padding: 8pt 0;
+    border-bottom: 0.75pt solid var(--merchant-invoice-print-rule-soft);
+    vertical-align: top;
+  }
+  .merchant-invoice-print-charges td:first-child {
+    padding-right: 16pt;
+    color: var(--merchant-invoice-print-ink-soft);
+    text-align: left;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .merchant-invoice-print-charges td:last-child {
+    width: 38%;
+    color: var(--merchant-invoice-print-ink);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .merchant-invoice-print-charges .merchant-invoice-print-total-row td {
+    padding-top: 11pt;
+    padding-bottom: 11pt;
+    border-top: 2pt solid var(--merchant-invoice-print-accent);
+    border-bottom: 2pt solid var(--merchant-invoice-print-accent);
+    color: var(--merchant-invoice-print-ink);
+    font-weight: 700;
+  }
+  .merchant-invoice-print-charges .merchant-invoice-print-total-row td:first-child {
+    font-size: 12pt;
+  }
+  .merchant-invoice-print-charges .merchant-invoice-print-total-row td:last-child {
+    font-size: 15pt;
+  }
+  .merchant-invoice-print-footer {
+    margin-top: 16pt !important;
+    padding-top: 8pt;
+    border-top: 0.75pt solid var(--merchant-invoice-print-rule-soft);
+    color: var(--merchant-invoice-print-muted);
+    font-size: 8.5pt;
+    line-height: 1.5;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }
 `}</style>
-      <div className="mx-auto max-w-[190mm] space-y-6">
-        <header className="merchant-invoice-print-rule border-b pb-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em]">
-            Tenantify
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold">Hóa đơn dịch vụ</h1>
-          <p className="mt-1 font-mono text-sm">
-            {detail.invoice_number || `#${detail.id}`}
-          </p>
-          <p className="mt-1 text-xs">Môi trường: Sandbox (mô phỏng)</p>
+      <article className="merchant-invoice-print-page">
+        <header className="merchant-invoice-print-header">
+          <div className="merchant-invoice-print-header-main">
+            <p className="merchant-invoice-print-brand">Tenantify</p>
+            <h1 className="merchant-invoice-print-title">Hóa đơn dịch vụ</h1>
+          </div>
+          <div className="merchant-invoice-print-header-meta">
+            <p className="merchant-invoice-print-label">Số hóa đơn</p>
+            <p className="merchant-invoice-print-invoice-number">
+              {detail.invoice_number || `#${detail.id}`}
+            </p>
+            <p className="merchant-invoice-print-sandbox">
+              Môi trường: Sandbox (mô phỏng)
+            </p>
+          </div>
         </header>
 
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <dt className="merchant-invoice-print-muted text-xs">Cửa hàng</dt>
-            <dd className="font-medium">{shopName}</dd>
+        <dl className="merchant-invoice-print-metadata">
+          <div className="merchant-invoice-print-metadata-item">
+            <dt>Cửa hàng</dt>
+            <dd>{shopName}</dd>
           </div>
-          <div>
-            <dt className="merchant-invoice-print-muted text-xs">Gói cước</dt>
-            <dd className="font-medium">{detail.plan?.name?.trim() || "—"}</dd>
+          <div className="merchant-invoice-print-metadata-item">
+            <dt>Gói cước</dt>
+            <dd>{detail.plan?.name?.trim() || "—"}</dd>
           </div>
-          <div>
-            <dt className="merchant-invoice-print-muted text-xs">
-              Kỳ thanh toán
-            </dt>
-            <dd className="font-medium">
+          <div className="merchant-invoice-print-metadata-item">
+            <dt>Kỳ thanh toán</dt>
+            <dd>
               {formatBillingDate(detail.billing_start)} –{" "}
               {formatBillingDate(detail.billing_end)}
             </dd>
           </div>
-          <div>
-            <dt className="merchant-invoice-print-muted text-xs">
-              Trạng thái
-            </dt>
-            <dd className="font-medium">
+          <div className="merchant-invoice-print-metadata-item">
+            <dt>Trạng thái</dt>
+            <dd>
               {MERCHANT_INVOICE_STATUS[detail.status || ""] ??
                 detail.status ??
                 "—"}
             </dd>
           </div>
-          <div>
-            <dt className="merchant-invoice-print-muted text-xs">
-              Đã thanh toán lúc
-            </dt>
-            <dd className="font-medium">
-              {formatBillingDateTime(detail.paid_at)}
-            </dd>
+          <div className="merchant-invoice-print-metadata-item">
+            <dt>Đã thanh toán lúc</dt>
+            <dd>{formatBillingDateTime(detail.paid_at)}</dd>
           </div>
-          <div>
-            <dt className="merchant-invoice-print-muted text-xs">
-              Hạn thanh toán
-            </dt>
-            <dd className="font-medium">
-              {formatBillingDateTime(detail.expires_at)}
-            </dd>
+          <div className="merchant-invoice-print-metadata-item">
+            <dt>Hạn thanh toán</dt>
+            <dd>{formatBillingDateTime(detail.expires_at)}</dd>
           </div>
         </dl>
 
-        <table className="w-full border-collapse text-sm">
+        <table className="merchant-invoice-print-charges">
           <tbody>
-            <tr className="merchant-invoice-print-rule border-b">
-              <td className="merchant-invoice-print-muted py-2">Giá gói</td>
-              <td className="py-2 text-right tabular-nums">
-                {formatBillingMoney(detail.subtotal ?? detail.amount)}
-              </td>
-            </tr>
-            <tr className="merchant-invoice-print-rule border-b">
-              <td className="merchant-invoice-print-muted py-2">
-                Giảm giá{detail.coupon_code ? ` (${detail.coupon_code})` : ""}
-              </td>
-              <td className="py-2 text-right tabular-nums">
-                {formatBillingMoney(detail.discount_amount)}
-              </td>
+            <tr>
+              <td>Giá gói</td>
+              <td>{formatBillingMoney(detail.subtotal ?? detail.amount)}</td>
             </tr>
             <tr>
-              <td className="py-3 font-semibold">Tổng thanh toán</td>
-              <td className="py-3 text-right text-base font-semibold tabular-nums">
-                {formatBillingMoney(detail.amount)}
+              <td>
+                Giảm giá{detail.coupon_code ? ` (${detail.coupon_code})` : ""}
               </td>
+              <td>{formatBillingMoney(detail.discount_amount)}</td>
+            </tr>
+            <tr className="merchant-invoice-print-total-row">
+              <td>Tổng thanh toán</td>
+              <td>{formatBillingMoney(detail.amount)}</td>
             </tr>
           </tbody>
         </table>
 
-        <p className="merchant-invoice-print-muted text-xs">
+        <p className="merchant-invoice-print-footer">
           Đây là hóa đơn dịch vụ mô phỏng (sandbox), không phải giao dịch tiền
           thật.
         </p>
-      </div>
+      </article>
     </div>
   );
 }

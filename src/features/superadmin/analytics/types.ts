@@ -1,4 +1,9 @@
 import { formatMoney } from "@/lib/format";
+import {
+  reportRangeParamsForPreset,
+  type ReportPreset,
+  vietnamTodayIso,
+} from "@/lib/date-utils";
 
 export type AnalyticsPayload = {
   period?: {
@@ -83,32 +88,13 @@ export const ANALYTICS_STATE_LABELS: Record<string, string> = {
   none: "Chưa gán gói",
 };
 
-export const analyticsToIsoDate = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+export const analyticsToIsoDate = (date: Date) => vietnamTodayIso(date);
 
 export const analyticsRangeParams = (
   preset: AnalyticsRangePreset,
   customFrom: string,
   customTo: string,
-) => {
-  if (preset === "all") return {} as Record<string, string>;
-  if (preset === "custom") {
-    const params: Record<string, string> = {};
-    if (customFrom) params.from = customFrom;
-    if (customTo) params.to = customTo;
-    return params;
-  }
-  const today = new Date();
-  const start = new Date(today);
-  if (preset === "30d") start.setDate(today.getDate() - 30);
-  else if (preset === "90d") start.setDate(today.getDate() - 90);
-  else start.setMonth(today.getMonth() - 12);
-  return { from: analyticsToIsoDate(start), to: analyticsToIsoDate(today) };
-};
+) => reportRangeParamsForPreset(preset as ReportPreset, customFrom, customTo);
 
 export const percentText = (value?: number | null): string | undefined =>
   value === null || value === undefined

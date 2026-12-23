@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { buildPaymentReportParams } from "./payment-report-utils";
+import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 
 export function usePaymentReportFilters() {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const { from, to, setFrom, setTo, setRange, resetRange } = useDateRangeFilter();
   const [method, setMethod] = useState("");
   const [status, setStatus] = useState("");
 
@@ -13,8 +13,7 @@ export function usePaymentReportFilters() {
   const hasFilters = Boolean(from || to || method || status);
 
   const resetFilters = () => {
-    setFrom("");
-    setTo("");
+    resetRange();
     setMethod("");
     setStatus("");
   };
@@ -24,6 +23,7 @@ export function usePaymentReportFilters() {
     setFrom,
     to,
     setTo,
+    setRange,
     method,
     setMethod,
     status,

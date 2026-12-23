@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Download, RefreshCw } from "lucide-react";
 import api from "@/lib/api";
@@ -27,6 +27,10 @@ import {
   SA_SELECT,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePresets } from "@/components/ui/date-range-presets";
+import { formatVnDateTime } from "@/lib/date-utils";
+import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 import {
   ANALYTICS_RANGE_OPTIONS,
   ANALYTICS_STATE_LABELS,
@@ -45,11 +49,27 @@ export default function AnalyticsPage() {
   const canExport = access.can(PERMISSIONS.analyticsExport);
 
   const [preset, setPreset] = useState<AnalyticsRangePreset>("30d");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const {
+    from: customFrom,
+    to: customTo,
+    setFrom: setCustomFrom,
+    setTo: setCustomTo,
+    setRange: setCustomRange,
+    hasExplicitUrlRange,
+  } = useDateRangeFilter();
   const [exportBusy, setExportBusy] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const presetTouchedRef = useRef(false);
+
+  useEffect(() => {
+    if (hasExplicitUrlRange && !presetTouchedRef.current) setPreset("custom");
+  }, [hasExplicitUrlRange]);
+
+  const handlePresetChange = (next: AnalyticsRangePreset) => {
+    presetTouchedRef.current = true;
+    setPreset(next);
+  };
 
   const params = useMemo(() => analyticsRangeParams(preset, customFrom, customTo), [preset, customFrom, customTo]);
 
@@ -121,7 +141,7 @@ export default function AnalyticsPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="sm:w-56">
             <label htmlFor="analytics-range" className={SA_LABEL}>Khoảng thời gian</label>
-            <select id="analytics-range" value={preset} onChange={(event) => setPreset(event.target.value as AnalyticsRangePreset)} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}>
+            <select id="analytics-range" value={preset} onChange={(event) => handlePresetChange(event.target.value as AnalyticsRangePreset)} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}>
               {ANALYTICS_RANGE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
@@ -131,18 +151,41 @@ export default function AnalyticsPage() {
             <>
               <div className="sm:w-44">
                 <label htmlFor="analytics-from" className={SA_LABEL}>Từ ngày</label>
-                <input id="analytics-from" type="date" value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)} />
+                <DatePicker
+                  id="analytics-from"
+                  mode="date"
+                  tone="superadmin"
+                  value={customFrom}
+                  onChange={setCustomFrom}
+                  errorId="analytics-from-error"
+                  className="mt-1.5"
+                />
               </div>
               <div className="sm:w-44">
                 <label htmlFor="analytics-to" className={SA_LABEL}>Đến ngày</label>
-                <input id="analytics-to" type="date" value={customTo} onChange={(event) => setCustomTo(event.target.value)} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)} />
+                <DatePicker
+                  id="analytics-to"
+                  mode="date"
+                  tone="superadmin"
+                  value={customTo}
+                  onChange={setCustomTo}
+                  errorId="analytics-to-error"
+                  className="mt-1.5"
+                />
               </div>
             </>
+          ) : null}
+          {preset === "custom" ? (
+            <DateRangePresets
+              tone="superadmin"
+              onSelect={(range) => setCustomRange(range)}
+              className="sm:w-full"
+            />
           ) : null}
           {data?.period ? (
             <p className={cn("text-xs sm:ml-auto", SA_MUTED)}>
               Kỳ: {data.period.from} → {data.period.to} ({data.period.timezone || "Asia/Ho_Chi_Minh"})
-              {data.period.generated_at ? ` · Tạo lúc: ${new Date(data.period.generated_at).toLocaleString("vi-VN")}` : ""}
+              {data.period.generated_at ? ` · Tạo lúc: ${formatVnDateTime(data.period.generated_at)}` : ""}
               {data.period.currency ? ` · ${data.period.currency}` : ""}
             </p>
           ) : null}

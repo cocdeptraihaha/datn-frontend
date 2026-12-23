@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -35,6 +35,10 @@ import {
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { isApiUnavailable } from "@/lib/superadmin/api";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePresets } from "@/components/ui/date-range-presets";
+import { formatVnDateTime } from "@/lib/date-utils";
+import { useDateRangeFilter } from "@/hooks/use-date-range-filter";
 import {
   DASHBOARD_RANGE_OPTIONS,
   dashboardNumberFmt as numberFmt,
@@ -52,9 +56,25 @@ import PlanBreakdownPanel from "./PlanBreakdownPanel";
 
 export default function DashboardPage() {
   const access = useSuperAdminAccess();
-  const [preset, setPreset] = useState<RangePreset>("30d");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [preset, setPresetState] = useState<RangePreset>("30d");
+  const {
+    from: customFrom,
+    to: customTo,
+    setFrom: setCustomFrom,
+    setTo: setCustomTo,
+    setRange: setCustomRange,
+    hasExplicitUrlRange,
+  } = useDateRangeFilter();
+  const presetTouchedRef = useRef(false);
+
+  useEffect(() => {
+    if (hasExplicitUrlRange && !presetTouchedRef.current) setPresetState("custom");
+  }, [hasExplicitUrlRange]);
+
+  const setPreset = (next: RangePreset) => {
+    presetTouchedRef.current = true;
+    setPresetState(next);
+  };
 
   const params: Record<string, string> = useMemo(
     () => ({ extended: "1", ...rangeParams(preset, customFrom, customTo) }),
@@ -183,31 +203,40 @@ export default function DashboardPage() {
                 <label htmlFor="dashboard-from" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
                   Từ ngày
                 </label>
-                <input
+                <DatePicker
                   id="dashboard-from"
-                  type="date"
+                  mode="date"
+                  tone="superadmin"
                   value={customFrom}
-                  onChange={(event) => setCustomFrom(event.target.value)}
-                  className={cn(SA_SELECT, SA_FOCUS)}
+                  onChange={setCustomFrom}
+                  errorId="dashboard-from-error"
                 />
               </div>
               <div className="sm:w-44">
                 <label htmlFor="dashboard-to" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
                   Đến ngày
                 </label>
-                <input
+                <DatePicker
                   id="dashboard-to"
-                  type="date"
+                  mode="date"
+                  tone="superadmin"
                   value={customTo}
-                  onChange={(event) => setCustomTo(event.target.value)}
-                  className={cn(SA_SELECT, SA_FOCUS)}
+                  onChange={setCustomTo}
+                  errorId="dashboard-to-error"
                 />
               </div>
             </>
           ) : null}
+          {preset === "custom" ? (
+            <DateRangePresets
+              tone="superadmin"
+              onSelect={(range) => setCustomRange(range)}
+              className="sm:w-full"
+            />
+          ) : null}
           {updatedAt ? (
             <p className={cn("text-xs sm:ml-auto", SA_MUTED)}>
-              Cập nhật: {new Date(updatedAt).toLocaleString("vi-VN")}
+              Cập nhật: {formatVnDateTime(updatedAt)}
             </p>
           ) : null}
         </div>

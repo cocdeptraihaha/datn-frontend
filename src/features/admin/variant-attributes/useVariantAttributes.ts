@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -26,9 +26,36 @@ import {
 } from "@/lib/merchant-form-schema";
 import type { Attribute, AttributeValue } from "./types";
 
+type ApiErrorPayload = {
+  message?: string;
+  errors?: Record<string, string[] | string>;
+};
+
+const readApiError = (err: unknown): ApiErrorPayload | undefined =>
+  (err as { response?: { data?: ApiErrorPayload } } | undefined)?.response
+    ?.data;
+
+const describeApiError = (err: unknown, fallback: string): string => {
+  const data = readApiError(err);
+  if (data?.message?.trim()) return data.message;
+  const firstFieldError = data?.errors
+    ? Object.values(data.errors)
+        .map((value) => (Array.isArray(value) ? value[0] : value))
+        .find((value) => typeof value === "string" && value.trim())
+    : undefined;
+  if (typeof firstFieldError === "string" && firstFieldError.trim()) {
+    return firstFieldError;
+  }
+  if (err instanceof Error && err.message.trim()) return err.message;
+  return fallback;
+};
+
+const emptyValueForm = { value: "", label: "", color_code: "" };
+
 export default function useVariantAttributes() {
   const { can } = useAdminAccess();
   const hasGrant = can("attributes.view");
+  const canManage = hasGrant && can("attributes.manage");
   const attributesQuery = useAdminListQuery(
     "attributes",
     undefined,
@@ -45,12 +72,15 @@ export default function useVariantAttributes() {
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const attributeSubmitLock = useRef(false);
+  const attributeDeleteLock = useRef(false);
 
   const {
     register,
     handleSubmit,
     reset,
     setError,
+    clearErrors: clearAttributeErrors,
     setFocus,
     formState: { errors },
   } = useForm<AttributeFormValues>({
@@ -63,29 +93,48 @@ export default function useVariantAttributes() {
   const valueModalAttr = attributes.find(
     (attribute) => attribute.id === valueModalId,
   );
+  const [editingValueId, setEditingValueId] = useState<number | null>(null);
+  const editingValue =
+    editingValueId === null
+      ? null
+      : (valueModalAttr?.values?.find(
+          (value) => value.id === editingValueId,
+        ) ?? null);
   const [submittingValue, setSubmittingValue] = useState(false);
+  const valueSubmitLock = useRef(false);
+  const valueDeleteLock = useRef(false);
   const {
     register: registerValue,
     handleSubmit: handleValueSubmit,
     reset: resetValue,
     setError: setValueError,
+    clearErrors: clearValueErrors,
     setValue: setValueField,
+    setFocus: setValueFocus,
     control: valueControl,
     formState: { errors: valueErrors },
   } = useForm<AttributeValueFormValues>({
     resolver: zodResolver(attributeValueFormSchema),
-    defaultValues: { value: "", label: "", color_code: "" },
+    defaultValues: emptyValueForm,
     mode: "onTouched",
   });
   const colorCode = useWatch({ control: valueControl, name: "color_code" });
 
   useEffect(() => {
     if (attributesQuery.isError) {
+      console.error(
+        "Không thể tải danh sách thuộc tính biến thể",
+        attributesQuery.error,
+      );
       toast.error("Không thể tải danh sách thuộc tính biến thể");
     }
-  }, [attributesQuery.isError]);
+  }, [attributesQuery.isError, attributesQuery.error]);
 
   const handleOpenModal = (attr?: Attribute) => {
+    if (!canManage) {
+      toast.error("Bạn không có quyền quản lý thuộc tính biến thể.");
+      return;
+    }
     if (attr) {
       setEditingId(attr.id);
       reset({
@@ -97,11 +146,18 @@ export default function useVariantAttributes() {
       setEditingId(null);
       reset({ name: "", code: "", type: "select" });
     }
+    clearAttributeErrors();
     setModalOpen(true);
   };
 
   const onSubmit = async (values: AttributeFormValues) => {
-    if (submitting) return;
+    if (!canManage) {
+      toast.error("Bạn không có quyền quản lý thuộc tính biến thể.");
+      return;
+    }
+    if (submitting || attributeSubmitLock.current) return;
+    attributeSubmitLock.current = true;
+    clearAttributeErrors();
     const id = editingId ?? temporaryAdminId();
     const preview = editingId
       ? updateAdminRow<Attribute>(id, (attribute: Attribute) => ({
@@ -137,17 +193,9 @@ export default function useVariantAttributes() {
           : "Tạo thuộc tính mới thành công",
       );
     } catch (err: unknown) {
+      console.error("Không thể lưu thuộc tính biến thể", err);
       setModalOpen(true);
-      const data = (
-        err as {
-          response?: {
-            data?: {
-              message?: string;
-              errors?: Record<string, string[] | string>;
-            };
-          };
-        }
-      ).response?.data;
+      const data = readApiError(err);
       const mapped = mapMerchantApiErrors(
         data?.errors,
         pickFieldPaths(["name", "code", "type"]),
@@ -168,11 +216,27 @@ export default function useVariantAttributes() {
             : "Có lỗi xảy ra"),
       );
     } finally {
+      attributeSubmitLock.current = false;
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (id: number) => {
+    if (!canManage) {
+      toast.error("Bạn không có quyền quản lý thuộc tính biến thể.");
+      return;
+    }
+    if (attributeDeleteLock.current || isPending(id)) return;
+    const target = attributes.find((attribute) => attribute.id === id);
+    const isUsed = target?.values?.some(
+      (value) => (value.products_count ?? 0) > 0,
+    );
+    if (isUsed) {
+      toast.error(
+        "Không thể xóa thuộc tính đang được sử dụng cho sản phẩm.",
+      );
+      return;
+    }
     if (
       !confirm(
         "Bạn có chắc muốn xóa thuộc tính này và các giá trị đi kèm?",
@@ -180,6 +244,7 @@ export default function useVariantAttributes() {
     )
       return;
 
+    attributeDeleteLock.current = true;
     try {
       await mutateAttribute(
         id,
@@ -187,64 +252,167 @@ export default function useVariantAttributes() {
         () => api.delete(`/admin/attributes/${id}`),
       );
       toast.success("Xóa thuộc tính thành công");
-    } catch {
-      toast.error("Không thể xóa thuộc tính");
+    } catch (err: unknown) {
+      console.error("Không thể xóa thuộc tính", err);
+      toast.error(describeApiError(err, "Không thể xóa thuộc tính"));
+    } finally {
+      attributeDeleteLock.current = false;
     }
   };
 
   const openValueModal = (attr: Attribute) => {
     setValueModalId(attr.id);
-    resetValue({ value: "", label: "", color_code: "" });
+    setEditingValueId(null);
+    resetValue(emptyValueForm);
+    clearValueErrors();
   };
 
-  const closeValueModal = () => setValueModalId(null);
+  const closeValueModal = () => {
+    if (submittingValue) return;
+    setValueModalId(null);
+    setEditingValueId(null);
+    resetValue(emptyValueForm);
+    clearValueErrors();
+  };
 
-  const onAddValue = async (values: AttributeValueFormValues) => {
-    if (!valueModalAttr || isPending(valueModalAttr.id)) return;
+  const openEditValue = (value: AttributeValue) => {
+    if (!canManage) {
+      toast.error("Bạn không có quyền quản lý thuộc tính biến thể.");
+      return;
+    }
+    setEditingValueId(value.id);
+    resetValue({
+      value: value.value ?? "",
+      label: value.label ?? "",
+      color_code: value.color_code ?? "",
+    });
+    clearValueErrors();
+    setValueFocus("value");
+  };
+
+  const cancelEditValue = () => {
+    if (submittingValue) return;
+    setEditingValueId(null);
+    resetValue(emptyValueForm);
+    clearValueErrors();
+  };
+
+  const applyValuePatch = (
+    attributeId: number,
+    patch: Partial<AttributeValue> & { id: number },
+  ) =>
+    updateAdminRow(attributeId, (attribute: Attribute) => ({
+      ...attribute,
+      values: (attribute.values ?? []).map((current) =>
+        current.id === patch.id ? { ...current, ...patch } : current,
+      ),
+    }));
+
+  const onSubmitValue = async (values: AttributeValueFormValues) => {
+    if (!valueModalAttr) return;
+    if (!canManage) {
+      toast.error("Bạn không có quyền quản lý thuộc tính biến thể.");
+      return;
+    }
     const attributeId = valueModalAttr.id;
-    const payload = {
-      value: values.value,
-      label: values.label || undefined,
-      color_code: values.color_code || undefined,
-    };
-    const draft = {
-      id: temporaryAdminId(),
-      attribute_id: attributeId,
-      ...payload,
-    };
-    const appendValue = (value: AttributeValue) =>
-      updateAdminRow(attributeId, (attribute: Attribute) => ({
-        ...attribute,
-        values: [
-          ...attribute.values.filter((current) => current.id !== value.id),
-          value,
-        ],
-      }));
+    if (
+      valueSubmitLock.current ||
+      submittingValue ||
+      isPending(attributeId)
+    ) {
+      return;
+    }
+    if (editingValueId !== null && !editingValue) {
+      setEditingValueId(null);
+      toast.error("Giá trị cần chỉnh sửa không còn tồn tại.");
+      return;
+    }
+    const editing = editingValueId !== null ? editingValue : null;
+
+    valueSubmitLock.current = true;
     setSubmittingValue(true);
+    clearValueErrors();
 
     try {
-      await mutateAttribute(
-        attributeId,
-        appendValue(draft),
-        () => api.post(`/admin/attributes/${attributeId}/values`, payload),
-        (response) => {
-          const saved = unwrapEntity<AttributeValue>(response.data);
-          return saved ? appendValue(saved) : undefined;
-        },
-      );
-      toast.success("Thêm giá trị thành công");
-      resetValue({ value: "", label: "", color_code: "" });
+      if (editing) {
+        const target = editing;
+        const payload = {
+          value: values.value,
+          label: values.label.trim() ? values.label : null,
+          color_code: values.color_code.trim() ? values.color_code : null,
+        };
+        await mutateAttribute(
+          attributeId,
+          applyValuePatch(attributeId, {
+            id: target.id,
+            value: payload.value,
+            label: payload.label,
+            color_code: payload.color_code,
+          }),
+          () =>
+            api.put(`/admin/attributes/values/${target.id}`, payload),
+          (response) => {
+            const saved = unwrapEntity<AttributeValue>(response.data);
+            if (!saved) return undefined;
+            return applyValuePatch(attributeId, {
+              ...saved,
+              label: saved.label ?? null,
+              color_code: saved.color_code ?? null,
+              products_count:
+                saved.products_count ?? target.products_count ?? 0,
+            });
+          },
+        );
+        toast.success("Cập nhật giá trị thành công");
+        setEditingValueId(null);
+        resetValue(emptyValueForm);
+        clearValueErrors();
+      } else {
+        const payload = {
+          value: values.value,
+          label: values.label || undefined,
+          color_code: values.color_code || undefined,
+        };
+        const draft: AttributeValue = {
+          id: temporaryAdminId(),
+          attribute_id: attributeId,
+          value: payload.value,
+          label: payload.label,
+          color_code: payload.color_code,
+          products_count: 0,
+        };
+        const appendValue = (value: AttributeValue) =>
+          updateAdminRow(attributeId, (attribute: Attribute) => ({
+            ...attribute,
+            values: [
+              ...(attribute.values ?? []).filter(
+                (current) => current.id !== value.id,
+              ),
+              value,
+            ],
+          }));
+        await mutateAttribute(
+          attributeId,
+          appendValue(draft),
+          () =>
+            api.post(`/admin/attributes/${attributeId}/values`, payload),
+          (response) => {
+            const saved = unwrapEntity<AttributeValue>(response.data);
+            return saved
+              ? appendValue({
+                  ...saved,
+                  products_count: saved.products_count ?? 0,
+                })
+              : undefined;
+          },
+        );
+        toast.success("Thêm giá trị thành công");
+        resetValue(emptyValueForm);
+        clearValueErrors();
+      }
     } catch (err: unknown) {
-      const data = (
-        err as {
-          response?: {
-            data?: {
-              message?: string;
-              errors?: Record<string, string[] | string>;
-            };
-          };
-        }
-      ).response?.data;
+      console.error("Không thể lưu giá trị thuộc tính", err);
+      const data = readApiError(err);
       const mapped = mapMerchantApiErrors(
         data?.errors,
         pickFieldPaths(["value", "label", "color_code"]),
@@ -255,20 +423,46 @@ export default function useVariantAttributes() {
           message: field.message,
         });
       }
-      if (mapped.fields.length === 0) {
-        toast.error(data?.message || "Có lỗi xảy ra");
+      if (mapped.fields.length > 0) {
+        setValueFocus(mapped.fields[0].path as keyof AttributeValueFormValues);
       }
+      toast.error(
+        data?.message ||
+          (mapped.fields.length > 0
+            ? "Vui lòng kiểm tra lại các trường được đánh dấu."
+            : "Có lỗi xảy ra"),
+      );
     } finally {
+      valueSubmitLock.current = false;
       setSubmittingValue(false);
     }
   };
 
   const handleDeleteValue = async (valId: number) => {
-    if (!valueModalAttr || !confirm("Xóa giá trị này?")) return;
+    if (!valueModalAttr) return;
+    if (!canManage) {
+      toast.error("Bạn không có quyền quản lý thuộc tính biến thể.");
+      return;
+    }
     const attributeId = valueModalAttr.id;
+    if (valueDeleteLock.current || isPending(attributeId)) return;
+    const target = valueModalAttr.values?.find((value) => value.id === valId);
+    if (!target) return;
+    const usedCount = target.products_count ?? 0;
+    if (usedCount > 0) {
+      toast.error(
+        `Không thể xóa giá trị đang được dùng cho ${usedCount} sản phẩm.`,
+      );
+      return;
+    }
+    if (!confirm(`Xóa giá trị "${target.value}"?`)) return;
+
+    valueDeleteLock.current = true;
     const removeValue = updateAdminRow(attributeId, (attribute: Attribute) => ({
       ...attribute,
-      values: attribute.values.filter((value) => value.id !== valId),
+      values: (attribute.values ?? []).filter(
+        (value) => value.id !== valId,
+      ),
     }));
 
     try {
@@ -278,8 +472,16 @@ export default function useVariantAttributes() {
         () => api.delete(`/admin/attributes/values/${valId}`),
       );
       toast.success("Đã xóa giá trị");
-    } catch {
-      toast.error("Không thể xóa giá trị");
+      if (editingValueId === valId) {
+        setEditingValueId(null);
+        resetValue(emptyValueForm);
+        clearValueErrors();
+      }
+    } catch (err: unknown) {
+      console.error("Không thể xóa giá trị thuộc tính", err);
+      toast.error(describeApiError(err, "Không thể xóa giá trị"));
+    } finally {
+      valueDeleteLock.current = false;
     }
   };
 
@@ -287,16 +489,24 @@ export default function useVariantAttributes() {
     attributes,
     loading,
     isPending,
+    canManage,
     modalOpen,
     submitting,
     editingId,
     register,
     errors,
     handleOpenModal,
-    onSubmit: handleSubmit(onSubmit),
+    onSubmit: (event: FormEvent<HTMLFormElement>) => {
+      void handleSubmit(onSubmit)(event);
+    },
     handleDelete,
-    closeModal: () => setModalOpen(false),
+    closeModal: () => {
+      if (submitting) return;
+      setModalOpen(false);
+      clearAttributeErrors();
+    },
     valueModalAttr,
+    editingValue,
     submittingValue,
     registerValue,
     valueErrors,
@@ -304,7 +514,11 @@ export default function useVariantAttributes() {
     setValueField,
     openValueModal,
     closeValueModal,
-    onSubmitValue: handleValueSubmit(onAddValue),
+    openEditValue,
+    cancelEditValue,
+    onSubmitValue: (event: FormEvent<HTMLFormElement>) => {
+      void handleValueSubmit(onSubmitValue)(event);
+    },
     onDeleteValue: handleDeleteValue,
   };
 }

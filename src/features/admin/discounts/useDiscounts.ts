@@ -22,7 +22,7 @@ import {
 } from "@/lib/merchant-form-schema";
 import {
   DISCOUNT_API_FIELD_MAP,
-  emptyForm,
+  createEmptyDiscountForm,
   withStatus,
   type Discount,
 } from "./types";
@@ -31,16 +31,19 @@ export default function useDiscounts() {
   const [saving, setSaving] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [invalidDates, setInvalidDates] = useState({ startDate: false, endDate: false });
+  const [initialForm] = useState(() => createEmptyDiscountForm());
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
     formState: { errors },
   } = useForm<DiscountFormInput, unknown, DiscountFormOutput>({
     resolver: zodResolver(discountFormSchema),
-    defaultValues: emptyForm,
+    defaultValues: initialForm,
     mode: "onTouched",
   });
 
@@ -72,7 +75,7 @@ export default function useDiscounts() {
   };
 
   const onCreate = async (values: DiscountFormOutput) => {
-    if (saving) return;
+    if (saving || invalidDates.startDate || invalidDates.endDate) return;
 
     const id = temporaryAdminId();
     const payload = {
@@ -101,7 +104,8 @@ export default function useDiscounts() {
         },
       );
       toast.success("Tạo mã giảm giá thành công");
-      reset(emptyForm);
+      reset(createEmptyDiscountForm());
+      setInvalidDates({ startDate: false, endDate: false });
     } catch (error: unknown) {
       setIsCreateModalOpen(true);
 
@@ -145,7 +149,13 @@ export default function useDiscounts() {
     isCreateModalOpen,
     setIsCreateModalOpen,
     register,
+    control,
     errors,
+    onDateInvalidChange: (field: "startDate" | "endDate", invalid: boolean) => {
+      setInvalidDates((prev) =>
+        prev[field] === invalid ? prev : { ...prev, [field]: invalid },
+      );
+    },
     onSubmit: handleSubmit(onCreate),
     loading,
     isPending,

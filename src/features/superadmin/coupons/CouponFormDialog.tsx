@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { DatePicker } from "@/components/ui/date-picker";
+import { isValidWallClockDateTime, vnWallClockToUtcIso } from "@/lib/date-utils";
 import {
   describeMutationError,
   firstFieldError,
@@ -35,6 +37,8 @@ export default function CouponFormDialog({
   const [errors, setErrors] = useState<Partial<Record<keyof CouponForm, string>>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const startsInvalidRef = useRef(false);
+  const expiresInvalidRef = useRef(false);
   const editing = coupon;
 
   const update = <K extends keyof CouponForm>(key: K, value: CouponForm[K]) => {
@@ -57,10 +61,17 @@ export default function CouponFormDialog({
       const max = Number(form.maxUses);
       if (!Number.isInteger(max) || max < 1) next.maxUses = "Giới hạn lượt dùng phải là số nguyên dương.";
     }
-    if (form.expiresAt && form.startsAt && new Date(form.expiresAt).getTime() <= new Date(form.startsAt).getTime()) {
+    if (form.startsAt && !isValidWallClockDateTime(form.startsAt)) {
+      next.startsAt = "Ngày giờ không hợp lệ.";
+    }
+    if (form.expiresAt && !isValidWallClockDateTime(form.expiresAt)) {
+      next.expiresAt = "Ngày giờ không hợp lệ.";
+    }
+    if (form.expiresAt && form.startsAt && form.expiresAt <= form.startsAt) {
       next.expiresAt = "Thời điểm hết hạn phải sau thời điểm bắt đầu.";
     }
     setErrors(next);
+    if (startsInvalidRef.current || expiresInvalidRef.current) return false;
     return Object.keys(next).length === 0;
   };
 
@@ -74,8 +85,8 @@ export default function CouponFormDialog({
       discount_type: form.discountType,
       value: Number(form.discountValue),
       max_redemptions: form.maxUses.trim() ? Number(form.maxUses) : null,
-      starts_at: form.startsAt ? new Date(form.startsAt).toISOString() : null,
-      expires_at: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
+      starts_at: vnWallClockToUtcIso(form.startsAt),
+      expires_at: vnWallClockToUtcIso(form.expiresAt),
       is_active: form.isActive,
     };
     try {
@@ -85,6 +96,7 @@ export default function CouponFormDialog({
       } else {
         await api.post(superadminEndpoint("coupons"), payload);
         toast.success("Đã tạo mã giảm giá.");
+        setForm(couponToForm(null));
       }
       onDone();
     } catch (error: unknown) {
@@ -136,14 +148,19 @@ export default function CouponFormDialog({
           </div>
           <div>
             <label htmlFor="coupon-starts" className={SA_LABEL}>Bắt đầu hiệu lực</label>
-            <input
+            <DatePicker
               id="coupon-starts"
-              type="datetime-local"
+              mode="datetime"
+              tone="superadmin"
               value={form.startsAt}
-              onChange={(event) => update("startsAt", event.target.value)}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              onChange={(value) => update("startsAt", value)}
+              error={errors.startsAt}
+              errorId="coupon-starts-error"
+              onInvalidChange={(invalid) => {
+                startsInvalidRef.current = invalid;
+              }}
+              className="mt-1.5"
             />
-            <FieldError id="coupon-starts-error" message={errors.startsAt} />
           </div>
           <div>
             <label htmlFor="coupon-type" className={SA_LABEL}>Loại giảm</label>
@@ -187,14 +204,19 @@ export default function CouponFormDialog({
           </div>
           <div>
             <label htmlFor="coupon-expires" className={SA_LABEL}>Hết hạn</label>
-            <input
+            <DatePicker
               id="coupon-expires"
-              type="datetime-local"
+              mode="datetime"
+              tone="superadmin"
               value={form.expiresAt}
-              onChange={(event) => update("expiresAt", event.target.value)}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              onChange={(value) => update("expiresAt", value)}
+              error={errors.expiresAt}
+              errorId="coupon-expires-error"
+              onInvalidChange={(invalid) => {
+                expiresInvalidRef.current = invalid;
+              }}
+              className="mt-1.5"
             />
-            <FieldError id="coupon-expires-error" message={errors.expiresAt} />
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm">

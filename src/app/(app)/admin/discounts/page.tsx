@@ -26,7 +26,9 @@ export default function DiscountsPage() {
           onOpenChange={discounts.setIsCreateModalOpen}
           saving={discounts.saving}
           register={discounts.register}
+          control={discounts.control}
           errors={discounts.errors}
+          onDateInvalidChange={discounts.onDateInvalidChange}
           onSubmit={discounts.onSubmit}
           onCancel={() => discounts.setIsCreateModalOpen(false)}
         />

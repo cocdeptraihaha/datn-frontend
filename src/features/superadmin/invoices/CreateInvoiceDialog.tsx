@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FileText } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { DatePicker } from "@/components/ui/date-picker";
+import { getVietnamDefaultDateRange, isValidIsoDate } from "@/lib/date-utils";
 import {
   describeMutationError,
   firstFieldError,
@@ -38,17 +40,21 @@ export default function CreateInvoiceDialog({
   const [planId, setPlanId] = useState("");
   const [amount, setAmount] = useState("");
   const [coupon, setCoupon] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [initialRange] = useState(() => getVietnamDefaultDateRange());
+  const [start, setStart] = useState(initialRange.from);
+  const [end, setEnd] = useState(initialRange.to);
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<{
     tenant_id?: string;
     amount?: string;
     coupon_code?: string;
+    billing_start?: string;
     billing_end?: string;
   }>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const startInvalidRef = useRef(false);
+  const endInvalidRef = useRef(false);
 
   const tenantsOptions = useSuperAdminList<InvoiceListRow>("tenants", { per_page: 100 });
   const plansOptions = useSuperAdminList<InvoicePlanOption>("plans", { extended: 1 });
@@ -60,10 +66,17 @@ export default function CreateInvoiceDialog({
     if (amount.trim() && (!Number.isFinite(Number(amount)) || Number(amount) < 0)) {
       validation.amount = "Số tiền phải là số không âm.";
     }
+    if (start && !isValidIsoDate(start)) {
+      validation.billing_start = "Ngày không hợp lệ.";
+    }
+    if (end && !isValidIsoDate(end)) {
+      validation.billing_end = "Ngày không hợp lệ.";
+    }
     if (start && end && end < start) {
       validation.billing_end = "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.";
     }
     setErrors(validation);
+    if (startInvalidRef.current || endInvalidRef.current) return;
     if (Object.keys(validation).length > 0) return;
     setBusy(true);
     setApiError(null);
@@ -78,6 +91,9 @@ export default function CreateInvoiceDialog({
         notes: notes.trim() || undefined,
       });
       toast.success("Đã tạo hóa đơn chờ thanh toán (sandbox).");
+      const nextRange = getVietnamDefaultDateRange();
+      setStart(nextRange.from);
+      setEnd(nextRange.to);
       onDone();
     } catch (caught: unknown) {
       const fieldErrors = getApiFieldErrors(caught);
@@ -85,6 +101,7 @@ export default function CreateInvoiceDialog({
         tenant_id: firstFieldError(fieldErrors, "tenant_id"),
         amount: firstFieldError(fieldErrors, "amount"),
         coupon_code: firstFieldError(fieldErrors, "coupon_code"),
+        billing_start: firstFieldError(fieldErrors, "billing_start"),
         billing_end: firstFieldError(fieldErrors, "billing_end"),
       });
       const message = describeMutationError(caught, "Tạo hóa đơn thất bại.");
@@ -165,24 +182,41 @@ export default function CreateInvoiceDialog({
           </div>
           <div>
             <label htmlFor="invoice-start" className={SA_LABEL}>Kỳ bắt đầu</label>
-            <input
+            <DatePicker
               id="invoice-start"
-              type="date"
+              mode="date"
+              tone="superadmin"
               value={start}
-              onChange={(event) => setStart(event.target.value)}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              onChange={(value) => {
+                setStart(value);
+                setErrors((prev) => ({ ...prev, billing_start: undefined }));
+              }}
+              error={errors.billing_start}
+              errorId="invoice-start-error"
+              onInvalidChange={(invalid) => {
+                startInvalidRef.current = invalid;
+              }}
+              className="mt-1.5"
             />
           </div>
           <div>
             <label htmlFor="invoice-end" className={SA_LABEL}>Kỳ kết thúc</label>
-            <input
+            <DatePicker
               id="invoice-end"
-              type="date"
+              mode="date"
+              tone="superadmin"
               value={end}
-              onChange={(event) => setEnd(event.target.value)}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              onChange={(value) => {
+                setEnd(value);
+                setErrors((prev) => ({ ...prev, billing_end: undefined }));
+              }}
+              error={errors.billing_end}
+              errorId="invoice-end-error"
+              onInvalidChange={(invalid) => {
+                endInvalidRef.current = invalid;
+              }}
+              className="mt-1.5"
             />
-            <FieldError id="invoice-end-error" message={errors.billing_end} />
           </div>
         </div>
         <div>

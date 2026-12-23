@@ -38,11 +38,11 @@ export default function AccountContent({
   };
 
   return (
-    <div className="container mx-auto py-10 px-4 md:px-6 max-w-6xl min-h-[70vh]">
+    <div className="container mx-auto max-w-6xl min-h-[70vh] px-4 py-4 md:px-6 md:py-10">
       <StoreHomeLink />
-      <h1 className="text-3xl font-bold mb-8 text-tenant-foreground">Tài khoản của tôi</h1>
+      <h1 className="mb-4 text-2xl font-bold text-tenant-foreground md:mb-8 md:text-3xl">Tài khoản của tôi</h1>
 
-      <div className="flex flex-col md:flex-row gap-8">
+      <div className="flex flex-col gap-4 md:flex-row md:gap-8">
         <AccountSidebar
           customerName={customer.name}
           email={account?.email}

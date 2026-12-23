@@ -20,6 +20,15 @@ vi.mock("@/components/storefront/ProductCard", () => ({
   default: ({ product }: { product: { name: string } }) => <div>{product.name}</div>,
 }));
 
+const nestedCategories = [
+  { id: 1, name: "Áo thường ngày", slug: "ao-thuong-ngay", parent_id: null },
+  { id: 2, name: "Áo thun ngắn tay", slug: "ao-thun-ngan-tay", parent_id: 1 },
+  { id: 3, name: "Áo thun dài tay", slug: "ao-thun-dai-tay", parent_id: 1 },
+  { id: 4, name: "Quần", slug: "quan", parent_id: null },
+  { id: 5, name: "Jeans", slug: "jeans", parent_id: 4 },
+  { id: 6, name: "Shorts", slug: "shorts", parent_id: 4 },
+];
+
 describe("CollectionListing", () => {
   beforeEach(() => {
     apiGet.mockReset();
@@ -232,5 +241,334 @@ describe("CollectionListing", () => {
     await waitFor(() =>
       expect(apiGet.mock.calls.filter(([url]) => url === "/products").length).toBeGreaterThan(1),
     );
+  });
+
+  it("shows only parent categories by default and toggles children without navigating in admin preview", async () => {
+    apiGet.mockImplementation(
+      async (url: string, config?: { params?: Record<string, unknown> }) => {
+        if (url === "/admin/categories") return { data: { data: nestedCategories } };
+        if (url === "/admin/products") {
+          const slug = config?.params?.category_slug;
+          return {
+            data: {
+              data: [
+                {
+                  id: 10,
+                  name: slug ? `Sản phẩm ${slug}` : "Sản phẩm tất cả",
+                  slug: "sp",
+                  base_price: 1000,
+                },
+              ],
+              meta: { total: 1, last_page: 1 },
+            },
+          };
+        }
+        throw new Error(`unexpected GET ${url}`);
+      },
+    );
+
+    render(
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug="all" isAdminPreview>
+          <CollectionListing />
+        </CollectionLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Áo thường ngày" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Quần" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tất cả sản phẩm" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Tất cả sản phẩm" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Áo thun ngắn tay" })).toBeNull();
+    expect(await screen.findByText("Sản phẩm tất cả")).toBeTruthy();
+
+    const expandButton = screen.getByRole("button", {
+      name: "Mở rộng danh mục Áo thường ngày",
+    });
+    expect(expandButton.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(expandButton);
+
+    expect(await screen.findByRole("button", { name: "Áo thun ngắn tay" })).toBeTruthy();
+    expect(
+      screen
+        .getByRole("button", { name: "Thu gọn danh mục Áo thường ngày" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(
+      screen.getByRole("button", { name: "Tất cả sản phẩm" }).getAttribute("aria-current"),
+    ).toBe("true");
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(apiGet).toHaveBeenLastCalledWith(
+      "/admin/products",
+      expect.objectContaining({
+        params: expect.objectContaining({ category_slug: undefined }),
+      }),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Thu gọn danh mục Áo thường ngày" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Áo thun ngắn tay" })).toBeNull(),
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Áo thường ngày" }));
+    expect(await screen.findByText("Sản phẩm ao-thuong-ngay")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Áo thường ngày" }).getAttribute("aria-current"),
+    ).toBe("true");
+    expect(screen.getByRole("heading", { name: "Áo thường ngày" })).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Áo thun ngắn tay" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Thu gọn danh mục Áo thường ngày" }),
+    ).toBeTruthy();
+    expect(apiGet).toHaveBeenCalledWith(
+      "/admin/products",
+      expect.objectContaining({
+        params: expect.objectContaining({ category_slug: "ao-thuong-ngay", page: 1 }),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Áo thun ngắn tay" }));
+    expect(await screen.findByText("Sản phẩm ao-thun-ngan-tay")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Áo thun ngắn tay" }).getAttribute("aria-current"),
+    ).toBe("true");
+    expect(
+      screen.getByRole("button", { name: "Áo thường ngày" }).getAttribute("aria-current"),
+    ).toBeNull();
+    expect(apiGet).toHaveBeenCalledWith(
+      "/admin/products",
+      expect.objectContaining({
+        params: expect.objectContaining({ category_slug: "ao-thun-ngan-tay", page: 1 }),
+      }),
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("auto-expands the ancestor and marks the direct child link current on the storefront", async () => {
+    pathState.path = "/lshop/collections/ao-thun-ngan-tay";
+    pathState.search = "search=ao&sort=price_desc";
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/categories") return { data: { data: nestedCategories } };
+      if (url === "/products") {
+        return {
+          data: {
+            data: [{ id: 20, name: "Sản phẩm con", slug: "ao-thun-ngan-tay", base_price: 1000 }],
+            meta: { total: 1, last_page: 1 },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug="ao-thun-ngan-tay">
+          <CollectionListing showPagination />
+        </CollectionLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByText("Sản phẩm con")).toBeTruthy();
+    const parentLink = await screen.findByRole("link", { name: "Áo thường ngày" });
+    expect(parentLink.getAttribute("aria-current")).toBeNull();
+    expect(parentLink.getAttribute("href")).toBe(
+      "/collections/ao-thuong-ngay?search=ao&sort=price_desc",
+    );
+
+    const childLink = screen.getByRole("link", { name: "Áo thun ngắn tay" });
+    expect(childLink.getAttribute("aria-current")).toBe("page");
+    expect(childLink.getAttribute("href")).toBe(
+      "/collections/ao-thun-ngan-tay?search=ao&sort=price_desc",
+    );
+    expect(screen.getByRole("link", { name: "Áo thun dài tay" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Tất cả sản phẩm" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Jeans" })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Thu gọn danh mục Áo thường ngày" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Áo thun ngắn tay" })).toBeNull(),
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+  });
+
+  it("auto-expands ancestors when navigation changes the active collection", async () => {
+    pathState.path = "/lshop/collections/all";
+    pathState.search = "";
+    apiGet.mockImplementation(
+      async (url: string, config?: { params?: Record<string, unknown> }) => {
+        if (url === "/categories") return { data: { data: nestedCategories } };
+        if (url === "/products") {
+          const slug = config?.params?.category_slug;
+          return {
+            data: {
+              data: [
+                {
+                  id: 30,
+                  name: slug ? `Mục ${slug}` : "Mục tất cả",
+                  slug: "sp",
+                  base_price: 1000,
+                },
+              ],
+              meta: { total: 1, last_page: 1 },
+            },
+          };
+        }
+        throw new Error(`unexpected GET ${url}`);
+      },
+    );
+
+    const { rerender } = render(
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug="all">
+          <CollectionListing />
+        </CollectionLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    expect(await screen.findByRole("link", { name: "Quần" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Jeans" })).toBeNull();
+
+    rerender(
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug="jeans">
+          <CollectionListing />
+        </CollectionLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    const jeans = await screen.findByRole("link", { name: "Jeans" });
+    expect(jeans.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Shorts" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Quần" }).getAttribute("aria-current")).toBeNull();
+    expect(await screen.findByText("Mục jeans")).toBeTruthy();
+  });
+
+  it("resets manual expansion overrides when navigating back to an earlier collection", async () => {
+    pathState.path = "/lshop/collections/all";
+    pathState.search = "";
+    apiGet.mockImplementation(
+      async (url: string, config?: { params?: Record<string, unknown> }) => {
+        if (url === "/categories") return { data: { data: nestedCategories } };
+        if (url === "/products") {
+          const slug = config?.params?.category_slug;
+          return {
+            data: {
+              data: [
+                {
+                  id: 31,
+                  name: slug ? `Mục ${slug}` : "Mục tất cả",
+                  slug: "sp",
+                  base_price: 1000,
+                },
+              ],
+              meta: { total: 1, last_page: 1 },
+            },
+          };
+        }
+        throw new Error(`unexpected GET ${url}`);
+      },
+    );
+
+    const renderFor = (slug: string) => (
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug={slug}>
+          <CollectionListing />
+        </CollectionLayoutProvider>
+      </QueryWrapper>
+    );
+
+    const { rerender } = render(renderFor("ao-thun-ngan-tay"));
+
+    expect(await screen.findByRole("link", { name: "Áo thun ngắn tay" })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Thu gọn danh mục Áo thường ngày" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "Áo thun ngắn tay" })).toBeNull(),
+    );
+
+    rerender(renderFor("jeans"));
+    expect(await screen.findByRole("link", { name: "Jeans" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Áo thun ngắn tay" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Shorts" })).toBeTruthy();
+
+    rerender(renderFor("ao-thun-ngan-tay"));
+    const restored = await screen.findByRole("link", { name: "Áo thun ngắn tay" });
+    expect(restored.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Áo thun dài tay" })).toBeTruthy();
+  });
+
+  it("keeps long category labels wrapped and fully readable in preview and storefront navigation", async () => {
+    const longCategories = [
+      { id: 1, name: "Đồ mặc nhà và vận động", slug: "do-mac-nha", parent_id: null },
+      { id: 2, name: "Áo dài tay và giữ nhiệt", slug: "ao-dai-tay", parent_id: 1 },
+      { id: 3, name: "Áo thun thường ngày", slug: "ao-thun-thuong-ngay", parent_id: 1 },
+    ];
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/admin/categories" || url === "/categories") {
+        return { data: { data: longCategories } };
+      }
+      if (url === "/admin/products" || url === "/products") {
+        return {
+          data: {
+            data: [{ id: 41, name: "Sản phẩm dài", slug: "sp", base_price: 1000 }],
+            meta: { total: 1, last_page: 1 },
+          },
+        };
+      }
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    const preview = render(
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug="all" isAdminPreview>
+          <CollectionListing />
+        </CollectionLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Mở rộng danh mục Đồ mặc nhà và vận động",
+      }),
+    );
+    const previewChild = await screen.findByRole("button", {
+      name: "Áo dài tay và giữ nhiệt",
+    });
+    const previewLabel = previewChild.querySelector("span");
+    expect(previewLabel?.textContent).toBe("Áo dài tay và giữ nhiệt");
+    expect(previewLabel?.className).not.toContain("truncate");
+    expect(previewLabel?.className).toContain("break-words");
+    preview.unmount();
+
+    pathState.path = "/lshop/collections/all";
+    pathState.search = "";
+    render(
+      <QueryWrapper>
+        <CollectionLayoutProvider collectionSlug="all">
+          <CollectionListing />
+        </CollectionLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Mở rộng danh mục Đồ mặc nhà và vận động",
+      }),
+    );
+    const storefrontChild = await screen.findByRole("link", {
+      name: "Áo dài tay và giữ nhiệt",
+    });
+    const storefrontLabel = storefrontChild.querySelector("span");
+    expect(storefrontLabel?.textContent).toBe("Áo dài tay và giữ nhiệt");
+    expect(storefrontLabel?.className).not.toContain("truncate");
+    expect(storefrontLabel?.className).toContain("break-words");
   });
 });

@@ -112,6 +112,41 @@ describe("AdminPaymentReportPage", () => {
     });
   });
 
+  it("initializes the date pair to VN today/tomorrow and applies quick presets", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-21T17:30:00Z"));
+    try {
+      render(<AdminPaymentReportPage />, { wrapper: QueryWrapper });
+      await screen.findByText("ORD-1");
+      await waitFor(() => {
+        const call = vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/payment-report").at(-1);
+        expect(call?.[1]).toMatchObject({
+          params: { from: "2026-12-22", to: "2026-12-23" },
+        });
+      });
+      expect((screen.getByLabelText("Từ ngày") as HTMLInputElement).value).toBe("22/12/2026");
+      expect((screen.getByLabelText("Đến ngày") as HTMLInputElement).value).toBe("23/12/2026");
+
+      fireEvent.click(screen.getByRole("button", { name: "Hôm qua" }));
+      await waitFor(() => {
+        const call = vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/payment-report").at(-1);
+        expect(call?.[1]).toMatchObject({
+          params: { from: "2026-12-21", to: "2026-12-21" },
+        });
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Tháng này" }));
+      await waitFor(() => {
+        const call = vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/payment-report").at(-1);
+        expect(call?.[1]).toMatchObject({
+          params: { from: "2026-12-01", to: "2026-12-22" },
+        });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("exports CSV with the active filters", async () => {
     const createObjectURL = vi.fn(() => "blob:report");
     const revokeObjectURL = vi.fn();
@@ -187,7 +222,7 @@ describe("AdminPaymentReportPage", () => {
     });
     expect(await screen.findByText("Tạm thời không tải được.")).toBeTruthy();
     expect((screen.getByLabelText("Từ ngày") as HTMLInputElement).value).toBe(
-      "2026-12-01",
+      "01/12/2026",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
@@ -231,7 +266,7 @@ describe("AdminPaymentReportPage", () => {
 
     expect(await screen.findByText("Không thể xuất CSV.")).toBeTruthy();
     expect((screen.getByLabelText("Từ ngày") as HTMLInputElement).value).toBe(
-      "2026-12-01",
+      "01/12/2026",
     );
     expect((screen.getByLabelText("Phương thức") as HTMLSelectElement).value).toBe(
       "banking",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { nullableNumberInput } from "./product-form-schema";
+import { isValidIsoDate } from "./date-utils";
 import { STAFF_PERMISSION_GROUPS, type StaffGroupKey } from "./staffPermissions";
 
 export const TEXT_MAX = 255;
@@ -50,6 +51,9 @@ export const attributeFormSchema = z.object({
   type: z.enum(ATTRIBUTE_TYPES, { error: "Loại thuộc tính không hợp lệ." }),
 });
 
+const HEX_COLOR_PATTERN =
+  /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
 export const attributeValueFormSchema = z.object({
   value: requiredText(
     TEXT_MAX,
@@ -57,7 +61,14 @@ export const attributeValueFormSchema = z.object({
     `Giá trị tối đa ${TEXT_MAX} ký tự.`,
   ),
   label: z.string().trim().max(TEXT_MAX, `Nhãn tối đa ${TEXT_MAX} ký tự.`),
-  color_code: z.string().trim().max(50, "Mã màu tối đa 50 ký tự."),
+  color_code: z
+    .string()
+    .trim()
+    .max(50, "Mã màu tối đa 50 ký tự.")
+    .refine(
+      (value) => value === "" || HEX_COLOR_PATTERN.test(value),
+      "Mã màu HEX không hợp lệ. Nhập #RGB, #RGBA, #RRGGBB hoặc #RRGGBBAA.",
+    ),
 });
 
 export type AttributeFormValues = z.infer<typeof attributeFormSchema>;
@@ -142,8 +153,12 @@ export const discountFormSchema = z
       .min(1, "Giới hạn sử dụng phải là số nguyên dương.")
       .max(INTEGER_MAX, "Giới hạn sử dụng vượt quá giới hạn cho phép.")
       .nullable(),
-    startDate: z.string(),
-    endDate: z.string(),
+    startDate: z
+      .string()
+      .refine((value) => !value || isValidIsoDate(value), "Ngày không hợp lệ."),
+    endDate: z
+      .string()
+      .refine((value) => !value || isValidIsoDate(value), "Ngày không hợp lệ."),
   })
   .superRefine((values, ctx) => {
     if (values.type === "percentage" && values.value > 100) {

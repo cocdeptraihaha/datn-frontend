@@ -2,20 +2,35 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
 import CodEvidenceDialog from "@/components/admin/CodEvidenceDialog";
 import type { CodEvidenceKind } from "@/lib/payment-form-schema";
 import OrderDetailHeader from "@/features/admin/orders/OrderDetailHeader";
 import OrderItemsPanel from "@/features/admin/orders/OrderItemsPanel";
+import OrderReturnPanel from "@/features/admin/orders/OrderReturnPanel";
+import OrderRequestPanel from "@/features/admin/orders/OrderRequestPanel";
 import OrderSidePanels from "@/features/admin/orders/OrderSidePanels";
 import useOrderDetail from "@/features/admin/orders/useOrderDetail";
-import useOrderReturnEvidence from "@/features/admin/orders/useOrderReturnEvidence";
+import useOrderReturnEvidence, {
+  type ReturnableItem,
+} from "@/features/admin/orders/useOrderReturnEvidence";
 
 export default function OrderDetailPage() {
   const router = useRouter();
   const [codDialog, setCodDialog] = useState<CodEvidenceKind | null>(null);
+  const [returnPanelOpen, setReturnPanelOpen] = useState(false);
   const detail = useOrderDetail();
-  const rma = useOrderReturnEvidence();
+  const returnItems = Array.isArray(detail.typedOrder.items)
+    ? (detail.typedOrder.items as ReturnableItem[])
+    : [];
+  const canReturnInventory = detail.allowedActions.includes(
+    "return_to_inventory",
+  );
+  const returnState = useOrderReturnEvidence({
+    items: returnItems,
+    orderNumber: String(detail.typedOrder.order_number ?? ""),
+    allowed: canReturnInventory,
+  });
+  const isBusy = detail.isUpdating || returnState.isSubmitting;
 
   if (detail.loading)
     return (
@@ -34,45 +49,36 @@ export default function OrderDetailPage() {
           typedOrder={detail.typedOrder}
           identifier={detail.identifier}
           allowedActions={detail.allowedActions}
-          rmaFileCount={rma.rmaFiles.length}
-          rmaInputRef={rma.rmaInputRef}
+          isUpdating={isBusy}
+          returnPanelOpen={returnPanelOpen}
           onBack={() => router.push("/admin/orders")}
           onUpdateStatus={detail.updateStatus}
           onOpenCod={setCodDialog}
           onRefused={detail.handleRefused}
-          onRmaFiles={rma.handleRmaFiles}
-          onRMA={() =>
-            rma.handleRMA(
-              String(detail.typedOrder.order_number ?? ""),
-            )
-          }
+          onToggleReturn={() => setReturnPanelOpen((open) => !open)}
         />
-
-        {rma.rmaFiles.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {rma.rmaFiles.map((image, index) => (
-              <div
-                key={image.preview}
-                className="relative h-16 w-16 overflow-hidden rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)]"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={image.preview}
-                  alt={`Ảnh minh chứng ${index + 1}`}
-                  className="h-full w-full object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={() => rma.removeRmaFile(index)}
-                  className="absolute top-0.5 right-0.5 rounded bg-[var(--app-card)] p-0.5 text-[var(--app-muted-foreground)] hover:text-[var(--app-danger)]"
-                  title="Bỏ ảnh"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
+        {canReturnInventory && returnPanelOpen ? (
+          <OrderReturnPanel
+            items={returnItems}
+            returnState={returnState}
+            disabled={isBusy}
+          />
         ) : null}
+
+        <OrderRequestPanel
+          orderId={Number(detail.typedOrder.id)}
+          items={
+            (detail.typedOrder.items as
+              | Array<{
+                  id: number | string;
+                  product_name?: string;
+                  variant_title?: string | null;
+                  sku?: string | null;
+                }>
+              | undefined) ?? []
+          }
+          disabled={isBusy}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-6">

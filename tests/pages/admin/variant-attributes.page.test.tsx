@@ -218,7 +218,7 @@ describe("variant attribute forms", () => {
           attribute_id: 2,
           value: "do-moi",
           label: "Đỏ mới",
-          color_code: "#CC0000",
+          color_code: "#cc0000",
           products_count: 3,
         },
       },
@@ -233,14 +233,15 @@ describe("variant attribute forms", () => {
       "Giá trị (Value) *",
     ) as HTMLInputElement;
     const labelInput = inDialog.getByLabelText("Nhãn (Label)") as HTMLInputElement;
-    const colorInput = inDialog.getByLabelText(
-      "Mã màu Hex (Color Code)",
-    ) as HTMLInputElement;
     const colorPicker = inDialog.getByLabelText("Chọn màu") as HTMLInputElement;
     expect(valueInput.value).toBe("do");
     expect(labelInput.value).toBe("Đỏ");
-    expect(colorInput.value).toBe("#FF0000");
+    expect(colorPicker.type).toBe("color");
     expect(colorPicker.value.toLowerCase()).toBe("#ff0000");
+    expect(inDialog.queryByLabelText("Mã màu Hex (Color Code)")).toBeNull();
+    expect(
+      inDialog.queryByPlaceholderText("#FF0000, #F0A hoặc #FF0000CC"),
+    ).toBeNull();
 
     const alert = inDialog.getByRole("alert");
     expect(alert.textContent).toContain("3 sản phẩm");
@@ -253,14 +254,14 @@ describe("variant attribute forms", () => {
 
     fireEvent.change(valueInput, { target: { value: "do-moi" } });
     fireEvent.change(labelInput, { target: { value: "Đỏ mới" } });
-    fireEvent.change(colorInput, { target: { value: "#CC0000" } });
+    fireEvent.change(colorPicker, { target: { value: "#cc0000" } });
     fireEvent.click(inDialog.getByRole("button", { name: "Lưu thay đổi" }));
 
     await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
     expect(api.put).toHaveBeenCalledWith("/admin/attributes/values/10", {
       value: "do-moi",
       label: "Đỏ mới",
-      color_code: "#CC0000",
+      color_code: "#cc0000",
     });
     await waitFor(() =>
       expect(inDialog.getByText("Thêm giá trị mới")).toBeTruthy(),
@@ -283,12 +284,9 @@ describe("variant attribute forms", () => {
       (inDialog.getByLabelText("Giá trị (Value) *") as HTMLInputElement).value,
     ).toBe("");
     expect(
-      (
-        inDialog.getByLabelText(
-          "Mã màu Hex (Color Code)",
-        ) as HTMLInputElement
-      ).value,
-    ).toBe("");
+      (inDialog.getByLabelText("Chọn màu") as HTMLInputElement).value.toLowerCase(),
+    ).toBe("#000000");
+    expect(inDialog.queryByLabelText("Mã màu Hex (Color Code)")).toBeNull();
     expect(api.put).not.toHaveBeenCalled();
   });
 
@@ -405,14 +403,57 @@ describe("variant attribute forms", () => {
     }
   });
 
-  it("shows a Vietnamese HEX error in the form and accepts a short HEX", async () => {
+
+
+
+
+  it("removes the hex text input and creates color values with default black", async () => {
     vi.mocked(api.post).mockResolvedValue({
       data: {
         data: {
           id: 12,
           attribute_id: 2,
           value: "mau",
-          color_code: "#abc",
+          color_code: "#000000",
+          products_count: 0,
+        },
+      },
+    });
+    await renderPage([colorAttribute]);
+    const dialog = openValues("Màu sắc");
+    const inDialog = within(dialog);
+
+    const colorPicker = inDialog.getByLabelText("Chọn màu") as HTMLInputElement;
+    expect(colorPicker.type).toBe("color");
+    expect(colorPicker.value.toLowerCase()).toBe("#000000");
+    expect(inDialog.queryByLabelText("Mã màu Hex (Color Code)")).toBeNull();
+    expect(
+      inDialog.queryByPlaceholderText("#FF0000, #F0A hoặc #FF0000CC"),
+    ).toBeNull();
+    expect(
+      inDialog.queryByRole("button", { name: /xóa màu|bỏ màu|đặt lại/i }),
+    ).toBeNull();
+
+    fireEvent.change(inDialog.getByLabelText("Giá trị (Value) *"), {
+      target: { value: "mau" },
+    });
+    fireEvent.click(inDialog.getByRole("button", { name: "Thêm giá trị" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith("/admin/attributes/2/values", {
+      value: "mau",
+      label: undefined,
+      color_code: "#000000",
+    });
+  });
+  it("submits the picked color from the native picker when creating", async () => {
+    vi.mocked(api.post).mockResolvedValue({
+      data: {
+        data: {
+          id: 13,
+          attribute_id: 2,
+          value: "picked",
+          color_code: "#123456",
           products_count: 0,
         },
       },
@@ -422,33 +463,149 @@ describe("variant attribute forms", () => {
     const inDialog = within(dialog);
 
     fireEvent.change(inDialog.getByLabelText("Giá trị (Value) *"), {
-      target: { value: "mau" },
+      target: { value: "picked" },
     });
-    fireEvent.change(inDialog.getByLabelText("Mã màu Hex (Color Code)"), {
-      target: { value: "#GGG" },
-    });
-    fireEvent.click(inDialog.getByRole("button", { name: "Thêm giá trị" }));
-
-    expect(
-      await inDialog.findByText(
-        "Mã màu HEX không hợp lệ. Nhập #RGB, #RGBA, #RRGGBB hoặc #RRGGBBAA.",
-      ),
-    ).toBeTruthy();
-    expect(api.post).not.toHaveBeenCalled();
-
-    fireEvent.change(inDialog.getByLabelText("Mã màu Hex (Color Code)"), {
-      target: { value: "#abc" },
+    fireEvent.change(inDialog.getByLabelText("Chọn màu"), {
+      target: { value: "#123456" },
     });
     fireEvent.click(inDialog.getByRole("button", { name: "Thêm giá trị" }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledWith("/admin/attributes/2/values", {
-      value: "mau",
+      value: "picked",
       label: undefined,
-      color_code: "#abc",
+      color_code: "#123456",
     });
   });
+  it("preserves valid existing short and alpha HEX while editing unrelated fields", async () => {
+    const hexAttribute: TestAttribute = {
+      ...colorAttribute,
+      values: [
+        {
+          id: 20,
+          attribute_id: 2,
+          value: "ngan",
+          label: "Ngắn",
+          color_code: "#abc",
+          products_count: 0,
+        },
+        {
+          id: 21,
+          attribute_id: 2,
+          value: "trong",
+          label: "Trong",
+          color_code: "#aabbccdd",
+          products_count: 0,
+        },
+      ],
+    };
+    vi.mocked(api.put)
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            id: 20,
+            attribute_id: 2,
+            value: "ngan",
+            label: "Ngắn mới",
+            color_code: "#abc",
+            products_count: 0,
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            id: 21,
+            attribute_id: 2,
+            value: "trong-moi",
+            label: "Trong",
+            color_code: "#aabbccdd",
+            products_count: 0,
+          },
+        },
+      });
+    await renderPage([hexAttribute]);
+    const dialog = openValues("Màu sắc");
+    const inDialog = within(dialog);
 
+    fireEvent.click(inDialog.getByRole("button", { name: "Sửa giá trị ngan" }));
+    const shortPicker = inDialog.getByLabelText("Chọn màu") as HTMLInputElement;
+    expect(shortPicker.value.toLowerCase()).toBe("#aabbcc");
+    fireEvent.change(inDialog.getByLabelText("Nhãn (Label)"), {
+      target: { value: "Ngắn mới" },
+    });
+    fireEvent.click(inDialog.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(api.put).toHaveBeenCalledWith("/admin/attributes/values/20", {
+      value: "ngan",
+      label: "Ngắn mới",
+      color_code: "#abc",
+    });
+    await waitFor(() =>
+      expect(inDialog.getByText("Thêm giá trị mới")).toBeTruthy(),
+    );
+
+    fireEvent.click(inDialog.getByRole("button", { name: "Sửa giá trị trong" }));
+    const alphaPicker = inDialog.getByLabelText("Chọn màu") as HTMLInputElement;
+    expect(alphaPicker.value.toLowerCase()).toBe("#aabbcc");
+    fireEvent.change(inDialog.getByLabelText("Giá trị (Value) *"), {
+      target: { value: "trong-moi" },
+    });
+    fireEvent.click(inDialog.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    expect(api.put).toHaveBeenCalledWith("/admin/attributes/values/21", {
+      value: "trong-moi",
+      label: "Trong",
+      color_code: "#aabbccdd",
+    });
+  });
+  it("defaults a missing color to black when editing", async () => {
+    const missingColorAttribute: TestAttribute = {
+      ...colorAttribute,
+      values: [
+        {
+          id: 30,
+          attribute_id: 2,
+          value: "thieu",
+          label: "Thiếu",
+          color_code: null,
+          products_count: 0,
+        },
+      ],
+    };
+    vi.mocked(api.put).mockResolvedValue({
+      data: {
+        data: {
+          id: 30,
+          attribute_id: 2,
+          value: "thieu-moi",
+          label: "Thiếu",
+          color_code: "#000000",
+          products_count: 0,
+        },
+      },
+    });
+    await renderPage([missingColorAttribute]);
+    const dialog = openValues("Màu sắc");
+    const inDialog = within(dialog);
+
+    fireEvent.click(inDialog.getByRole("button", { name: "Sửa giá trị thieu" }));
+    const colorPicker = inDialog.getByLabelText("Chọn màu") as HTMLInputElement;
+    expect(colorPicker.value.toLowerCase()).toBe("#000000");
+    fireEvent.change(inDialog.getByLabelText("Giá trị (Value) *"), {
+      target: { value: "thieu-moi" },
+    });
+    fireEvent.click(inDialog.getByRole("button", { name: "Lưu thay đổi" }));
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(1));
+    expect(api.put).toHaveBeenCalledWith("/admin/attributes/values/30", {
+      value: "thieu-moi",
+      label: "Thiếu",
+      color_code: "#000000",
+    });
+  });
   it("honors attributes.manage for add, edit, delete and value mutations", async () => {
     accessState.can = (permission: string) => permission === "attributes.view";
     await renderPage([colorAttribute]);

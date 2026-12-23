@@ -21,7 +21,6 @@ import type { Attribute, AttributeValue } from "./types";
 
 const VALUES_PER_PAGE = 5;
 const colorCodeFallback = "#000000";
-const colorCodePlaceholder = "#FF0000, #F0A hoặc #FF0000CC";
 
 const normalizeSearch = (value: string): string =>
   value
@@ -257,34 +256,25 @@ export default function AttributeValuesDialog({
                     htmlFor="attribute-value-color"
                     className="block text-xs text-[var(--app-muted-foreground)] mb-1"
                   >
-                    Mã màu Hex (Color Code)
+                    Chọn màu
                   </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      aria-label="Chọn màu"
-                      disabled={submitting}
-                      value={colorPickerValue(colorCode)}
-                      onChange={(event) =>
-                        setValue("color_code", event.target.value)
-                      }
-                      className="h-8 w-12 border border-[var(--app-input)] rounded cursor-pointer disabled:opacity-60"
-                    />
-                    <input
-                      id="attribute-value-color"
-                      type="text"
-                      disabled={submitting}
-                      aria-invalid={errors.color_code ? true : undefined}
-                      aria-describedby={
-                        errors.color_code
-                          ? "attribute-value-color-error"
-                          : undefined
-                      }
-                      {...register("color_code")}
-                      placeholder={colorCodePlaceholder}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 text-xs border border-[var(--app-input)] rounded bg-[var(--app-card)] text-[var(--app-card-foreground)] disabled:opacity-60"
-                    />
-                  </div>
+                  <input
+                    id="attribute-value-color"
+                    type="color"
+                    aria-label="Chọn màu"
+                    disabled={submitting}
+                    aria-invalid={errors.color_code ? true : undefined}
+                    aria-describedby={
+                      errors.color_code
+                        ? "attribute-value-color-error"
+                        : undefined
+                    }
+                    value={colorPickerValue(colorCode)}
+                    onChange={(event) =>
+                      setValue("color_code", event.target.value)
+                    }
+                    className="h-8 w-12 border border-[var(--app-input)] rounded cursor-pointer disabled:opacity-60"
+                  />
                   <FormFieldError
                     id="attribute-value-color-error"
                     message={errors.color_code?.message}

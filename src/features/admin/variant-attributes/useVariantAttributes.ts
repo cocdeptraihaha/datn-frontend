@@ -50,7 +50,23 @@ const describeApiError = (err: unknown, fallback: string): string => {
   return fallback;
 };
 
-const emptyValueForm = { value: "", label: "", color_code: "" };
+const colorCodeDefault = "#000000";
+const hexColorPattern =
+  /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const emptyValueForm = (type?: string) => ({
+  value: "",
+  label: "",
+  color_code: type === "color" ? colorCodeDefault : "",
+});
+const colorCodeForType = (
+  type: string | undefined,
+  colorCode: string | null | undefined,
+): string => {
+  const value = colorCode ?? "";
+  if (type !== "color") return value;
+  const trimmed = value.trim();
+  return hexColorPattern.test(trimmed) ? trimmed : colorCodeDefault;
+};
 
 export default function useVariantAttributes() {
   const { can } = useAdminAccess();
@@ -115,7 +131,7 @@ export default function useVariantAttributes() {
     formState: { errors: valueErrors },
   } = useForm<AttributeValueFormValues>({
     resolver: zodResolver(attributeValueFormSchema),
-    defaultValues: emptyValueForm,
+    defaultValues: emptyValueForm(),
     mode: "onTouched",
   });
   const colorCode = useWatch({ control: valueControl, name: "color_code" });
@@ -263,15 +279,16 @@ export default function useVariantAttributes() {
   const openValueModal = (attr: Attribute) => {
     setValueModalId(attr.id);
     setEditingValueId(null);
-    resetValue(emptyValueForm);
+    resetValue(emptyValueForm(attr.type));
     clearValueErrors();
   };
 
   const closeValueModal = () => {
     if (submittingValue) return;
+    const type = valueModalAttr?.type;
     setValueModalId(null);
     setEditingValueId(null);
-    resetValue(emptyValueForm);
+    resetValue(emptyValueForm(type));
     clearValueErrors();
   };
 
@@ -284,7 +301,7 @@ export default function useVariantAttributes() {
     resetValue({
       value: value.value ?? "",
       label: value.label ?? "",
-      color_code: value.color_code ?? "",
+      color_code: colorCodeForType(valueModalAttr?.type, value.color_code),
     });
     clearValueErrors();
     setValueFocus("value");
@@ -293,7 +310,7 @@ export default function useVariantAttributes() {
   const cancelEditValue = () => {
     if (submittingValue) return;
     setEditingValueId(null);
-    resetValue(emptyValueForm);
+    resetValue(emptyValueForm(valueModalAttr?.type));
     clearValueErrors();
   };
 
@@ -332,6 +349,8 @@ export default function useVariantAttributes() {
     valueSubmitLock.current = true;
     setSubmittingValue(true);
     clearValueErrors();
+    const isColor = valueModalAttr.type === "color";
+    const submittedColorCode = values.color_code.trim();
 
     try {
       if (editing) {
@@ -339,7 +358,11 @@ export default function useVariantAttributes() {
         const payload = {
           value: values.value,
           label: values.label.trim() ? values.label : null,
-          color_code: values.color_code.trim() ? values.color_code : null,
+          color_code: isColor
+            ? submittedColorCode || colorCodeDefault
+            : submittedColorCode
+              ? values.color_code
+              : null,
         };
         await mutateAttribute(
           attributeId,
@@ -365,13 +388,15 @@ export default function useVariantAttributes() {
         );
         toast.success("Cập nhật giá trị thành công");
         setEditingValueId(null);
-        resetValue(emptyValueForm);
+        resetValue(emptyValueForm(valueModalAttr.type));
         clearValueErrors();
       } else {
         const payload = {
           value: values.value,
           label: values.label || undefined,
-          color_code: values.color_code || undefined,
+          color_code: isColor
+            ? submittedColorCode || colorCodeDefault
+            : values.color_code || undefined,
         };
         const draft: AttributeValue = {
           id: temporaryAdminId(),
@@ -407,7 +432,7 @@ export default function useVariantAttributes() {
           },
         );
         toast.success("Thêm giá trị thành công");
-        resetValue(emptyValueForm);
+        resetValue(emptyValueForm(valueModalAttr.type));
         clearValueErrors();
       }
     } catch (err: unknown) {
@@ -474,7 +499,7 @@ export default function useVariantAttributes() {
       toast.success("Đã xóa giá trị");
       if (editingValueId === valId) {
         setEditingValueId(null);
-        resetValue(emptyValueForm);
+        resetValue(emptyValueForm(valueModalAttr.type));
         clearValueErrors();
       }
     } catch (err: unknown) {

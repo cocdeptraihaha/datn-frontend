@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
+import type { CategoryTreeSource } from "@/lib/category-tree";
 import { queryKeys } from "@/lib/query-keys";
 import ProductCard, { type ProductData } from "@/components/storefront/ProductCard";
+import CollectionCategoryNav from "@/page-builder/components/CollectionCategoryNav";
 import { useCollectionLayoutContext } from "@/page-builder/product/collection-context";
 import type { CollectionListingProps } from "@/page-builder/types";
 
-type CategoryItem = { id: number; name: string; slug: string };
+type CategoryItem = CategoryTreeSource;
 
 const sortOptions = [
   { value: "latest", label: "Mới nhất" },
@@ -200,63 +201,13 @@ export default function CollectionListing({
         {showFilters ? (
           <aside className="w-full shrink-0 lg:w-56">
             <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface p-4 shadow-sm shadow-tenant-foreground/[0.02]">
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider sf-muted">Danh mục</h2>
-              <ul className="space-y-1">
-                <li>
-                  {isAdminPreview ? (
-                    <button
-                      type="button"
-                      onClick={() => selectCategory("all")}
-                      className={`block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                        activeSlug === "all"
-                          ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
-                          : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
-                      }`}
-                    >
-                      Tất cả sản phẩm
-                    </button>
-                  ) : (
-                    <Link
-                      href={categoryLink("all")}
-                      className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
-                        activeSlug === "all"
-                          ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
-                          : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
-                      }`}
-                    >
-                      Tất cả sản phẩm
-                    </Link>
-                  )}
-                </li>
-                {categories.map((category) => (
-                  <li key={category.id}>
-                    {isAdminPreview ? (
-                      <button
-                        type="button"
-                        onClick={() => selectCategory(category.slug)}
-                        className={`block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                          activeSlug === category.slug
-                            ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
-                            : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
-                        }`}
-                      >
-                        {category.name}
-                      </button>
-                    ) : (
-                      <Link
-                        href={categoryLink(category.slug)}
-                        className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
-                          activeSlug === category.slug
-                            ? "bg-tenant-primary font-semibold text-tenant-primary-foreground"
-                            : "text-tenant-foreground/70 hover:bg-tenant-background hover:text-tenant-foreground"
-                        }`}
-                      >
-                        {category.name}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <CollectionCategoryNav
+                categories={categories}
+                activeSlug={activeSlug}
+                isAdminPreview={isAdminPreview}
+                onSelect={selectCategory}
+                hrefForSlug={categoryLink}
+              />
             </div>
           </aside>
         ) : null}

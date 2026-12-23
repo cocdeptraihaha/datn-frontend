@@ -6,6 +6,7 @@ import api from "@/lib/api";
 import { unwrapMessage } from "@/lib/apiEnvelope";
 import {
   getApiErrorMessage,
+  isAfterSaleLinkedRefund,
   type OrderRefundRow,
 } from "@/components/admin/paymentOperations";
 import type { RefundActionKind } from "@/components/admin/RefundActionDialog";
@@ -25,6 +26,7 @@ export function useRefundActions({
   const approve = async (row: OrderRefundRow) => {
     if (
       typeof row.id !== "number" ||
+      isAfterSaleLinkedRefund(row) ||
       busyId !== null ||
       approveInFlightRef.current
     ) {

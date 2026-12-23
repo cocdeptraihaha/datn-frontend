@@ -68,6 +68,8 @@ const makeOrder = (id: number) => ({
   ],
 });
 
+const emptyAfterSales = { data: { data: [], meta: {} } };
+
 const makeListRow = (id: number) => {
   const order = makeOrder(id);
   return {
@@ -121,6 +123,8 @@ describe("AdminOrdersPage order links and action state", () => {
       if (url === "/admin/invoices") {
         return { data: { data: [] } };
       }
+      if (url === "/admin/after-sales") return emptyAfterSales;
+      if (url.endsWith("/requests")) return emptyAfterSales;
       if (url.startsWith("/admin/orders/")) {
         const id = Number(url.split("/").pop());
         return { data: { data: makeOrder(id) } };
@@ -148,7 +152,7 @@ describe("AdminOrdersPage order links and action state", () => {
 
     const { rerender } = render(<AdminOrdersPage />, { wrapper: QueryWrapper });
 
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-42/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-42/)).toBeTruthy();
     expect(api.get).toHaveBeenCalledWith(
       "/admin/orders/42",
       expect.objectContaining({
@@ -166,7 +170,7 @@ describe("AdminOrdersPage order links and action state", () => {
 
     navigation.search = "page=3";
     rerender(<AdminOrdersPage />);
-    await waitFor(() => expect(screen.queryByText(/Chi Tiết Đơn: ORD-42/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Đơn hàng ORD-42/)).toBeNull());
   });
 
   it("reuses the single detail query for an orderId deep link error and retries it", async () => {
@@ -193,6 +197,8 @@ describe("AdminOrdersPage order links and action state", () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/admin/orders") return emptyList;
       if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/after-sales") return emptyAfterSales;
+      if (url.endsWith("/requests")) return emptyAfterSales;
       if (url === "/admin/orders/404") {
         detailAttempts += 1;
         if (detailAttempts === 1) throw { response: { status: 404 } };
@@ -213,7 +219,7 @@ describe("AdminOrdersPage order links and action state", () => {
           .mock.calls.filter(([url]) => url === "/admin/orders/404"),
       ).toHaveLength(2),
     );
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-404/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-404/)).toBeTruthy();
   });
 
   it("does not leak a selected row failure into the invalid orderId alert", async () => {
@@ -240,6 +246,8 @@ describe("AdminOrdersPage order links and action state", () => {
         };
       }
       if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/after-sales") return emptyAfterSales;
+      if (url.endsWith("/requests")) return emptyAfterSales;
       if (url === "/admin/orders/11") throw { response: { status: 500 } };
       throw new Error(`Unexpected GET ${url}`);
     });
@@ -250,7 +258,7 @@ describe("AdminOrdersPage order links and action state", () => {
 
     expect(await screen.findByText("Mã đơn hàng không hợp lệ.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-11/)).toBeTruthy();
     expect(
       vi.mocked(api.get).mock.calls.filter(([url]) => url === "/admin/orders/11"),
     ).toHaveLength(1);
@@ -299,10 +307,10 @@ describe("AdminOrdersPage order links and action state", () => {
     expect(listCall?.[1]).toMatchObject({ params: { page: 2, search: "12" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-12/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-12/)).toBeTruthy();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Đóng" })[0]);
-    await waitFor(() => expect(screen.queryByText(/Chi Tiết Đơn: ORD-12/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Đơn hàng ORD-12/)).toBeNull());
 
     expect((search as HTMLInputElement).value).toBe("12");
     expect(screen.getByText("ORD-12")).toBeTruthy();
@@ -320,7 +328,7 @@ describe("AdminOrdersPage order links and action state", () => {
     render(<AdminOrdersPage />, { wrapper: QueryWrapper });
     await screen.findByText("ORD-11");
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-11/)).toBeTruthy();
     await screen.findByRole("button", { name: "Xác nhận đơn" });
 
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận đơn" }));
@@ -343,7 +351,7 @@ describe("AdminOrdersPage order links and action state", () => {
     );
 
     expect(api.put).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(screen.getByText(/Đơn hàng ORD-11/)).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Xác nhận đơn" }).hasAttribute("disabled"),
     ).toBe(true);
@@ -366,14 +374,14 @@ describe("AdminOrdersPage order links and action state", () => {
     );
     expect(screen.queryByRole("button", { name: "Xác nhận đơn" })).toBeNull();
     expect(screen.getByRole("button", { name: "Hoàn thành đơn" })).toBeTruthy();
-    expect(screen.getByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(screen.getByText(/Đơn hàng ORD-11/)).toBeTruthy();
   });
 
   it("uses the shared COD evidence dialog from the order list detail", async () => {
     render(<AdminOrdersPage />, { wrapper: QueryWrapper });
     await screen.findByText("ORD-11");
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-11/)).toBeTruthy();
     await screen.findByRole("button", { name: "Đã thu tiền từ khách" });
 
     fireEvent.click(screen.getByRole("button", { name: "Đã thu tiền từ khách" }));
@@ -426,6 +434,8 @@ describe("AdminOrdersPage order links and action state", () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/admin/orders") return listResponse;
       if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/after-sales") return emptyAfterSales;
+      if (url.endsWith("/requests")) return emptyAfterSales;
       if (url === "/admin/orders/11") return { data: { data: { ...initialOrder } } };
       throw new Error(`Unexpected GET ${url}`);
     });
@@ -470,7 +480,7 @@ describe("AdminOrdersPage order links and action state", () => {
     render(<AdminOrdersPage />, { wrapper: QueryWrapper });
     await screen.findByText("ORD-11");
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
-    expect(await screen.findByText(/Chi Tiết Đơn: ORD-11/)).toBeTruthy();
+    expect(await screen.findByText(/Đơn hàng ORD-11/)).toBeTruthy();
 
     await clickEnabledAction("Xác nhận đơn", { status: "confirmed" });
     await clickEnabledAction("Bắt đầu giao hàng", { fulfillment_status: "fulfilled" });
@@ -496,6 +506,8 @@ describe("AdminOrdersPage order links and action state", () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/admin/orders") return listResponse;
       if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/after-sales") return emptyAfterSales;
+      if (url.endsWith("/requests")) return emptyAfterSales;
       if (url === "/admin/orders/11") {
         detailCalls += 1;
         return detailCalls === 1 ? { data: { data: makeOrder(11) } } : resync.promise;
@@ -527,6 +539,8 @@ describe("AdminOrdersPage order links and action state", () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/admin/orders") return { data: { data: [makeListRow(11)], meta: { current_page: 1, last_page: 1, per_page: 15, total: 1, status_counts: { all: 1, open: 1, confirmed: 0, completed: 0, cancelled: 0 } } } };
       if (url === "/admin/invoices") return { data: { data: [] } };
+      if (url === "/admin/after-sales") return emptyAfterSales;
+      if (url.endsWith("/requests")) return emptyAfterSales;
       if (url === "/admin/orders/11") {
         detailCalls += 1;
         if (detailCalls === 1) return { data: { data: makeOrder(11) } };

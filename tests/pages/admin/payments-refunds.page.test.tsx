@@ -20,6 +20,9 @@ vi.mock("@/lib/api", async () =>
 vi.mock("sonner", async () =>
   (await import("../../support/test-mocks")).createSonnerMockModule(["success", "error"]),
 );
+vi.mock("next/link", async () =>
+  (await import("../../support/test-mocks")).createLinkMockModule(),
+);
 
 const refunds = [
   {
@@ -188,6 +191,73 @@ describe("admin refunds page", () => {
     );
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(api.post).not.toHaveBeenCalledWith("/admin/refunds/1/approve");
+  });
+
+  it("removes legacy mutating actions from after-sales-linked refunds and links to after-sales search", async () => {
+    const linkedPending = {
+      id: 10,
+      order_id: 20,
+      order_number: "ORD-20",
+      amount_dong: 70000,
+      reason: "Từ đổi trả",
+      status: "pending",
+      after_sale_request_id: 55,
+    };
+    const linkedApproved = {
+      id: 11,
+      order_id: 21,
+      order_number: "ORD-21",
+      amount_dong: 80000,
+      reason: "Đã duyệt từ đổi trả",
+      status: "approved",
+      after_sale_request_id: 56,
+    };
+    const legacyPending = {
+      id: 12,
+      order_id: 22,
+      order_number: "ORD-22",
+      amount_dong: 30000,
+      reason: "Hoàn thủ công",
+      status: "pending",
+      after_sale_request_id: null,
+    };
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        data: [linkedPending, linkedApproved, legacyPending],
+        meta: { current_page: 1, last_page: 1, per_page: 15, total: 3 },
+      },
+    } as never);
+
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Từ đổi trả");
+
+    for (const [id, orderId, reason] of [
+      [10, 20, "Từ đổi trả"],
+      [11, 21, "Đã duyệt từ đổi trả"],
+    ] as const) {
+      const row = screen.getByTestId(`refund-row-${id}`);
+      expect(within(row).getByText("Từ đổi trả / hoàn tiền")).toBeTruthy();
+      expect(within(row).getByText(reason)).toBeTruthy();
+      expect(within(row).queryByRole("button", { name: "Duyệt" })).toBeNull();
+      expect(within(row).queryByRole("button", { name: "Từ chối" })).toBeNull();
+      expect(within(row).queryByRole("button", { name: "Xác nhận đã hoàn" })).toBeNull();
+      const link = within(row).getByRole("link", { name: "Xem yêu cầu đổi trả" });
+      expect(link.getAttribute("href")).toBe(
+        `/admin/after-sales?order_id=${orderId}`,
+      );
+    }
+
+    const legacyRow = screen.getByTestId("refund-row-12");
+    expect(within(legacyRow).getByRole("button", { name: "Duyệt" })).toBeTruthy();
+    expect(within(legacyRow).getByRole("button", { name: "Từ chối" })).toBeTruthy();
+    expect(within(legacyRow).queryByRole("link", { name: "Xem yêu cầu đổi trả" })).toBeNull();
+
+    vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã duyệt." } } as never);
+    fireEvent.click(within(legacyRow).getByRole("button", { name: "Duyệt" }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/12/approve"),
+    );
+    expect(api.post).toHaveBeenCalledTimes(1);
   });
 
   it("cancels reject and confirm dialogs without posting or closing changes", async () => {

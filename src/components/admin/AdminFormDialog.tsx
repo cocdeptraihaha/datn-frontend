@@ -12,8 +12,12 @@ export interface AdminFormDialogProps {
   onClose: () => void;
   busy?: boolean;
   panelClassName?: string;
+  initialFocus?: "first-field" | "dialog";
   children: ReactNode;
 }
+
+const focusableSelector =
+  "a[href], button:not([disabled]), input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
 export default function AdminFormDialog({
   titleId,
@@ -22,6 +26,7 @@ export default function AdminFormDialog({
   onClose,
   busy = false,
   panelClassName,
+  initialFocus = "first-field",
   children,
 }: AdminFormDialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -37,19 +42,62 @@ export default function AdminFormDialog({
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const panel = panelRef.current;
-    const target =
-      panel?.querySelector<HTMLElement>(
-        "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])",
-      ) ??
-      panel?.querySelector<HTMLElement>(
-        "button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])",
-      ) ??
-      panel;
-    target?.focus();
+    if (panel) {
+      if (initialFocus === "dialog") {
+        // Keep the dialog header/customer context visible on mobile. Focusing a
+        // lower textarea would scroll the overflow panel before the user acts.
+        panel.scrollTop = 0;
+        panel.focus({ preventScroll: true });
+      } else {
+        const target =
+          panel.querySelector<HTMLElement>(
+            "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled])",
+          ) ??
+          panel.querySelector<HTMLElement>(
+            "button:not([disabled]), [href], [tabindex]:not([tabindex='-1'])",
+          ) ??
+          panel;
+        target.focus();
+      }
+    }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || busyRef.current) return;
-      onCloseRef.current();
+      if (!panel) return;
+      if (event.key === "Escape") {
+        if (!busyRef.current) onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && !panel.contains(active)) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(focusableSelector),
+      ).filter(
+        (element) =>
+          !element.hasAttribute("hidden") &&
+          element.getAttribute("aria-hidden") !== "true",
+      );
+      if (focusable.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!active || active === panel) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey) {
+        if (active === first) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKeyDown);
 
@@ -57,7 +105,7 @@ export default function AdminFormDialog({
       window.removeEventListener("keydown", onKeyDown);
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, []);
+  }, [initialFocus]);
 
   const requestClose = () => {
     if (!busy) onClose();

@@ -61,6 +61,9 @@ describe("admin order detail request panel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     get.mockImplementation(async (url: string) => {
+      if (url === "/admin/after-sales") {
+        return { data: { data: [], meta: {} } };
+      }
       if (url === "/admin/orders/42/requests") {
         return {
           data: {
@@ -81,7 +84,7 @@ describe("admin order detail request panel", () => {
     });
   });
 
-  it("surfaces pending requests on load and lets the merchant approve from the page", async () => {
+  it("surfaces pending legacy requests collapsed and lets the merchant approve from the page", async () => {
     post.mockResolvedValue({ data: { data: { id: 71, status: "approved" } } });
 
     render(<OrderDetailPage />, { wrapper: QueryWrapper });
@@ -91,8 +94,9 @@ describe("admin order detail request panel", () => {
       (await screen.findByTestId("pending-request-badge")).textContent,
     ).toContain("1 chờ duyệt");
     expect(requestGetCalls()).toBe(1);
+    expect(screen.queryByText("Khách đổi size")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Xem yêu cầu" }));
+    fireEvent.click(screen.getByTestId("legacy-order-panel-toggle"));
     await screen.findByText("Khách đổi size");
     expect(requestGetCalls()).toBe(1);
 

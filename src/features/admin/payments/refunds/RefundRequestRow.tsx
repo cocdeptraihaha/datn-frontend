@@ -1,7 +1,10 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, Loader2 } from "lucide-react";
 import {
+  afterSaleOrderHref,
+  isAfterSaleLinkedRefund,
   refundAmountDong,
   refundStatusLabel,
   type OrderRefundRow,
@@ -51,6 +54,7 @@ export default function RefundRequestRow({
   const pending = status === "pending" || status === "requested";
   const approved = status === "approved";
   const busy = busyId === row.id;
+  const linkedAfterSale = isAfterSaleLinkedRefund(row);
 
   return (
     <article
@@ -67,6 +71,11 @@ export default function RefundRequestRow({
           >
             {refundStatusLabel(row.status)}
           </span>
+          {linkedAfterSale ? (
+            <span className="inline-flex rounded-full border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--app-info)]">
+              Từ đổi trả / hoàn tiền
+            </span>
+          ) : null}
         </div>
         <p className="text-xs text-[var(--app-muted-foreground)]">
           {row.order_number
@@ -99,7 +108,17 @@ export default function RefundRequestRow({
         ) : null}
       </div>
 
-      {isOwner && (pending || approved) ? (
+      {linkedAfterSale ? (
+        <div className="flex shrink-0 sm:justify-end">
+          <Link
+            href={afterSaleOrderHref(row.order_id)}
+            className={actionButtonClass}
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            Xem yêu cầu đổi trả
+          </Link>
+        </div>
+      ) : isOwner && (pending || approved) ? (
         <div className="flex flex-wrap gap-2 sm:justify-end">
           {pending ? (
             <>

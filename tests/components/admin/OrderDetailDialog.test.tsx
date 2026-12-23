@@ -203,11 +203,25 @@ describe("OrderDetailDialog status actions", () => {
   it("closes when the area behind the modal is pressed, not from inside it", () => {
     const { onClose, container } = renderDialog();
 
-    fireEvent.mouseDown(screen.getByText("Người Nhận Hàng"));
+    fireEvent.mouseDown(screen.getByText("Khách hàng"));
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.mouseDown(container.firstElementChild as Element);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders a clear Vietnamese order hierarchy without duplicate legacy controls", () => {
+    renderDialog();
+
+    expect(screen.getByRole("heading", { name: "Đơn hàng ORD-TEST-1" })).toBeTruthy();
+    expect(screen.getByText("Sản phẩm")).toBeTruthy();
+    expect(screen.getByText("Quần nam")).toBeTruthy();
+    expect(screen.getByText("Tổng thanh toán")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Khách hàng" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Địa chỉ giao hàng" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Thanh toán" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Xác nhận đơn" })).toHaveLength(1);
+    expect(screen.queryByText(/Người Nhận Hàng/)).toBeNull();
   });
 
   it("shows the three status axes side by side", () => {
@@ -255,36 +269,19 @@ describe("OrderDetailDialog status actions", () => {
     expect((screen.getByRole("button", { name: "Đã thu tiền từ khách" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Shop đã nhận tiền" }) as HTMLButtonElement).disabled).toBe(true);
   });
-  it("shows the return link only when return_to_inventory is allowed and not updating", () => {
-    const { unmount } = render(
-      <OrderDetailDialog
-        order={{ ...baseOrder, allowed_actions: ["return_to_inventory"] }}
-        isUpdating={false}
-        onClose={vi.fn()}
-        onUpdateStatus={vi.fn()}
-      />,
-    );
-    const link = screen.getByRole("link", { name: "Trả hàng về kho" });
-    expect(link.getAttribute("href")).toBe("/admin/orders/11");
-    unmount();
-    const { unmount: unmountUpdating } = render(
-      <OrderDetailDialog
-        order={{ ...baseOrder, allowed_actions: ["return_to_inventory"] }}
-        isUpdating
-        onClose={vi.fn()}
-        onUpdateStatus={vi.fn()}
-      />,
-    );
-    expect(screen.queryByRole("link", { name: "Trả hàng về kho" })).toBeNull();
-    unmountUpdating();
+  it("does not render a fuzzy after-sales search link or standalone return-to-inventory action", () => {
     render(
       <OrderDetailDialog
-        order={{ ...baseOrder, allowed_actions: ["confirm"] }}
+        order={{ ...baseOrder, allowed_actions: ["return_to_inventory"] }}
         isUpdating={false}
         onClose={vi.fn()}
         onUpdateStatus={vi.fn()}
       />,
     );
+    expect(
+      screen.queryByRole("link", { name: /Đổi trả \/ Hoàn tiền/ }),
+    ).toBeNull();
     expect(screen.queryByRole("link", { name: "Trả hàng về kho" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Trả hàng về kho" })).toBeNull();
   });
 });

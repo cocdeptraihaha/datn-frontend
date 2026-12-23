@@ -51,6 +51,7 @@ export const useAdminPrefetch = () => {
           void queryClient.prefetchQuery(adminListQueryOptions("attributes"));
           return;
         case "/admin/orders":
+        case "/admin/after-sales":
         case "/admin/customers":
         case "/admin/categories":
         case "/admin/products":

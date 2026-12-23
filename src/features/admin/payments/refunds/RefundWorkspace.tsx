@@ -23,7 +23,7 @@ export default function RefundWorkspace({
     <div className="space-y-5">
       <PageHeader
         title="Hoàn tiền"
-        description="Yêu cầu hoàn tiền một phần hoặc toàn bộ. Chủ cửa hàng duyệt, từ chối và xác nhận chứng từ hoàn thực tế."
+        description="Hoàn tiền thủ công (chưa gắn đổi trả) do chủ cửa hàng duyệt, từ chối và xác nhận chứng từ. Yêu cầu đổi trả / hoàn tiền mới được xử lý tại Đổi trả / Hoàn tiền."
         actions={
           <button
             type="button"
@@ -81,7 +81,7 @@ export default function RefundWorkspace({
           <EmptyState
             icon={RotateCcw}
             title="Chưa có yêu cầu hoàn tiền"
-            description="Yêu cầu hoàn tiền được tạo từ trang chi tiết đơn hàng đã thanh toán."
+            description="Yêu cầu đổi trả / hoàn tiền mới được theo dõi tại Đổi trả / Hoàn tiền; đây là danh sách hoàn tiền thủ công chưa gắn đổi trả."
           />
         ) : (
           <div className="divide-y divide-[var(--app-border)]">

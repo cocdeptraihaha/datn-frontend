@@ -96,6 +96,48 @@ describe("AdminFormDialog", () => {
     expect(screen.getByRole("dialog", { name: "Phím" })).toBeTruthy();
   });
 
+  it("can start with accessible dialog focus at the top instead of a lower field", () => {
+    render(
+      <AdminFormDialog
+        titleId="top-focus-title"
+        title="Xem xét yêu cầu"
+        onClose={() => {}}
+        initialFocus="dialog"
+        panelClassName="max-h-[90vh] overflow-y-auto"
+      >
+        <input aria-label="Trường đầu" />
+        <textarea aria-label="Lý do từ chối" />
+      </AdminFormDialog>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Xem xét yêu cầu" });
+    expect(document.activeElement).toBe(dialog);
+    expect(dialog.scrollTop).toBe(0);
+    expect(document.activeElement).not.toBe(
+      screen.getByLabelText("Lý do từ chối"),
+    );
+  });
+
+  it("keeps Tab and Shift+Tab inside the dialog focus cycle", () => {
+    render(
+      <AdminFormDialog titleId="trap-title" title="Bẫy tiêu điểm" onClose={() => {}}>
+        <input aria-label="Trường nhập" />
+      </AdminFormDialog>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Bẫy tiêu điểm" });
+    const close = screen.getByRole("button", { name: "Đóng" });
+    const input = screen.getByLabelText("Trường nhập");
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(close);
+
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(input);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
   it("keeps the shared panel shell when extra panel classes are provided", () => {
     render(
       <AdminFormDialog

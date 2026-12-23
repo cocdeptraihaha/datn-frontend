@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 
 describe("OrderDetailDialog payment operations", () => {
-  it("renders in-context invoice issuance and refund request for a paid order", async () => {
+  it("renders in-context invoice issuance and loads after-sales by exact order_id without fuzzy links or duplicate legacy refund controls", async () => {
     vi.mocked(api.post).mockResolvedValue({
       data: { data: { id: 7, order_id: 11, invoice_number: "HD-11", status: "issued" } },
     } as never);
@@ -75,7 +75,17 @@ describe("OrderDetailDialog payment operations", () => {
     render(
       <QueryWrapper>
         <OrderDetailDialog
-          order={order}
+          order={{
+            ...order,
+            refunds: [
+              {
+                id: 88,
+                amount_dong: 50000,
+                status: "approved",
+                after_sale_request_id: 99,
+              },
+            ],
+          }}
           isUpdating={false}
           onClose={vi.fn()}
           onUpdateStatus={vi.fn()}
@@ -84,20 +94,34 @@ describe("OrderDetailDialog payment operations", () => {
     );
 
     expect(screen.getByRole("button", { name: "Xuất hóa đơn" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Yêu cầu hoàn tiền" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Yêu cầu hoàn tiền" })).toBeNull();
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(
+        "/admin/after-sales",
+        expect.objectContaining({
+          params: { order_id: 11, per_page: 100 },
+          headers: { "X-Tenant-Id": "shop-a" },
+        }),
+      ),
+    );
+    expect(
+      screen.queryByRole("link", { name: /Đổi trả \/ Hoàn tiền/ }),
+    ).toBeNull();
+    expect(screen.queryByText("Đổi trả / Hoàn tiền")).toBeNull();
+    expect(screen.queryByText("Hoàn tiền thủ công")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Duyệt" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận đã hoàn" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Xuất hóa đơn" }));
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/admin/invoices", { order_id: 11 }),
     );
     expect(await screen.findByText("HD-11")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Yêu cầu hoàn tiền" }));
-    expect(await screen.findByRole("dialog", { name: "Yêu cầu hoàn tiền" })).toBeTruthy();
   });
 
-  it("hides invoice and refund actions when the member has no matching permission", () => {
+  it("hides invoice and after-sales actions when the member has no matching permission", () => {
     accessState.permissions = ["orders.view"];
+    vi.mocked(api.get).mockClear();
 
     render(
       <QueryWrapper>
@@ -112,5 +136,10 @@ describe("OrderDetailDialog payment operations", () => {
 
     expect(screen.queryByRole("button", { name: "Xuất hóa đơn" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Yêu cầu hoàn tiền" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Duyệt" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xác nhận đã hoàn" })).toBeNull();
+    expect(
+      vi.mocked(api.get).mock.calls.some(([url]) => url === "/admin/after-sales"),
+    ).toBe(false);
   });
 });

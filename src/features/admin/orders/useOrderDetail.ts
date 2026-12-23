@@ -9,6 +9,7 @@ import { unwrapData, unwrapEntity } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/query-keys";
 import type { CodEvidenceConfirmPayload } from "@/components/admin/CodEvidenceDialog";
 import type { CodEvidenceKind } from "@/lib/payment-form-schema";
+import { useOptionalAdminAccess } from "@/components/admin/paymentOperations";
 
 type OrderWriteError = {
   response?: { status?: number; data?: { message?: string; code?: string } };
@@ -52,7 +53,9 @@ const staleMoneySyncMessage =
 export default function useOrderDetail() {
   const { identifier } = useParams();
   const queryClient = useQueryClient();
-  const detailKey = queryKeys.adminOrderDetail(String(identifier));
+  const access = useOptionalAdminAccess();
+  const tenantId = access?.tenantId ?? null;
+  const detailKey = queryKeys.adminOrderDetail(String(identifier), tenantId);
   const [isUpdating, setIsUpdating] = useState(false);
   const writeInFlightRef = useRef(false);
   const orderQuery = useQuery({

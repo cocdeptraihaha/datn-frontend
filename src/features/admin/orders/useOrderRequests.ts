@@ -20,22 +20,33 @@ export type AdminOrderRequest = {
   created_at?: string | null;
 };
 
-export const adminOrderRequestsKey = (orderId: number | string) =>
-  ["admin", "orders", String(orderId), "requests"] as const;
+export const adminOrderRequestsKey = (
+  orderId: number | string,
+  tenantId?: string | null,
+) =>
+  [
+    "admin",
+    "orders",
+    tenantId ?? "",
+    String(orderId),
+    "requests",
+  ] as const;
 
 export const useAdminOrderRequestsQuery = (
   orderId: number | string,
   enabled: boolean,
+  tenantId?: string | null,
 ) =>
   useQuery({
-    queryKey: adminOrderRequestsKey(orderId),
+    queryKey: adminOrderRequestsKey(orderId, tenantId),
     queryFn: async ({ signal }) => {
       const response = await api.get(`/admin/orders/${orderId}/requests`, {
         signal,
+        ...(tenantId ? { headers: { "X-Tenant-Id": tenantId } } : {}),
       });
       return unwrapList<AdminOrderRequest>(response.data);
     },
-    enabled,
+    enabled: enabled && orderId !== "" && orderId !== null && orderId !== undefined,
     staleTime: 0,
   });
 
@@ -47,6 +58,7 @@ export type OrderDecisionInput = {
 
 export const useDecideAdminOrderRequestMutation = (
   orderId: number | string,
+  tenantId?: string | null,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -64,9 +76,11 @@ export const useDecideAdminOrderRequestMutation = (
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: adminOrderRequestsKey(orderId),
+          queryKey: adminOrderRequestsKey(orderId, tenantId),
         }),
         queryClient.invalidateQueries({ queryKey: ["admin", "orders"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin", "after-sales"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-order-detail"] }),
       ]);
     },
   });

@@ -28,11 +28,12 @@ import {
   type StatusMeta,
   type StatusTone,
 } from "@/lib/orderStatus";
-import { formatMoney } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import AccountOrderActions, {
   AccountOrderRequestTracking,
 } from "./AccountOrderActions";
 import AccountOrderBuyAgain from "./AccountOrderBuyAgain";
+import AccountOrderAfterSales from "../after-sales/AccountOrderAfterSales";
 
 const SHIPMENT_STEPS = ["unfulfilled", "fulfilled", "delivered"];
 
@@ -60,7 +61,7 @@ function StatusBadge({ meta }: { meta: StatusMeta }) {
   );
 }
 
-function OrderHeader({ order }: { order: CustomerHistoryOrder }) {
+function OrderStatusSummary({ order }: { order: CustomerHistoryOrder }) {
   const rows: Array<{ label: string; meta: StatusMeta }> = [
     {
       label: "Đơn hàng",
@@ -81,30 +82,24 @@ function OrderHeader({ order }: { order: CustomerHistoryOrder }) {
         : FALLBACK_STATUS,
     },
   ];
-  const method = order.payment_method
-    ? PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method
-    : "Chưa có thông tin";
-
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {rows.map((row) => (
-        <div key={row.label} className="flex min-w-0 items-center gap-1.5">
-          <span className="whitespace-nowrap text-xs text-tenant-foreground/70">
-            {row.label}
-          </span>
-          <StatusBadge meta={row.meta} />
-        </div>
-      ))}
-      <div className="flex min-w-0 items-center gap-1.5 text-xs text-tenant-foreground/80">
-        <CreditCard
-          aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 text-tenant-foreground/70"
-        />
-        <span>
-          Phương thức thanh toán:{" "}
-          <span className="font-semibold text-tenant-foreground">{method}</span>
-        </span>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {rows.map((row) => (
+          <div key={row.label} className="flex min-w-0 items-center gap-1.5">
+            <span className="whitespace-nowrap text-xs text-tenant-foreground/70">
+              {row.label}
+            </span>
+            <StatusBadge meta={row.meta} />
+          </div>
+        ))}
       </div>
+      <p className="text-xs text-tenant-foreground/70">
+        Đặt lúc{" "}
+        <span className="font-medium text-tenant-foreground/80">
+          {formatDateTime(order.created_at)}
+        </span>
+      </p>
     </div>
   );
 }
@@ -220,26 +215,43 @@ function InlineError({
   );
 }
 
-function AddressSection({ order }: { order: CustomerHistoryOrder }) {
+function ShippingPaymentSection({ order }: { order: CustomerHistoryOrder }) {
   const address = order.shipping_address;
   const parts = [address?.address, address?.ward, address?.district, address?.city]
     .filter((part) => typeof part === "string" && part.trim() !== "")
     .join(", ");
   const name = address?.name || order.customer_name;
   const phone = address?.phone || order.customer_phone;
+  const method = order.payment_method
+    ? PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method
+    : "Chưa có thông tin";
   return (
-    <section className="space-y-1.5 rounded-lg bg-tenant-background p-3 text-sm">
+    <section className="space-y-3 rounded-xl border border-tenant-foreground/10 bg-tenant-background p-3 text-sm sm:p-4">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-tenant-foreground">
-        <MapPin aria-hidden="true" className="h-4 w-4 text-tenant-primary" />
-        Địa chỉ giao hàng
+        <Truck aria-hidden="true" className="h-4 w-4 text-tenant-primary" />
+        Giao hàng &amp; thanh toán
       </h3>
-      <div className="space-y-0.5">
+      <div className="space-y-1.5">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-tenant-foreground/70">
+          <MapPin aria-hidden="true" className="h-3.5 w-3.5 text-tenant-primary" />
+          Địa chỉ giao hàng
+        </p>
         {name ? (
           <p className="font-medium text-tenant-foreground">{name}</p>
         ) : null}
         {phone ? <p className="text-tenant-foreground/80">{phone}</p> : null}
         <p className="break-words text-tenant-foreground/80">
           {parts || "Chưa có địa chỉ giao hàng"}
+        </p>
+      </div>
+      <div className="flex items-start gap-2 border-t border-tenant-foreground/10 pt-3">
+        <CreditCard
+          aria-hidden="true"
+          className="mt-0.5 h-4 w-4 shrink-0 text-tenant-primary"
+        />
+        <p className="min-w-0 text-sm text-tenant-foreground/80">
+          Phương thức thanh toán:{" "}
+          <span className="font-semibold text-tenant-foreground">{method}</span>
         </p>
       </div>
     </section>
@@ -311,8 +323,11 @@ function OrderTotals({ order }: { order: CustomerHistoryOrder }) {
     order.discount_total != null;
   const discount = Number(order.discount_total ?? 0);
   return (
-    <section className="rounded-lg bg-tenant-background p-3 text-sm">
-      <dl className="space-y-2">
+    <section className="rounded-xl border border-tenant-foreground/10 bg-tenant-background p-3 text-sm sm:p-4">
+      <h3 className="text-sm font-semibold text-tenant-foreground">
+        Chi tiết thanh toán
+      </h3>
+      <dl className="mt-3 space-y-2">
         {hasBreakdown ? (
           <>
             <div className="flex items-center justify-between gap-3 text-tenant-foreground/80">
@@ -357,38 +372,41 @@ export default function AccountOrderDetail({
   const detailUnavailable = detailQuery.isError && !detailQuery.data;
 
   return (
-    <div className="space-y-5" data-testid="account-order-detail">
-      <OrderHeader order={detail} />
-
-      <section className="space-y-3" aria-label="Thao tác đơn hàng">
-        {actionsQuery.isLoading ? (
-          <div className="space-y-2">
-            <AccountOrderBuyAgain items={items} />
-            <div className="flex items-center gap-2 text-sm text-tenant-foreground/70">
-              <Loader2
-                aria-hidden="true"
-                className="h-4 w-4 animate-spin text-tenant-foreground"
-              />
-              Đang tải thao tác đơn hàng
+    <div className="space-y-4 sm:space-y-5" data-testid="account-order-detail">
+      <header className="space-y-3 rounded-xl border border-tenant-foreground/10 bg-tenant-background p-3 sm:p-4">
+        <OrderStatusSummary order={detail} />
+        <section className="space-y-2" aria-label="Thao tác đơn hàng">
+          {actionsQuery.isLoading ? (
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <AccountOrderBuyAgain items={items} />
+              <span className="flex items-center gap-2 text-sm text-tenant-foreground/70">
+                <Loader2
+                  aria-hidden="true"
+                  className="h-4 w-4 animate-spin text-tenant-foreground"
+                />
+                Đang tải thao tác đơn hàng
+              </span>
             </div>
-          </div>
-        ) : actionsQuery.isError || !actions ? (
-          <div className="space-y-3">
-            <AccountOrderBuyAgain items={items} />
-            <InlineError
-              message="Không thể tải thao tác đơn hàng"
-              onRetry={() => void actionsQuery.refetch()}
+          ) : actionsQuery.isError || !actions ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                <AccountOrderBuyAgain items={items} />
+              </div>
+              <InlineError
+                message="Không thể tải thao tác đơn hàng"
+                onRetry={() => void actionsQuery.refetch()}
+              />
+            </div>
+          ) : (
+            <AccountOrderActions
+              order={detail}
+              actions={actions}
+              leadingAction={<AccountOrderBuyAgain items={items} />}
             />
-          </div>
-        ) : (
-          <AccountOrderActions
-            order={detail}
-            actions={actions}
-            leadingAction={<AccountOrderBuyAgain items={items} />}
-            showTracking={false}
-          />
-        )}
-      </section>
+          )}
+        </section>
+      </header>
+
       {detailQuery.isLoading ? (
         <div className="flex items-center gap-2 text-sm text-tenant-foreground/70">
           <Loader2
@@ -403,21 +421,25 @@ export default function AccountOrderDetail({
           onRetry={() => void detailQuery.refetch()}
         />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-3 sm:space-y-4">
           <ShipmentProgress order={detail} />
-          <section className="space-y-2">
+          <section className="rounded-xl border border-tenant-foreground/10 bg-tenant-background p-3 sm:p-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-tenant-foreground">
               <Package aria-hidden="true" className="h-4 w-4 text-tenant-primary" />
               Sản phẩm đã đặt
             </h3>
-            <OrderLines items={items} />
+            <div className="mt-3">
+              <OrderLines items={items} />
+            </div>
           </section>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(220px,260px)]">
-            <AddressSection order={detail} />
+            <ShippingPaymentSection order={detail} />
             <OrderTotals order={detail} />
           </div>
         </div>
       )}
+
+      <AccountOrderAfterSales order={detail} />
 
       {actions ? (
         <AccountOrderRequestTracking order={detail} actions={actions} />

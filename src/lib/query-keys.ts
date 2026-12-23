@@ -8,7 +8,8 @@ export const queryKeys = {
   adminProducts: (params?: ListParams) => ["admin", "products", params ?? {}] as const,
   adminList: (resource: string, params?: ListParams) => ["admin", resource, params ?? {}] as const,
   adminDashboard: ["admin", "dashboard"] as const,
-  adminOrderDetail: (identifier: string) => ["admin", "orders", identifier, "detail"] as const,
+  adminOrderDetail: (identifier: string, tenantId?: string | null) =>
+    ["admin", "orders", tenantId ?? "", identifier, "detail"] as const,
   adminCustomerDetail: (identifier: string | number) =>
     ["admin", "customers", String(identifier), "detail"] as const,
   subscriptionPlans: ["subscription", "plans"] as const,

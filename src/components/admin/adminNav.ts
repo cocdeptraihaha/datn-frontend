@@ -17,6 +17,7 @@ import {
   Store,
   Tag,
   TriangleAlert,
+  Undo2,
   UserRound,
   Users,
   Warehouse,
@@ -63,6 +64,13 @@ export const adminNavGroups: AdminNavGroup[] = [
         icon: ShoppingBag,
         permission: "orders.view",
         description: "Theo dõi và xử lý đơn hàng",
+      },
+      {
+        name: "Đổi trả / Hoàn tiền",
+        href: "/admin/after-sales",
+        icon: Undo2,
+        permission: "returns.view",
+        description: "Xử lý yêu cầu đổi hàng, trả hàng và hoàn tiền",
       },
       {
         name: "Đối soát thanh toán",

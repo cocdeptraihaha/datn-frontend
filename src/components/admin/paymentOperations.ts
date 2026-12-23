@@ -97,12 +97,31 @@ export type OrderRefundRow = {
   reason?: string;
   status?: string;
   return_id?: number | null;
+  after_sale_request_id?: number | null;
   reference?: string | null;
   proof_note?: string | null;
   rejection_reason?: string | null;
   is_sandbox?: boolean;
   created_at?: string | null;
   updated_at?: string | null;
+};
+
+export const isAfterSaleLinkedRefund = (
+  row: Pick<OrderRefundRow, "after_sale_request_id">,
+): boolean => {
+  const value = row.after_sale_request_id;
+  if (value === null || value === undefined) return false;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0;
+};
+
+export const afterSaleOrderHref = (
+  orderId?: number | string | null,
+): string => {
+  const numeric = Number(orderId);
+  return Number.isFinite(numeric) && numeric > 0
+    ? `/admin/after-sales?order_id=${numeric}`
+    : "/admin/after-sales";
 };
 
 export const refundAmountDong = (row: OrderRefundRow): number => {

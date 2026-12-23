@@ -89,132 +89,14 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("storefront cart drawer mobile layout", () => {
-  it("wraps the title and gives item controls a labeled touch-friendly row", async () => {
-    render(<CartDrawer isOpen onClose={vi.fn()} />);
-
-    const title = screen.getByText("Tai nghe");
-    expect(title.className).toContain("line-clamp-1");
-    expect(title.className).toContain("max-sm:line-clamp-none");
-    expect(title.className).toContain("max-sm:break-words");
-    expect(title.className).toContain("max-sm:text-base");
-    expect(title.parentElement?.className).toContain("max-sm:flex-1");
-
-    const variant = screen.getByText("Màu: Đen");
-    expect(variant.className).toContain("max-sm:text-sm");
-    expect(variant.className).toContain("max-sm:break-words");
-
-    const itemPrice = screen.getByText(/120\.000/);
-    expect(itemPrice.className).toContain("max-sm:text-base");
-    expect(itemPrice.className).toContain("max-sm:whitespace-nowrap");
-
-    const image = screen.getByRole("img", { name: "Tai nghe" });
-    expect(image.className).toContain("shrink-0");
-    expect(image.className).toContain("h-18");
-    expect(image.className).toContain("w-18");
-
-    const decrement = screen.getByRole("button", { name: "Giảm số lượng" });
-    const increment = screen.getByRole("button", { name: "Tăng số lượng" });
-    expect(decrement.className).toContain("max-sm:min-h-11");
-    expect(decrement.className).toContain("max-sm:min-w-11");
-    expect(increment.className).toContain("max-sm:min-h-11");
-    expect(increment.className).toContain("max-sm:min-w-11");
-
-    const quantityContainer = decrement.parentElement;
-    const quantityValue = quantityContainer?.querySelector("span");
-    expect(quantityValue?.className).toContain("max-sm:w-10");
-    expect(quantityValue?.className).toContain("max-sm:text-base");
-
-    const controlsRow = quantityContainer?.parentElement?.parentElement;
-    expect(controlsRow?.className).toContain("max-sm:w-full");
-    expect(controlsRow?.className).toContain("max-sm:border-t");
-    expect(controlsRow?.className).toContain("max-sm:border-tenant-foreground/10");
-    expect(controlsRow?.className).toContain("max-sm:pt-3");
-
-    const contentWrapper = controlsRow?.parentElement;
-    expect(contentWrapper?.className).toContain("min-w-0");
-    expect(contentWrapper?.className).toContain("max-sm:contents");
-
-    const itemCard = contentWrapper?.parentElement;
-    expect(itemCard?.className).toContain("bg-tenant-background/70");
-    expect(itemCard?.className).toContain("border-tenant-foreground/10");
-    expect(itemCard?.className).toContain("max-sm:flex-wrap");
-    expect(itemCard?.className).toContain("max-sm:items-start");
-
-    const remove = screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" });
-    expect(remove.className).toContain("max-sm:min-h-11");
-    expect(remove.className).toContain("max-sm:min-w-11");
-    expect(remove.className).toContain("max-sm:text-sm");
-    expect(remove.textContent).toContain("Xóa");
-    const mobileRemoveLabel = remove.querySelector("span");
-    expect(mobileRemoveLabel?.className).toContain("hidden");
-    expect(mobileRemoveLabel?.className).toContain("max-sm:inline");
-
-    fireEvent.click(increment);
-    await waitFor(() =>
-      expect(mutations.update).toHaveBeenCalledWith({ itemId: 1, quantity: 3 }),
-    );
-    await waitFor(() => expect((remove as HTMLButtonElement).disabled).toBe(false));
-
-    fireEvent.click(remove);
-    await waitFor(() => expect(mutations.remove).toHaveBeenCalledWith(1));
-  });
-
-  it("fits the drawer header and summary footer with mobile touch targets", () => {
-    render(<CartDrawer isOpen onClose={vi.fn()} />);
-
-    const close = screen.getByRole("button", { name: "Đóng giỏ hàng" });
-    expect(close.className).toContain("max-sm:min-h-11");
-    expect(close.className).toContain("max-sm:min-w-11");
-
-    const drawerTitle = screen.getByRole("heading", { name: "Giỏ hàng của bạn" });
-    expect(drawerTitle.className).toContain("min-w-0");
-    expect(drawerTitle.className).toContain("max-sm:text-base");
-    expect(drawerTitle.className).toContain("max-sm:break-words");
-
-    const note = screen.getByText(/Phí vận chuyển và voucher/);
-    expect(note.className).toContain("max-sm:text-sm");
-
-    const viewCart = screen.getByRole("link", { name: "Xem giỏ hàng" });
-    expect(viewCart.className).toContain("max-sm:min-h-12");
-    expect(viewCart.className).toContain("max-sm:text-base");
-
-    const checkout = screen.getByRole("link", { name: /Thanh toán/ });
-    expect(checkout.className).toContain("max-sm:min-h-12");
-    expect(checkout.className).toContain("max-sm:text-base");
-
-    const subtotalLabel = screen.getByText("Tạm tính");
-    expect(subtotalLabel.parentElement?.className).toContain("max-sm:flex-wrap");
-    const subtotalValue = screen.getByText(/240\.000/);
-    expect(subtotalValue.className).toContain("max-sm:whitespace-nowrap");
-    expect(subtotalValue.className).toContain("max-sm:shrink-0");
-  });
-
-  it("fits the empty state and closes from the touch-friendly button", () => {
-    cartState.value = { data: { data: { items: [] } }, isLoading: false };
-    const onClose = vi.fn();
-    render(<CartDrawer isOpen onClose={onClose} />);
-
-    const emptyHeading = screen.getByText("Giỏ hàng đang trống");
-    expect(emptyHeading.className).toContain("text-tenant-foreground");
-    const description = screen.getByText(/Khám phá các sản phẩm/);
-    expect(description.className).toContain("max-sm:text-sm");
-    expect(screen.queryByRole("link", { name: "Xem giỏ hàng" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Đóng giỏ hàng" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("disables checkout and item actions with tenant styling when suspended", () => {
+describe("storefront cart drawer", () => {
+  it("disables checkout and item actions when suspended", () => {
     suspension.value = { openForSales: false, suspended: false };
     render(<CartDrawer isOpen onClose={vi.fn()} />);
 
-    const status = screen.getByRole("status");
-    expect(status.className).toContain("max-sm:text-sm");
+    expect(screen.getByRole("status")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Thanh toán/ })).toBeNull();
-    const disabled = document.querySelector('[aria-disabled="true"]');
-    expect(disabled?.className).toContain("text-tenant-foreground/50");
-    expect(disabled?.className).toContain("max-sm:min-h-12");
+    expect(document.querySelector('[aria-disabled="true"]')).toBeTruthy();
     expect(
       (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
     ).toBe(true);

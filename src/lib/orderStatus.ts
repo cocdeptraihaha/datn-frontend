@@ -27,7 +27,6 @@ export const FULFILLMENT_STATUS: Record<string, StatusMeta> = {
 
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cod: "COD",
-  vnpay: "VNPAY",
   banking: "VietQR",
   momo: "MoMo",
   zalopay: "ZaloPay",

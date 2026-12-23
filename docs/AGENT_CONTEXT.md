@@ -106,7 +106,7 @@ Frontend main `212f6dc` đã push. Vitest 719 test đạt, TypeScript đạt, ES
 
 - Central auth Sanctum, tenant RBAC (`owner/admin/staff`), permission matrix.
 - Catalog: sản phẩm, biến thể SKU, danh mục cây, thuộc tính EAV, media.
-- Bán hàng: cart guest, checkout COD/VNPay, order, hủy/hoàn tồn.
+- Bán hàng: cart guest, checkout COD/banking (SePay QR), order, hủy/hoàn tồn.
 - Kho: location, inventory level/reservation/movement, stock transfer; hoàn trả.
 - Merchant ops: customer/CRM, review, discount, fulfillment, invoice, notification.
 - Platform: tenant/domain, plan/subscription, superadmin API + Filament, app/webhook.

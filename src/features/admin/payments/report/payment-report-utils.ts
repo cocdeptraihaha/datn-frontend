@@ -19,7 +19,6 @@ export const SOURCE_LABEL: Record<string, string> = {
 export const METHOD_LABEL: Record<string, string> = {
   cod: "COD",
   banking: "Chuyển khoản",
-  vnpay: "VNPAY",
 };
 
 export const STATUS_LABEL: Record<string, string> = {

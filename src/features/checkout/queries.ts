@@ -6,16 +6,6 @@ import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { queryKeys } from "@/lib/query-keys";
 
-export type VnpayCallbackResult = {
-  success: boolean;
-  message: string;
-  order?: {
-    order_number?: string;
-    financial_status?: string;
-    grand_total?: string | number;
-  };
-};
-
 export type CheckoutPayload = {
   session_id: string;
   customer_name: string;
@@ -83,26 +73,6 @@ export const useOrderQuery = (orderNumber: string | null) =>
     queryKey: queryKeys.order(orderNumber ?? ""),
     queryFn: async () => (await api.get(`/orders/${orderNumber}`)).data,
     enabled: Boolean(orderNumber),
-  });
-
-export const useVnpayCallbackQuery = (params: Record<string, string> | null) =>
-  useQuery({
-    queryKey: queryKeys.vnpayCallback(params ?? {}),
-    enabled: Boolean(params?.vnp_TxnRef),
-    retry: false,
-    queryFn: async (): Promise<VnpayCallbackResult> => {
-      try {
-        return (await api.get("/checkout/vnpay-callback", { params: params ?? {} })).data;
-      } catch (err) {
-        const response = (err as { response?: { data?: { message?: string; order?: VnpayCallbackResult["order"] } } })
-          .response?.data;
-        return {
-          success: false,
-          message: response?.message || "Xác thực giao dịch VNPAY không thành công",
-          order: response?.order,
-        };
-      }
-    },
   });
 
 export const useCheckoutQuoteMutation = () =>

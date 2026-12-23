@@ -11,7 +11,6 @@ export const ISSUE_LABEL: Record<string, string> = {
 
 export const SOURCE_LABEL: Record<string, string> = {
   bank_hub_ipn: "SePay Bank Hub (sandbox)",
-  vnpay: "VNPAY",
 };
 
 export const STATUS_FILTER_OPTIONS: Array<{

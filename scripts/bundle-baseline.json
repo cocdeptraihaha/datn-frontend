@@ -41,11 +41,6 @@
       "raw": 806495,
       "gzip": 253050
     },
-    "/[store]/checkout/vnpay-return": {
-      "chunks": 14,
-      "raw": 805298,
-      "gzip": 252615
-    },
     "/[store]/collections": {
       "chunks": 13,
       "raw": 780375,

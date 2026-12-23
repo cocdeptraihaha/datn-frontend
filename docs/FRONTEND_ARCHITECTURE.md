@@ -448,7 +448,6 @@ flowchart TD
 | `["superadmin", resource, params]` | Danh sách Super Admin. |
 | `["cart"]`, `["cart", "session", sessionId]` | Giỏ thường và giỏ mua ngay. |
 | `["orders", orderNumber]` | Kết quả đơn công khai. |
-| `["checkout", "vnpay-callback", params]` | Kết quả VNPAY. |
 
 Ngoài `query-keys.ts`, danh sách đơn còn dùng key nội bộ `["admin-order-detail", tenantId, orderId]` cho dialog. Đây là chỗ chưa thống nhất với key chi tiết ở trang `[identifier]` (C5 còn mở, xem G2).
 
@@ -690,7 +689,6 @@ flowchart LR
 - `/checkout/payment`: `PaymentStatusContent` đọc token bằng `usePaymentToken`, gọi `GET /checkout/sepay-bank-hub/status` với header `X-Payment-Token`, poll mỗi 4 giây.
 - Nút mô phỏng gọi `POST /checkout/sepay-bank-hub/simulate`; response 202 chỉ là “đã nhận”, không được coi là đã thanh toán. Trạng thái thật vẫn do query status quyết định.
 - `/checkout/success`: `useOrderQuery(orderNumber)` gọi `GET /orders/{order_number}`.
-- `/checkout/vnpay-return`: `useVnpayCallbackQuery` gọi `GET /checkout/vnpay-callback`.
 - Tài khoản khách: `src/app/(storefront)/[store]/account/page.tsx` dùng `useCustomerAuth`, `useCustomerOrdersQuery`, `useCustomerOrderDetailQuery`, `OrderHistoryTable`, `OrderResumePaymentButton`, `PaymentNoticesPanel`.
 
 ### 10.7. Tạm dừng nhận đơn
@@ -700,7 +698,7 @@ flowchart LR
 ### 10.8. Debug và kiểm tra
 
 - **Bắt đầu debug:** `src/features/checkout/CheckoutView.tsx` → `useCheckoutQuote.ts` → `useCheckoutSubmit.ts` → `src/features/checkout/queries.ts`.
-- **Test:** `tests/pages/storefront/checkout.page.test.tsx` (10 ca), `tests/pages/storefront/checkout-payment.page.test.tsx` (19 ca), `tests/pages/storefront/checkout-success.page.test.tsx`, `tests/pages/storefront/checkout-vnpay-return.page.test.tsx`, `tests/pages/storefront/cart.page.test.tsx`, `tests/features/checkout/useCheckoutQuote.test.tsx`, `tests/features/checkout/useCheckoutSubmit.test.tsx`, `tests/features/checkout/queries.test.tsx`, `tests/features/checkout/CheckoutSummarySection.test.tsx`, `tests/features/checkout/payment/usePaymentCopy.test.tsx`, `tests/features/cart/queries.test.tsx`, `tests/features/storefront/cart/*`.
+- **Test:** `tests/pages/storefront/checkout.page.test.tsx` (10 ca), `tests/pages/storefront/checkout-payment.page.test.tsx` (19 ca), `tests/pages/storefront/checkout-success.page.test.tsx`, `tests/pages/storefront/cart.page.test.tsx`, `tests/features/checkout/useCheckoutQuote.test.tsx`, `tests/features/checkout/useCheckoutSubmit.test.tsx`, `tests/features/checkout/queries.test.tsx`, `tests/features/checkout/CheckoutSummarySection.test.tsx`, `tests/features/checkout/payment/usePaymentCopy.test.tsx`, `tests/features/cart/queries.test.tsx`, `tests/features/storefront/cart/*`.
 - **Lệnh:** `npx vitest run tests/pages/storefront tests/features/checkout tests/features/cart tests/features/storefront/cart`.
 
 ---

@@ -23,6 +23,6 @@ describe("order status metadata", () => {
 
   it("maps payment method codes to merchant-facing labels", () => {
     expect(PAYMENT_METHOD_LABELS.cod).toBe("COD");
-    expect(PAYMENT_METHOD_LABELS.vnpay).toBe("VNPAY");
+    expect(PAYMENT_METHOD_LABELS.banking).toBe("VietQR");
   });
 });

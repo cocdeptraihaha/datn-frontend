@@ -26,7 +26,6 @@ export const queryKeys = {
   cart: ["cart"] as const,
   product: (identifier: string | number) => ["products", String(identifier)] as const,
   order: (orderNumber: string) => ["orders", orderNumber] as const,
-  vnpayCallback: (params: Record<string, string>) => ["checkout", "vnpay-callback", params] as const,
 };
 
 export const cartSessionKey = (cartSession: string) => ["cart", "session", cartSession] as const;

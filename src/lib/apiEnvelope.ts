@@ -5,7 +5,7 @@
  *   A. list/paginated  -> { data: [...], meta: { current_page, ..., <extras> } }
  *   B. entity          -> { message?, data: {...}, meta?: {...} }
  *   C. singleton       -> { data: {...} }
- *   D. protocol        -> phẳng (webhook, vnpay callback, 409, otp/verify)
+ *   D. protocol        -> phẳng (webhook, 409, otp/verify)
  *
  * Mọi chỗ đọc response trong app phải đi qua module này thay vì tự
  * `res.data.products` hay `res.data.data ?? res.data`.

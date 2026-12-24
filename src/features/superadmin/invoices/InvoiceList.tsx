@@ -35,6 +35,7 @@ import PayInvoiceDialog from "./PayInvoiceDialog";
 import ReconcileInvoiceDialog from "./ReconcileInvoiceDialog";
 import PaymentInstructionDialog from "./PaymentInstructionDialog";
 import CreateInvoiceDialog from "./CreateInvoiceDialog";
+import CancelInvoiceDialog from "./CancelInvoiceDialog";
 
 const PAGE_SIZE = 15;
 
@@ -43,6 +44,7 @@ const STATUS_OPTIONS = [
   { value: "paid", label: "Đã thanh toán" },
   { value: "pending", label: "Chờ thanh toán" },
   { value: "failed", label: "Thất bại" },
+  { value: "cancelled", label: "Đã hủy" },
 ] as const;
 
 export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
@@ -56,6 +58,7 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
 
   const [refundTarget, setRefundTarget] = useState<InvoiceRow | null>(null);
   const [payTarget, setPayTarget] = useState<InvoiceRow | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<InvoiceRow | null>(null);
   const [reconcileTarget, setReconcileTarget] = useState<InvoiceRow | null>(null);
   const [instructionTarget, setInstructionTarget] = useState<InvoiceRow | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -240,6 +243,15 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
               Thanh toán sandbox
             </button>
           ) : null}
+          {canManage && row.status === "pending" ? (
+            <button
+              type="button"
+              onClick={() => setCancelTarget(row)}
+              className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
+            >
+              Hủy hóa đơn
+            </button>
+          ) : null}
           {canManage && row.status === "paid" && Number(row.amount || 0) > Number(row.refunded_amount || 0) ? (
             <button
               type="button"
@@ -363,6 +375,18 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
           onClose={() => setPayTarget(null)}
           onDone={() => {
             setPayTarget(null);
+            void list.refetch();
+          }}
+        />
+      ) : null}
+
+      {cancelTarget ? (
+        <CancelInvoiceDialog
+          key={`cancel-${cancelTarget.id}`}
+          invoice={cancelTarget}
+          onClose={() => setCancelTarget(null)}
+          onDone={() => {
+            setCancelTarget(null);
             void list.refetch();
           }}
         />

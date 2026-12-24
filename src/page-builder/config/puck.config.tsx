@@ -12,6 +12,8 @@ import FaqSection from "@/page-builder/components/FaqSection";
 import ImageGallery from "@/page-builder/components/ImageGallery";
 import PromoBanner from "@/page-builder/components/PromoBanner";
 import CampaignBanner from "@/page-builder/components/CampaignBanner";
+import SplitHeroSection from "@/page-builder/components/SplitHeroSection";
+import CategoryShowcase from "@/page-builder/components/CategoryShowcase";
 import IconCard from "@/page-builder/components/IconCard";
 import GridSection, { type GridSectionRenderProps } from "@/page-builder/components/GridSection";
 import ProductGallery from "@/page-builder/components/ProductGallery";
@@ -25,11 +27,10 @@ import ProductReviews from "@/page-builder/components/ProductReviews";
 import ProductRelated from "@/page-builder/components/ProductRelated";
 import CollectionListing from "@/page-builder/components/CollectionListing";
 import { iconPresetOptions } from "@/page-builder/components/IconGlyph";
-import { activeColumnCount, gridPresetOptions, gridStickyColumnOptions } from "@/page-builder/components/grid-layout";
+import { activeColumnCount, gridStickyColumnOptions } from "@/page-builder/components/grid-layout";
 import { blockStyleDefaults, blockStyleFields } from "@/page-builder/components/block-style";
 import IconImageField from "@/page-builder/fields/iconImageField";
 import ThemeField from "@/page-builder/fields/themeField";
-import { GridColumnSpanField } from "@/page-builder/fields/gridSpansField";
 import ImageListField from "@/page-builder/fields/imageListField";
 import StorefrontBannersField from "@/page-builder/fields/storefrontBannersField";
 import ProductSpecRowsField from "@/page-builder/fields/productSpecRowsField";
@@ -41,8 +42,11 @@ import type {
   CampaignBannerProps,
   CampaignSlide,
   CategoryGridProps,
+  CategoryShowcaseItem,
+  CategoryShowcaseProps,
   CollectionListingProps,
   FaqSectionProps,
+  SplitHeroSectionProps,
   GridColumnSpan,
   GridSectionProps,
   HeroProps,
@@ -147,27 +151,28 @@ const storefrontBannersField: Field<SitePageRootProps["storefrontBanners"]> = {
   ),
 };
 
-const gridColumnSpanField = (label: string): Field<GridColumnSpan | undefined> => ({
-  type: "custom",
-  label,
-  render: (props) => (
-    <GridColumnSpanField
-      label={label}
-      value={props.value}
-      onChange={(value) => props.onChange(value)}
-      readOnly={props.readOnly}
-    />
-  ),
-});
+// Existing saved spans stay declared as a plain object so Puck never treats
+// spans.column1 as a slot while walking props. Widths are edited directly on
+// the grid canvas (count + draggable dividers), so the field is hidden from
+// the sidebar through GridSection.resolveFields below.
+const gridSpanNumbers: Field<number> = { type: "number" };
+const gridColumnSpanStructure: Field<GridColumnSpan> = {
+  type: "object",
+  objectFields: {
+    mobile: { ...gridSpanNumbers, label: "Điện thoại" },
+    tablet: { ...gridSpanNumbers, label: "Máy tính bảng" },
+    desktop: { ...gridSpanNumbers, label: "Máy tính" },
+  },
+};
 
 const gridSpansField: Field<NonNullable<GridSectionProps["spans"]>> = {
   type: "object",
   label: "Độ rộng cột",
   objectFields: {
-    column1: gridColumnSpanField("Cột 1"),
-    column2: gridColumnSpanField("Cột 2"),
-    column3: gridColumnSpanField("Cột 3"),
-    column4: gridColumnSpanField("Cột 4"),
+    column1: { ...gridColumnSpanStructure, label: "Cột 1" },
+    column2: { ...gridColumnSpanStructure, label: "Cột 2" },
+    column3: { ...gridColumnSpanStructure, label: "Cột 3" },
+    column4: { ...gridColumnSpanStructure, label: "Cột 4" },
   },
 };
 
@@ -220,7 +225,7 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     },
     content: {
       title: "Nội dung",
-      components: ["RichTextSection", "ImageSection", "ImageGallery"],
+      components: ["RichTextSection", "ImageSection", "ImageGallery", "SplitHeroSection", "CategoryShowcase"],
     },
     catalog: {
       title: "Sản phẩm & danh mục",
@@ -611,6 +616,78 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
       },
       render: (props: CampaignBannerProps) => <CampaignBanner {...props} />,
     },
+    SplitHeroSection: {
+      label: "Hero ảnh lớn",
+      fields: {
+        eyebrow: { type: "text", label: "Nhãn nhỏ" },
+        title: { type: "textarea", label: "Tiêu đề (xuống dòng để ngắt dòng)" },
+        description: { type: "textarea", label: "Mô tả" },
+        buttonLabel: { type: "text", label: "Nhãn nút" },
+        buttonHref: { type: "text", label: "Liên kết nút (nội bộ hoặc https://)" },
+        image: mediaField,
+        imagePosition: {
+          type: "select",
+          label: "Vị trí ảnh",
+          options: [
+            { label: "Bên phải", value: "right" },
+            { label: "Bên trái", value: "left" },
+          ],
+        },
+        imageRatio: {
+          type: "select",
+          label: "Tỷ lệ ảnh",
+          options: [
+            { label: "Dọc 3:4", value: "portrait" },
+            { label: "Vuông", value: "square" },
+            { label: "Ngang 4:3", value: "landscape" },
+          ],
+        },
+        objectPosition: {
+          type: "text",
+          label: "Vị trí cắt ảnh (object-position, ví dụ: center 25%)",
+        },
+      },
+      defaultProps: {
+        eyebrow: "Bộ sưu tập mới",
+        title: "Phong cách của riêng bạn",
+        description: "Mô tả ngắn về bộ sưu tập của cửa hàng.",
+        buttonLabel: "Khám phá ngay",
+        buttonHref: "/collections/all",
+        image: null,
+        imagePosition: "right",
+        imageRatio: "portrait",
+        objectPosition: "center 30%",
+      },
+      render: (props: SplitHeroSectionProps) => <SplitHeroSection {...props} />,
+    },
+    CategoryShowcase: {
+      label: "Danh mục chọn tay",
+      fields: {
+        eyebrow: { type: "text", label: "Nhãn nhỏ" },
+        title: { type: "text", label: "Tiêu đề" },
+        items: {
+          type: "array",
+          label: "Danh mục",
+          arrayFields: {
+            title: { type: "text", label: "Tên danh mục" },
+            href: { type: "text", label: "Liên kết (nội bộ hoặc https://)" },
+            image: mediaField,
+          },
+          defaultItemProps: {
+            title: "Danh mục",
+            href: "/collections/all",
+            image: null,
+          },
+          getItemSummary: (item: CategoryShowcaseItem) => item.title || "Danh mục",
+        },
+      },
+      defaultProps: {
+        eyebrow: "Mua theo nhóm",
+        title: "Danh mục nổi bật",
+        items: [],
+      },
+      render: (props: CategoryShowcaseProps) => <CategoryShowcase {...props} />,
+    },
     IconCard: {
       label: "Thẻ icon",
       fields: {
@@ -888,7 +965,6 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     GridSection: {
       label: "Lưới bố cục nhiều cột",
       fields: {
-        preset: { type: "select", label: "Bố cục", options: gridPresetOptions },
         gap: {
           type: "select",
           label: "Khoảng cách",
@@ -939,6 +1015,12 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         column2: gridSlotField("Cột 2"),
         column3: gridSlotField("Cột 3"),
         column4: gridSlotField("Cột 4"),
+      },
+      resolveFields: (_data, { fields }) => {
+        const visibleFields = { ...fields };
+        delete visibleFields.spans;
+
+        return visibleFields;
       },
       defaultProps: {
         preset: "halves",

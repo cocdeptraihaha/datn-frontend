@@ -23,6 +23,16 @@ vi.mock("@/components/admin/AdminAccessBanners", () => ({
 
 vi.mock("@/components/admin/PlatformAnnouncementBanner", () => ({ default: () => null }));
 
+vi.mock("@/components/admin/RenewalReminderBanner", () => ({
+  default: () => <div data-testid="renewal-reminder-banner" />,
+}));
+
+vi.mock("@/features/ai/admin/MerchantAiAssistant", () => ({
+  default: ({ hidden }: { hidden?: boolean }) => (
+    <div data-testid="merchant-ai-assistant" data-hidden={hidden ? "true" : "false"} />
+  ),
+}));
+
 function StatefulChild() {
   const [count, setCount] = useState(0);
   return (
@@ -51,6 +61,7 @@ describe("AdminShell sidebar collapse", () => {
 
     expect(screen.getByTestId("admin-header")).toBeTruthy();
     expect(screen.getByTestId("admin-banners")).toBeTruthy();
+    expect(screen.getByTestId("merchant-ai-assistant").getAttribute("data-hidden")).toBe("false");
 
     const sidebar = screen.getByTestId("merchant-sidebar");
     const sidebarContainer = getSidebarContainer();
@@ -106,6 +117,7 @@ describe("AdminShell sidebar collapse", () => {
 
     expect(screen.queryByTestId("admin-header")).toBeNull();
     expect(screen.queryByTestId("admin-banners")).toBeNull();
+    expect(screen.getByTestId("merchant-ai-assistant").getAttribute("data-hidden")).toBe("true");
 
     const shell = document.querySelector(".admin-shell") as HTMLElement;
     expect(shell.className).toContain("h-dvh");
@@ -182,4 +194,34 @@ describe("AdminShell sidebar collapse", () => {
         .getAttribute("aria-expanded"),
     ).toBe("true");
   });
-});
+  it("shows the renewal reminder on admin pages except subscription routes", () => {
+    const { rerender } = render(
+      <AdminShell>
+        <StatefulChild />
+      </AdminShell>,
+    );
+
+    expect(screen.getByTestId("renewal-reminder-banner")).toBeTruthy();
+
+    for (const route of [
+      "/admin/subscription",
+      "/admin/subscription/",
+      "/admin/subscription/invoices/5",
+    ]) {
+      mockPathname.current = route;
+      rerender(
+        <AdminShell>
+          <StatefulChild />
+        </AdminShell>,
+      );
+      expect(screen.queryByTestId("renewal-reminder-banner")).toBeNull();
+    }
+
+    mockPathname.current = "/admin/orders";
+    rerender(
+      <AdminShell>
+        <StatefulChild />
+      </AdminShell>,
+    );
+    expect(screen.getByTestId("renewal-reminder-banner")).toBeTruthy();
+  });});

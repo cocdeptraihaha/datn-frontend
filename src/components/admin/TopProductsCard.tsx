@@ -3,14 +3,20 @@ import { AdminCard, EmptyState } from "@/components/admin/AdminUI";
 
 export type TopProductPoint = { name: string; sales: number };
 
-export function TopProductsCard({ topProducts }: { topProducts: TopProductPoint[] }) {
+export function TopProductsCard({
+  topProducts,
+  description = "Bán chạy nhất 30 ngày qua",
+}: {
+  topProducts: TopProductPoint[];
+  description?: string;
+}) {
   const max = Math.max(...topProducts.map((product) => product.sales), 1);
 
   return (
     <AdminCard>
       <div className="border-b border-[var(--app-border)] px-5 py-4">
         <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">Top sản phẩm</h2>
-        <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">Bán chạy nhất 30 ngày qua</p>
+        <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">{description}</p>
       </div>
 
       <div className="p-5">

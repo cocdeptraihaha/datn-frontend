@@ -12,16 +12,32 @@ export const adminListQueryOptions = (resource: string, params?: ListParams) => 
   queryFn: async () => (await api.get(`/admin/${resource}`, { params })).data,
 });
 
-export const adminDashboardQueryOptions = (tenantId: string | null) => ({
-  queryKey: [...queryKeys.adminDashboard, tenantId] as const,
-  queryFn: async () =>
-    (
-      await api.get("/admin/dashboard", {
-        headers: tenantId ? { "X-Tenant-Id": tenantId } : undefined,
-      })
-    ).data,
-  enabled: Boolean(tenantId),
-});
+export type AdminDashboardParams = {
+  from: string;
+  to: string;
+  group_by: string;
+};
+
+export const adminDashboardQueryOptions = (
+  tenantId: string | null,
+  filters?: AdminDashboardParams,
+) => {
+  const params = filters
+    ? { from: filters.from, to: filters.to, group_by: filters.group_by }
+    : undefined;
+  const headers = tenantId ? { "X-Tenant-Id": tenantId } : undefined;
+
+  return {
+    queryKey: params
+      ? ([...queryKeys.adminDashboard, tenantId, params] as const)
+      : ([...queryKeys.adminDashboard, tenantId] as const),
+    queryFn: async () =>
+      (
+        await api.get("/admin/dashboard", params ? { params, headers } : { headers })
+      ).data,
+    enabled: Boolean(tenantId),
+  };
+};
 
 export const sitePagesQueryOptions = {
   queryKey: queryKeys.adminList("site-pages"),

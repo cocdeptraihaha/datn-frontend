@@ -67,9 +67,13 @@ function ChartTooltip({
 function RevenueCard({
   orderValue,
   orders,
+  groupLabel,
+  periodLabel,
 }: {
   orderValue: RevenuePoint[];
   orders: OrdersPoint[];
+  groupLabel: string;
+  periodLabel: string;
 }) {
   const [mode, setMode] = useState<"revenue" | "orders">("revenue");
   const data = mode === "revenue" ? orderValue : orders;
@@ -82,8 +86,9 @@ function RevenueCard({
           <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">Giá trị đơn đặt &amp; số đơn</h2>
           <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
             {mode === "revenue"
-              ? "Tổng giá trị đơn đặt theo ngày (không phải tiền đã thu)"
-              : "Số đơn"} trong 30 ngày qua
+              ? `Tổng giá trị đơn đặt theo ${groupLabel} (không phải tiền đã thu)`
+              : `Số đơn theo ${groupLabel}`}{" "}
+            trong kỳ {periodLabel}
           </p>
         </div>
         <div className="flex rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)] p-0.5">
@@ -114,7 +119,7 @@ function RevenueCard({
           <EmptyState
             icon={TrendingUp}
             title="Chưa có dữ liệu"
-            description="Doanh thu sẽ xuất hiện khi cửa hàng có đơn hàng trong 30 ngày gần đây."
+            description="Doanh thu sẽ xuất hiện khi cửa hàng có đơn hàng trong kỳ đã chọn."
           />
         ) : (
           <div className="h-[300px] w-full">
@@ -256,14 +261,23 @@ export default function DashboardCharts({
   orderValue,
   orders,
   statusCounts,
+  groupLabel = "ngày",
+  periodLabel = "30 ngày gần đây",
 }: {
   orderValue: RevenuePoint[];
   orders: OrdersPoint[];
   statusCounts: Record<string, number>;
+  groupLabel?: string;
+  periodLabel?: string;
 }) {
   return (
     <section className="grid gap-5 xl:grid-cols-3">
-      <RevenueCard orderValue={orderValue} orders={orders} />
+      <RevenueCard
+        orderValue={orderValue}
+        orders={orders}
+        groupLabel={groupLabel}
+        periodLabel={periodLabel}
+      />
       <StatusCard statusCounts={statusCounts} />
     </section>
   );

@@ -89,7 +89,7 @@ export const getPublishDisabledReason = (
     : saveState === "saving"
       ? "Đang lưu bản nháp. Vui lòng đợi."
       : saveState === "dirty"
-        ? "Có thay đổi chưa lưu. Đợi tự lưu hoặc bấm Lưu nháp."
+        ? "Có thay đổi chưa lưu. Bấm Lưu nháp để lưu ngay."
         : saveState === "invalid"
           ? "Bản nháp chưa hợp lệ. Sửa lỗi trước khi xuất bản."
           : saveState === "conflict"

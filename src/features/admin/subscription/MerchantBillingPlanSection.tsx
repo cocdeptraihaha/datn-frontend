@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { CreditCard, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   MERCHANT_SUBSCRIPTION_STATUS,
   formatBillingDateTime,
@@ -9,10 +9,16 @@ import {
   type MerchantSubscriptionRecord,
 } from "@/components/admin/MerchantBillingCards";
 import { cn } from "@/lib/utils";
+import MerchantRenewalReminderSection from "./MerchantRenewalReminderSection";
 import {
+  buttonPrimary,
   buttonSecondary,
+  formatRenewalReminderMessage,
   intervalLabel,
+  isPaidPlan,
+  isRenewableSubscriptionStatus,
   statusBadgeClass,
+  type RenewalReminder,
 } from "./subscription-utils";
 
 export default function MerchantBillingPlanSection({
@@ -26,6 +32,16 @@ export default function MerchantBillingPlanSection({
   currentStatus,
   currentSubscription,
   currentPlan,
+  canRenewInvoice,
+  renewPending,
+  renewError,
+  onRenew,
+  renewalRemindersEnabled,
+  canManageRenewalReminders,
+  renewalReminder,
+  renewalReminderPending,
+  renewalReminderError,
+  onUpdateRenewalReminders,
 }: {
   tenantId: string;
   tenantName: string | null;
@@ -37,7 +53,24 @@ export default function MerchantBillingPlanSection({
   currentStatus: string;
   currentSubscription: MerchantSubscriptionRecord | null;
   currentPlan: MerchantPlan | null;
+  canRenewInvoice: boolean;
+  renewPending: boolean;
+  renewError: string | null;
+  onRenew: () => void;
+  renewalRemindersEnabled: boolean;
+  canManageRenewalReminders: boolean;
+  renewalReminder: RenewalReminder | null;
+  renewalReminderPending: boolean;
+  renewalReminderError: string | null;
+  onUpdateRenewalReminders: (enabled: boolean) => Promise<void> | void;
 }) {
+  const canRenew =
+    canRenewInvoice &&
+    Boolean(currentSubscription?.id) &&
+    Boolean(currentPlan?.id) &&
+    isPaidPlan(currentPlan) &&
+    isRenewableSubscriptionStatus(currentStatus);
+
   return (
     <>
       <div className="admin-card flex flex-wrap items-center justify-between gap-3 p-4">
@@ -118,10 +151,10 @@ export default function MerchantBillingPlanSection({
           </div>
         ) : !currentSubscription || currentStatus === "none" ? (
           <p className="mt-4 text-sm text-[var(--app-muted-foreground)]">
-            Cửa hàng này chưa có gói cước hiệu lực. Bạn có thể tạo hóa đơn theo
-            gói bên dưới để nền tảng ghi nhận thanh toán sandbox.
+            Cửa hàng này chưa có gói cước hiệu lực.
           </p>
         ) : (
+          <>
           <dl className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-xs font-medium uppercase tracking-wide text-[var(--app-muted-foreground)]">
@@ -165,6 +198,52 @@ export default function MerchantBillingPlanSection({
               </dd>
             </div>
           </dl>
+
+          {renewalReminder ? (
+            <p
+              role="status"
+              className="mt-4 rounded-xl border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-4 py-3 text-sm text-[var(--app-info)]"
+            >
+              {formatRenewalReminderMessage(renewalReminder)}
+            </p>
+          ) : null}
+
+          {canRenew ? (
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={onRenew}
+                disabled={renewPending}
+                aria-busy={renewPending}
+                className={buttonPrimary}
+              >
+                {renewPending ? (
+                  <Loader2
+                    className="h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                )}
+                {renewPending ? "Đang tạo hóa đơn…" : "Gia hạn"}
+              </button>
+            </div>
+          ) : null}
+
+          {renewError ? (
+            <p role="alert" className="mt-3 text-sm text-[var(--app-danger)]">
+              {renewError}
+            </p>
+          ) : null}
+          <MerchantRenewalReminderSection
+            enabled={renewalRemindersEnabled}
+            canManage={canManageRenewalReminders}
+            subscriptionId={currentSubscription.id ?? null}
+            pending={renewalReminderPending}
+            error={renewalReminderError}
+            onConfirm={onUpdateRenewalReminders}
+          />
+          </>
         )}
       </section>
     </>

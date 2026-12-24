@@ -82,6 +82,20 @@ describe("admin queries", () => {
     });
   });
 
+  it("scopes dashboard cache keys and request params by report filters", async () => {
+    const filters = { from: "2026-11-01", to: "2026-11-30", group_by: "quarter" };
+    const options = adminDashboardQueryOptions("tenant-a", filters);
+    expect(options.queryKey).toEqual(["admin", "dashboard", "tenant-a", filters]);
+
+    getRequest.mockResolvedValue({ data: { data: { kpis: {} } } });
+    await options.queryFn();
+
+    expect(getRequest).toHaveBeenCalledWith("/admin/dashboard", {
+      params: filters,
+      headers: { "X-Tenant-Id": "tenant-a" },
+    });
+  });
+
   it("prefetches the dashboard with the active shop and follows a shop switch", async () => {
     getRequest.mockResolvedValue({ data: { data: [] } });
     const { Wrapper } = makeWrapper();

@@ -7,6 +7,7 @@ import { StorefrontThemeProvider } from "@/components/storefront/StorefrontTheme
 import { getPublishedStorefrontTheme } from "@/lib/storefront-theme-server";
 import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
 import StorefrontOverlayHost from "@/components/storefront/StorefrontOverlayHost";
+import StorefrontChatWidget from "@/features/ai/storefront/StorefrontChatWidget";
 
 export default async function StorefrontLayout({
   children,
@@ -24,6 +25,7 @@ export default async function StorefrontLayout({
             <CustomerLoginProvider>
               {children}
               <StorefrontOverlayHost />
+              <StorefrontChatWidget />
             </CustomerLoginProvider>
           </StorefrontThemeProvider>
         </CustomerAuthProvider>

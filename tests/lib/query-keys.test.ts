@@ -31,6 +31,22 @@ describe("queryKeys", () => {
     expect(queryKeys.authMe).toEqual(["auth", "me"]);
   });
 
+  it("scopes admin AI settings by tenant and opaque member scope", () => {
+    expect(queryKeys.adminAiSettings("shop-a", "owner:abc:def")).toEqual([
+      "admin",
+      "ai",
+      "settings",
+      "shop-a",
+      "owner:abc:def",
+    ]);
+    expect(queryKeys.aiStorefrontStatus("bep-nha@bep-nha.localhost")).toEqual([
+      "ai",
+      "storefront",
+      "status",
+      "bep-nha@bep-nha.localhost",
+    ]);
+  });
+
   it("keeps address keys keyed by province code", () => {
     expect(queryKeys.provinces).toEqual(["provinces"]);
     expect(queryKeys.wards(79)).toEqual(["provinces", 79, "wards"]);

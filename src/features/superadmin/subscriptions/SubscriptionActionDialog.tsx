@@ -5,22 +5,14 @@ import api from "@/lib/api";
 import { toast } from "sonner";
 import { describeMutationError } from "@/lib/superadmin/api";
 import { superadminEndpoint } from "@/lib/superadmin/contract";
-import { newIdempotencyKey } from "@/lib/superadmin/idempotency";
 import { ConfirmDialog, SA_MUTED } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import RenewSubscriptionDialog from "./RenewSubscriptionDialog";
 import type { SubscriptionRow } from "./types";
 
 export type SubscriptionActionType = "renew" | "cancel" | "expire";
 
 const ACTION_COPY = {
-  renew: {
-    title: "Gia hạn đăng ký",
-    description: "Gia hạn thêm một chu kỳ tính từ ngày hết hạn hiện tại.",
-    confirmLabel: "Gia hạn",
-    tone: "primary" as const,
-    placeholder: "Ghi chú gia hạn (không bắt buộc)",
-    required: false,
-  },
   cancel: {
     title: "Hủy đăng ký gói",
     description: "Đăng ký sẽ chuyển sang trạng thái đã hủy và không còn hiệu lực.",
@@ -53,6 +45,17 @@ export default function SubscriptionActionDialog({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (type === "renew") {
+    return (
+      <RenewSubscriptionDialog
+        subscription={subscription}
+        onClose={onClose}
+        onDone={onDone}
+      />
+    );
+  }
+
   const copy = ACTION_COPY[type];
 
   const submit = async () => {
@@ -66,17 +69,9 @@ export default function SubscriptionActionDialog({
     try {
       await api.post(
         `${superadminEndpoint("subscriptions", subscription.id)}/${type}`,
-        type === "renew"
-          ? { idempotency_key: newIdempotencyKey("renew") }
-          : { reason: reason.trim() || undefined },
+        { reason: reason.trim() || undefined },
       );
-      toast.success(
-        type === "renew"
-          ? "Đã gia hạn đăng ký."
-          : type === "cancel"
-            ? "Đã hủy đăng ký."
-            : "Đã cho hết hạn đăng ký.",
-      );
+      toast.success(type === "cancel" ? "Đã hủy đăng ký." : "Đã cho hết hạn đăng ký.");
       onDone();
     } catch (caught: unknown) {
       const message = describeMutationError(caught, "Thao tác đăng ký thất bại.");

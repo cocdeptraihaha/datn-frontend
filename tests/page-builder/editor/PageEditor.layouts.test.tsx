@@ -795,7 +795,7 @@ describe("PageEditor layout features", () => {
     const publishButton = screen.getByRole("button", { name: "Xuất bản" }) as HTMLButtonElement;
     await waitFor(() => expect(publishButton.disabled).toBe(true));
     expect(publishButton.getAttribute("title")).toContain("Có thay đổi chưa lưu");
-    expect(screen.getByText("Có thay đổi chưa lưu. Đợi tự lưu hoặc bấm Lưu nháp.")).toBeTruthy();
+    expect(screen.getByText("Có thay đổi chưa lưu. Bấm Lưu nháp để lưu ngay.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Lưu nháp" }).hasAttribute("disabled")).toBe(false);
   });
 });

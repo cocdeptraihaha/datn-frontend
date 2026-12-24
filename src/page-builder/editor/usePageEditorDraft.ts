@@ -35,6 +35,7 @@ export function usePageEditorDraft(slug: string) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savingRef = useRef(false);
   const pendingRef = useRef<SitePageData | null>(null);
+  const suppressPendingFlushRef = useRef(false);
   const flushRef = useRef<() => Promise<void>>(async () => {});
 
   const updateSaveState = useCallback((next: EditorSaveState) => {
@@ -163,7 +164,12 @@ export function usePageEditorDraft(slug: string) {
       const currentState = saveStateRef.current as EditorSaveState;
 
       if (savedSuccessfully && dataRef.current && dataRef.current !== snapshot) {
-        pendingRef.current = dataRef.current;
+        if (suppressPendingFlushRef.current) {
+          suppressPendingFlushRef.current = false;
+          pendingRef.current = null;
+        } else {
+          pendingRef.current = dataRef.current;
+        }
       }
 
       if (savedSuccessfully && pendingRef.current && currentState !== "conflict") {
@@ -186,6 +192,7 @@ export function usePageEditorDraft(slug: string) {
       }
 
       dataRef.current = nextData;
+      suppressPendingFlushRef.current = false;
       setPreviewTheme(readDraftTheme(nextData));
       if (saveStateRef.current === "conflict") {
         return;
@@ -210,30 +217,44 @@ export function usePageEditorDraft(slug: string) {
     [applyValidation, clearTimer, collectIssues, updateSaveState],
   );
 
-  const applyTemplateData = useCallback(
-    (nextData: SitePageData) => {
-      const currentTitle = page?.title || dataRef.current?.root?.props?.title;
-      const next: SitePageData = {
-        ...nextData,
-        root: {
-          ...nextData.root,
-          props: {
-            ...(nextData.root?.props ?? {}),
-            ...(currentTitle === undefined ? {} : { title: currentTitle }),
+  const applyDraftData = useCallback(
+    (
+      nextData: SitePageData,
+      options: { autoSave: boolean; remount: boolean; preserveTitle: boolean },
+    ) => {
+      let next = nextData;
+      if (options.preserveTitle) {
+        const currentTitle = page?.title || dataRef.current?.root?.props?.title;
+        next = {
+          ...nextData,
+          root: {
+            ...nextData.root,
+            props: {
+              ...(nextData.root?.props ?? {}),
+              ...(currentTitle === undefined ? {} : { title: currentTitle }),
+            },
           },
-        },
-      };
+        };
+      }
+
+      clearTimer();
       dataRef.current = next;
-      setPage((current) =>
-        current
-          ? {
-              ...current,
-              draft_data: next,
-            }
-          : current,
-      );
+      if (!options.autoSave) {
+        suppressPendingFlushRef.current = true;
+        pendingRef.current = null;
+      }
+      if (options.remount) {
+        setPage((current) =>
+          current
+            ? {
+                ...current,
+                draft_data: next,
+              }
+            : current,
+        );
+        setEditorRevision((value) => value + 1);
+      }
       setPreviewTheme(readDraftTheme(next));
-      setEditorRevision((value) => value + 1);
 
       const issues = collectIssues(next);
       applyValidation(issues);
@@ -241,18 +262,37 @@ export function usePageEditorDraft(slug: string) {
         return;
       }
       if (issues.length > 0) {
-        clearTimer();
         updateSaveState("invalid");
         return;
       }
       updateSaveState("dirty");
-      clearTimer();
+      if (!options.autoSave) {
+        return;
+      }
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         void flushRef.current();
       }, SAVE_DEBOUNCE_MS);
     },
     [applyValidation, clearTimer, collectIssues, page?.title, updateSaveState],
+  );
+
+  const applyTemplateData = useCallback(
+    (nextData: SitePageData) => {
+      applyDraftData(nextData, { autoSave: true, remount: true, preserveTitle: true });
+    },
+    [applyDraftData],
+  );
+
+  const applyAiLayoutData = useCallback(
+    (nextData: SitePageData, options?: { remount?: boolean }) => {
+      applyDraftData(nextData, {
+        autoSave: false,
+        remount: options?.remount ?? false,
+        preserveTitle: false,
+      });
+    },
+    [applyDraftData],
   );
 
   const handleManualSave = useCallback(() => {
@@ -283,6 +323,7 @@ export function usePageEditorDraft(slug: string) {
     updateSaveState,
     handleChange,
     applyTemplateData,
+    applyAiLayoutData,
     handleManualSave,
   };
 }

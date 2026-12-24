@@ -149,6 +149,32 @@ export type CampaignBannerProps = {
   slides?: CampaignSlide[];
 };
 
+export type SplitHeroSectionProps = {
+  id?: string;
+  eyebrow?: string;
+  title?: string;
+  description?: string;
+  buttonLabel?: string;
+  buttonHref?: string;
+  image?: MediaValue | null;
+  imagePosition?: "left" | "right";
+  imageRatio?: "portrait" | "square" | "landscape";
+  objectPosition?: string;
+};
+
+export type CategoryShowcaseItem = {
+  title: string;
+  href: string;
+  image?: MediaValue | null;
+};
+
+export type CategoryShowcaseProps = {
+  id?: string;
+  eyebrow?: string;
+  title?: string;
+  items: CategoryShowcaseItem[];
+};
+
 export type StorefrontBannerPlacement =
   | "above-header"
   | "below-header"
@@ -363,6 +389,8 @@ export type SitePageProps = {
   PromoBanner: PromoBannerProps;
   IconCard: IconCardProps;
   CampaignBanner: CampaignBannerProps;
+  SplitHeroSection: SplitHeroSectionProps;
+  CategoryShowcase: CategoryShowcaseProps;
   GridSection: GridSectionProps;
   ProductGallery: ProductGalleryProps;
   ProductHeading: ProductHeadingProps;

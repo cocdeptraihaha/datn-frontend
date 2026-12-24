@@ -1,7 +1,14 @@
 import type { CSSProperties } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import GridSection from "@/page-builder/components/GridSection";
+
+vi.mock("@puckeditor/core", () => ({
+  usePuck: () => ({
+    dispatch: () => {},
+    appState: { data: { content: [], root: { props: {} } } },
+  }),
+}));
 
 type SlotProps = {
   className?: string;
@@ -194,6 +201,56 @@ describe("GridSection", () => {
     expect(desktop).toBeGreaterThan(-1);
     expect(sticky).toBeGreaterThan(desktop);
     expect(css).toContain("position: sticky");
+  });
+
+  it("renders count and divider editor controls only while editing and keeps the storefront free of them", () => {
+    const makeRect = (left: number, top: number, width: number, height: number) => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    });
+    let columnIndex = 0;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("puck-grid")) {
+        return makeRect(0, 0, 1280, 400) as DOMRect;
+      }
+      if (this.classList.contains("puck-grid-col")) {
+        const index = columnIndex % 2;
+        columnIndex += 1;
+        return makeRect(index * 650, 0, 630, 400) as DOMRect;
+      }
+      return makeRect(0, 0, 1280, 460) as DOMRect;
+    });
+    const { unmount } = render(
+      <GridSection
+        id="grid-1"
+        preset="halves"
+        puck={{ isEditing: true }}
+        column1={slot("mot")}
+        column2={slot("hai")}
+      />,
+    );
+
+    expect(screen.getByTestId("grid-editor-controls")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /cột$/ })).toHaveLength(4);
+    const dividers = document.querySelectorAll("[data-grid-divider]");
+    expect(dividers).toHaveLength(1);
+    expect(dividers[0]?.getAttribute("role")).toBe("separator");
+    expect(dividers[0]?.getAttribute("aria-valuetext")).toContain("50%");
+    expect(document.querySelector("[data-grid-percent='0']")?.textContent).toContain("50% · 50%");
+    expect(document.querySelector(".puck-grid-toolbar")?.textContent).toContain("Số cột");
+    unmount();
+
+    render(<GridSection preset="halves" column1={slot("mot")} column2={slot("hai")} />);
+    expect(screen.queryByTestId("grid-editor-controls")).toBeNull();
+    expect(document.querySelectorAll("[data-grid-divider]")).toHaveLength(0);
+    rectSpy.mockRestore();
   });
 
   it("does not mark any column sticky without stickyColumn", () => {

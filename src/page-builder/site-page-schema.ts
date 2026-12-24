@@ -38,6 +38,8 @@ export const SITE_PAGE_COMPONENT_TYPES = [
   "PromoBanner",
   "IconCard",
   "CampaignBanner",
+  "SplitHeroSection",
+  "CategoryShowcase",
   ...PRODUCT_BLOCK_TYPES,
   ...EXTRA_CONTENT_BLOCK_TYPES,
 ] as const;

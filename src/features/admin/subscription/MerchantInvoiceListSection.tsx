@@ -9,9 +9,11 @@ import {
   formatBillingMoney,
   type MerchantInvoice,
 } from "@/components/admin/MerchantBillingCards";
+import { TablePagination } from "@/components/admin/TablePagination";
 import { cn } from "@/lib/utils";
 import {
   INVOICE_STATUS_OPTIONS,
+  PAGE_SIZE,
   buttonSecondary,
   statusBadgeClass,
 } from "./subscription-utils";
@@ -27,7 +29,6 @@ export default function MerchantInvoiceListSection({
   pageInfo,
   statusFilter,
   onStatusChange,
-  page,
   onPageChange,
   onRefetchInvoices,
 }: {
@@ -41,7 +42,6 @@ export default function MerchantInvoiceListSection({
   pageInfo: { page: number; lastPage: number; total: number };
   statusFilter: string;
   onStatusChange: (value: string) => void;
-  page: number;
   onPageChange: (page: number) => void;
   onRefetchInvoices: () => void;
 }) {
@@ -59,8 +59,7 @@ export default function MerchantInvoiceListSection({
             Hóa đơn gói cước của cửa hàng
           </h2>
           <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
-            Chỉ hiển thị hóa đơn thuộc cửa hàng đang chọn. Mọi hóa đơn đều là
-            sandbox.
+            Chỉ hiển thị hóa đơn thuộc cửa hàng đang chọn.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -215,33 +214,16 @@ export default function MerchantInvoiceListSection({
       </div>
 
       {!invoicesPending && !invoicesError ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--app-muted-foreground)]">
-          <span>
-            {pageInfo.total.toLocaleString("vi-VN")} hóa đơn · Trang{" "}
-            {pageInfo.page}/{pageInfo.lastPage}
-          </span>
-          {pageInfo.lastPage > 1 ? (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onPageChange(Math.max(1, page - 1))}
-                disabled={page <= 1}
-                className={buttonSecondary}
-              >
-                Trang trước
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onPageChange(Math.min(pageInfo.lastPage, page + 1))
-                }
-                disabled={page >= pageInfo.lastPage}
-                className={buttonSecondary}
-              >
-                Trang sau
-              </button>
-            </div>
-          ) : null}
+        <div className="mt-4">
+          <TablePagination
+            page={pageInfo.page}
+            lastPage={pageInfo.lastPage}
+            total={pageInfo.total}
+            perPage={PAGE_SIZE}
+            itemLabel="hóa đơn"
+            busy={invoicesFetching}
+            onPageChange={onPageChange}
+          />
         </div>
       ) : null}
     </section>

@@ -193,7 +193,7 @@ const stateLabel: Record<EditorSaveState, string> = {
 const stateTitle: Record<EditorSaveState, string> = {
   loading: "Đang tải trang.",
   saved: "Bản nháp đã được lưu.",
-  dirty: "Có thay đổi chưa lưu. Bản nháp sẽ tự động lưu.",
+  dirty: "Có thay đổi chưa lưu. Bấm Lưu nháp để lưu ngay.",
   saving: "Đang lưu bản nháp.",
   error: "Không lưu được bản nháp. Kiểm tra kết nối rồi thử lại.",
   conflict: "Bản nháp đã thay đổi ở phiên khác. Hãy tải lại trước khi lưu.",

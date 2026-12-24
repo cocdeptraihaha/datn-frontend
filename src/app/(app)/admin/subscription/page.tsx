@@ -19,8 +19,8 @@ export default function SubscriptionPage() {
           Gói cước &amp; thanh toán cửa hàng
         </h1>
         <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
-          Theo dõi gói hiệu lực của cửa hàng, hóa đơn sandbox và đối soát thanh
-          toán. Dữ liệu được tách theo từng cửa hàng.
+          Theo dõi gói hiệu lực của cửa hàng, hóa đơn và đối soát thanh toán.
+          Dữ liệu được tách theo từng cửa hàng.
         </p>
       </header>
 
@@ -54,7 +54,7 @@ export default function SubscriptionPage() {
           key={tenantId}
           tenantId={tenantId}
           tenantName={tenantName}
-          canCreateInvoice={canWrite && tenantStatus !== "suspended"}
+          canRenewInvoice={canWrite && tenantStatus !== "suspended"}
         />
       )}
     </section>

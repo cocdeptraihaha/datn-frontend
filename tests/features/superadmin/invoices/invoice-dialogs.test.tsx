@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
+import { toast } from "sonner";
 import { QueryWrapper } from "../../../support/test-utils";
 import RefundInvoiceDialog from "@/features/superadmin/invoices/RefundInvoiceDialog";
 import PayInvoiceDialog from "@/features/superadmin/invoices/PayInvoiceDialog";
 import CreateInvoiceDialog from "@/features/superadmin/invoices/CreateInvoiceDialog";
+import CancelInvoiceDialog from "@/features/superadmin/invoices/CancelInvoiceDialog";
 import type { InvoiceRow } from "@/features/superadmin/invoices/types";
 
 vi.mock("@/lib/api", () => ({
@@ -26,6 +28,11 @@ const invoice: InvoiceRow = {
   created_at: null,
   tenant: { id: "shop-a", name: "Shop A" },
   plan: null,
+};
+
+const pendingInvoice: InvoiceRow = {
+  ...invoice,
+  status: "pending",
 };
 
 describe("superadmin invoice dialogs", () => {
@@ -121,5 +128,55 @@ describe("superadmin invoice dialogs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a pending invoice with an empty body and prevents duplicate submits", async () => {
+    let resolvePost: (value: unknown) => void = () => {};
+    vi.mocked(api.post).mockReturnValue(
+      new Promise((resolve) => {
+        resolvePost = resolve;
+      }) as never,
+    );
+    const onDone = vi.fn();
+    render(<CancelInvoiceDialog invoice={pendingInvoice} onClose={vi.fn()} onDone={onDone} />);
+
+    expect(screen.getByText("Hủy hóa đơn INV-001")).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: "Hủy hóa đơn" }) as HTMLButtonElement;
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith("/superadmin/invoices/10/cancel");
+    expect(confirm.disabled).toBe(true);
+
+    resolvePost({ data: { data: { ...pendingInvoice, status: "cancelled" } } });
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith("Đã hủy hóa đơn.");
+  });
+
+  it("shows API errors and keeps the dialog open when cancellation fails", async () => {
+    vi.mocked(api.post).mockRejectedValue({
+      response: {
+        status: 422,
+        data: { message: "Hóa đơn không còn ở trạng thái chờ thanh toán." },
+      },
+    });
+    const onDone = vi.fn();
+    render(<CancelInvoiceDialog invoice={pendingInvoice} onClose={vi.fn()} onDone={onDone} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hủy hóa đơn" }));
+
+    expect(
+      await screen.findByText("Hóa đơn không còn ở trạng thái chờ thanh toán."),
+    ).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Hóa đơn không còn ở trạng thái chờ thanh toán.",
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Hủy hóa đơn" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
   });
 });

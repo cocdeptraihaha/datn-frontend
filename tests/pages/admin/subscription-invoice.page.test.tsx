@@ -949,7 +949,18 @@ describe("AdminSubscriptionInvoicePage", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(screen.getByText("Chờ thanh toán")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Hóa đơn đã hết hạn" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Đã hết hạn")).toBeTruthy();
+    expect(
+      screen.getByText(/Không hiển thị mã QR hoặc cho phép giả lập thanh toán/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Giả lập thanh toán" })).toBeNull();
+    expect(screen.queryByAltText("Mã VietQR sandbox cho hóa đơn")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Sao chép nội dung chuyển khoản" }),
+    ).toBeNull();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(16_000);
@@ -959,5 +970,132 @@ describe("AdminSubscriptionInvoicePage", () => {
         .mocked(api.get)
         .mock.calls.filter(([url]) => url === "/subscription/invoices/5"),
     ).toHaveLength(1);
+  });
+  it("renders an expired invoice as terminal without QR, simulation, or payment actions", async () => {
+    mockDetail({
+      ...pendingDetail,
+      status: "expired",
+      can_simulate: true,
+      can_download_pdf: true,
+      payment_instructions: {
+        ...pendingDetail.payment_instructions,
+      },
+      payment_instructions_available: true,
+    });
+
+    render(<AdminSubscriptionInvoicePage />, { wrapper: QueryWrapper });
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Hóa đơn đã hết hạn" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Đã hết hạn").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Hóa đơn dịch vụ đã hết hạn thanh toán/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Giả lập thanh toán" })).toBeNull();
+    expect(screen.queryByAltText("Mã VietQR sandbox cho hóa đơn")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Sao chép nội dung chuyển khoản" }),
+    ).toBeNull();
+    expect(screen.queryByText("Thanh toán thành công")).toBeNull();
+    expect(screen.queryByRole("button", { name: "In hóa đơn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tải PDF" })).toBeNull();
+  });
+
+  it("renders a cancelled invoice as terminal without QR, simulation, or paid/expired messaging", async () => {
+    mockDetail({
+      ...pendingDetail,
+      status: "cancelled",
+      can_simulate: true,
+      can_download_pdf: true,
+      payment_instructions: {
+        ...pendingDetail.payment_instructions,
+      },
+      payment_instructions_available: true,
+    });
+
+    render(<AdminSubscriptionInvoicePage />, { wrapper: QueryWrapper });
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Hóa đơn đã hủy" }),
+    ).toBeTruthy();
+    expect(screen.getAllByText("Đã hủy").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/Hóa đơn dịch vụ đã bị hủy và không thể thanh toán/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Giả lập thanh toán" })).toBeNull();
+    expect(screen.queryByAltText("Mã VietQR sandbox cho hóa đơn")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Sao chép nội dung chuyển khoản" }),
+    ).toBeNull();
+    expect(screen.queryByText("Thanh toán thành công")).toBeNull();
+    expect(screen.queryByText(/Hóa đơn đã hết hạn/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "In hóa đơn" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tải PDF" })).toBeNull();
+  });
+
+  it("does not poll a cancelled invoice", async () => {
+    vi.useFakeTimers();
+    mockDetail({ ...pendingDetail, status: "cancelled" });
+
+    render(<AdminSubscriptionInvoicePage />, { wrapper: QueryWrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText("Đã hủy")).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(16_000);
+    });
+    expect(
+      vi
+        .mocked(api.get)
+        .mock.calls.filter(([url]) => url === "/subscription/invoices/5"),
+    ).toHaveLength(1);
+  });
+
+  it("switches a pending invoice to expired exactly at expires_at after polling stops", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-30T10:00:00Z"));
+    const expiresAt = "2026-12-30T10:01:05.000Z";
+    mockDetail({
+      ...pendingDetail,
+      expires_at: expiresAt,
+      payment_instructions: {
+        ...pendingDetail.payment_instructions,
+        expires_at: expiresAt,
+      },
+    });
+
+    render(<AdminSubscriptionInvoicePage />, { wrapper: QueryWrapper });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText("Chờ thanh toán")).toBeTruthy();
+    expect(screen.getByAltText("Mã VietQR sandbox cho hóa đơn")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Giả lập thanh toán" })).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(64_999);
+    });
+    expect(screen.getByText("Chờ thanh toán")).toBeTruthy();
+    expect(screen.getByAltText("Mã VietQR sandbox cho hóa đơn")).toBeTruthy();
+    expect(screen.queryByText("Đã hết hạn")).toBeNull();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Hóa đơn đã hết hạn" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Đã hết hạn")).toBeTruthy();
+    expect(
+      screen.getByText(/Không hiển thị mã QR hoặc cho phép giả lập thanh toán/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Giả lập thanh toán" })).toBeNull();
+    expect(screen.queryByAltText("Mã VietQR sandbox cho hóa đơn")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Sao chép nội dung chuyển khoản" }),
+    ).toBeNull();
   });
 });

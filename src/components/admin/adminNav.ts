@@ -190,6 +190,19 @@ export const adminNavGroups: AdminNavGroup[] = [
     ],
   },
   {
+    label: "Trợ lý AI",
+    items: [
+      {
+        name: "Cài đặt AI",
+        href: "/admin/ai/settings",
+        icon: Sliders,
+        permission: "",
+        public: true,
+        description: "Bật tắt trợ lý AI và phạm vi chủ đề theo cửa hàng",
+      },
+    ],
+  },
+  {
     label: "Hỗ trợ",
     items: [
       {

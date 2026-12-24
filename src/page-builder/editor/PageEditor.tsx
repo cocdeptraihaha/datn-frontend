@@ -31,6 +31,12 @@ import type { ThemeKitApplyMode } from "@/page-builder/editor/ThemeKitPicker";
 import TemplatePanel from "@/page-builder/editor/TemplatePanel";
 import ThemeKitPanel from "@/page-builder/editor/ThemeKitPanel";
 import HistoryPanel from "@/page-builder/editor/HistoryPanel";
+import {
+  AiLayoutPluginProvider,
+  PAGE_EDITOR_PLUGINS,
+  type AiLayoutPluginContextValue,
+} from "@/page-builder/editor/AiLayoutPlugin";
+import { resolveAiLayoutPage } from "@/page-builder/editor/ai-layout-model";
 import EditorNotices from "@/page-builder/editor/EditorNotices";
 import { usePageEditorDraft } from "@/page-builder/editor/usePageEditorDraft";
 import { usePageEditorSession } from "@/page-builder/editor/usePageEditorSession";
@@ -87,6 +93,7 @@ export default function PageEditor({
     updateSaveState,
     handleChange,
     applyTemplateData,
+    applyAiLayoutData,
     handleManualSave,
   } = draft;
 
@@ -178,6 +185,22 @@ export default function PageEditor({
   );
 
   const puckDispatch = puckSnapshot.dispatch;
+
+  const aiLayoutPage = useMemo(
+    () => resolveAiLayoutPage(slug, page?.page_type),
+    [page?.page_type, slug],
+  );
+  const aiPluginContext = useMemo<AiLayoutPluginContextValue>(
+    () => ({
+      page: aiLayoutPage,
+      pageKey: slug,
+      fallbackData: page?.draft_data ?? ({ content: [], root: { props: {} } } as SitePageData),
+      getDraftData: getCurrentData,
+      onApplyDraft: (nextData) => applyAiLayoutData(nextData),
+      onApplyFallback: (nextData) => applyAiLayoutData(nextData, { remount: true }),
+    }),
+    [aiLayoutPage, applyAiLayoutData, getCurrentData, page?.draft_data, slug],
+  );
 
   const handleSetItemSelector = useCallback(
     (selector: BlockSelector) => {
@@ -316,24 +339,27 @@ export default function PageEditor({
               collectionSlug={preview.previewCollectionSlug}
               isAdminPreview
             >
-              <EditorPuckBridgeProvider
-                onBridgeChange={handlePuckSnapshot}
-                onViewportReady={viewport.handleViewportReady}
-              >
-                <Puck
-                  key={editorRevision}
-                  config={puckConfig as unknown as Config}
-                  data={page.draft_data as unknown as Data}
-                  onChange={(next) => handleChange(next as unknown as SitePageData)}
-                  iframe={EDITOR_IFRAME_CONFIG}
-                  viewports={EDITOR_VIEWPORTS}
-                  ui={EDITOR_INITIAL_UI}
-                  height="100%"
-                  headerTitle={page.title}
-                  metadata={{ pageSlug: slug, pageType: page.page_type }}
-                  overrides={editorOverrides}
-                />
-              </EditorPuckBridgeProvider>
+              <AiLayoutPluginProvider value={aiPluginContext}>
+                <EditorPuckBridgeProvider
+                  onBridgeChange={handlePuckSnapshot}
+                  onViewportReady={viewport.handleViewportReady}
+                >
+                  <Puck
+                    key={editorRevision}
+                    config={puckConfig as unknown as Config}
+                    data={page.draft_data as unknown as Data}
+                    onChange={(next) => handleChange(next as unknown as SitePageData)}
+                    plugins={PAGE_EDITOR_PLUGINS}
+                    iframe={EDITOR_IFRAME_CONFIG}
+                    viewports={EDITOR_VIEWPORTS}
+                    ui={EDITOR_INITIAL_UI}
+                    height="100%"
+                    headerTitle={page.title}
+                    metadata={{ pageSlug: slug, pageType: page.page_type }}
+                    overrides={editorOverrides}
+                  />
+                </EditorPuckBridgeProvider>
+              </AiLayoutPluginProvider>
             </CollectionLayoutProvider>
           </ProductLayoutProvider>
         </PreviewThemeProvider>

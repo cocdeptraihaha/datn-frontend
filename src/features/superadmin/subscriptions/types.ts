@@ -9,6 +9,22 @@ export type SubscriptionRow = {
   plan: { id: number; name: string } | null;
 };
 
+export type RenewPreviewInvoice = {
+  id: number;
+  invoice_number: string;
+  amount: string;
+  billing_start: string;
+  billing_end: string;
+};
+
+export type RenewPreview = {
+  billing_start: string;
+  billing_end: string;
+  amount: string;
+  preview_token: string;
+  invoices: RenewPreviewInvoice[];
+};
+
 export type HistoryEntry = {
   id?: string | number;
   status?: string | null;

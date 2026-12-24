@@ -7,6 +7,8 @@ import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
 import AdminAccessBanners from "@/components/admin/AdminAccessBanners";
 import PlatformAnnouncementBanner from "@/components/admin/PlatformAnnouncementBanner";
+import RenewalReminderBanner from "@/components/admin/RenewalReminderBanner";
+import MerchantAiAssistant from "@/features/ai/admin/MerchantAiAssistant";
 import { cn } from "@/lib/utils";
 
 const PAGE_EDITOR_ROUTE = /^\/admin\/online-store\/pages\/[^/]+$/;
@@ -15,6 +17,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   const normalizedPathname = (pathname ?? "").replace(/\/+$/, "") || "/";
   const isPageEditor = PAGE_EDITOR_ROUTE.test(normalizedPathname);
+  const isSubscriptionRoute =
+    normalizedPathname === "/admin/subscription" ||
+    normalizedPathname.startsWith("/admin/subscription/");
   const [sidebarState, setSidebarState] = useState({
     pathType: isPageEditor,
     collapsed: isPageEditor,
@@ -76,13 +81,14 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
             <AdminHeader />
             <AdminAccessBanners />
             <PlatformAnnouncementBanner />
+            {!isSubscriptionRoute ? <RenewalReminderBanner /> : null}
           </>
         ) : null}
         <main
           className={cn(
             isPageEditor
               ? "relative min-h-0 flex-1 overflow-hidden"
-              : "flex-1 overflow-y-auto px-4 py-5 sm:px-6 md:py-6",
+              : "flex-1 overflow-y-auto px-4 pb-20 pt-5 sm:px-6 md:pb-24 md:pt-6",
           )}
         >
           <div
@@ -94,6 +100,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           </div>
         </main>
       </div>
+      <MerchantAiAssistant hidden={isPageEditor} />
     </div>
   );
 }

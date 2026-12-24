@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
+import GridEditorControls from "./grid-editor-controls";
 import { isStickyColumn, normalizePreset, presetColumnCount, spanFor } from "./grid-layout";
 import type { GridColumnSpan, GridPreset, GridSlotName, GridStickyColumn } from "@/page-builder/types";
 
@@ -11,6 +12,7 @@ type SlotRenderProps = {
 type SlotRender = (props?: SlotRenderProps) => ReactNode;
 
 export type GridSectionRenderProps = {
+  id?: string;
   preset?: GridPreset | string;
   gap?: "none" | "sm" | "md" | "lg";
   padding?: "none" | "sm" | "md" | "lg";
@@ -93,8 +95,39 @@ const gridStyleSheet = `
   .puck-grid > .puck-grid-col { grid-column: span var(--puck-col-desktop, var(--puck-col-tablet, var(--puck-col-mobile, 12))); }
   .puck-grid > .puck-grid-col--sticky { position: sticky; top: 1.5rem; align-self: start; }
 }
+/* Editor-only grid UX: column count, merge chooser and draggable dividers. */
+.puck-grid--editing { position: relative; }
+/* Puck disables pointer events on canvas content ([data-puck-component] *),
+   so the grid controls must explicitly opt back in to stay interactive. */
+.puck-grid-editor .puck-grid-toolbar, .puck-grid-editor .puck-grid-toolbar *,
+.puck-grid-editor .puck-grid-merge, .puck-grid-editor .puck-grid-merge * { pointer-events: auto; }
+.puck-grid-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.375rem 0.5rem; border-radius: 0.5rem; background: var(--puck-color-surface, color-mix(in srgb, currentColor 6%, transparent)); color: var(--puck-color-text, CanvasText); font-size: 0.75rem; line-height: 1.25rem; cursor: default; }
+.puck-grid-toolbar-label { font-weight: 600; }
+.puck-grid-counts { display: inline-flex; gap: 0.25rem; }
+.puck-grid-counts button, .puck-grid-merge button { min-width: 1.75rem; padding: 0.125rem 0.5rem; border: 1px solid var(--puck-color-border, color-mix(in srgb, currentColor 25%, transparent)); border-radius: 0.375rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.puck-grid-counts button[aria-pressed="true"], .puck-grid-merge button[aria-pressed="true"] { background: var(--puck-color-selection-border, #1d4ed8); border-color: transparent; color: #fff; font-weight: 600; }
+.puck-grid-breakpoint { font-weight: 600; }
+.puck-grid-hint { opacity: 0.75; }
+.puck-grid-merge { display: grid; gap: 0.375rem; margin-bottom: 0.5rem; padding: 0.5rem 0.625rem; border: 1px solid var(--puck-color-border, color-mix(in srgb, currentColor 25%, transparent)); border-radius: 0.5rem; background: var(--puck-color-surface, Canvas); color: var(--puck-color-text, CanvasText); font-size: 0.75rem; line-height: 1.25rem; }
+.puck-grid-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.puck-grid-merge-row > div { display: inline-flex; gap: 0.25rem; }
+.puck-grid-merge-actions { display: flex; gap: 0.375rem; }
+.puck-grid-overlay { position: absolute; z-index: 20; pointer-events: none; }
+.puck-grid-divider { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; user-select: none; cursor: col-resize; outline: none; border-radius: 999px; }
+.puck-grid-divider:not(.puck-grid-divider--stacked) { width: 1.25rem; margin-left: -0.625rem; }
+.puck-grid-divider--stacked { height: 1.25rem; margin-top: -0.625rem; cursor: ew-resize; }
+.puck-grid-divider-grip { position: absolute; border-radius: 999px; background: var(--puck-color-selection-border, #1d4ed8); opacity: 0.5; transition: opacity 0.12s ease; }
+.puck-grid-divider:not(.puck-grid-divider--stacked) .puck-grid-divider-grip { width: 3px; height: 100%; }
+.puck-grid-divider--stacked .puck-grid-divider-grip { width: 100%; height: 3px; }
+.puck-grid-divider:hover .puck-grid-divider-grip, .puck-grid-divider:focus-visible .puck-grid-divider-grip, .puck-grid-divider.is-dragging .puck-grid-divider-grip { opacity: 1; }
+.puck-grid-divider:focus-visible { box-shadow: 0 0 0 2px var(--puck-color-selection-border, #1d4ed8); }
+.puck-grid-divider-label { position: absolute; padding: 0.0625rem 0.25rem; border: 1px solid var(--puck-color-border, color-mix(in srgb, currentColor 25%, transparent)); border-radius: 0.25rem; background: var(--puck-color-surface, Canvas); color: var(--puck-color-text, CanvasText); font-size: 0.625rem; line-height: 0.875rem; white-space: nowrap; pointer-events: none; opacity: 0.75; }
+.puck-grid-divider:not(.puck-grid-divider--stacked) .puck-grid-divider-label { top: 0.25rem; left: 50%; transform: translateX(-50%); }
+.puck-grid-divider--stacked .puck-grid-divider-label { left: 0.5rem; top: 50%; transform: translateY(-50%); }
+.puck-grid-divider:hover .puck-grid-divider-label, .puck-grid-divider:focus-visible .puck-grid-divider-label, .puck-grid-divider.is-dragging .puck-grid-divider-label { opacity: 1; font-weight: 600; }
 `;
 export default function GridSection({
+  id,
   preset,
   gap = "md",
   padding = "none",
@@ -115,8 +148,11 @@ export default function GridSection({
   const columns = isEditing ? editingColumns : 4;
 
   return (
-    <section className={`mx-auto w-full ${maxWidthClass[maxWidth] ?? maxWidthClass.full}`}>
+    <section className={`mx-auto w-full ${isEditing ? "relative" : ""} ${maxWidthClass[maxWidth] ?? maxWidthClass.full}`}>
       <style>{gridStyleSheet}</style>
+      {isEditing ? (
+        <GridEditorControls gridId={id} preset={preset} spans={spans} count={editingColumns} />
+      ) : null}
       <div
         className={`puck-grid ${isEditing ? "puck-grid--editing" : ""} ${gapClass[gap] ?? gapClass.md} ${paddingClass[padding] ?? paddingClass.none} ${alignClass[align] ?? alignClass.stretch}`}
       >

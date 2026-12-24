@@ -38,6 +38,7 @@ import {
 import useSubscriptionInvoicePayment from "./useSubscriptionInvoicePayment";
 
 const COPY_FEEDBACK_MS = 2_500;
+const MAX_EXPIRY_TIMEOUT_MS = 2_147_483_647;
 const CREATE_STORE_RESUME_STORAGE_KEY = "create_store_plan_resume";
 
 type CopyState = "idle" | "copied" | "error";
@@ -586,9 +587,29 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
 
   const detail = payment.detail;
   const instructions = detail?.payment_instructions ?? null;
-  const paymentExpired =
-    detail?.status === "pending" &&
-    isPaymentExpired(detail.expires_at ?? instructions?.expires_at);
+  const isPendingDetail = detail?.status === "pending";
+  const expiresAtValue = detail?.expires_at ?? instructions?.expires_at;
+  const [expiryTick, setExpiryTick] = useState(0);
+
+  useEffect(() => {
+    if (!isPendingDetail || !expiresAtValue) return;
+    const expiresAtMs = Date.parse(expiresAtValue);
+    if (!Number.isFinite(expiresAtMs)) return;
+    const remaining = expiresAtMs - Date.now();
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(
+      () => setExpiryTick((tick) => tick + 1),
+      Math.min(remaining, MAX_EXPIRY_TIMEOUT_MS),
+    );
+    return () => window.clearTimeout(timer);
+  }, [isPendingDetail, expiresAtValue, expiryTick]);
+
+  const paymentExpired = isPendingDetail && isPaymentExpired(expiresAtValue);
+  const displayStatus = detail
+    ? paymentExpired
+      ? "expired"
+      : detail.status
+    : null;
   const shopName =
     detail?.tenant?.name?.trim() ||
     tenantName?.trim() ||
@@ -602,9 +623,7 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
       ).message
     : null;
   const statusOptions = detail
-    ? detail.status === "expired"
-      ? "Đã hết hạn"
-      : MERCHANT_INVOICE_STATUS[detail.status || ""] ?? detail.status ?? "—"
+    ? MERCHANT_INVOICE_STATUS[displayStatus || ""] ?? displayStatus ?? "—"
     : null;
 
   const handleFinishOnboarding = () => {
@@ -658,7 +677,7 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
             <span
               className={cn(
                 "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset",
-                statusBadgeClass(detail.status),
+                statusBadgeClass(displayStatus),
               )}
             >
               {statusOptions}
@@ -905,7 +924,9 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
                         ? "Hóa đơn đã thanh toán"
                         : detail.status === "expired"
                           ? "Hóa đơn đã hết hạn"
-                          : "Tình trạng thanh toán"}
+                          : detail.status === "cancelled"
+                            ? "Hóa đơn đã hủy"
+                            : "Tình trạng thanh toán"}
                   </h2>
                   <p className="mt-1 text-sm text-[var(--app-muted-foreground)]">
                     {detail.status === "pending"
@@ -916,6 +937,8 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
                         ? "Hệ thống đã xác nhận thanh toán sandbox cho hóa đơn này."
                         : detail.status === "expired"
                           ? "Hóa đơn đã hết hạn thanh toán và không còn khả dụng."
+                        : detail.status === "cancelled"
+                          ? "Hóa đơn đã bị hủy và không thể thanh toán. Lịch sử hóa đơn vẫn được giữ lại."
                           : "Hóa đơn không còn khả dụng để thanh toán."}
                   </p>
                 </div>
@@ -1153,6 +1176,8 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
                     ? "Thanh toán hóa đơn dịch vụ thất bại. Vui lòng tạo hóa đơn mới hoặc liên hệ hỗ trợ."
                     : detail.status === "expired"
                       ? "Hóa đơn dịch vụ đã hết hạn thanh toán. Vui lòng tạo hóa đơn mới để tiếp tục."
+                    : detail.status === "cancelled"
+                      ? "Hóa đơn dịch vụ đã bị hủy và không thể thanh toán. Lịch sử hóa đơn vẫn được lưu."
                       : "Hóa đơn đang ở trạng thái không thể thanh toán."}
                 </div>
               )}

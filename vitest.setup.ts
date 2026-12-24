@@ -21,3 +21,17 @@ if (typeof window !== "undefined") {
     value: localStorageMock,
   });
 }
+
+// jsdom has no layout observer; Puck's runtime import needs the constructor.
+if (typeof globalThis.ResizeObserver === "undefined") {
+  class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    configurable: true,
+    writable: true,
+    value: ResizeObserverStub,
+  });
+}

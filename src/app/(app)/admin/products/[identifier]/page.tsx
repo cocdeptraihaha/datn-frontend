@@ -86,6 +86,7 @@ export default function AdminProductDetailPage() {
       <ProductGeneralInfoSection
         form={form}
         categories={categories}
+        mode="update"
         imagesField={
           <ProductImagesField
             inputRef={imageInputRef}

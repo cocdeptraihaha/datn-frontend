@@ -171,6 +171,8 @@ export const MERCHANT_INVOICE_STATUS: Record<string, string> = {
   pending: "Chờ thanh toán",
   paid: "Đã thanh toán",
   failed: "Thất bại",
+  expired: "Đã hết hạn",
+  cancelled: "Đã hủy",
 };
 
 export const RECONCILIATION_STATUS: Record<string, string> = {
@@ -198,6 +200,7 @@ const statusTone = (status?: string | null): string => {
     case "needs_reconciliation":
     case "expired":
     case "past_due":
+    case "cancelled":
       return "border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] text-[var(--app-danger)]";
     default:
       return "border-[var(--app-border)] bg-[var(--app-muted)] text-[var(--app-muted-foreground)]";

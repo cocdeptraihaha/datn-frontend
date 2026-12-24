@@ -6,12 +6,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { unwrapData, unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
-import type {
-  MerchantInvoice,
-  MerchantPlan,
-} from "@/components/admin/MerchantBillingCards";
+import type { MerchantInvoice } from "@/components/admin/MerchantBillingCards";
 import {
+  DEFAULT_INVOICE_STATUS_FILTER,
   PAGE_SIZE,
+  isPaidPlan,
+  isRenewableSubscriptionStatus,
   readApiError,
   type SubscriptionPayload,
 } from "./subscription-utils";
@@ -19,26 +19,27 @@ import {
 export default function useMerchantBilling(tenantId: string) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(
+    DEFAULT_INVOICE_STATUS_FILTER,
+  );
   const [page, setPage] = useState(1);
-  const [selectedPlanId, setSelectedPlanId] = useState("");
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const creatingRef = useRef(false);
+  const [renewError, setRenewError] = useState<string | null>(null);
+  const [renewPending, setRenewPending] = useState(false);
+  const renewPendingRef = useRef(false);
+  const [reminderError, setReminderError] = useState<string | null>(null);
+  const [reminderPending, setReminderPending] = useState(false);
+  const reminderPendingRef = useRef(false);
 
   const tenantHeaders = { "X-Tenant-Id": tenantId };
-
-  const plansQuery = useQuery({
-    queryKey: ["admin", "subscription", tenantId, "plans"],
-    queryFn: async () =>
-      unwrapList<MerchantPlan>(
-        (await api.get("/subscription/plans", { headers: tenantHeaders })).data,
-      ),
-    staleTime: 5 * 60 * 1000,
-  });
+  const subscriptionQueryKey = [
+    "admin",
+    "subscription",
+    tenantId,
+    "current",
+  ] as const;
 
   const subscriptionQuery = useQuery({
-    queryKey: ["admin", "subscription", tenantId, "current"],
+    queryKey: subscriptionQueryKey,
     queryFn: async () =>
       unwrapData<SubscriptionPayload | null>(
         (
@@ -71,7 +72,6 @@ export default function useMerchantBilling(tenantId: string) {
     },
   });
 
-  const plans = plansQuery.data ?? [];
   const invoices = unwrapList<MerchantInvoice>(invoicesQuery.data);
   const meta = unwrapMeta(invoicesQuery.data);
   const pageInfo = {
@@ -81,6 +81,11 @@ export default function useMerchantBilling(tenantId: string) {
       typeof meta.total === "number" ? meta.total : invoices.length,
   };
 
+  if (invoicesQuery.data && typeof meta.last_page === "number") {
+    const lastPage = Math.max(1, meta.last_page);
+    if (page > lastPage) setPage(lastPage);
+  }
+
   const refreshAll = async () => {
     await Promise.all([
       subscriptionQuery.refetch(),
@@ -88,49 +93,110 @@ export default function useMerchantBilling(tenantId: string) {
     ]);
   };
 
-  const submitInvoice = async () => {
-    if (creating || creatingRef.current) return;
-    if (!selectedPlanId) {
-      setCreateError("Vui lòng chọn gói cước để tạo hóa đơn.");
+  const renewInvoice = async () => {
+    if (renewPendingRef.current) return;
+    const current = subscriptionQuery.data;
+    const subscription = current?.subscription ?? null;
+    const plan = subscription?.plan ?? null;
+    const status = current?.status || subscription?.status || "none";
+    if (
+      !subscription?.id ||
+      !plan?.id ||
+      !isRenewableSubscriptionStatus(status) ||
+      !isPaidPlan(plan)
+    ) {
+      const message =
+        "Không xác định được gói cước trả phí đang hoạt động để gia hạn.";
+      console.error(message);
+      setRenewError(message);
       return;
     }
-    creatingRef.current = true;
-    setCreating(true);
-    setCreateError(null);
+    renewPendingRef.current = true;
+    setRenewPending(true);
+    setRenewError(null);
     try {
       const response = await api.post(
         "/subscription/invoices",
-        { tenant_id: tenantId, plan_id: Number(selectedPlanId) },
+        {
+          tenant_id: tenantId,
+          plan_id: Number(plan.id),
+          renewal_subscription_id: Number(subscription.id),
+        },
         { headers: tenantHeaders },
       );
-      const created = unwrapData<MerchantInvoice | null>(response.data);
-      toast.success("Đã tạo hóa đơn chờ thanh toán (sandbox).");
-      setSelectedPlanId("");
-      setStatusFilter("");
-      setPage(1);
-      void queryClient.invalidateQueries({
-        queryKey: ["admin", "subscription", tenantId, "invoices"],
-      });
-      if (created?.id !== undefined && created?.id !== null) {
-        router.push(`/admin/subscription/invoices/${created.id}`);
+      const invoice = unwrapData<MerchantInvoice | null>(response.data);
+      if (
+        (response.status === 200 || response.status === 201) &&
+        invoice?.id !== undefined &&
+        invoice?.id !== null
+      ) {
+        toast.success("Đã mở hóa đơn gia hạn.");
+        void queryClient.invalidateQueries({
+          queryKey: ["admin", "subscription", tenantId, "invoices"],
+        });
+        router.push(`/admin/subscription/invoices/${invoice.id}`);
       } else {
+        const message = "Không xác định được hóa đơn gia hạn vừa tạo.";
+        console.error(message);
+        setRenewError(message);
+        toast.error(message);
         await invoicesQuery.refetch();
       }
     } catch (error: unknown) {
-      const info = readApiError(error, "Không thể tạo hóa đơn.");
-      const fieldError = info.fieldErrors.plan_id;
-      const firstError = Array.isArray(fieldError)
-        ? fieldError[0]
-        : fieldError;
-      if (firstError) {
-        setCreateError(firstError);
-      } else {
-        setCreateError(info.message);
-      }
+      const info = readApiError(error, "Không thể tạo hóa đơn gia hạn.");
+      console.error(info.message);
+      setRenewError(info.message);
       toast.error(info.message);
     } finally {
-      creatingRef.current = false;
-      setCreating(false);
+      renewPendingRef.current = false;
+      setRenewPending(false);
+    }
+  };
+
+  const updateRenewalReminders = async (enabled: boolean) => {
+    if (reminderPendingRef.current) return;
+    const subscriptionId = subscriptionQuery.data?.subscription?.id;
+    if (subscriptionId === undefined || subscriptionId === null) {
+      const message =
+        "Không xác định được gói cước hiện tại để cập nhật nhắc nhở gia hạn.";
+      console.error(message);
+      setReminderError(message);
+      return;
+    }
+    reminderPendingRef.current = true;
+    setReminderPending(true);
+    setReminderError(null);
+    try {
+      const response = await api.patch(
+        "/admin/subscription/renewal-reminders",
+        {
+          subscription_id: Number(subscriptionId),
+          renewal_reminders_enabled: enabled,
+        },
+        { headers: tenantHeaders },
+      );
+      const updated = unwrapData<SubscriptionPayload | null>(response.data);
+      if (updated && typeof updated === "object") {
+        queryClient.setQueryData(subscriptionQueryKey, updated);
+      } else {
+        await queryClient.invalidateQueries({
+          queryKey: subscriptionQueryKey,
+        });
+      }
+      toast.success(
+        enabled ? "Đã bật nhắc nhở gia hạn." : "Đã tắt nhắc nhở gia hạn.",
+      );
+    } catch (error: unknown) {
+      const info = readApiError(
+        error,
+        "Không thể cập nhật nhắc nhở gia hạn.",
+      );
+      console.error(info.message);
+      setReminderError(info.message);
+      toast.error(info.message);
+    } finally {
+      reminderPendingRef.current = false;
+      setReminderPending(false);
     }
   };
 
@@ -146,22 +212,23 @@ export default function useMerchantBilling(tenantId: string) {
     setStatusFilter,
     page,
     setPage,
-    selectedPlanId,
-    setSelectedPlanId,
-    createError,
-    setCreateError,
-    creating,
-    plans,
     invoices,
     pageInfo,
     refreshAll,
-    submitInvoice,
+    renewInvoice,
+    renewPending,
+    renewError,
+    renewalRemindersEnabled:
+      subscriptionQuery.data?.renewal_reminders_enabled === true,
+    canManageRenewalReminders:
+      subscriptionQuery.data?.can_manage_renewal_reminders === true,
+    renewalReminder: subscriptionQuery.data?.renewal_reminder ?? null,
+    renewalReminderPending: reminderPending,
+    renewalReminderError: reminderError,
+    updateRenewalReminders,
     currentStatus,
     currentSubscription,
     currentPlan,
-    plansPending: plansQuery.isPending,
-    plansError: plansQuery.isError,
-    refetchPlans: plansQuery.refetch,
     subscriptionPending: subscriptionQuery.isPending,
     subscriptionError: subscriptionQuery.isError,
     subscriptionFetching: subscriptionQuery.isFetching,

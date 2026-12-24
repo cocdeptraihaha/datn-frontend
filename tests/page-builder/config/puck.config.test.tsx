@@ -87,6 +87,7 @@ type GridSectionConfigLike = {
   label?: string;
   fields?: Record<string, FieldLike>;
   defaultProps?: Record<string, unknown>;
+  resolveFields?: (data: { props: Record<string, unknown> }, params: { fields: Record<string, FieldLike> }) => Record<string, FieldLike>;
   resolveData?: (data: { props: Record<string, unknown> }, params: { trigger: string; lastData?: ResolveResult }) => ResolveResult;
 };
 
@@ -142,9 +143,33 @@ describe("puckConfig blocks", () => {
 
     for (const column of ["column1", "column2", "column3", "column4"]) {
       expect(spans?.objectFields?.[column]?.type).not.toBe("slot");
-      expect(spans?.objectFields?.[column]?.type).toBe("custom");
+      expect(spans?.objectFields?.[column]?.type).toBe("object");
+      expect(spans?.objectFields?.[column]?.objectFields?.desktop?.type).toBe("number");
       expect(renderSpans?.objectFields?.[column]?.type).toBe("object");
       expect(renderSpans?.objectFields?.[column]?.objectFields?.desktop?.type).toBe("number");
+    }
+  });
+
+  it("replaces the preset and numeric spans controls with canvas controls hidden spans", () => {
+    const grid = componentFields.GridSection;
+    const fields = grid.fields ?? {};
+    const resolveFields = grid.resolveFields as unknown as (
+      data: { props: Record<string, unknown> },
+      params: { fields: Record<string, FieldLike> },
+    ) => Record<string, FieldLike>;
+
+    expect(fields.preset).toBeUndefined();
+    expect(Object.keys(fields).some((name) => name.startsWith("spans"))).toBe(true);
+    expect(grid.defaultProps?.preset).toBe("halves");
+
+    const resolved = resolveFields({ props: {} }, { fields });
+
+    expect(resolved.spans).toBeUndefined();
+    expect(resolved.preset).toBeUndefined();
+    expect(resolved.gap?.type).toBe("select");
+    expect(resolved.stickyColumn?.type).toBe("select");
+    for (const column of ["column1", "column2", "column3", "column4"]) {
+      expect(resolved[column]?.type).toBe("slot");
     }
   });
 

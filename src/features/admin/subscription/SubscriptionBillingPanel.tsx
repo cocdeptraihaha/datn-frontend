@@ -1,18 +1,17 @@
 "use client";
 
 import MerchantBillingPlanSection from "./MerchantBillingPlanSection";
-import MerchantInvoiceCreateSection from "./MerchantInvoiceCreateSection";
 import MerchantInvoiceListSection from "./MerchantInvoiceListSection";
 import useMerchantBilling from "./useMerchantBilling";
 
 export default function SubscriptionBillingPanel({
   tenantId,
   tenantName,
-  canCreateInvoice,
+  canRenewInvoice,
 }: {
   tenantId: string;
   tenantName: string | null;
-  canCreateInvoice: boolean;
+  canRenewInvoice: boolean;
 }) {
   const billing = useMerchantBilling(tenantId);
 
@@ -29,23 +28,18 @@ export default function SubscriptionBillingPanel({
         currentStatus={billing.currentStatus}
         currentSubscription={billing.currentSubscription}
         currentPlan={billing.currentPlan}
+        canRenewInvoice={canRenewInvoice}
+        renewPending={billing.renewPending}
+        renewError={billing.renewError}
+        onRenew={() => void billing.renewInvoice()}
+        renewalRemindersEnabled={billing.renewalRemindersEnabled}
+        canManageRenewalReminders={billing.canManageRenewalReminders}
+        renewalReminder={billing.renewalReminder}
+        renewalReminderPending={billing.renewalReminderPending}
+        renewalReminderError={billing.renewalReminderError}
+        onUpdateRenewalReminders={billing.updateRenewalReminders}
       />
 
-      <MerchantInvoiceCreateSection
-        canCreateInvoice={canCreateInvoice}
-        plansPending={billing.plansPending}
-        plansError={billing.plansError}
-        onRetryPlans={() => void billing.refetchPlans()}
-        plans={billing.plans}
-        selectedPlanId={billing.selectedPlanId}
-        onPlanChange={(planId) => {
-          billing.setSelectedPlanId(planId);
-          billing.setCreateError(null);
-        }}
-        createError={billing.createError}
-        creating={billing.creating}
-        onSubmit={() => void billing.submitInvoice()}
-      />
 
       <MerchantInvoiceListSection
         tenantId={tenantId}
@@ -61,7 +55,6 @@ export default function SubscriptionBillingPanel({
           billing.setStatusFilter(value);
           billing.setPage(1);
         }}
-        page={billing.page}
         onPageChange={billing.setPage}
         onRefetchInvoices={() => void billing.refetchInvoices()}
       />

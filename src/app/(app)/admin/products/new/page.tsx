@@ -48,6 +48,7 @@ export default function AdminNewProductPage() {
       <ProductGeneralInfoSection
         form={form}
         categories={categories}
+        mode="create"
         imagesField={
           <ProductImagesField
             inputRef={fileInputRef}

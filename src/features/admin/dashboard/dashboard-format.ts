@@ -36,15 +36,30 @@ export interface DashboardMeasures {
   tax_status: string;
 }
 
+export type DashboardGroupBy = "day" | "month" | "quarter" | "year";
+
+export interface DashboardReportRange {
+  from: string;
+  to: string;
+  group_by: DashboardGroupBy;
+  group_label?: string;
+  days: number;
+  label: string;
+  previous_from: string;
+  previous_to: string;
+  previous_label: string;
+}
+
 export interface DashboardData {
+  range?: DashboardReportRange;
   kpis: {
     total_revenue: KpiValue;
     total_orders: KpiValue;
     total_customers: KpiValue;
     low_stock_items: KpiValue;
   };
-  revenue_trend: Array<{ date: string; revenue: number; orders: number }>;
-  customer_trend: Array<{ date: string; total: number }>;
+  revenue_trend: Array<{ date: string; label?: string; revenue: number; orders: number }>;
+  customer_trend: Array<{ date: string; label?: string; total: number }>;
   status_counts: Record<string, number>;
   recent_orders: RecentOrder[];
   top_products: Array<{

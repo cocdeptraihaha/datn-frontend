@@ -1,14 +1,25 @@
-import type {
-  MerchantSubscriptionRecord,
+import {
+  formatBillingDateTime,
+  type MerchantPlan,
+  type MerchantSubscriptionRecord,
 } from "@/components/admin/MerchantBillingCards";
 import {
   readApiErrorDetails,
   type ApiErrorDetails,
 } from "@/features/subscription/api-error";
 
+export type RenewalReminder = {
+  days_left: number;
+  milestone_days: 7 | 3 | 1;
+  ends_at: string;
+};
+
 export type SubscriptionPayload = {
   subscription?: MerchantSubscriptionRecord | null;
   status?: string | null;
+  renewal_reminders_enabled?: boolean;
+  can_manage_renewal_reminders?: boolean;
+  renewal_reminder?: RenewalReminder | null;
 };
 
 export type ApiErrorInfo = ApiErrorDetails & { message: string };
@@ -26,14 +37,33 @@ export const readApiError = (
   };
 };
 
+export const DEFAULT_INVOICE_STATUS_FILTER = "active";
+
 export const INVOICE_STATUS_OPTIONS = [
   { value: "", label: "Tất cả trạng thái" },
+  { value: "active", label: "Chờ thanh toán và đã thanh toán" },
   { value: "pending", label: "Chờ thanh toán" },
   { value: "paid", label: "Đã thanh toán" },
+  { value: "expired", label: "Đã hết hạn" },
   { value: "failed", label: "Thất bại" },
+  { value: "cancelled", label: "Đã hủy" },
 ] as const;
-
 export const PAGE_SIZE = 10;
+export const isPaidPlan = (plan?: MerchantPlan | null): boolean => {
+  if (!plan) return false;
+  const price =
+    typeof plan.price === "number" ? plan.price : Number(plan.price ?? 0);
+  return Number.isFinite(price) && price > 0;
+};
+
+export const isRenewableSubscriptionStatus = (
+  status?: string | null,
+): boolean => status === "active" || status === "trialing";
+
+export const formatRenewalReminderMessage = (
+  reminder: RenewalReminder,
+): string =>
+  `Gói cước sắp đến hạn gia hạn: còn ${reminder.days_left} ngày (mốc nhắc ${reminder.milestone_days} ngày), hết hạn lúc ${formatBillingDateTime(reminder.ends_at)}.`;
 
 export const intervalLabel = (interval?: string | null): string => {
   if (interval === "year") return "năm";
@@ -41,7 +71,6 @@ export const intervalLabel = (interval?: string | null): string => {
   if (interval === "day") return "ngày";
   return "tháng";
 };
-
 export const statusBadgeClass = (status?: string | null): string => {
   switch ((status || "").toLowerCase()) {
     case "paid":
@@ -53,6 +82,7 @@ export const statusBadgeClass = (status?: string | null): string => {
     case "failed":
     case "expired":
     case "past_due":
+    case "cancelled":
       return "bg-[var(--app-danger-bg)] text-[var(--app-danger)] ring-[var(--app-danger-border)]";
     default:
       return "bg-[var(--app-muted)] text-[var(--app-card-foreground)] ring-[var(--app-border)]";

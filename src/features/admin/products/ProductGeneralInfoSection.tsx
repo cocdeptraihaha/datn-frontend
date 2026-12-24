@@ -10,7 +10,9 @@ import {
   nullableNumberInput,
   type ProductFormValues,
 } from "@/lib/product-form-schema";
+import ProductDescriptionAssistant from "./ProductDescriptionAssistant";
 import ProductFormSection from "./ProductFormSection";
+import type { DescriptionAssistantMode } from "./description-assistant";
 import type { ProductCategory } from "./types";
 
 export default function ProductGeneralInfoSection({
@@ -18,11 +20,13 @@ export default function ProductGeneralInfoSection({
   categories,
   imagesField,
   footer,
+  mode,
 }: {
   form: UseFormReturn<ProductFormValues>;
   categories: ProductCategory[];
   imagesField: ReactNode;
   footer?: ReactNode;
+  mode: DescriptionAssistantMode;
 }) {
   const {
     register,
@@ -96,16 +100,18 @@ export default function ProductGeneralInfoSection({
           error={errors.slug?.message}
         />
 
-        <FormTextarea
-          id="product-description"
-          label="Mô tả chi tiết"
-          rows={3}
-          placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
-          registration={register("description")}
-          error={errors.description?.message}
-          textareaVariant="adminField"
-          fieldClassName="sm:col-span-2"
-        />
+        <div className="sm:col-span-2 space-y-2">
+          <FormTextarea
+            id="product-description"
+            label="Mô tả chi tiết"
+            rows={3}
+            placeholder="Thông tin giới thiệu, hướng dẫn sử dụng, đặc điểm nổi bật..."
+            registration={register("description")}
+            error={errors.description?.message}
+            textareaVariant="adminField"
+          />
+          <ProductDescriptionAssistant form={form} categories={categories} mode={mode} />
+        </div>
 
         {footer}
       </div>

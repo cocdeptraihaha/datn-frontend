@@ -10,6 +10,8 @@ import FaqSection from "@/page-builder/components/FaqSection";
 import ImageGallery from "@/page-builder/components/ImageGallery";
 import PromoBanner from "@/page-builder/components/PromoBanner";
 import CampaignBanner from "@/page-builder/components/CampaignBanner";
+import SplitHeroSection from "@/page-builder/components/SplitHeroSection";
+import CategoryShowcase from "@/page-builder/components/CategoryShowcase";
 import IconCard from "@/page-builder/components/IconCard";
 import GridSection from "@/page-builder/components/GridSection";
 import ProductGallery from "@/page-builder/components/ProductGallery";
@@ -28,7 +30,9 @@ import { extraRenderComponents } from "@/page-builder/extra/render";
 import type { ExtraProps } from "@/page-builder/extra/types";
 import type {
   CampaignBannerProps,
+  CategoryShowcaseProps,
   CollectionListingProps,
+  SplitHeroSectionProps,
   ProductDescriptionProps,
   ProductGalleryProps,
   ProductHeadingProps,
@@ -132,6 +136,36 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
           ratio={props.ratio}
           slides={props.slides}
         />
+      ),
+    },
+    SplitHeroSection: {
+      render: ({
+        eyebrow,
+        title,
+        description,
+        buttonLabel,
+        buttonHref,
+        image,
+        imagePosition,
+        imageRatio,
+        objectPosition,
+      }: SplitHeroSectionProps) => (
+        <SplitHeroSection
+          eyebrow={eyebrow}
+          title={title}
+          description={description}
+          buttonLabel={buttonLabel}
+          buttonHref={buttonHref}
+          image={image}
+          imagePosition={imagePosition}
+          imageRatio={imageRatio}
+          objectPosition={objectPosition}
+        />
+      ),
+    },
+    CategoryShowcase: {
+      render: ({ eyebrow, title, items }: CategoryShowcaseProps) => (
+        <CategoryShowcase eyebrow={eyebrow} title={title} items={items} />
       ),
     },
     IconCard: {

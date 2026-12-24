@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
         hostname: "pub-9adae20672074810a6136d2c7368d227.r2.dev",
         pathname: "/tenants/**",
       },
+      {
+        protocol: "https",
+        hostname: "pub-9adae20672074810a6136d2c7368d227.r2.dev",
+        pathname: "/catalogs/**",
+      },
     ],
   },
 };

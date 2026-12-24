@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
@@ -27,6 +27,33 @@ import {
 import { cn } from "@/lib/utils";
 import { describeTransferImpact, type TransferPreview } from "./types";
 
+const STALE_PREVIEW_MESSAGE =
+  "Thông tin chủ sở hữu hiện tại đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển chủ sở hữu.";
+
+const parsePositiveInt = (value: string | number | null | undefined): number | null => {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!/^[1-9]\d*$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+  return null;
+};
+
+const previewMatchesTarget = (
+  preview: TransferPreview,
+  tenantId: string | number,
+  targetId: number,
+): boolean => {
+  if (preview.tenant?.id === undefined || preview.tenant?.id === null) return false;
+  if (String(preview.tenant.id) !== String(tenantId)) return false;
+  if (parsePositiveInt(preview.new_owner?.id) !== targetId) return false;
+  return parsePositiveInt(preview.current_owner?.id) !== null;
+};
+
 export default function TransferOwnerDialog({
   tenantId,
   displayName,
@@ -47,32 +74,46 @@ export default function TransferOwnerDialog({
   const [previewUnavailable, setPreviewUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previewRequestRef = useRef(0);
 
   const loadPreview = async () => {
-    const targetId = userId.trim();
-    if (!/^[1-9]\d*$/.test(targetId)) {
+    const targetId = parsePositiveInt(userId);
+    if (targetId === null) {
+      previewRequestRef.current += 1;
       setPreviewError("Vui lòng nhập ID tài khoản chủ sở hữu mới (số nguyên dương).");
       setPreview(null);
+      setPreviewBusy(false);
       return;
     }
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
     setPreviewBusy(true);
     setPreviewError(null);
     setPreviewUnavailable(false);
     setPreview(null);
+    setError(null);
     try {
       const response = await api.get(
         superadminEndpoint("tenants", String(tenantId)) + "/transfer-owner/preview",
-        { params: { target_user_id: Number(targetId) } },
+        { params: { target_user_id: targetId } },
       );
+      if (requestId !== previewRequestRef.current) return;
       const loaded = unwrapData<TransferPreview | null>(response.data) ?? null;
       if (!loaded) {
         setPreviewError("API không trả dữ liệu tác động.");
+        return;
+      }
+      if (!previewMatchesTarget(loaded, tenantId, targetId)) {
+        setPreviewError(
+          "Dữ liệu xem trước không khớp cửa hàng hoặc tài khoản chủ sở hữu mới. Vui lòng xem trước lại tác động.",
+        );
         return;
       }
       setPreview(loaded);
       const expectedEmail = loaded.confirmation?.target_email || loaded.new_owner?.email || "";
       if (expectedEmail) setEmail(expectedEmail);
     } catch (caught: unknown) {
+      if (requestId !== previewRequestRef.current) return;
       if (isApiUnavailable(caught)) {
         setPreviewUnavailable(true);
         setPreviewError("API xem trước tác động chuyển chủ sở hữu chưa sẵn sàng.");
@@ -84,7 +125,7 @@ export default function TransferOwnerDialog({
         );
       }
     } finally {
-      setPreviewBusy(false);
+      if (requestId === previewRequestRef.current) setPreviewBusy(false);
     }
   };
 
@@ -92,6 +133,19 @@ export default function TransferOwnerDialog({
     if (busy) return;
     if (!preview) {
       setError("Cần xem trước tác động trước khi chuyển chủ sở hữu.");
+      return;
+    }
+    const targetId = parsePositiveInt(userId);
+    const expectedOwnerId = parsePositiveInt(preview.current_owner?.id);
+    if (
+      targetId === null ||
+      expectedOwnerId === null ||
+      !previewMatchesTarget(preview, tenantId, targetId)
+    ) {
+      setPreview(null);
+      setError(
+        "Thông tin xem trước không khớp cửa hàng hoặc tài khoản chủ sở hữu mới. Vui lòng xem trước lại tác động trước khi chuyển chủ sở hữu.",
+      );
       return;
     }
     if (!reason.trim()) {
@@ -106,7 +160,8 @@ export default function TransferOwnerDialog({
     setError(null);
     try {
       await api.post(superadminEndpoint("tenants", String(tenantId)) + "/transfer-owner", {
-        target_user_id: Number(userId.trim()),
+        target_user_id: targetId,
+        expected_owner_id: expectedOwnerId,
         target_email: email.trim().toLowerCase(),
         reason: reason.trim(),
         confirm: true,
@@ -115,9 +170,22 @@ export default function TransferOwnerDialog({
       onDone();
     } catch (caught: unknown) {
       const fieldErrors = getApiFieldErrors(caught);
+      const staleFieldError =
+        firstFieldError(fieldErrors, "expected_owner_id") ||
+        firstFieldError(fieldErrors, "tenant") ||
+        firstFieldError(fieldErrors, "target_user_id");
+      if (staleFieldError) {
+        setPreview(null);
+        const message =
+          firstFieldError(fieldErrors, "tenant") ||
+          firstFieldError(fieldErrors, "target_user_id") ||
+          STALE_PREVIEW_MESSAGE;
+        setError(message);
+        toast.error(message);
+        return;
+      }
       const message =
         firstFieldError(fieldErrors, "target_email") ||
-        firstFieldError(fieldErrors, "target_user_id") ||
         firstFieldError(fieldErrors, "reason") ||
         describeMutationError(caught, "Chuyển chủ sở hữu thất bại.");
       setError(message);
@@ -126,6 +194,12 @@ export default function TransferOwnerDialog({
       setBusy(false);
     }
   };
+
+  const previewTargetId = parsePositiveInt(userId);
+  const previewIsCurrent =
+    preview !== null &&
+    previewTargetId !== null &&
+    previewMatchesTarget(preview, tenantId, previewTargetId);
 
   return (
     <Modal
@@ -144,8 +218,11 @@ export default function TransferOwnerDialog({
               inputMode="numeric"
               value={userId}
               onChange={(event) => {
+                previewRequestRef.current += 1;
                 setUserId(event.target.value);
+                setEmail("");
                 setPreview(null);
+                setPreviewBusy(false);
                 setPreviewError(null);
               }}
               placeholder="Ví dụ: 25"
@@ -251,9 +328,9 @@ export default function TransferOwnerDialog({
           <button
             type="button"
             onClick={() => void confirm()}
-            disabled={busy || !preview}
+            disabled={busy || !previewIsCurrent}
             className={cn(SA_BTN, SA_FOCUS)}
-            title={!preview ? "Cần xem trước tác động trước khi xác nhận" : undefined}
+            title={!previewIsCurrent ? "Cần xem trước tác động trước khi xác nhận" : undefined}
           >
             {busy ? "Đang chuyển…" : "Xác nhận chuyển chủ"}
           </button>

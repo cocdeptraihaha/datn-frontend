@@ -66,7 +66,7 @@ export type TenantDetail = {
 export type TenantStats = { products_count?: number | null; orders_count?: number | null } | null;
 
 export type TransferPreview = {
-  tenant?: { id?: string; name?: string | null } | null;
+  tenant?: { id?: string | number; name?: string | null } | null;
   new_owner?: {
     id?: string | number;
     name?: string | null;

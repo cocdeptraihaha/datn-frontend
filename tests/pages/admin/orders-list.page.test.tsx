@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
 import AdminOrdersPage from "@/app/(app)/admin/orders/page";
@@ -87,6 +87,10 @@ const makeListRow = (id: number) => {
 };
 
 afterEach(cleanup);
+
+beforeAll(async () => {
+  await import("@/components/admin/OrderDetailDialog");
+});
 
 describe("AdminOrdersPage order links and action state", () => {
   beforeEach(() => {

@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { Loader2, Trash2 } from "lucide-react";
+import ProductThumbnail from "@/components/storefront/ProductThumbnail";
 import { formatCartPrice } from "./cart-math";
 import { formatCartVariantOptions } from "./cart-item";
 import type { CartItemData } from "./cart-types";
@@ -24,14 +24,10 @@ export default function CartDrawerItem({
   onIncrement,
   onRemove,
 }: CartDrawerItemProps) {
-  const img =
-    item.variant?.product?.thumbnail?.media?.url ||
-    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=60";
-
   return (
     <div className="relative flex gap-4 rounded-2xl border border-tenant-foreground/10 bg-tenant-background/70 p-3 transition-colors max-sm:flex-wrap max-sm:items-start max-sm:gap-3">
-      <Image
-        src={img}
+      <ProductThumbnail
+        url={item.variant?.product?.thumbnail?.media?.url ?? null}
         alt={item.variant?.product?.name || "Product"}
         width={80}
         height={80}

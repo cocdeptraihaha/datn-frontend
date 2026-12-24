@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import ProductThumbnail from "@/components/storefront/ProductThumbnail";
 import { Trash2 } from "lucide-react";
 import { formatCartPrice } from "./cart-math";
 import { formatCartVariantOptions } from "./cart-item";
@@ -29,17 +29,14 @@ export default function CartPageItem({
   onIncrement,
   onRemove,
 }: CartPageItemProps) {
-  const img =
-    item.variant?.product?.thumbnail?.media?.url ||
-    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200";
   const sku = item.variant?.sku ?? "";
   const isLongSku = sku.length > 18;
 
   return (
     <div className="p-4 sm:p-6 flex gap-4 sm:gap-6 items-center max-sm:flex-wrap max-sm:items-start max-sm:gap-3">
       <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 max-sm:w-18 max-sm:h-18">
-        <Image
-          src={img}
+        <ProductThumbnail
+          url={item.variant?.product?.thumbnail?.media?.url ?? null}
           alt={item.variant?.product?.name || "Product"}
           fill
           className="rounded-2xl bg-tenant-background border border-tenant-foreground/10 object-cover"

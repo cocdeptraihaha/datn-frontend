@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
+import ProductThumbnail from "@/components/storefront/ProductThumbnail";
 import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import type { CheckoutQuote } from "@/features/checkout/queries";
 import { formatVnd } from "./checkout-helpers";
@@ -61,10 +61,9 @@ export default function CheckoutSummarySection({
           {items.map((item) => (
             <div key={item.id} className="pt-3 flex gap-3 items-center">
               <div className="relative w-12 h-12 shrink-0">
-                <Image
-                  src={
-                    item.variant?.product?.thumbnail?.media?.url ||
-                    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=100"
+                <ProductThumbnail
+                  url={
+                    item.variant?.product?.thumbnail?.media?.url ?? null
                   }
                   alt={item.variant?.product?.name || "Product"}
                   fill

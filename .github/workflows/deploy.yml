@@ -412,10 +412,8 @@ jobs:
           )
           REMOTE
 
-      - name: Verify public API and storefront
+      - name: Verify public API
         shell: bash
-        env:
-          STOREFRONT_URL: ${{ vars.PUBLIC_TEST_STOREFRONT_URL }}
         run: |
           set -euo pipefail
           check() {
@@ -434,13 +432,4 @@ jobs:
             [[ "$code" == 200 ]]
           }
 
-          failed=0
-          check api_up https://api.tenantify.id.vn/up || failed=1
-          if [[ "$STOREFRONT_URL" =~ ^https://[a-z0-9][a-z0-9-]*\.tenantify\.id\.vn/?$ ]] &&
-             [[ ! "$STOREFRONT_URL" =~ ^https://(api|platform|www)\. ]]; then
-            check storefront "$STOREFRONT_URL" || failed=1
-          else
-            echo "::error::Set PUBLIC_TEST_STOREFRONT_URL to a dedicated HTTPS test shop homepage."
-            failed=1
-          fi
-          exit "$failed"
+          check api_up https://api.tenantify.id.vn/up

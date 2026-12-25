@@ -74,6 +74,14 @@ describe("middleware host routing", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("serves the exact public Tenantify privacy page on root and platform without changing tenant policy routing", async () => {
+    expect(await middleware(request("http://localhost/privacy", "localhost:3000"))).toEqual({ type: "next" });
+    expect(await middleware(request("http://platform.localhost/privacy", "platform.localhost:3000"))).toEqual({ type: "next" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await middleware(request("http://shop.localhost:3000/policies/privacy-policy", "shop.localhost:3000"))).toEqual({ type: "rewrite", url: "http://shop.localhost:3000/shop.localhost/policies/privacy-policy" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("sends root-host superadmin traffic to the platform host and keeps the query", async () => {
     const result = await middleware(
       request("http://localhost/superadmin/tenants?page=2", "localhost:3000"),

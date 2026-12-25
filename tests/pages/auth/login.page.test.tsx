@@ -116,6 +116,20 @@ describe("login destination", () => {
     setLocationSearch("");
   });
 
+  it("shows only the implemented email/password login, reset and account creation actions", () => {
+    renderLogin();
+
+    expect(screen.getByLabelText("Email")).toBeTruthy();
+    expect(screen.getByLabelText("Mật khẩu")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Đăng nhập$/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Quên mật khẩu?" }).getAttribute("href")).toBe("/auth/forgot-password");
+    expect(screen.getByRole("link", { name: "Tạo tài khoản" }).getAttribute("href")).toBe("/auth/register");
+    expect(screen.getByRole("link", { name: "Chính sách bảo mật" }).getAttribute("href")).toBe("/privacy");
+    expect(screen.queryByRole("link", { name: "Điều khoản" })).toBeNull();
+    expect(screen.queryByText("hoặc", { exact: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Đăng nhập bằng (mã khóa|Google|Apple|Facebook|WhatsApp)/i })).toBeNull();
+  });
+
   it("sends a restricted platform staff account to /superadmin on the platform host", async () => {
     platformHostState.current = true;
     postRequest.mockResolvedValue(

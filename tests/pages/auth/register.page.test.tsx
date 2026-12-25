@@ -126,6 +126,24 @@ describe("register page", () => {
     setLocationSearch("");
   });
 
+  it("keeps registration and the email OTP step without unsupported alternatives", async () => {
+    post.mockResolvedValueOnce({ data: { message: "Mã xác minh đã được gửi tới email." } });
+    renderRegister();
+
+    const expectNoUnsupportedMethods = () => {
+      expect(screen.queryByText("hoặc", { exact: true })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Đăng nhập bằng (mã khóa|Google|Apple|Facebook|WhatsApp)/i })).toBeNull();
+    };
+    expectNoUnsupportedMethods();
+    expect(screen.getByRole("link", { name: "Đăng nhập" }).getAttribute("href")).toBe("/auth/login");
+    expect(screen.getByRole("link", { name: "Chính sách bảo mật" }).getAttribute("href")).toBe("/privacy");
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác minh" }));
+    expect(await screen.findByLabelText("Mã xác minh")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tạo tài khoản" })).toBeTruthy();
+    expectNoUnsupportedMethods();
+  });
+
   it("blocks a password mismatch client-side and never posts", async () => {
     renderRegister();
 

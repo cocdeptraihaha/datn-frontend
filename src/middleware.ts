@@ -81,7 +81,7 @@ export default async function middleware(req: NextRequest) {
   }
 
   if (isPlatformHost) {
-    if (url.pathname.startsWith('/superadmin') || url.pathname === '/auth/login') {
+    if (url.pathname.startsWith('/superadmin') || url.pathname === '/auth/login' || url.pathname === '/privacy') {
       return NextResponse.next();
     }
 

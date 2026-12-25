@@ -16,8 +16,6 @@ import {
   AuthHeading,
   AuthField,
   PrimaryButton,
-  OrDivider,
-  SocialButtons,
 } from "@/components/auth/auth-ui";
 import { useAuthPageSession } from "./useAuthPageSession";
 import {
@@ -384,10 +382,6 @@ export default function RegisterForm() {
             </div>
           </form>
         )}
-
-        <OrDivider />
-
-        <SocialButtons />
 
         <p className="mt-7 text-center text-sm leading-[1.5] text-ml-slate">
           Đã có tài khoản?{" "}

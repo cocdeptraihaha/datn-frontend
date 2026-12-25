@@ -14,9 +14,6 @@ import {
   AuthHeading,
   AuthField,
   PrimaryButton,
-  OrDivider,
-  SocialButtons,
-  PasskeyButton,
 } from "@/components/auth/auth-ui";
 import { getApiBaseUrl } from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
@@ -176,16 +173,6 @@ export default function LoginForm() {
             </PrimaryButton>
           </div>
         </form>
-
-        <OrDivider />
-
-        <PasskeyButton
-          onClick={() =>
-            toast.info("Đăng nhập bằng mã khóa chưa được hỗ trợ trên hệ thống.")
-          }
-        />
-
-        <SocialButtons />
 
         <p className="mt-7 text-center text-sm leading-[1.5] text-ml-slate">
           Bạn mới sử dụng Tenantify?{" "}

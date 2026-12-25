@@ -68,6 +68,7 @@ jobs:
           ls -lh "${RUNNER_TEMP}/frontend-build.tgz"
 
       - name: Deploy to VPS
+        id: deploy_vps
         if: github.event_name == 'workflow_dispatch' || vars.VPS_AUTO_DEPLOY == 'true'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -433,3 +434,63 @@ jobs:
           }
 
           check api_up https://api.tenantify.id.vn/up
+
+      - name: Verify backend-discovered managed storefronts
+        if: ${{ !cancelled() && steps.deploy_vps.outcome == 'success' }}
+        shell: bash
+        env:
+          BACKEND_HEALTH_SSH_HOST: ${{ secrets.BACKEND_HEALTH_SSH_HOST }}
+          BACKEND_HEALTH_SSH_PORT: ${{ secrets.BACKEND_HEALTH_SSH_PORT }}
+          BACKEND_HEALTH_SSH_KEY: ${{ secrets.BACKEND_HEALTH_SSH_KEY }}
+          BACKEND_HEALTH_SSH_KNOWN_HOSTS: ${{ secrets.BACKEND_HEALTH_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${BACKEND_HEALTH_SSH_HOST:-}" =~ ^[A-Za-z0-9._:-]+$ ]] ||
+             [[ ! "${BACKEND_HEALTH_SSH_PORT:-}" =~ ^[0-9]{1,5}$ ]] ||
+             [[ -z "${BACKEND_HEALTH_SSH_KEY:-}" || -z "${BACKEND_HEALTH_SSH_KNOWN_HOSTS:-}" ]]; then
+            echo "Health-only SSH configuration incomplete"
+            exit 1
+          fi
+          port=$((10#$BACKEND_HEALTH_SSH_PORT))
+          if (( port < 1 || port > 65535 )); then
+            echo "Invalid health SSH port"
+            exit 1
+          fi
+
+          umask 077
+          tmpdir=$(mktemp -d)
+          trap 'rm -f "$tmpdir/key" "$tmpdir/known_hosts" "$tmpdir/output" "$tmpdir/error"; rmdir "$tmpdir"' EXIT
+          printf '%s\n' "$BACKEND_HEALTH_SSH_KEY" > "$tmpdir/key"
+          printf '%s\n' "$BACKEND_HEALTH_SSH_KNOWN_HOSTS" > "$tmpdir/known_hosts"
+
+          # The pinned key has a server-side forced health-only command; send no remote command or arguments.
+          ssh_opts=(
+            -F /dev/null -T -n
+            -i "$tmpdir/key" -p "$port"
+            -o BatchMode=yes -o IdentitiesOnly=yes -o PreferredAuthentications=publickey
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmpdir/known_hosts"
+            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15
+            -o RequestTTY=no -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+          )
+          rc=0
+          timeout 410 ssh "${ssh_opts[@]}" "tenantify-health-ci@$BACKEND_HEALTH_SSH_HOST" >"$tmpdir/output" 2>"$tmpdir/error" || rc=$?
+          # Only the wrapper's anonymous counts and HTTP results are allowed in the CI log.
+          grep -E '^HEALTH_CI_(ROW|RESULT) \{' "$tmpdir/output" | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if (( rc != 0 )); then
+            echo "Managed storefront health-only probe failed (exit $rc)."
+            exit 1
+          fi
+          if [[ "$(grep -c '^HEALTH_CI_RESULT ' "$tmpdir/output")" != "1" ]]; then
+            echo "Expected one health result"
+            exit 1
+          fi
+          sed -n 's/^HEALTH_CI_RESULT //p' "$tmpdir/output" | jq -e '
+            .schema == 1 and .required_scope_status == "passed" and
+            .api_up_http == 200 and .managed_hosts > 0 and
+            .active_tenants > 0 and .active_without_healthy_managed_host == 0 and
+            .healthy_hosts == .managed_hosts and .observed_storefront_rows == .managed_hosts and
+            .homepage_http_200 == .managed_hosts and .storefront_status_http_200 == .managed_hosts and
+            .shop_info_http_200 == .managed_hosts and .healthy_rows == .managed_hosts
+          ' >/dev/null
+          printf '%s sha=%s post_deploy_managed_storefronts=passed\n' "$(date -u +%FT%TZ)" "$GITHUB_SHA"

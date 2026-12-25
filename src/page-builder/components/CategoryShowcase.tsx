@@ -23,7 +23,7 @@ export default function CategoryShowcase({ eyebrow, title, items = [] }: Categor
             </p>
           ) : null}
           {title ? (
-            <h2 className="break-words text-2xl font-black tracking-tight text-tenant-foreground sm:text-3xl">
+            <h2 className="break-words text-xl font-bold tracking-tight text-tenant-foreground sm:text-[1.375rem]">
               {title}
             </h2>
           ) : null}

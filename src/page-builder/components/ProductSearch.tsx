@@ -75,7 +75,7 @@ export default function ProductSearch({
   return (
     <section className="rounded-3xl border border-tenant-foreground/10 bg-tenant-surface p-5 shadow-sm shadow-tenant-foreground/[0.02] sm:p-6">
       {title ? (
-        <h2 className="break-words text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
+        <h2 className="break-words text-xl font-bold tracking-tight text-tenant-foreground sm:text-[1.375rem]">{title}</h2>
       ) : null}
 
       <div role="search" className="mt-4">

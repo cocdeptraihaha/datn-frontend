@@ -51,7 +51,7 @@ export default function SplitHeroSection({
             </p>
           ) : null}
           {title ? (
-            <h1 className="whitespace-pre-line break-words text-[2.6rem] font-black leading-[0.95] tracking-[-0.03em] text-tenant-foreground sm:text-6xl lg:text-[4.4rem]">
+            <h1 className="whitespace-pre-line break-words text-[1.75rem] font-bold leading-[1.18] tracking-[-0.03em] text-tenant-foreground sm:text-4xl lg:text-[2.5rem]">
               {title}
             </h1>
           ) : null}

@@ -77,8 +77,8 @@ export default function BannerContent({
             </span>
           ) : null}
           <h2
-            className={`break-words font-black tracking-tight text-tenant-foreground ${
-              isHero ? "text-3xl sm:text-5xl" : "text-xl sm:text-2xl max-sm:text-2xl"
+            className={`break-words font-bold tracking-tight text-tenant-foreground ${
+              isHero ? "text-[1.75rem] leading-[1.18] sm:text-4xl lg:text-[2.5rem]" : "text-xl sm:text-[1.375rem]"
             }`}
           >
             {slide.title || "Chiến dịch"}

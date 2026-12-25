@@ -34,7 +34,7 @@ export default function ProductGrid({ title, source = "latest", categorySlug, li
     <section className="space-y-5 max-sm:space-y-4">
       <div className="flex items-end justify-between gap-4 max-sm:items-center max-sm:gap-3">
         {title ? (
-          <h2 className="min-w-0 break-words text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
+          <h2 className="min-w-0 break-words text-xl font-bold tracking-tight text-tenant-foreground sm:text-[1.375rem]">{title}</h2>
         ) : (
           <span />
         )}

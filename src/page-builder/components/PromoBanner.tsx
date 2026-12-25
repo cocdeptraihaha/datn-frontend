@@ -41,7 +41,7 @@ export default function PromoBanner({
         }`}
       >
         <div className={`space-y-3 ${alignClass[align] ?? alignClass.left}`}>
-          <h2 className="text-2xl font-black tracking-tight text-tenant-foreground sm:text-3xl">{title}</h2>
+          <h2 className="text-[1.375rem] font-bold tracking-tight text-tenant-foreground sm:text-[1.625rem]">{title}</h2>
           {description ? (
             <p className="text-sm leading-relaxed text-tenant-foreground/80 sm:text-base">{description}</p>
           ) : null}

@@ -7,7 +7,7 @@ export default function FaqSection({ title, openFirst = false, items = [] }: Faq
   return (
     <section className="space-y-4">
       {title ? (
-        <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
+        <h2 className="text-xl font-bold tracking-tight text-tenant-foreground sm:text-[1.375rem]">{title}</h2>
       ) : null}
 
       {safeItems.length === 0 ? (

@@ -32,7 +32,7 @@ export default function HeroSection({
               {eyebrow}
             </span>
           ) : null}
-          <h1 className="break-words text-3xl font-black leading-[1.1] tracking-tight text-tenant-foreground sm:text-5xl">
+          <h1 className="break-words text-[1.75rem] font-bold leading-[1.18] tracking-tight text-tenant-foreground sm:text-4xl lg:text-[2.5rem]">
             {title}
           </h1>
           {description ? (

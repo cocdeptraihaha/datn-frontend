@@ -7,7 +7,7 @@ export default function BenefitsSection({ title, items = [] }: BenefitsProps) {
   return (
     <section className="space-y-4">
       {title ? (
-        <h2 className="text-2xl font-black tracking-tight text-tenant-foreground">{title}</h2>
+        <h2 className="text-xl font-bold tracking-tight text-tenant-foreground sm:text-[1.375rem]">{title}</h2>
       ) : null}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {safeItems.map((item, index) => (

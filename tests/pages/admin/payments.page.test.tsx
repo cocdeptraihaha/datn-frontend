@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
@@ -56,6 +56,40 @@ describe("AdminPaymentsPage", () => {
     });
   });
 
+  const bankHubPath = "/admin/payments/sepay-bank-hub";
+  const sampleAccount = { bank_name: "MBBank", account_holder: "TEST OWNER", last_four: "1234" };
+  const hostedUrl = "https://bankhub.sepay.vn/hosted/test-fixture";
+  let connection: { enabled: boolean; account: typeof sampleAccount | null };
+  let failStatus = false;
+  const linkedFixture = () => {
+    connection = { enabled: true, account: sampleAccount };
+    failStatus = false;
+    const previousGet = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url: string, config) => {
+      if (url === bankHubPath) {
+        if (failStatus) throw new Error("Synthetic provider failure");
+        return { data: { data: connection } } as never;
+      }
+      return previousGet(url, config);
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: { data: { hosted_link_url: hostedUrl } } } as never);
+  };
+  const bankStatusCalls = () => vi.mocked(api.get).mock.calls.filter(([url]) => url === bankHubPath).length;
+  const openUnlink = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /^Hủy liên kết$/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/thanh toán QR và đối soát tự động qua tài khoản này có thể dừng/)).toBeTruthy();
+    expect(within(dialog).getByText(/Lịch sử giao dịch đã ghi nhận được giữ lại/)).toBeTruthy();
+    expect(within(dialog).getByText(/không phát sinh QR mới trong lúc xác nhận/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tiếp tục hủy liên kết" }));
+    return await screen.findByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox") as HTMLIFrameElement;
+  };
+  const hostedEvent = (frame: HTMLIFrameElement, event: string, origin = new URL(hostedUrl).origin, source: MessageEventSource | null = frame.contentWindow) => {
+    act(() => {
+      window.dispatchEvent(new MessageEvent("message", { origin, source, data: { event } }));
+    });
+  };
+
   it("shows owner navigation links, payment notices and Bank Hub connection", async () => {
     render(<PaymentsPage />, { wrapper: QueryWrapper });
 
@@ -74,6 +108,8 @@ describe("AdminPaymentsPage", () => {
 
     expect(await screen.findByText("Đã nhận thanh toán cho đơn hàng.")).toBeTruthy();
     expect(screen.getByText("ORD-9")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Hủy liên kết$/ })).toBeNull();
 
     const noticesCall = vi.mocked(api.get).mock.calls.find(([url]) => url === "/admin/payment-notices");
     expect(noticesCall?.[1]).toMatchObject({ headers: { "X-Tenant-Id": "shop-a" } });
@@ -125,4 +161,163 @@ describe("AdminPaymentsPage", () => {
     expect(screen.queryByRole("link", { name: /Đối soát thanh toán/ })).toBeNull();
     expect(screen.queryByText("Thông báo thanh toán")).toBeNull();
   });
+  it("requires explicit confirmation and sends only the selected tenant, not a bank identifier", async () => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: /^Hủy liên kết$/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/MBBank •••• 1234/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Giữ liên kết" }));
+    expect(vi.mocked(api.post)).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const frame = await openUnlink();
+    expect(vi.mocked(api.post)).toHaveBeenCalledExactlyOnceWith(`${bankHubPath}/unlink`, {}, { headers: { "X-Tenant-Id": "shop-a" } });
+    expect(frame.getAttribute("src")).toBe(hostedUrl);
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    expect(screen.queryByText("Đã hủy liên kết tài khoản ngân hàng.")).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.find(([url]) => url === bankHubPath)?.[1]).toMatchObject({ headers: { "X-Tenant-Id": "shop-a" } });
+  });
+
+  it("ignores wrong purpose, wrong origin and wrong source; confirms only a fresh successful backend response", async () => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    const frame = await openUnlink();
+    const calls = bankStatusCalls();
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK", "https://bankhub.sepay.vn.evil.test");
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK", new URL(hostedUrl).origin, window);
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_LINK");
+    expect(bankStatusCalls()).toBe(calls);
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    expect(screen.queryByText("Đã hủy liên kết tài khoản ngân hàng.")).toBeNull();
+    connection = { enabled: true, account: null };
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK");
+    await screen.findByText("Đã hủy liên kết tài khoản ngân hàng.");
+    expect(bankStatusCalls()).toBe(calls + 1);
+    expect(screen.queryByText(/Đã liên kết MBBank/)).toBeNull();
+    expect(screen.queryByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeTruthy();
+  });
+
+  it("does not mark an unlink message successful while the synced account is still linked", async () => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    const frame = await openUnlink();
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK");
+    expect(await screen.findByText(/Chưa xác minh được việc hủy liên kết/)).toBeTruthy();
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    expect(screen.queryByText("Đã hủy liên kết tài khoản ngân hàng.")).toBeNull();
+    connection = { enabled: true, account: null };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    expect(await screen.findByText("Đã hủy liên kết tài khoản ngân hàng.")).toBeTruthy();
+  });
+
+  it("does not claim success on failed verification or disabled provider status", async () => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    const frame = await openUnlink();
+    failStatus = true;
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK");
+    expect(await screen.findByText(/Chưa xác minh được việc hủy liên kết/)).toBeTruthy();
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    failStatus = false;
+    connection = { enabled: false, account: null };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    await screen.findByText(/chưa được cấu hình trên máy chủ/);
+    expect(screen.queryByText("Đã hủy liên kết tài khoản ngân hàng.")).toBeNull();
+    expect(screen.getByText(/Chưa xác minh được việc hủy liên kết/)).toBeTruthy();
+  });
+
+  it.each([
+    ["BANKHUB_CLOSE_LINK", /Bạn đã đóng cửa sổ hủy liên kết/],
+    ["BANKHUB_SESSION_EXPIRED", /Phiên hủy liên kết đã hết hạn/],
+    ["BANKHUB_TOKEN_EXPIRED", /Phiên hủy liên kết đã hết hạn/],
+  ])("preserves linked status after provider cancellation or expiry (%s)", async (event, message) => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    const frame = await openUnlink();
+    const calls = bankStatusCalls();
+    hostedEvent(frame, event as string);
+    expect(await screen.findByText(message as RegExp)).toBeTruthy();
+    expect(bankStatusCalls()).toBe(calls);
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    expect(screen.queryByText("Đã hủy liên kết tài khoản ngân hàng.")).toBeNull();
+  });
+
+  it("keeps status on user close, and never exposes a blocked or untrusted hosted link", async () => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    await openUnlink();
+    const calls = bankStatusCalls();
+    fireEvent.click(screen.getByRole("button", { name: "Đóng cửa sổ hủy liên kết" }));
+    expect(await screen.findByText(/Bạn đã đóng cửa sổ hủy liên kết/)).toBeTruthy();
+    expect(bankStatusCalls()).toBe(calls);
+    expect(screen.queryByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    vi.mocked(api.post).mockRejectedValueOnce({ isAxiosError: true, response: { status: 409, data: { message: "Còn giao dịch QR đang chờ xử lý." } } });
+    fireEvent.click(screen.getByRole("button", { name: /^Hủy liên kết$/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Tiếp tục hủy liên kết" }));
+    expect(await screen.findByText("Còn giao dịch QR đang chờ xử lý.")).toBeTruthy();
+    expect(screen.queryByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { data: { hosted_link_url: "https://bankhub.sepay.vn.evil.test/path" } } } as never);
+    fireEvent.click(screen.getByRole("button", { name: /^Hủy liên kết$/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Tiếp tục hủy liên kết" }));
+    expect(await screen.findByText("Không thể kết nối SePay. Vui lòng thử lại.")).toBeTruthy();
+    expect(screen.queryByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+    expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
+  });
+
+  it("preserves the existing link flow and validates its own completion event", async () => {
+    linkedFixture();
+    connection = { enabled: true, account: null };
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" }));
+    const frame = await screen.findByTitle("Liên kết tài khoản SePay Bank Hub sandbox") as HTMLIFrameElement;
+    expect(vi.mocked(api.post)).toHaveBeenCalledExactlyOnceWith(`${bankHubPath}/link`, {}, { headers: { "X-Tenant-Id": "shop-a" } });
+    const calls = bankStatusCalls();
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK");
+    expect(bankStatusCalls()).toBe(calls);
+    connection = { enabled: true, account: sampleAccount };
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_LINK");
+    expect(await screen.findByText("Đã liên kết tài khoản ngân hàng.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Hủy liên kết$/ })).toBeTruthy();
+    expect(screen.queryByTitle("Liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+  });
+
+  it("throws away the hosted session on tenant switch and uses the new explicit tenant header", async () => {
+    linkedFixture();
+    const { rerender } = render(<PaymentsPage />, { wrapper: QueryWrapper });
+    const previousFrame = await openUnlink();
+    const previousSource = previousFrame.contentWindow;
+    accessState.tenantId = "shop-b";
+    rerender(<PaymentsPage />);
+    await screen.findByRole("button", { name: /^Hủy liên kết$/ });
+    expect(screen.queryByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+    const calls = bankStatusCalls();
+    hostedEvent(previousFrame, "FINISHED_BANK_ACCOUNT_UNLINK", new URL(hostedUrl).origin, previousSource);
+    expect(bankStatusCalls()).toBe(calls);
+    await openUnlink();
+    expect(vi.mocked(api.post)).toHaveBeenLastCalledWith(`${bankHubPath}/unlink`, {}, { headers: { "X-Tenant-Id": "shop-b" } });
+    expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === bankHubPath).at(-1)?.[1]).toMatchObject({ headers: { "X-Tenant-Id": "shop-b" } });
+  });
+
+  it("keeps the link iframe during provider delay, and retires it once synced", async () => {
+    linkedFixture();
+    connection = { enabled: true, account: null };
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" }));
+    const frame = await screen.findByTitle("Liên kết tài khoản SePay Bank Hub sandbox") as HTMLIFrameElement;
+    hostedEvent(frame, "FINISHED_BANK_ACCOUNT_LINK");
+    expect(await screen.findByText(/Chưa xác minh được liên kết/)).toBeTruthy();
+    expect(screen.getByTitle("Liên kết tài khoản SePay Bank Hub sandbox")).toBeTruthy();
+    connection = { enabled: true, account: sampleAccount };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    expect(await screen.findByText(/Đã liên kết MBBank/)).toBeTruthy();
+    expect(screen.queryByTitle("Liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+    connection = { enabled: true, account: null };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" });
+    expect(screen.queryByTitle("Liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
+  });
+
 });

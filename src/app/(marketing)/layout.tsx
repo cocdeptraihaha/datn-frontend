@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Tenantify | Nền tảng bán hàng đa cửa hàng",
+  title: "Tenantify | Tạo và quản lý cửa hàng trực tuyến",
   description:
-    "Tạo cửa hàng trực tuyến, chỉnh giao diện bằng Puck và quản lý sản phẩm, đơn hàng, thanh toán với Tenantify.",
+    "Tùy chỉnh giao diện, quản lý cửa hàng và tích hợp thanh toán đơn giản với Tenantify. Khám phá gian hàng demo đang hoạt động.",
 };
 
-export default function MarketingLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function MarketingLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <>{children}</>;
 }

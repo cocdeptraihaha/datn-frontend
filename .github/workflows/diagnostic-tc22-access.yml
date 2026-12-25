@@ -1,0 +1,254 @@
+name: TC2.2-02 read-only frontend log diagnostic
+
+on:
+  push:
+    branches: ['diagnostic/tc22-access-20261225']
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    name: Read two marked QA access records (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: SSH read-only exact marker verification
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/diagnostic/tc22-access-20261225" ] || [ "$GITHUB_EVENT_NAME" != "push" ]; then
+            echo "Unexpected trigger; not connecting" >&2
+            exit 1
+          fi
+          missing=""
+          [ -n "${VPS_HOST:-}" ] || missing="$missing VPS_HOST"
+          [ -n "${VPS_USER:-}" ] || missing="$missing VPS_USER"
+          [ -n "${VPS_PORT:-}" ] || missing="$missing VPS_PORT"
+          [ -n "${VPS_SSH_KEY:-}" ] || missing="$missing VPS_SSH_KEY"
+          [ -n "${VPS_KNOWN_HOSTS:-}" ] || missing="$missing VPS_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "Missing required repository secrets:$missing" >&2
+            exit 1
+          fi
+          case "$VPS_HOST" in ''|-*|*[!A-Za-z0-9.:_-]*) echo "Invalid SSH host format" >&2; exit 1 ;; esac
+          case "$VPS_USER" in ''|-*|*[!A-Za-z0-9._-]*) echo "Invalid SSH user format" >&2; exit 1 ;; esac
+          case "$VPS_PORT" in ''|0|*[!0-9]*) echo "Invalid SSH port format" >&2; exit 1 ;; esac
+          if [ "$VPS_PORT" -lt 1 ] || [ "$VPS_PORT" -gt 65535 ]; then
+            echo "Invalid SSH port range" >&2
+            exit 1
+          fi
+          umask 077
+          ssh_dir="$(mktemp -d "$RUNNER_TEMP/tc22-diagnostic-ssh.XXXXXX")"
+          ssh_key="$ssh_dir/id_key"
+          known_hosts="$ssh_dir/known_hosts"
+          cleanup() { rm -f -- "$ssh_key" "$known_hosts"; rmdir -- "$ssh_dir"; }
+          trap cleanup EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$ssh_key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" | tr -d '\r' > "$known_hosts"
+          chmod 600 "$ssh_key" "$known_hosts"
+          if ! grep -q 'BEGIN .*PRIVATE KEY' "$ssh_key" || ! grep -q . "$known_hosts"; then
+            echo "SSH key or pinned known hosts format invalid" >&2
+            exit 1
+          fi
+          ssh_opts=(
+            -i "$ssh_key"
+            -p "$VPS_PORT"
+            -o BatchMode=yes
+            -o RequestTTY=no
+            -o IdentitiesOnly=yes
+            -o PreferredAuthentications=publickey
+            -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$known_hosts"
+            -o GlobalKnownHostsFile=/dev/null
+            -o ConnectTimeout=15
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=2
+          )
+          destination="${VPS_USER}@${VPS_HOST}"
+          rc=0
+          ssh "${ssh_opts[@]}" "$destination" 'python3 -' 2>/dev/null <<'REMOTE_PY' || rc=$?
+          import datetime, json, os, pathlib, re, subprocess, sys
+          from collections import Counter
+
+          EXPECTED = {
+              "TC2202-20261225T070731Z-A-ab51665271": ("A", "nep-nha-qa17.tenantify.id.vn"),
+              "TC2202-20261225T070731Z-B-a7d8e54d68": ("B", "lshop.tenantify.id.vn"),
+          }
+          LOG_DIR = pathlib.Path("/var/log/nginx")
+          MAX_BYTES = 16 * 1024 * 1024
+          MAX_FILES = 12
+          MARKERS = tuple(EXPECTED.keys())
+          COUNT = Counter()
+          SEEN = set()
+          PARSED = Counter()
+          UNPARSED = Counter()
+          ISO_TS = re.compile(r"^[0-9T:+./\-\sZ]+$")
+          COMBINED_TS = re.compile(r"^\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4}$")
+          COMBINED_REQUEST = re.compile(
+              r'\[(?P<time>\d{2}/[A-Za-z]{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\]\s*'
+              r'"GET /[?]qa_probe=(?P<marker>TC2202-[A-Za-z0-9-]+) HTTP/[0-9.]+"\s+(?P<status>[1-5]\d\d)(?:\s|$)'
+          )
+
+          def emit(label, obj):
+              print(label + " " + json.dumps(obj, sort_keys=True, separators=(",", ":")), flush=True)
+
+          def safe_time(value):
+              if not isinstance(value, str) or len(value) > 45:
+                  return None
+              if COMBINED_TS.fullmatch(value):
+                  try:
+                      return datetime.datetime.strptime(value, "%d/%b/%Y:%H:%M:%S %z").astimezone(datetime.timezone.utc).isoformat()
+                  except ValueError:
+                      return None
+              if ISO_TS.fullmatch(value):
+                  try:
+                      t = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+                      if t.tzinfo is not None:
+                          return t.astimezone(datetime.timezone.utc).isoformat()
+                  except ValueError:
+                      return None
+              return None
+
+          def parse(line, marker):
+              expected_path = "/?qa_probe=" + marker
+              expected_host = EXPECTED[marker][1]
+              if line.lstrip().startswith("{"):
+                  try:
+                      d = json.loads(line)
+                  except (ValueError, TypeError):
+                      return None
+                  if not isinstance(d, dict):
+                      return None
+                  req = d.get("request")
+                  method = d.get("request_method") or d.get("method")
+                  path = d.get("request_uri") or d.get("uri") or d.get("path")
+                  if isinstance(req, str):
+                      m = re.fullmatch(r'GET (/\?qa_probe=TC2202-[A-Za-z0-9-]+) HTTP/[0-9.]+', req)
+                      if m:
+                          method, path = "GET", m.group(1)
+                  stat = d.get("status")
+                  time = safe_time(d.get("time_local") or d.get("time_iso8601") or d.get("@timestamp") or d.get("timestamp") or d.get("time"))
+                  if method != "GET" or path != expected_path or not re.fullmatch(r"[1-5]\d\d", str(stat)) or time is None:
+                      return None
+                  host = d.get("http_host") or d.get("host") or d.get("server_name")
+                  observed = host if host == expected_host else None
+                  return time, int(stat), observed
+              m = COMBINED_REQUEST.search(line)
+              if not m or m.group("marker") != marker:
+                  return None
+              time = safe_time(m.group("time"))
+              if time is None:
+                  return None
+              # Common/combined Nginx format does not prove host unless an explicit JSON field captures it.
+              return time, int(m.group("status")), None
+
+          def source_files():
+              try:
+                  entries = list(LOG_DIR.iterdir())
+                  COUNT["log_dir_listed"] = 1
+              except OSError:
+                  COUNT["log_dir_listed"] = 0
+                  entries = [LOG_DIR / "access.log", LOG_DIR / "access.log.1"]
+              files = []
+              for p in entries:
+                  # Only known access-style logs; no error log, archive decompression or arbitrary filesystem traversal.
+                  if len(p.name) > 120 or not re.fullmatch(r"[A-Za-z0-9._-]*access[A-Za-z0-9._-]*[.]log(?:[.]1)?", p.name, re.I):
+                      continue
+                  try:
+                      if p.is_symlink() or not p.is_file():
+                          continue
+                      st = p.stat()
+                  except OSError:
+                      continue
+                  files.append((st.st_mtime, p))
+              files.sort(reverse=True, key=lambda row: row[0])
+              COUNT["candidate_files"] = len(files)
+              return [p for _, p in files[:MAX_FILES]]
+
+          def filtered_lines(path, sudo=False):
+              # The only privileged read eligible is a bounded tail of an access log, with output immediately
+              # filtered ON THIS SERVER to the two fixed probe markers. Other records are never returned.
+              tail_cmd = ["tail", "-c", str(MAX_BYTES), "--", str(path)]
+              if sudo:
+                  tail_cmd = ["sudo", "-n", "--"] + tail_cmd
+              grep_cmd = ["grep", "-F", "-m", "8", "-e", MARKERS[0], "-e", MARKERS[1]]
+              try:
+                  with subprocess.Popen(tail_cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as tail:
+                      grep = subprocess.run(grep_cmd, stdin=tail.stdout, stdout=subprocess.PIPE,
+                                            stderr=subprocess.DEVNULL, timeout=25, check=False)
+                      tail.stdout.close()
+                      rc = tail.wait(timeout=8)
+                  if rc not in (0, -13, 141) or grep.returncode not in (0, 1):
+                      return None
+                  return grep.stdout.decode("utf-8", errors="replace").splitlines()
+              except (OSError, subprocess.TimeoutExpired):
+                  return None
+
+          def main():
+              for path in source_files():
+                  rows = filtered_lines(path)
+                  if rows is None:
+                      COUNT["ordinary_read_unavailable"] += 1
+                      rows = filtered_lines(path, sudo=True)
+                      if rows is None:
+                          COUNT["read_unavailable_even_with_existing_sudo"] += 1
+                          continue
+                      COUNT["existing_sudo_read"] += 1
+                  else:
+                      COUNT["ordinary_read"] += 1
+                  for line in rows:
+                      for marker in MARKERS:
+                          if marker not in line:
+                              continue
+                          row = parse(line, marker)
+                          if row is None:
+                              UNPARSED[marker] += 1
+                              continue
+                          timestamp, http, observed = row
+                          label, expected_host = EXPECTED[marker]
+                          key = (marker, timestamp, http, path.name)
+                          if key in SEEN:
+                              continue
+                          SEEN.add(key)
+                          PARSED[marker] += 1
+                          emit("QA_LOG_MATCH", {
+                              "host_label": label,
+                              "expected_host_from_controlled_client_probe": expected_host,
+                              "observed_host_field": observed,
+                              "host_evidence": "explicit matched host field" if observed else "marker mapping only; host field not verified from log format",
+                              "method": "GET",
+                              "request_path": "/?qa_probe=" + marker,
+                              "marker": marker,
+                              "server_time_utc": timestamp,
+                              "http_status": http,
+                              "log_source_basename": path.name,
+                              "log_tier": "frontend VPS nginx",
+                          })
+              emit("QA_LOG_SUMMARY", {
+                  "matched_markers": {m: PARSED[m] for m in MARKERS},
+                  "unparsed_markers": {m: UNPARSED[m] for m in MARKERS},
+                  "source_counts": dict(COUNT),
+                  "scan_limit_bytes_per_file": MAX_BYTES,
+                  "scan_limit_files": MAX_FILES,
+                  "rotations": "current and .1 only",
+                  "no_raw_log_records_exported": True,
+              })
+              return 0 if all(PARSED[m] > 0 for m in MARKERS) else 3
+
+          if __name__ == "__main__":
+              try:
+                  sys.exit(main())
+              except Exception as exc:
+                  emit("QA_LOG_ERROR", {"error_type": type(exc).__name__})
+                  sys.exit(4)
+
+          REMOTE_PY
+          printf 'QA_SSH_EXIT %s\n' "$rc"
+          exit "$rc"

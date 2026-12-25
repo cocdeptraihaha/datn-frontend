@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "./support/loopback-test";
 import { API, DEMO_PASSWORD, DEMO_USERS, PRODUCT_BEP_NHA, PRODUCT_GOC_SO } from "./support/real-e2e";
 
 async function loginToken(request: APIRequestContext, email: string) {

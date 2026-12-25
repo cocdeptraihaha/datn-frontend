@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/loopback-test";
 import { PLATFORM, PLATFORM_API, STORE_BEP_NHA, DEMO_USERS, loginUser } from "./support/real-e2e";
 
 test("platform suspends a tenant, blocks storefront sales and reactivates it", async ({ page }) => {
@@ -13,7 +13,7 @@ test("platform suspends a tenant, blocks storefront sales and reactivates it", a
       page.getByRole("heading", { name: "Tổng quan nền tảng", exact: true }),
     ).toBeVisible({ timeout: 120_000 });
 
-    await page.goto(`${PLATFORM}/superadmin/tenants`);
+    await page.goto(`${PLATFORM}/superadmin/tenants`, { waitUntil: "domcontentloaded" });
     await expect(
       page.getByRole("heading", { name: "Cửa hàng (Tenants)" }),
     ).toBeVisible({ timeout: 60_000 });
@@ -32,7 +32,7 @@ test("platform suspends a tenant, blocks storefront sales and reactivates it", a
 
     const storefront = await page.context().newPage();
     try {
-      await storefront.goto(`${STORE_BEP_NHA}/`);
+      await storefront.goto(`${STORE_BEP_NHA}/`, { waitUntil: "domcontentloaded" });
       const banner = storefront.getByTestId("storefront-suspension-banner");
       await expect(banner).toBeVisible({ timeout: 120_000 });
       await expect(banner).toContainText(
@@ -50,7 +50,7 @@ test("platform suspends a tenant, blocks storefront sales and reactivates it", a
       });
       reactivated = true;
 
-      await storefront.reload();
+      await storefront.reload({ waitUntil: "domcontentloaded" });
       await expect(
         storefront.getByTestId("storefront-suspension-banner"),
       ).toHaveCount(0, { timeout: 60_000 });

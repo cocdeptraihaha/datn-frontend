@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./support/loopback-test";
 import {
   API,
   PRODUCT_GOC_SO,
@@ -80,7 +80,7 @@ test("banking checkout shows a pending QR payment and becomes paid after sandbox
     });
   });
 
-  await page.goto(`${STORE_GOC_SO}/products/${PRODUCT_GOC_SO.slug}`);
+  await page.goto(`${STORE_GOC_SO}/products/${PRODUCT_GOC_SO.slug}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: PRODUCT_GOC_SO.name })).toBeVisible({
     timeout: 120_000,
   });
@@ -89,12 +89,12 @@ test("banking checkout shows a pending QR payment and becomes paid after sandbox
     timeout: 30_000,
   });
 
-  await page.goto(`${STORE_GOC_SO}/cart`);
+  await page.goto(`${STORE_GOC_SO}/cart`, { waitUntil: "domcontentloaded" });
   await expect(
     page.getByRole("heading", { name: /Giỏ hàng của bạn \(1 sản phẩm\)/ }),
   ).toBeVisible({ timeout: 60_000 });
   await page.getByRole("link", { name: "Tiến hành thanh toán" }).click();
-  await page.waitForURL("**/checkout", { timeout: 60_000 });
+  await page.waitForURL("**/checkout", { timeout: 60_000, waitUntil: "domcontentloaded" });
   await expect(page.getByText(PRODUCT_GOC_SO.name).first()).toBeVisible({ timeout: 60_000 });
 
   await fillCheckoutAddress(page, {
@@ -112,7 +112,7 @@ test("banking checkout shows a pending QR payment and becomes paid after sandbox
   await expect(submit).toBeEnabled({ timeout: 30_000 });
   await submit.click();
 
-  await page.waitForURL(`**/checkout/payment?order_number=${orderNumber}`, { timeout: 60_000 });
+  await page.waitForURL(`**/checkout/payment?order_number=${orderNumber}`, { timeout: 60_000, waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Chờ thanh toán" })).toBeVisible({
     timeout: 60_000,
   });

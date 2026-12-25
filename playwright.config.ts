@@ -4,6 +4,7 @@ const E2E_APP_PORT = Number(process.env.E2E_APP_PORT ?? 18461);
 const E2E_API_PORT = Number(process.env.E2E_API_PORT ?? 18460);
 const E2E_API_ORIGIN = `http://localhost:${E2E_API_PORT}/api`;
 const E2E_RUN_ROOT = process.env.E2E_RUN_ROOT?.trim() ?? "";
+const LOOPBACK_API_BRIDGE = process.env.E2E_LOOPBACK_API_BRIDGE === "1";
 const DEMO_PASSWORD = process.env.E2E_DEMO_PASSWORD ?? "E2e-Demo-Pass-123456";
 
 if (!E2E_RUN_ROOT) {
@@ -12,7 +13,7 @@ if (!E2E_RUN_ROOT) {
 
 const CHROMIUM_LAUNCH_ARGS = (hosts: string[]) => [
   "--no-proxy-server",
-  `--host-resolver-rules=${hosts.map((host) => `MAP ${host} 127.0.0.1`).join(", ")}`,
+  `--host-resolver-rules=${hosts.map((host) => `MAP ${host} 127.0.0.1`).join(", ")}${LOOPBACK_API_BRIDGE ? ", MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" : ""}`,
 ];
 
 const CONSOLIDATED_SPECS = [
@@ -47,6 +48,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${E2E_APP_PORT}`,
     actionTimeout: 15_000,
+    navigationTimeout: 60_000,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     launchOptions: {

@@ -76,6 +76,17 @@ npm run test:e2e
 - Chạy thật, cô lập bằng Apache và SQLite tạm; thanh toán QR được mô phỏng trong E2E.
 - Cần sibling `../backend` có `vendor/autoload.php`; đặt `PHP_BIN` hoặc `APACHE_HTTPD_BIN` khi cần.
 - Cần PHP có `php8apache2_4.dll`, Apache (mặc định Laragon) và Chromium Playwright.
+- Điều hướng có timeout 60 giây, chờ DOM sẵn sàng rồi kiểm các điều kiện UI/API cụ thể; không chờ tài nguyên phụ không liên quan đến nghiệp vụ.
+
+Nếu môi trường Windows làm reset hoặc treo kết nối HTTP từ Chromium tới localhost, có thể chạy chẩn đoán bằng bridge API loopback (PowerShell):
+
+```powershell
+$env:E2E_LOOPBACK_API_BRIDGE = "1"
+npm run test:e2e
+Remove-Item Env:E2E_LOOPBACK_API_BRIDGE
+```
+
+Chế độ này chỉ chạy với fixture SQLite tạm do `test:e2e` tạo, chuyển tiếp yêu cầu API qua Playwright tới đúng cổng PHP loopback, giữ phương thức, nội dung, header và phản hồi HTTP thực; không retry hay mô phỏng API nghiệp vụ. Kết quả kiểm thử giao diện và backend vẫn có giá trị trong phạm vi bridge, nhưng không thay thế kiểm chứng đường truyền API gốc từ Chromium, CORS/preflight trên mạng thật hoặc môi trường production. QR vẫn dùng mô phỏng như suite mặc định. Audit đính kèm từng ca chỉ ghi phương thức, đường dẫn, mã phản hồi và việc có header xác thực/cookie/CSRF, không ghi token hoặc giá trị cookie. Không dùng bridge cho URL hoặc dữ liệu production.
 
 ## Triển khai
 

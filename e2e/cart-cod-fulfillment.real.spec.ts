@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/loopback-test";
 import {
   APP,
   DEMO_USERS,
@@ -34,7 +34,7 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   const customerName = "E2E Guest Customer";
   const email = `e2e-guest-${stamp}@example.test`;
 
-  await page.goto(`${STORE_BEP_NHA}/products/${PRODUCT_BEP_NHA.slug}`);
+  await page.goto(`${STORE_BEP_NHA}/products/${PRODUCT_BEP_NHA.slug}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: PRODUCT_BEP_NHA.name })).toBeVisible({
     timeout: 120_000,
   });
@@ -43,12 +43,12 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
     timeout: 30_000,
   });
 
-  await page.goto(`${STORE_BEP_NHA}/cart`);
+  await page.goto(`${STORE_BEP_NHA}/cart`, { waitUntil: "domcontentloaded" });
   await expect(
     page.getByRole("heading", { name: /Giỏ hàng của bạn \(1 sản phẩm\)/ }),
   ).toBeVisible({ timeout: 60_000 });
   await page.getByRole("link", { name: "Tiến hành thanh toán" }).click();
-  await page.waitForURL("**/checkout", { timeout: 60_000 });
+  await page.waitForURL("**/checkout", { timeout: 60_000, waitUntil: "domcontentloaded" });
   await expect(page.getByText(PRODUCT_BEP_NHA.name).first()).toBeVisible({ timeout: 60_000 });
 
   await fillCheckoutAddress(page, {
@@ -60,7 +60,7 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   const submit = page.getByRole("button", { name: "Hoàn tất đặt hàng" });
   await expect(submit).toBeEnabled({ timeout: 30_000 });
   await submit.click();
-  await page.waitForURL(/\/checkout\/success\?order_number=/, { timeout: 120_000 });
+  await page.waitForURL(/\/checkout\/success\?order_number=/, { timeout: 120_000, waitUntil: "domcontentloaded" });
 
   await expect(page.getByRole("heading", { name: "Đặt hàng thành công!" })).toBeVisible({
     timeout: 60_000,
@@ -73,14 +73,14 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   expect(confirmationText.toLowerCase()).toContain("thanh toán tiền mặt");
 
   await loginUser(page, DEMO_USERS.ownerBepNha);
-  await page.waitForURL("**/admin", { timeout: 120_000 });
-  await page.goto(`${APP}/admin/orders`);
+  await page.waitForURL("**/admin", { timeout: 120_000, waitUntil: "domcontentloaded" });
+  await page.goto(`${APP}/admin/orders`, { waitUntil: "domcontentloaded" });
   const orderRow = page.locator("tr").filter({ has: page.getByText(orderNumber, { exact: true }) });
   await expect(orderRow).toBeVisible({ timeout: 120_000 });
 
   for (const action of ["Xác nhận đơn", "Bắt đầu giao hàng", "Xác nhận đã giao", "Hoàn thành đơn"]) {
     await advanceOrderStatus(page, orderRow, orderNumber, action);
-    await page.reload();
+    await page.reload({ waitUntil: "domcontentloaded" });
     await expect(orderRow).toBeVisible({ timeout: 120_000 });
   }
   await expect(orderRow).toContainText("Hoàn thành", { timeout: 30_000 });

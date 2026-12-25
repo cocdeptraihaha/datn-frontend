@@ -1,4 +1,4 @@
-import { expect, test, type Response } from "@playwright/test";
+import { expect, test, type Response } from "./support/loopback-test";
 import { APP, DEMO_USERS, STORE_BEP_NHA, loginUser } from "./support/real-e2e";
 
 const SEARCH_PLACEHOLDER = "Tìm theo tên sản phẩm, thương hiệu, mã SKU...";
@@ -19,7 +19,7 @@ test("merchant creates, edits and deletes a product and storefront visibility fo
   const updatedName = `E2E Catalog Updated ${stamp}`;
 
   await loginUser(page, DEMO_USERS.ownerBepNha);
-  await page.waitForURL("**/admin", { timeout: 120_000 });
+  await page.waitForURL("**/admin", { timeout: 120_000, waitUntil: "domcontentloaded" });
 
   await page.goto(`${APP}/admin/products/new`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Thêm sản phẩm mới" })).toBeVisible({
@@ -35,7 +35,7 @@ test("merchant creates, edits and deletes a product and storefront visibility fo
   );
   await page.getByRole("button", { name: "Lưu sản phẩm" }).click();
   await expectResponseStatus(await createResponsePromise, 201, "POST /admin/products");
-  await page.waitForURL(/\/admin\/products\/?$/, { timeout: 120_000 });
+  await page.waitForURL(/\/admin\/products\/?$/, { timeout: 120_000, waitUntil: "domcontentloaded" });
 
   await page.getByPlaceholder(SEARCH_PLACEHOLDER).fill(stamp);
   const row = page.locator("tr", { hasText: slug });
@@ -44,13 +44,13 @@ test("merchant creates, edits and deletes a product and storefront visibility fo
 
   const storefront = await page.context().newPage();
   try {
-    await storefront.goto(`${STORE_BEP_NHA}/products/${slug}`);
+    await storefront.goto(`${STORE_BEP_NHA}/products/${slug}`, { waitUntil: "domcontentloaded" });
     await expect(storefront.getByRole("heading", { name: createdName })).toBeVisible({
       timeout: 120_000,
     });
 
     await row.getByTitle("Chỉnh sửa sản phẩm").click();
-    await page.waitForURL(/\/admin\/products\/\d+$/, { timeout: 60_000 });
+    await page.waitForURL(/\/admin\/products\/\d+$/, { timeout: 60_000, waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Chỉnh sửa sản phẩm" })).toBeVisible({
       timeout: 120_000,
     });
@@ -63,12 +63,12 @@ test("merchant creates, edits and deletes a product and storefront visibility fo
     );
     await page.getByRole("button", { name: "Lưu thay đổi" }).click();
     await expectResponseStatus(await updateResponsePromise, 200, "PUT /admin/products");
-    await page.waitForURL(/\/admin\/products\/?$/, { timeout: 120_000 });
+    await page.waitForURL(/\/admin\/products\/?$/, { timeout: 120_000, waitUntil: "domcontentloaded" });
 
     await page.getByPlaceholder(SEARCH_PLACEHOLDER).fill(stamp);
     await expect(row).toContainText(updatedName, { timeout: 60_000 });
 
-    await storefront.reload();
+    await storefront.reload({ waitUntil: "domcontentloaded" });
     await expect(storefront.getByRole("heading", { name: updatedName })).toBeVisible({
       timeout: 120_000,
     });
@@ -83,7 +83,7 @@ test("merchant creates, edits and deletes a product and storefront visibility fo
     await expectResponseStatus(await deleteResponsePromise, 200, "DELETE /admin/products");
     await expect(row).toHaveCount(0, { timeout: 60_000 });
 
-    await storefront.goto(`${STORE_BEP_NHA}/products/${slug}`);
+    await storefront.goto(`${STORE_BEP_NHA}/products/${slug}`, { waitUntil: "domcontentloaded" });
     await expect(
       storefront.getByRole("heading", { name: "Không tìm thấy sản phẩm" }),
     ).toBeVisible({ timeout: 120_000 });

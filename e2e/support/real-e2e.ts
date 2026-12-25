@@ -54,7 +54,7 @@ export async function loginUser(
   origin: string = APP,
   password: string = DEMO_PASSWORD,
 ) {
-  await page.goto(`${origin}/auth/login?switch=1`);
+  await page.goto(`${origin}/auth/login?switch=1`, { waitUntil: "domcontentloaded" });
   await expect(page.locator("#email")).toBeVisible({ timeout: 120_000 });
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);

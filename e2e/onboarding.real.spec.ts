@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./support/loopback-test";
 import { waitForMerchantRegistrationOtpCode } from "./support/mail-otp-log";
 import { cssThemeVars } from "./support/puck";
 import { APP, storeOrigin } from "./support/real-e2e";
@@ -32,7 +32,7 @@ test("merchant registers a tenant by OTP, creates a store and enters admin", asy
 
   try {
     await test.step("register by OTP and land on create-store", async () => {
-      await page.goto(`${APP}/auth/register`);
+      await page.goto(`${APP}/auth/register`, { waitUntil: "domcontentloaded" });
       await expect(page.locator("#name")).toBeVisible({ timeout: 60_000 });
       await page.locator("#name").fill("E2E Onboarding Merchant");
       await page.locator("#email").fill(merchantEmail);
@@ -43,14 +43,14 @@ test("merchant registers a tenant by OTP, creates a store and enters admin", asy
       const otp = await waitForMerchantRegistrationOtpCode(merchantEmail);
       await page.locator("#otp").fill(otp);
       await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-      await page.waitForURL("**/auth/create-store", { timeout: 60_000 });
+      await page.waitForURL("**/auth/create-store", { timeout: 60_000, waitUntil: "domcontentloaded" });
       await expect(
         page.getByRole("heading", { name: "Thiết lập cửa hàng của bạn" }),
       ).toBeVisible({ timeout: 30_000 });
       expect(await page.evaluate(() => localStorage.getItem("access_token"))).not.toBeNull();
       expect(trialPosts).toHaveLength(0);
 
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded" });
       await expect(
         page.getByRole("heading", { name: "Thiết lập cửa hàng của bạn" }),
       ).toBeVisible({ timeout: 30_000 });
@@ -109,7 +109,7 @@ test("merchant registers a tenant by OTP, creates a store and enters admin", asy
 
     await test.step("trial enters admin, logout and re-login with password", async () => {
       await page.getByRole("button", { name: "Tiếp tục dùng thử" }).click();
-      await page.waitForURL("**/admin", { timeout: 60_000 });
+      await page.waitForURL("**/admin", { timeout: 60_000, waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { name: "Tổng quan cửa hàng" })).toBeVisible({
         timeout: 60_000,
       });
@@ -121,11 +121,11 @@ test("merchant registers a tenant by OTP, creates a store and enters admin", asy
       await page.locator("#email").fill(merchantEmail);
       await page.locator("#password").fill(password);
       await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-      await page.waitForURL("**/admin", { timeout: 60_000 });
+      await page.waitForURL("**/admin", { timeout: 60_000, waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { name: "Tổng quan cửa hàng" })).toBeVisible({
         timeout: 60_000,
       });
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded" });
       await expect(page.getByRole("heading", { name: "Tổng quan cửa hàng" })).toBeVisible({
         timeout: 60_000,
       });
@@ -134,7 +134,7 @@ test("merchant registers a tenant by OTP, creates a store and enters admin", asy
     await test.step("public storefront serves the newly registered tenant", async () => {
       const sf = await page.context().newPage();
       storefront = sf;
-      await sf.goto(`${shopOrigin}/`);
+      await sf.goto(`${shopOrigin}/`, { waitUntil: "domcontentloaded" });
       await expect(
         sf.getByRole("heading", {
           name: "Mua sắm hiện đại, tìm đúng thứ bạn cần",

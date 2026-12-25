@@ -15,7 +15,14 @@ const TENANT_ID = "shop-a";
 
 const previewResponse = (
   targetId: number,
-  options: { tenantId?: string; currentOwnerId?: number; targetEmail?: string } = {},
+  options: {
+    tenantId?: string;
+    currentOwnerId?: number;
+    targetEmail?: string;
+    ownershipRevision?: string | number | null;
+    legacy?: boolean;
+    omitRevision?: boolean;
+  } = {},
 ) => {
   const targetEmail = options.targetEmail ?? `owner${targetId}@example.com`;
   return {
@@ -35,7 +42,17 @@ const previewResponse = (
           role_before: "staff",
           role_after: "owner",
         },
-        confirmation: { target_email: targetEmail },
+        confirmation: {
+          target_email: targetEmail,
+          ...(options.legacy
+            ? {}
+            : {
+                requires: ["expected_owner_id", "expected_ownership_revision"],
+                ...(options.omitRevision
+                  ? {}
+                  : { ownership_revision: options.ownershipRevision === undefined ? "0" : options.ownershipRevision }),
+              }),
+        },
         impact: {},
       },
     },
@@ -65,7 +82,7 @@ const renderDialog = () => {
 };
 
 const setTarget = (value: string) => {
-  fireEvent.change(screen.getByLabelText(/ID tài khoản chủ sở hữu mới/), {
+  fireEvent.change(screen.getByLabelText(/ID tài khoản nhận quyền owner/), {
     target: { value },
   });
 };
@@ -74,7 +91,7 @@ const previewButton = () =>
   screen.getByRole("button", { name: "Xem trước tác động" }) as HTMLButtonElement;
 
 const confirmButton = () =>
-  screen.getByRole("button", { name: "Xác nhận chuyển chủ" }) as HTMLButtonElement;
+  screen.getByRole("button", { name: "Xác nhận chuyển quyền" }) as HTMLButtonElement;
 
 const loadPreviewFor = async (targetId: number) => {
   setTarget(String(targetId));
@@ -103,6 +120,8 @@ describe("TransferOwnerDialog", () => {
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
 
     const { onDone } = renderDialog();
+    expect(screen.getByText("Chuyển quyền quản trị cửa hàng")).toBeTruthy();
+    expect(screen.getByText(/Không chuyển quyền sở hữu pháp lý của doanh nghiệp hoặc tài khoản ngân hàng/)).toBeTruthy();
     await loadPreviewFor(25);
 
     expect((screen.getByLabelText(/Email xác nhận/) as HTMLInputElement).value).toBe(
@@ -111,7 +130,7 @@ describe("TransferOwnerDialog", () => {
     expect(confirmButton().disabled).toBe(false);
 
     fireEvent.click(confirmButton());
-    expect(await screen.findByText("Vui lòng nhập lý do chuyển chủ sở hữu.")).toBeTruthy();
+    expect(await screen.findByText("Vui lòng nhập lý do chuyển quyền quản trị.")).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
 
     setReason("  Chủ cũ nghỉ việc  ");
@@ -121,11 +140,64 @@ describe("TransferOwnerDialog", () => {
     expect(api.post).toHaveBeenCalledWith("/superadmin/tenants/shop-a/transfer-owner", {
       target_user_id: 25,
       expected_owner_id: 7,
+      expected_ownership_revision: "0",
       target_email: "owner25@example.com",
       reason: "Chủ cũ nghỉ việc",
       confirm: true,
     });
     expect(toast.success).toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the older backend contract working when the preview does not advertise ownership revision", async () => {
+    vi.mocked(api.get).mockResolvedValue(previewResponse(25, { legacy: true }));
+    vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
+    const { onDone } = renderDialog();
+    await loadPreviewFor(25);
+    setReason("Chuyển chủ");
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.post).mock.calls[0][1]).not.toHaveProperty("expected_ownership_revision");
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { omitRevision: true },
+    { ownershipRevision: null },
+    { ownershipRevision: 0 },
+    { ownershipRevision: "01" },
+    { ownershipRevision: "0\n" },
+    { ownershipRevision: "123456789012345678901" },
+  ])("rejects an advertised missing or invalid revision before confirmation (%j)", async (options) => {
+    vi.mocked(api.get).mockResolvedValue(previewResponse(25, options));
+    renderDialog();
+    setTarget("25");
+    fireEvent.click(previewButton());
+    expect(await screen.findByText(/Dữ liệu xem trước không khớp/)).toBeTruthy();
+    expect(confirmButton().disabled).toBe(true);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("invalidates a stale transfer revision and sends the exact fresh revision after re-preview", async () => {
+    vi.mocked(api.get)
+      .mockResolvedValueOnce(previewResponse(25, { ownershipRevision: "3" }))
+      .mockResolvedValueOnce(previewResponse(25, { ownershipRevision: "9007199254740993" }));
+    vi.mocked(api.post)
+      .mockRejectedValueOnce({ response: { status: 422, data: { errors: { expected_ownership_revision: ["Lịch sử chuyển chủ đã thay đổi."] } } } })
+      .mockResolvedValueOnce({ data: { data: {} } });
+    const { onDone } = renderDialog();
+    await loadPreviewFor(25);
+    setReason("Chuyển chủ");
+    fireEvent.click(confirmButton());
+    expect(await screen.findByText(/Lịch sử chuyển quyền quản trị đã thay đổi/)).toBeTruthy();
+    expect(confirmButton().disabled).toBe(true);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(vi.mocked(api.post).mock.calls[0][1]).toHaveProperty("expected_ownership_revision", "3");
+    fireEvent.click(previewButton());
+    await screen.findByText("Tác động dự kiến");
+    fireEvent.click(confirmButton());
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.post).mock.calls[1][1]).toHaveProperty("expected_ownership_revision", "9007199254740993");
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
@@ -151,7 +223,7 @@ describe("TransferOwnerDialog", () => {
 
     expect(
       await screen.findByText(
-        "Thông tin chủ sở hữu hiện tại đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển chủ sở hữu.",
+        "Thông tin tài khoản owner hiện tại đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển quyền quản trị.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText("Tác động dự kiến")).toBeNull();
@@ -239,7 +311,7 @@ describe("TransferOwnerDialog", () => {
     fireEvent.click(previewButton());
 
     expect(
-      await screen.findByText("Vui lòng nhập ID tài khoản chủ sở hữu mới (số nguyên dương)."),
+      await screen.findByText("Vui lòng nhập ID tài khoản nhận quyền owner (số nguyên dương)."),
     ).toBeTruthy();
     expect(api.get).not.toHaveBeenCalled();
     expect(confirmButton().disabled).toBe(true);

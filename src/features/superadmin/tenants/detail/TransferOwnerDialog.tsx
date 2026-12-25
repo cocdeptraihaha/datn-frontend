@@ -28,7 +28,25 @@ import { cn } from "@/lib/utils";
 import { describeTransferImpact, type TransferPreview } from "./types";
 
 const STALE_PREVIEW_MESSAGE =
-  "Thông tin chủ sở hữu hiện tại đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển chủ sở hữu.";
+  "Thông tin tài khoản owner hiện tại đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển quyền quản trị.";
+
+const STALE_REVISION_MESSAGE =
+  "Lịch sử chuyển quyền quản trị đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển quyền quản trị cửa hàng.";
+
+// A missing field is accepted only for an older backend that does not advertise
+// this contract, so the frontend can be deployed first. The upgraded backend
+// always requires a revision before an ownership change. Never coerce the ID
+// to a JavaScript number, which can lose precision for large database IDs.
+const previewOwnershipRevision = (preview: TransferPreview): string | undefined | null => {
+  const revision = preview.confirmation?.ownership_revision;
+  const requirements = preview.confirmation?.requires;
+  if (requirements !== undefined && !Array.isArray(requirements)) return null;
+  const required = requirements?.includes("expected_ownership_revision") === true;
+  if (revision === undefined) return required ? null : undefined;
+  return typeof revision === "string" && revision.trim() === revision && /^(?:0|[1-9][0-9]{0,19})$/.test(revision)
+    ? revision
+    : null;
+};
 
 const parsePositiveInt = (value: string | number | null | undefined): number | null => {
   if (typeof value === "number") {
@@ -51,7 +69,7 @@ const previewMatchesTarget = (
   if (preview.tenant?.id === undefined || preview.tenant?.id === null) return false;
   if (String(preview.tenant.id) !== String(tenantId)) return false;
   if (parsePositiveInt(preview.new_owner?.id) !== targetId) return false;
-  return parsePositiveInt(preview.current_owner?.id) !== null;
+  return parsePositiveInt(preview.current_owner?.id) !== null && previewOwnershipRevision(preview) !== null;
 };
 
 export default function TransferOwnerDialog({
@@ -80,7 +98,7 @@ export default function TransferOwnerDialog({
     const targetId = parsePositiveInt(userId);
     if (targetId === null) {
       previewRequestRef.current += 1;
-      setPreviewError("Vui lòng nhập ID tài khoản chủ sở hữu mới (số nguyên dương).");
+      setPreviewError("Vui lòng nhập ID tài khoản nhận quyền owner (số nguyên dương).");
       setPreview(null);
       setPreviewBusy(false);
       return;
@@ -105,7 +123,7 @@ export default function TransferOwnerDialog({
       }
       if (!previewMatchesTarget(loaded, tenantId, targetId)) {
         setPreviewError(
-          "Dữ liệu xem trước không khớp cửa hàng hoặc tài khoản chủ sở hữu mới. Vui lòng xem trước lại tác động.",
+          "Dữ liệu xem trước không khớp cửa hàng hoặc tài khoản nhận quyền owner. Vui lòng xem trước lại tác động.",
         );
         return;
       }
@@ -116,12 +134,12 @@ export default function TransferOwnerDialog({
       if (requestId !== previewRequestRef.current) return;
       if (isApiUnavailable(caught)) {
         setPreviewUnavailable(true);
-        setPreviewError("API xem trước tác động chuyển chủ sở hữu chưa sẵn sàng.");
+        setPreviewError("API xem trước tác động chuyển quyền quản trị chưa sẵn sàng.");
       } else {
         const fieldErrors = getApiFieldErrors(caught);
         const targetError = firstFieldError(fieldErrors, "target_user_id");
         setPreviewError(
-          targetError || describeMutationError(caught, "Không lấy được tác động chuyển chủ sở hữu."),
+          targetError || describeMutationError(caught, "Không lấy được tác động chuyển quyền quản trị."),
         );
       }
     } finally {
@@ -132,28 +150,30 @@ export default function TransferOwnerDialog({
   const confirm = async () => {
     if (busy) return;
     if (!preview) {
-      setError("Cần xem trước tác động trước khi chuyển chủ sở hữu.");
+      setError("Cần xem trước tác động trước khi chuyển quyền quản trị.");
       return;
     }
     const targetId = parsePositiveInt(userId);
     const expectedOwnerId = parsePositiveInt(preview.current_owner?.id);
+    const ownershipRevision = previewOwnershipRevision(preview);
     if (
       targetId === null ||
       expectedOwnerId === null ||
+      ownershipRevision === null ||
       !previewMatchesTarget(preview, tenantId, targetId)
     ) {
       setPreview(null);
       setError(
-        "Thông tin xem trước không khớp cửa hàng hoặc tài khoản chủ sở hữu mới. Vui lòng xem trước lại tác động trước khi chuyển chủ sở hữu.",
+        "Thông tin xem trước không khớp cửa hàng hoặc tài khoản nhận quyền owner. Vui lòng xem trước lại tác động trước khi chuyển quyền quản trị.",
       );
       return;
     }
     if (!reason.trim()) {
-      setError("Vui lòng nhập lý do chuyển chủ sở hữu.");
+      setError("Vui lòng nhập lý do chuyển quyền quản trị.");
       return;
     }
     if (!email.trim()) {
-      setError("Vui lòng nhập email xác nhận chủ sở hữu mới.");
+      setError("Vui lòng nhập email xác nhận tài khoản nhận quyền owner.");
       return;
     }
     setBusy(true);
@@ -162,15 +182,18 @@ export default function TransferOwnerDialog({
       await api.post(superadminEndpoint("tenants", String(tenantId)) + "/transfer-owner", {
         target_user_id: targetId,
         expected_owner_id: expectedOwnerId,
+        ...(ownershipRevision !== undefined ? { expected_ownership_revision: ownershipRevision } : {}),
         target_email: email.trim().toLowerCase(),
         reason: reason.trim(),
         confirm: true,
       });
-      toast.success("Đã chuyển chủ sở hữu cửa hàng.");
+      toast.success("Đã chuyển quyền quản trị cửa hàng.");
       onDone();
     } catch (caught: unknown) {
       const fieldErrors = getApiFieldErrors(caught);
+      const revisionError = firstFieldError(fieldErrors, "expected_ownership_revision");
       const staleFieldError =
+        revisionError ||
         firstFieldError(fieldErrors, "expected_owner_id") ||
         firstFieldError(fieldErrors, "tenant") ||
         firstFieldError(fieldErrors, "target_user_id");
@@ -179,7 +202,7 @@ export default function TransferOwnerDialog({
         const message =
           firstFieldError(fieldErrors, "tenant") ||
           firstFieldError(fieldErrors, "target_user_id") ||
-          STALE_PREVIEW_MESSAGE;
+          (revisionError ? STALE_REVISION_MESSAGE : STALE_PREVIEW_MESSAGE);
         setError(message);
         toast.error(message);
         return;
@@ -187,7 +210,7 @@ export default function TransferOwnerDialog({
       const message =
         firstFieldError(fieldErrors, "target_email") ||
         firstFieldError(fieldErrors, "reason") ||
-        describeMutationError(caught, "Chuyển chủ sở hữu thất bại.");
+        describeMutationError(caught, "Chuyển quyền quản trị cửa hàng thất bại.");
       setError(message);
       toast.error(message);
     } finally {
@@ -203,14 +226,17 @@ export default function TransferOwnerDialog({
 
   return (
     <Modal
-      title="Chuyển chủ sở hữu cửa hàng"
-      description={`Cửa hàng: ${displayName}. Xem trước tác động đến quyền và gói trước khi xác nhận.`}
+      title="Chuyển quyền quản trị cửa hàng"
+      description={`Cửa hàng: ${displayName}. Xem trước tác động đến vai trò owner/admin và gói dịch vụ trước khi xác nhận.`}
       onClose={onClose}
       wide
     >
       <div className="space-y-4">
+        <Notice tone="warning" title="Phạm vi chuyển quyền">
+          Thao tác chỉ thay đổi vai trò owner/admin và liên kết gói dịch vụ trong Tenantify. Không chuyển quyền sở hữu pháp lý của doanh nghiệp hoặc tài khoản ngân hàng. Xác minh danh tính/KYC và giấy tờ pháp lý nằm ngoài phạm vi prototype.
+        </Notice>
         <div>
-          <label htmlFor="transfer-user-id" className={SA_LABEL}>ID tài khoản chủ sở hữu mới *</label>
+          <label htmlFor="transfer-user-id" className={SA_LABEL}>ID tài khoản nhận quyền owner *</label>
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
             <input
               id="transfer-user-id"
@@ -247,7 +273,7 @@ export default function TransferOwnerDialog({
 
         {previewUnavailable ? (
           <Notice tone="warning" title="API xem trước chưa sẵn sàng">
-            Không thể xác nhận chuyển chủ sở hữu khi chưa xem được tác động. Endpoint dự kiến:{" "}
+            Không thể xác nhận chuyển quyền quản trị khi chưa xem được tác động. Endpoint dự kiến:{" "}
             <code className="break-all">{superadminEndpoint("tenants", String(tenantId))}/transfer-owner/preview</code>
           </Notice>
         ) : null}
@@ -256,14 +282,14 @@ export default function TransferOwnerDialog({
           <Panel title="Tác động dự kiến" className="bg-[var(--sa-panel-raised)]">
             <dl className="grid gap-2 text-sm">
               <div className="flex flex-wrap justify-between gap-2">
-                <dt className={SA_MUTED}>Chủ hiện tại</dt>
+                <dt className={SA_MUTED}>Tài khoản owner hiện tại</dt>
                 <dd>
                   {preview.current_owner?.email || preview.current_owner?.name || "—"}
                   {preview.current_owner?.role_after ? ` → ${preview.current_owner.role_after}` : ""}
                 </dd>
               </div>
               <div className="flex flex-wrap justify-between gap-2">
-                <dt className={SA_MUTED}>Chủ mới</dt>
+                <dt className={SA_MUTED}>Tài khoản nhận quyền owner</dt>
                 <dd>
                   {preview.new_owner?.email || preview.new_owner?.name || email}
                   {preview.new_owner?.role_after
@@ -294,13 +320,13 @@ export default function TransferOwnerDialog({
         ) : null}
 
         <div>
-          <label htmlFor="transfer-email" className={SA_LABEL}>Email xác nhận chủ sở hữu mới *</label>
+          <label htmlFor="transfer-email" className={SA_LABEL}>Email xác nhận tài khoản nhận quyền owner *</label>
           <input
             id="transfer-email"
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="Phải khớp email tài khoản chủ mới"
+            placeholder="Phải khớp email tài khoản nhận quyền owner"
             className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
           />
         </div>
@@ -332,7 +358,7 @@ export default function TransferOwnerDialog({
             className={cn(SA_BTN, SA_FOCUS)}
             title={!previewIsCurrent ? "Cần xem trước tác động trước khi xác nhận" : undefined}
           >
-            {busy ? "Đang chuyển…" : "Xác nhận chuyển chủ"}
+            {busy ? "Đang chuyển…" : "Xác nhận chuyển quyền"}
           </button>
         </div>
       </div>

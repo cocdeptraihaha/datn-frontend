@@ -262,7 +262,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
                     className={cn(SA_BTN_SECONDARY, "mt-3", SA_FOCUS)}
                   >
                     <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-                    Chuyển chủ sở hữu
+                    Chuyển quyền quản trị cửa hàng
                   </button>
                 ) : null}
               </div>
@@ -383,7 +383,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
             )}
           </Panel>
 
-          <Panel title="Lịch sử chuyển chủ sở hữu" className="sm:col-span-2" actions={<Store className="h-4 w-4 text-[var(--sa-accent)]" aria-hidden="true" />}>
+          <Panel title="Lịch sử chuyển quyền quản trị" className="sm:col-span-2" actions={<Store className="h-4 w-4 text-[var(--sa-accent)]" aria-hidden="true" />}>
             {transfers.length > 0 ? (
               <ul className="space-y-2">
                 {transfers.map((item, index) => (
@@ -409,7 +409,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
               </ul>
             ) : (
               <Notice tone="muted">
-                Chưa có thông tin về lịch sử chuyển chủ sở hữu.
+                Chưa có thông tin về lịch sử chuyển quyền quản trị.
               </Notice>
             )}
           </Panel>

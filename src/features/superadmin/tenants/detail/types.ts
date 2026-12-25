@@ -86,7 +86,11 @@ export type TransferPreview = {
     existing_sessions?: string;
     other_shops_unchanged?: string[];
   } | null;
-  confirmation?: { target_email?: string | null; requires?: string[] } | null;
+  confirmation?: {
+    target_email?: string | null;
+    requires?: string[];
+    ownership_revision?: string | null;
+  } | null;
   warnings?: string[] | null;
 };
 

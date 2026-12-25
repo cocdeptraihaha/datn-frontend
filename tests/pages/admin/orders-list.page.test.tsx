@@ -311,10 +311,10 @@ describe("AdminOrdersPage order links and action state", () => {
     expect(listCall?.[1]).toMatchObject({ params: { page: 2, search: "12" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
-    expect(await screen.findByText(/Đơn hàng ORD-12/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /^Đơn hàng ORD-12$/, level: 1 })).toBeTruthy();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Đóng" })[0]);
-    await waitFor(() => expect(screen.queryByText(/Đơn hàng ORD-12/)).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /^Đơn hàng ORD-12$/, level: 1 })).toBeNull());
 
     expect((search as HTMLInputElement).value).toBe("12");
     expect(screen.getByText("ORD-12")).toBeTruthy();

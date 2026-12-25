@@ -9,8 +9,8 @@ import {
   loginUser,
 } from "./support/real-e2e";
 
-async function advanceOrderStatus(page: Page, orderRow: ReturnType<Page["locator"]>, action: string) {
-  const dialogHeading = page.getByRole("heading", { name: /Chi Tiết Đơn: / });
+async function advanceOrderStatus(page: Page, orderRow: ReturnType<Page["locator"]>, orderNumber: string, action: string) {
+  const dialogHeading = page.getByRole("heading", { name: `Đơn hàng ${orderNumber}`, exact: true, level: 1 });
   await orderRow.getByRole("button", { name: "Xem & Xử lý" }).click();
   await expect(dialogHeading).toBeVisible({ timeout: 30_000 });
   const responsePromise = page.waitForResponse(
@@ -65,7 +65,7 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   await expect(page.getByRole("heading", { name: "Đặt hàng thành công!" })).toBeVisible({
     timeout: 60_000,
   });
-  const orderNumber = new URL(page.url()).searchParams.get("order_number");
+  const orderNumber = new URL(page.url()).searchParams.get("order_number") ?? "";
   expect(orderNumber).toMatch(/^ORD-[A-Z0-9]{4}-\d{14}$/);
   const confirmationText = await page.locator("body").innerText();
   expect(confirmationText).toContain(customerName);
@@ -75,11 +75,11 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   await loginUser(page, DEMO_USERS.ownerBepNha);
   await page.waitForURL("**/admin", { timeout: 120_000 });
   await page.goto(`${APP}/admin/orders`);
-  const orderRow = page.locator("tr").filter({ has: page.getByText(orderNumber!, { exact: true }) });
+  const orderRow = page.locator("tr").filter({ has: page.getByText(orderNumber, { exact: true }) });
   await expect(orderRow).toBeVisible({ timeout: 120_000 });
 
   for (const action of ["Xác nhận đơn", "Bắt đầu giao hàng", "Xác nhận đã giao", "Hoàn thành đơn"]) {
-    await advanceOrderStatus(page, orderRow, action);
+    await advanceOrderStatus(page, orderRow, orderNumber, action);
     await page.reload();
     await expect(orderRow).toBeVisible({ timeout: 120_000 });
   }

@@ -7,19 +7,45 @@ import { unwrapData } from "@/lib/apiEnvelope";
 
 export type BankHubConnectionStatus = {
   enabled: boolean;
-  account: { bank_name: string; account_holder: string; last_four: string } | null;
+  active_account_keys?: string[] | null;
+  account: {
+    account_key?: string;
+    bank_name: string;
+    account_holder: string;
+    last_four: string;
+    qr_status?: "ready" | "bank_api_disconnected" | "virtual_account_required" | "account_type_unverified" | "not_linked";
+  } | null;
 };
 
 type HostedPurpose = "link" | "unlink";
-type HostedSession = { purpose: HostedPurpose; url: string; origin: string };
+type HostedAction = { purpose: "link" } | { purpose: "unlink"; accountKey: string };
+type Verification = { purpose: "link" } | { purpose: "unlink"; targetKey: string };
+type HostedSession = Verification & { url: string; origin: string };
+
+const isAccountKey = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+
+function confirmsUnlink(status: BankHubConnectionStatus | undefined, targetKey: string) {
+  const active = status?.active_account_keys;
+  if (!status?.enabled || !Array.isArray(active) || !active.every(isAccountKey)) {
+    return false;
+  }
+  // Reject contradictory/incomplete responses, not just a selected-account change.
+  if (status.account && (!isAccountKey(status.account.account_key) || !active.includes(status.account.account_key))) {
+    return false;
+  }
+  return !active.includes(targetKey);
+}
 
 const endpoint = "/admin/payments/sepay-bank-hub";
+const linkSuccess = "Đã liên kết tài khoản ngân hàng.";
+const unlinkSuccess = "Đã hủy liên kết tài khoản ngân hàng.";
 const finishEvents = {
   link: "FINISHED_BANK_ACCOUNT_LINK",
   unlink: "FINISHED_BANK_ACCOUNT_UNLINK",
 } as const;
 
-function validateHostedSession(url: string, purpose: HostedPurpose): HostedSession {
+function validateHostedSession(url: string, purpose: HostedPurpose, targetKey?: string): HostedSession {
   const parsed = new URL(url);
   if (
     parsed.protocol !== "https:" ||
@@ -30,13 +56,19 @@ function validateHostedSession(url: string, purpose: HostedPurpose): HostedSessi
   ) {
     throw new Error("Invalid SePay hosted link");
   }
+  if (purpose === "unlink") {
+    if (!isAccountKey(targetKey)) throw new Error("Invalid SePay unlink target");
+    return { purpose, targetKey, url: parsed.href, origin: parsed.origin };
+  }
+
   return { purpose, url: parsed.href, origin: parsed.origin };
 }
 
 export function useBankHubConnection(tenantId: string) {
   const [session, setSession] = useState<HostedSession | null>(null);
   const sessionRef = useRef<HostedSession | null>(null);
-  const [pendingVerification, setPendingVerification] = useState<HostedPurpose | null>(null);
+  const [pendingVerification, setPendingVerification] = useState<Verification | null>(null);
+  const [verifiedUnlinkKey, setVerifiedUnlinkKey] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const verifyingRef = useRef(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,19 +95,24 @@ export function useBankHubConnection(tenantId: string) {
   if (session?.purpose === "link" && status.data?.enabled && status.data.account) {
     setSession(null);
     setPendingVerification(null);
-    setNotice("Đã liên kết tài khoản ngân hàng.");
+    setNotice(linkSuccess);
   }
 
   const action = useMutation({
-    mutationFn: async (purpose: HostedPurpose) => {
-      const response = unwrapData<{ hosted_link_url: string }>(
-        (await api.post(`${endpoint}/${purpose}`, {}, { headers })).data,
+    mutationFn: async (action: HostedAction) => {
+      const body = action.purpose === "unlink" ? { expected_account_key: action.accountKey } : {};
+      const response = unwrapData<{ hosted_link_url: string; verification_key?: string }>(
+        (await api.post(`${endpoint}/${action.purpose}`, body, { headers })).data,
       );
-      return validateHostedSession(response.hosted_link_url, purpose);
+      if (action.purpose === "unlink" && response.verification_key !== action.accountKey) {
+        throw new Error("SePay unlink target changed");
+      }
+      return validateHostedSession(response.hosted_link_url, action.purpose, response.verification_key);
     },
     onMutate: () => {
       setNotice(null);
       setPendingVerification(null);
+      setVerifiedUnlinkKey(null);
     },
     onSuccess: (next) => {
       sessionRef.current = next;
@@ -87,16 +124,19 @@ export function useBankHubConnection(tenantId: string) {
 
   // Never infer success from the message or a cached query. Only a fresh,
   // successful provider-backed GET can confirm the current tenant's result.
-  const verify = useCallback(async (purpose: HostedPurpose) => {
+  const verify = useCallback(async (verification: Verification) => {
+    const { purpose } = verification;
     if (verifyingRef.current) return;
     verifyingRef.current = true;
     setVerifying(true);
-    setPendingVerification(purpose);
+    setPendingVerification(verification);
     setNotice(purpose === "unlink" ? "Đang xác minh hủy liên kết…" : "Đang xác minh liên kết…");
     try {
       const result = await refetch({ cancelRefetch: true, throwOnError: true });
       const verified = result.isSuccess && result.data?.enabled === true && (
-        purpose === "unlink" ? result.data.account === null : Boolean(result.data.account)
+        verification.purpose === "unlink"
+          ? confirmsUnlink(result.data, verification.targetKey)
+          : Boolean(result.data.account)
       );
       if (verified) {
         if (purpose === "link") {
@@ -104,7 +144,8 @@ export function useBankHubConnection(tenantId: string) {
           setSession(null);
         }
         setPendingVerification(null);
-        setNotice(purpose === "unlink" ? "Đã hủy liên kết tài khoản ngân hàng." : "Đã liên kết tài khoản ngân hàng.");
+        setVerifiedUnlinkKey(verification.purpose === "unlink" ? verification.targetKey : null);
+        setNotice(purpose === "unlink" ? unlinkSuccess : linkSuccess);
       } else {
         setNotice(purpose === "unlink"
           ? "Chưa xác minh được việc hủy liên kết. Vui lòng kiểm tra lại kết nối."
@@ -147,7 +188,9 @@ export function useBankHubConnection(tenantId: string) {
         }
         // Keep the normal link session/polling until the provider-backed GET
         // confirms an account (or the user cancels it).
-        void verify(hostedSession.purpose);
+        void verify(hostedSession.purpose === "unlink"
+          ? { purpose: "unlink", targetKey: hostedSession.targetKey }
+          : { purpose: "link" });
       } else if (type === "BANKHUB_CLOSE_LINK") {
         dismissSession(hostedSession, "close");
       } else if (type === "BANKHUB_SESSION_EXPIRED" || type === "BANKHUB_TOKEN_EXPIRED") {
@@ -165,8 +208,19 @@ export function useBankHubConnection(tenantId: string) {
 
   const refresh = () => pendingVerification ? void verify(pendingVerification) : void refetch();
 
-  const displayNotice = pendingVerification === "link" && status.data?.enabled && status.data.account && !verifying
-    ? "Đã liên kết tài khoản ngân hàng." : notice;
+  // A successful historical action must not contradict the latest provider check.
+  // Account data can remain cached when a refetch fails; do not call that a success.
+  const confirmed = status.isSuccess && status.data?.enabled === true;
+  const linked = confirmed && Boolean(status.data?.account);
+  const displayNotice = pendingVerification?.purpose === "link" && linked && !verifying
+    ? linkSuccess
+    : notice === linkSuccess && !linked
+      ? (confirmed ? "Không tìm thấy tài khoản đang liên kết." : "Chưa xác minh được trạng thái liên kết. Vui lòng kiểm tra lại kết nối.")
+      : notice === unlinkSuccess
+        ? confirmed && verifiedUnlinkKey && confirmsUnlink(status.data, verifiedUnlinkKey)
+          ? status.data?.account ? unlinkSuccess + " Cửa hàng vẫn còn tài khoản ngân hàng khác." : unlinkSuccess
+          : null
+        : notice;
 
   return { status, action, hostedSession, notice: displayNotice, iframeRef, verifying, closeHostedLink, refresh };
 }

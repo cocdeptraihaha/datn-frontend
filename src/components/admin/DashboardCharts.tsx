@@ -80,14 +80,14 @@ function RevenueCard({
   const hasData = data.some((point) => point.total > 0);
 
   return (
-    <AdminCard className="xl:col-span-2">
+    <AdminCard className="min-w-0 xl:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
         <div>
           <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">Giá trị đơn đặt &amp; số đơn</h2>
           <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
             {mode === "revenue"
               ? `Tổng giá trị đơn đặt theo ${groupLabel} (không phải tiền đã thu)`
-              : `Số đơn theo ${groupLabel}`}{" "}
+              : `Số đơn (gồm đơn hủy) theo ${groupLabel}`}{" "}
             trong kỳ {periodLabel}
           </p>
         </div>
@@ -102,6 +102,7 @@ function RevenueCard({
               key={value}
               type="button"
               onClick={() => setMode(value)}
+              aria-pressed={mode === value}
               className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] ${
                 mode === value
                   ? "bg-[var(--app-card)] text-[var(--app-card-foreground)] shadow-sm"
@@ -119,10 +120,10 @@ function RevenueCard({
           <EmptyState
             icon={TrendingUp}
             title="Chưa có dữ liệu"
-            description="Doanh thu sẽ xuất hiện khi cửa hàng có đơn hàng trong kỳ đã chọn."
+            description={mode === "revenue" ? "Giá trị đơn chưa hủy sẽ xuất hiện trong kỳ đã chọn." : "Đơn hàng sẽ xuất hiện khi có đơn trong kỳ đã chọn."}
           />
         ) : (
-          <div className="h-[300px] w-full">
+          <div className="h-[245px] w-full sm:h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <defs>
@@ -176,7 +177,7 @@ function RevenueCard({
   );
 }
 
-function StatusCard({ statusCounts }: { statusCounts: Record<string, number> }) {
+function StatusCard({ statusCounts, periodLabel }: { statusCounts: Record<string, number>; periodLabel: string }) {
   const entries = statusOrder.map((status) => ({
     key: status,
     label: statusMeta[status].label,
@@ -187,10 +188,10 @@ function StatusCard({ statusCounts }: { statusCounts: Record<string, number> }) 
   const total = entries.reduce((sum, entry) => sum + entry.value, 0);
 
   return (
-    <AdminCard>
+    <AdminCard className="min-w-0">
       <div className="border-b border-[var(--app-border)] px-5 py-4">
         <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">Trạng thái đơn hàng</h2>
-        <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">Phân bổ toàn bộ đơn của cửa hàng</p>
+        <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">Trạng thái hiện tại của đơn tạo trong kỳ {periodLabel}</p>
       </div>
 
       <div className="p-5">
@@ -271,14 +272,14 @@ export default function DashboardCharts({
   periodLabel?: string;
 }) {
   return (
-    <section className="grid gap-5 xl:grid-cols-3">
+    <section className="grid gap-3 xl:grid-cols-3">
       <RevenueCard
         orderValue={orderValue}
         orders={orders}
         groupLabel={groupLabel}
         periodLabel={periodLabel}
       />
-      <StatusCard statusCounts={statusCounts} />
+      <StatusCard statusCounts={statusCounts} periodLabel={periodLabel} />
     </section>
   );
 }

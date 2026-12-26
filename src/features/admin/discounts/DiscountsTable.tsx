@@ -39,12 +39,14 @@ export default function DiscountsTable({
   discounts,
   isPending,
   onDelete,
+  onVisibility,
 }: {
   loading: boolean;
   totalDiscountCount: number;
   discounts: Discount[];
   isPending: (id: number) => boolean;
   onDelete: (id: number) => void;
+  onVisibility: (id: number, visible: boolean) => void;
 }) {
   return (
     <div className="border rounded-lg bg-card">
@@ -80,7 +82,19 @@ export default function DiscountsTable({
           ) : (
             discounts.map((discount) => (
               <TableRow key={discount.id}>
-                <TableCell className="font-medium">{discount.code}</TableCell>
+                <TableCell>
+                  <p className="font-medium">{discount.code}</p>
+                  <label className="mt-1 inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={discount.show_at_checkout === true}
+                      disabled={isPending(discount.id)}
+                      aria-label={`Gợi ý mã ${discount.code} tại thanh toán`}
+                      onChange={(event) => onVisibility(discount.id, event.target.checked)}
+                    />
+                    Gợi ý tại thanh toán
+                  </label>
+                </TableCell>
                 <TableCell>{getTypeLabel(discount.type)}</TableCell>
                 <TableCell className="font-semibold text-[var(--app-accent-foreground)]">
                   {getDiscountValueDisplay(discount.type, discount.value)}

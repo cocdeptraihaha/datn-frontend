@@ -24,6 +24,7 @@ const CONSOLIDATED_SPECS = [
   /(?:^|[\\/])cart-cod-fulfillment\.real\.spec\.ts$/,
   /(?:^|[\\/])qr-payment\.real\.spec\.ts$/,
   /(?:^|[\\/])editor-publish\.real\.spec\.ts$/,
+  /(?:^|[\\/])puck-page-scoped\.real\.spec\.ts$/,
   /(?:^|[\\/])platform-suspend\.real\.spec\.ts$/,
 ];
 

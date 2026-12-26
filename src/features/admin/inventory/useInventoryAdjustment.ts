@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { updateAdminRow, useAdminListMutation } from "@/lib/admin-list-mutations";
+import { useAdminInvalidate } from "@/lib/admin-queries";
 import {
   inventoryAdjustSchema,
   mapMerchantApiErrors,
@@ -17,6 +18,7 @@ import {
 import type { InventoryLevel } from "./types";
 
 export default function useInventoryAdjustment() {
+  const invalidate = useAdminInvalidate();
   const mutateLevel = useAdminListMutation<InventoryLevel>(
     "inventory/levels",
     true,
@@ -82,6 +84,7 @@ export default function useInventoryAdjustment() {
             : undefined;
         },
       );
+      invalidate("inventory/movements");
       toast.success("Điều chỉnh tồn kho thành công!");
       reset({ type: "add", qty: null });
     } catch (error: unknown) {

@@ -1,7 +1,9 @@
+import { createElement } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import type { HeroProps } from "@/page-builder/types";
+import { bodyTypographyClassName, headingTypographyClassName, resolveHeadingLevel, textAlignmentClassName } from "./text-typography";
 
 export default function HeroSection({
   eyebrow,
@@ -10,8 +12,13 @@ export default function HeroSection({
   buttonLabel,
   buttonHref,
   image,
+  ...typography
 }: HeroProps) {
   const imageUrl = image?.media?.url;
+  const headingTag = resolveHeadingLevel(typography.headingLevel, "h1");
+  const headingClass = headingTypographyClassName(typography, { size: "text-[1.75rem] sm:text-4xl lg:text-[2.5rem]", weight: "font-bold" });
+  const bodyClass = bodyTypographyClassName(typography, { size: "text-sm sm:text-base max-sm:text-base" });
+  const bodyAlign = typography.textAlignment === "center" ? "mx-auto" : typography.textAlignment === "right" ? "ml-auto" : "";
 
   return (
     <section className="sf-hero relative overflow-hidden rounded-[2rem] border border-tenant-foreground/10 text-tenant-foreground shadow-sm shadow-tenant-foreground/5">
@@ -25,18 +32,16 @@ export default function HeroSection({
       />
 
       <div className="relative grid gap-10 p-8 sm:p-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:p-16 max-sm:gap-6 max-sm:p-5">
-        <div className="max-w-2xl min-w-0 space-y-5 max-sm:space-y-4">
+        <div className={`max-w-2xl min-w-0 space-y-5 max-sm:space-y-4 ${textAlignmentClassName(typography.textAlignment)}`}>
           {eyebrow ? (
             <span className="inline-flex max-w-full items-center gap-1.5 break-words rounded-full bg-tenant-accent px-3 py-1 text-xs font-semibold text-tenant-accent-foreground shadow-sm shadow-tenant-accent/25">
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
               {eyebrow}
             </span>
           ) : null}
-          <h1 className="break-words text-[1.75rem] font-bold leading-[1.18] tracking-tight text-tenant-foreground sm:text-4xl lg:text-[2.5rem]">
-            {title}
-          </h1>
+          {createElement(headingTag, { className: `break-words [overflow-wrap:anywhere] leading-[1.18] tracking-tight text-tenant-foreground ${headingClass}` }, title)}
           {description ? (
-            <p className="max-w-xl break-words text-sm leading-relaxed text-tenant-foreground/80 sm:text-base max-sm:text-base">
+            <p className={`max-w-xl break-words [overflow-wrap:anywhere] leading-relaxed text-tenant-foreground/80 ${bodyClass} ${bodyAlign}`}>
               {description}
             </p>
           ) : null}

@@ -7,27 +7,29 @@ import { formatDate, formatMoney, type RecentOrder } from "./dashboard-format";
 
 export default function DashboardRecentOrdersCard({
   recentOrders,
+  canViewOrders,
 }: {
   recentOrders: RecentOrder[];
+  canViewOrders: boolean;
 }) {
   return (
-    <AdminCard className="xl:col-span-2">
+    <AdminCard className="min-w-0 xl:col-span-2">
       <div className="flex items-start justify-between gap-3 border-b border-[var(--app-border)] px-5 py-4">
         <div>
           <h2 className="text-sm font-semibold text-[var(--app-card-foreground)]">
             Đơn hàng gần đây
           </h2>
           <p className="mt-0.5 text-xs text-[var(--app-muted-foreground)]">
-            Những đơn mới nhất của cửa hàng
+            5 đơn mới nhất toàn cửa hàng, không phụ thuộc kỳ báo cáo
           </p>
         </div>
-        <Link
+        {canViewOrders && <Link
           href="/admin/orders"
           className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--app-accent-foreground)] hover:text-[var(--app-accent-foreground)]"
         >
           Xem tất cả
           <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        </Link>}
       </div>
 
       {recentOrders.length === 0 ? (
@@ -56,12 +58,12 @@ export default function DashboardRecentOrdersCard({
                   className="transition-colors hover:bg-[var(--app-muted)]"
                 >
                   <td className="px-5 py-3 font-medium text-[var(--app-card-foreground)]">
-                    <Link
+                    {canViewOrders ? <Link
                       href={`/admin/orders/${order.id}`}
-                      className="hover:text-[var(--app-accent-foreground)]"
+                      className="hover:text-[var(--app-accent-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
                     >
                       {order.order_number}
-                    </Link>
+                    </Link> : order.order_number}
                   </td>
                   <td className="px-5 py-3 text-[var(--app-muted-foreground)]">
                     {order.customer_name}
@@ -77,7 +79,7 @@ export default function DashboardRecentOrdersCard({
                   <td className="px-5 py-3 text-right font-semibold text-[var(--app-card-foreground)]">
                     {formatMoney(order.grand_total)}
                   </td>
-                  <td className="px-5 py-3 text-right text-xs text-[var(--app-muted-foreground)]">
+                  <td className="px-5 py-3 text-right text-xs whitespace-nowrap text-[var(--app-muted-foreground)]">
                     {formatDate(order.created_at)}
                   </td>
                 </tr>

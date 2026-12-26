@@ -21,6 +21,7 @@ type CheckoutSummarySectionProps = {
   couponCode: string;
   onCouponChange: (value: string) => void;
   onApplyCoupon: () => void;
+  onUseRecommendation?: (code: string) => void;
 };
 
 export default function CheckoutSummarySection({
@@ -38,7 +39,9 @@ export default function CheckoutSummarySection({
   couponCode,
   onCouponChange,
   onApplyCoupon,
+  onUseRecommendation,
 }: CheckoutSummarySectionProps) {
+  const suggestion = activeQuote?.recommended_coupon;
   return (
     <div className="lg:col-span-5 space-y-6">
       <div className="bg-tenant-surface rounded-3xl border border-tenant-foreground/10 shadow-sm p-6 sm:p-8 max-sm:p-4 space-y-6 sticky top-24">
@@ -160,12 +163,36 @@ export default function CheckoutSummarySection({
             <button
               type="button"
               onClick={onApplyCoupon}
-              disabled={quotePending || syncing || salesBlocked}
+              disabled={quotePending || syncing || salesBlocked || submitting}
               className="shrink-0 px-4 py-2 max-sm:min-h-12 max-sm:px-5 max-sm:text-sm text-xs font-semibold rounded-xl border border-tenant-foreground/10 text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
             >
               Áp dụng
             </button>
           </div>
+          {suggestion && onUseRecommendation && !salesBlocked && !syncing && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-tenant-primary/25 bg-tenant-primary/5 px-3 py-2 text-tenant-foreground"
+              data-testid="checkout-coupon-suggestion"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-xs sf-muted">Mã giảm tốt nhất cho đơn này</p>
+                <p className="text-sm break-all">
+                  <strong>{suggestion.code}</strong> · Giảm {formatVnd(suggestion.amount_dong)}
+                </p>
+                {activeQuote?.discount && (
+                  <p className="text-xs sf-muted">Thay mã {activeQuote.discount.code} nếu chọn.</p>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={quotePending || submitting}
+                onClick={() => onUseRecommendation(suggestion.code)}
+                className="shrink-0 rounded-lg bg-tenant-primary px-3 py-2 text-sm font-semibold text-tenant-primary-foreground disabled:opacity-50 max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary focus-visible:ring-offset-2"
+              >
+                Sử dụng
+              </button>
+            </div>
+          )}
           {activeQuoteError && (
             <p role="alert" className="text-xs text-rose-600 max-sm:text-sm">
               {activeQuoteError}

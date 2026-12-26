@@ -29,6 +29,7 @@ import CollectionListing from "@/page-builder/components/CollectionListing";
 import { iconPresetOptions } from "@/page-builder/components/IconGlyph";
 import { activeColumnCount, gridStickyColumnOptions } from "@/page-builder/components/grid-layout";
 import { blockStyleDefaults, blockStyleFields } from "@/page-builder/components/block-style";
+import { headingTypographyDefaults, headingTypographyFields, textTypographyDefaults, textTypographyFields } from "@/page-builder/components/text-typography";
 import IconImageField from "@/page-builder/fields/iconImageField";
 import ThemeField from "@/page-builder/fields/themeField";
 import ImageListField from "@/page-builder/fields/imageListField";
@@ -221,15 +222,15 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     },
     banner: {
       title: "Banner",
-      components: ["HeroSection", "PromoBanner", "CampaignBanner"],
+      components: ["HeroSection", "SplitHeroSection", "PromoBanner", "CampaignBanner"],
     },
     content: {
       title: "Nội dung",
-      components: ["RichTextSection", "ImageSection", "ImageGallery", "SplitHeroSection", "CategoryShowcase"],
+      components: ["RichTextSection", "ImageSection", "ImageGallery"],
     },
     catalog: {
       title: "Sản phẩm & danh mục",
-      components: ["ProductGrid", "CategoryGrid", "ProductSearch"],
+      components: ["ProductGrid", "CategoryGrid", "CategoryShowcase", "ProductSearch"],
     },
     product: {
       title: "Bố cục sản phẩm",
@@ -243,8 +244,11 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         "ProductSpecs",
         "ProductReviews",
         "ProductRelated",
-        "CollectionListing",
       ],
+    },
+    collection: {
+      title: "Bố cục danh mục",
+      components: ["CollectionListing"],
     },
     blocks: {
       title: "Khối bổ trợ",
@@ -266,8 +270,10 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
         buttonLabel: { type: "text", label: "Nhãn nút" },
         buttonHref: { type: "text", label: "Liên kết nút" },
         image: mediaField,
+        ...textTypographyFields,
       },
       defaultProps: {
+        ...textTypographyDefaults("h1"),
         eyebrow: "Bộ sưu tập mới",
         title: "Phong cách của riêng bạn",
         description: "Khám phá các sản phẩm mới nhất tại cửa hàng.",
@@ -282,8 +288,10 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
       fields: {
         title: { type: "text", label: "Tiêu đề" },
         content: { type: "textarea", label: "Nội dung" },
+        ...textTypographyFields,
       },
       defaultProps: {
+        ...textTypographyDefaults("h2"),
         title: "Giới thiệu",
         content: "Nội dung trang.",
       },
@@ -466,8 +474,14 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
             { label: "Phải", value: "right" },
           ],
         },
+        ...headingTypographyFields,
+        bodySize: textTypographyFields.bodySize,
+        bodyWeight: textTypographyFields.bodyWeight,
       },
       defaultProps: {
+        ...headingTypographyDefaults("h2"),
+        bodySize: "auto",
+        bodyWeight: "auto",
         title: "Ưu đãi đặc biệt",
         description: "Khám phá bộ sưu tập mới của chúng tôi.",
         buttonLabel: "Xem ngay",
@@ -646,8 +660,10 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
           type: "text",
           label: "Vị trí cắt ảnh (object-position, ví dụ: center 25%)",
         },
+        ...textTypographyFields,
       },
       defaultProps: {
+        ...textTypographyDefaults("h1"),
         eyebrow: "Bộ sưu tập mới",
         title: "Phong cách của riêng bạn",
         description: "Mô tả ngắn về bộ sưu tập của cửa hàng.",
@@ -746,25 +762,18 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     ProductHeading: {
       label: "Tiêu đề sản phẩm",
       fields: {
-        ...blockStyleFields,
         eyebrow: { type: "text", label: "Nhãn nhỏ phía trên" },
-        headingLevel: {
-          type: "select",
-          label: "Cấp tiêu đề",
-          options: [
-            { label: "H1", value: "h1" },
-            { label: "H2", value: "h2" },
-          ],
-        },
         showBrand: { type: "select", label: "Hiện thương hiệu", options: yesNoOptions },
         showRating: { type: "select", label: "Hiện danh mục / đánh dấu", options: yesNoOptions },
         showSku: { type: "select", label: "Hiện mã SKU", options: yesNoOptions },
+        ...headingTypographyFields,
+        ...blockStyleFields,
       },
       defaultProps: {
         ...blockStyleDefaults(),
         eyebrow: "",
         alignment: "left",
-        headingLevel: "h1",
+        ...headingTypographyDefaults("h1"),
         showBrand: true,
         showRating: true,
         showSku: false,
@@ -1065,3 +1074,87 @@ export const puckConfig: Config<SitePageConfigProps, SitePageRootProps> = {
     },
   },
 };
+
+export type PuckEditorPage = "home" | "product" | "collection" | "custom";
+
+/** Page-sensitive insertion palette; keep every component registered for legacy drafts. */
+export const getPuckBlockTypesForPage = (page: PuckEditorPage): (keyof SitePageConfigProps)[] =>
+  Object.entries(puckConfig.categories ?? {}).flatMap(([key, category]) =>
+    (key === "product" && page !== "product") || (key === "collection" && page !== "collection")
+      ? []
+      : category.components ?? [],
+  );
+
+const gridSlotKeys = ["column1", "column2", "column3", "column4"] as const;
+
+/** Do not let duplicating a legacy grid indirectly create a forbidden new block. */
+const containsUnavailableGridChild = (
+  props: Record<string, unknown>,
+  allowed: ReadonlySet<string>,
+): boolean =>
+  gridSlotKeys.some((key) => {
+    const children = props[key];
+    return Array.isArray(children) && children.some((child: unknown) => {
+      if (!child || typeof child !== "object") return false;
+      const node = child as { type?: unknown; props?: Record<string, unknown> };
+      return typeof node.type === "string" &&
+        (!allowed.has(node.type) ||
+          (node.type === "GridSection" && node.props && containsUnavailableGridChild(node.props, allowed)));
+    });
+  });
+
+export function getPuckConfigForPage(page: PuckEditorPage): Config<SitePageConfigProps, SitePageRootProps> {
+  const allowed = new Set(getPuckBlockTypesForPage(page));
+  const unavailable = Object.keys(puckConfig.components).filter(
+    (type) => !allowed.has(type as keyof SitePageConfigProps),
+  );
+  const scopedComponents = Object.fromEntries(
+    Object.entries(puckConfig.components).map(([type, definition]) => [
+      type,
+      unavailable.includes(type)
+        ? { ...definition, permissions: { ...definition.permissions, insert: false, duplicate: false } }
+        : definition,
+    ]),
+  ) as typeof puckConfig.components;
+  const grid = scopedComponents.GridSection;
+  const fields = grid.fields ?? {};
+  const pageCategory = page === "product" || page === "collection" ? page : null;
+  const rankedCategories = Object.entries(puckConfig.categories ?? {});
+  if (pageCategory !== null) {
+    const index = rankedCategories.findIndex(([key]) => key === pageCategory);
+    if (index > 1) rankedCategories.splice(1, 0, rankedCategories.splice(index, 1)[0]);
+  }
+  const categories = Object.fromEntries(
+    rankedCategories.map(([key, category]) => [
+      key,
+      {
+        ...category,
+        // Puck marks hidden-category components matched, so they do not reappear in Other.
+        visible: key === "product" ? page === "product" : key === "collection" ? page === "collection" : category.visible,
+      },
+    ]),
+  );
+  return {
+    ...puckConfig,
+    // No uncategorized fallback: new blocks must explicitly join an allowed group.
+    categories: { ...categories, other: { visible: false } },
+    components: {
+      ...scopedComponents,
+      GridSection: {
+        ...grid,
+        resolvePermissions: (data, { permissions }) => ({
+          ...permissions,
+          duplicate: permissions.duplicate !== false &&
+            !containsUnavailableGridChild(data.props as Record<string, unknown>, allowed),
+        }),
+        fields: {
+          ...fields,
+          ...Object.fromEntries(gridSlotKeys.map((key, index) => [
+            key,
+            { ...gridSlotField(`Cột ${index + 1}`), disallow: ["GridSection", ...unavailable] },
+          ])),
+        },
+      },
+    },
+  };
+}

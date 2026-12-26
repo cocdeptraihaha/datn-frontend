@@ -223,8 +223,8 @@ function AiSettingsPanelContent({
           <div className="min-w-0 space-y-0.5">
             <p className="font-semibold">Chưa cấu hình khóa AI</p>
             <p>
-              Bạn vẫn có thể bật hoặc tắt từng phạm vi bên dưới. Trợ lý AI sẽ hoạt động sau khi
-              khóa AI được cấu hình cho nền tảng.
+              Bạn vẫn có thể bật hoặc tắt từng phạm vi bên dưới. Tóm tắt và tra cứu nhanh của trợ lý merchant hoạt động theo quyền đã bật;
+              câu hỏi tự do và các chức năng tạo nội dung cần khóa AI của nền tảng.
             </p>
           </div>
         </div>

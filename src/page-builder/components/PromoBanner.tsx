@@ -1,8 +1,10 @@
+import { createElement } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { isExternalHref, safeHref } from "./links";
 import type { PromoBannerProps } from "@/page-builder/types";
+import { bodyTypographyClassName, headingTypographyClassName, resolveHeadingLevel } from "./text-typography";
 
 const alignClass: Record<string, string> = {
   left: "",
@@ -23,8 +25,12 @@ export default function PromoBanner({
   buttonHref,
   image,
   align = "left",
+  ...typography
 }: PromoBannerProps) {
   const imageUrl = image?.media?.url;
+  const headingTag = resolveHeadingLevel(typography.headingLevel, "h2");
+  const headingClass = headingTypographyClassName(typography, { size: "text-[1.375rem] sm:text-[1.625rem]", weight: "font-bold" });
+  const bodyClass = bodyTypographyClassName(typography, { size: "text-sm sm:text-base" });
   const href = safeHref(buttonHref);
   const showButton = Boolean(buttonLabel && href);
   const buttonClass =
@@ -40,10 +46,10 @@ export default function PromoBanner({
           imageUrl ? "lg:grid-cols-[1.2fr_0.8fr] lg:items-center" : ""
         }`}
       >
-        <div className={`space-y-3 ${alignClass[align] ?? alignClass.left}`}>
-          <h2 className="text-[1.375rem] font-bold tracking-tight text-tenant-foreground sm:text-[1.625rem]">{title}</h2>
+        <div className={`min-w-0 space-y-3 ${alignClass[align] ?? alignClass.left}`}>
+          {createElement(headingTag, { className: `break-words [overflow-wrap:anywhere] tracking-tight text-tenant-foreground ${headingClass}` }, title)}
           {description ? (
-            <p className="text-sm leading-relaxed text-tenant-foreground/80 sm:text-base">{description}</p>
+            <p className={`break-words [overflow-wrap:anywhere] leading-relaxed text-tenant-foreground/80 ${bodyClass}`}>{description}</p>
           ) : null}
           {showButton ? (
             <div className={`flex pt-1 ${buttonAlignClass[align] ?? buttonAlignClass.left}`}>

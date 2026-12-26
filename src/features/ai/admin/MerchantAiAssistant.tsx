@@ -23,6 +23,8 @@ import {
   effectiveChatCapabilities,
 } from "../contract";
 import { useAiChat } from "../useAiChat";
+import MerchantAiOverview from "./MerchantAiOverview";
+import { useMerchantAiOverview } from "./useMerchantAiOverview";
 import type { AiChatMessage } from "../types";
 
 const ASSISTANT_OPEN_INTENT_EVENT = "merchant-ai:open-intent";
@@ -97,6 +99,8 @@ const AssistantBubble = ({
 
 function MerchantAiAssistantSession({
   tenantId,
+  sessionKey,
+  configured,
   capabilities,
   hidden,
   accessLoading,
@@ -104,6 +108,8 @@ function MerchantAiAssistantSession({
   onOpenRequested,
 }: {
   tenantId: string;
+  sessionKey: string;
+  configured: boolean;
   capabilities: readonly string[];
   hidden: boolean;
   accessLoading: boolean;
@@ -119,7 +125,7 @@ function MerchantAiAssistantSession({
   const [openState, setOpenState] = useState(false);
   const open = openState || openRequested;
 
-  const suggestions = useMemo(() => buildMerchantSuggestions(capabilities), [capabilities]);
+  const suggestions = useMemo(() => buildMerchantSuggestions(capabilities).filter((suggestion) => configured || !["descriptions", "promotion_ideas"].includes(suggestion.topic)), [capabilities, configured]);
   const chatHeaders = useMemo(() => ({ "X-Tenant-Id": tenantId }), [tenantId]);
   const { messages, draft, setDraft, pending, error, send } = useAiChat({
     endpoint: "/admin/ai/chat",
@@ -128,6 +134,7 @@ function MerchantAiAssistantSession({
   });
 
   const visible = !hidden && !accessLoading;
+  const overview = useMerchantAiOverview(tenantId, `${sessionKey}:${panelId}`, open && visible);
 
   useEffect(() => {
     if (open && visible) {
@@ -224,18 +231,20 @@ function MerchantAiAssistantSession({
             aria-busy={pending}
             className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto bg-[var(--app-canvas)] px-3.5 py-3"
           >
-            {messages.length === 0 ? (
+            <MerchantAiOverview query={overview} capabilities={capabilities} can={can} />
+            {!configured && <p className="text-xs text-[var(--app-muted-foreground)]">Câu hỏi tự do cần cấu hình AI. Tóm tắt và tra cứu nhanh vẫn dùng được.</p>}
+            {messages.length === 0 && configured ? (
               <div className="break-words rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] px-3.5 py-3 text-sm leading-relaxed text-[var(--app-muted-foreground)]">
                 Hỏi tôi về sản phẩm, tồn kho, đơn hàng, doanh thu hoặc khuyến mãi. Tôi chỉ đọc
                 dữ liệu và không tự thay đổi cửa hàng.
               </div>
             ) : null}
 
-            {messages.length === 0 && suggestions.length > 0 && !pending ? (
+            {(messages.length === 0 || !configured) && suggestions.length > 0 && !pending ? (
               <div className="flex flex-wrap gap-2">
                 {suggestions.map((suggestion) => (
                   <button
-                    key={suggestion.topic}
+                    key={suggestion.prompt}
                     type="button"
                     onClick={() => handleSuggestion(suggestion.prompt)}
                     disabled={pending}
@@ -279,7 +288,7 @@ function MerchantAiAssistantSession({
             </p>
           ) : null}
 
-          <form
+          {configured && <form
             onSubmit={handleSubmit}
             className="flex min-w-0 shrink-0 items-end gap-2 border-t border-[var(--app-border)] bg-[var(--app-card)] p-3"
           >
@@ -315,7 +324,7 @@ function MerchantAiAssistantSession({
                 <Send className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
-          </form>
+          </form>}
         </section>
       ) : null}
 
@@ -397,7 +406,6 @@ export default function MerchantAiAssistant({ hidden = false }: { hidden?: boole
     Boolean(tenantId) &&
     !settingsQuery.isError &&
     settings !== null &&
-    settings.configured &&
     settings.settings.merchant &&
     capabilities.length > 0;
 
@@ -412,7 +420,6 @@ export default function MerchantAiAssistant({ hidden = false }: { hidden?: boole
     !tenantId ||
     settingsQuery.isError ||
     !settings ||
-    !settings.configured ||
     !settings.settings.merchant ||
     capabilities.length === 0
   ) {
@@ -427,6 +434,8 @@ export default function MerchantAiAssistant({ hidden = false }: { hidden?: boole
     <MerchantAiAssistantSession
       key={sessionKey}
       tenantId={tenantId}
+      sessionKey={sessionKey}
+      configured={settings.configured}
       capabilities={capabilities}
       hidden={hidden}
       accessLoading={loading}

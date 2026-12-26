@@ -4,7 +4,8 @@ import { SectionCard } from "@/components/admin/AdminUI";
 import { ADMIN_ACTION_PRIMARY_BUTTON } from "@/components/admin/adminButtonStyles";
 import { DatePicker } from "@/components/ui/date-picker";
 import { APP_FIELD_CONTROL_CLASS } from "@/components/ui/field-control";
-import type { DashboardGroupBy } from "./dashboard-format";
+import { addDaysIso, vietnamTodayIso } from "@/lib/date-utils";
+import type { DashboardReportRange, DashboardGroupBy } from "./dashboard-format";
 import {
   DASHBOARD_GROUP_OPTIONS,
   DASHBOARD_MODE_OPTIONS,
@@ -17,6 +18,8 @@ type DashboardReportFiltersProps = {
   error: string | null;
   onChange: (draft: DashboardDraft) => void;
   onApply: () => void;
+  onQuickPeriod: (days: number) => void;
+  activeRange?: DashboardReportRange;
 };
 
 const labelClass = "block text-xs font-semibold text-[var(--app-card-foreground)]";
@@ -26,15 +29,27 @@ export default function DashboardReportFilters({
   error,
   onChange,
   onApply,
+  onQuickPeriod,
+  activeRange,
 }: DashboardReportFiltersProps) {
   const update = (patch: Partial<DashboardDraft>) => onChange({ ...draft, ...patch });
 
+  const today = vietnamTodayIso();
   return (
     <SectionCard
       title="Kỳ báo cáo"
-      description="Chọn kỳ báo cáo theo lịch và cách nhóm dữ liệu biểu đồ độc lập, sau đó bấm Áp dụng."
+      description="Chọn nhanh hoặc tùy chỉnh khoảng thời gian của báo cáo."
       bodyClassName="space-y-3"
     >
+      <div className="flex flex-wrap gap-2" aria-label="Kỳ nhanh">
+        {([{ days: 1, label: "Hôm nay" }, { days: 7, label: "7 ngày" }, { days: 30, label: "30 ngày" }]).map(({ days, label }) => {
+          const selected = activeRange?.from === addDaysIso(today, 1 - days) && activeRange?.to === today && activeRange?.group_by === "day";
+          return <button key={days} type="button" aria-pressed={selected} onClick={() => onQuickPeriod(days)} className={`min-h-10 rounded-lg border px-3 text-xs font-semibold focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] ${selected ? "border-[var(--app-primary)] bg-[var(--app-accent)] text-[var(--app-accent-foreground)]" : "border-[var(--app-border)] text-[var(--app-muted-foreground)] hover:bg-[var(--app-muted)]"}`}>{label}</button>;
+        })}
+      </div>
+      <details className="group">
+        <summary className="cursor-pointer rounded-lg py-2 text-sm font-semibold text-[var(--app-card-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]">Tùy chỉnh kỳ / nhóm thời gian</summary>
+        <div className="space-y-3 pt-2">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div>
           <label htmlFor="dashboard-period-mode" className={labelClass}>
@@ -204,6 +219,8 @@ export default function DashboardReportFilters({
           </p>
         ) : null}
       </div>
+        </div>
+      </details>
     </SectionCard>
   );
 }

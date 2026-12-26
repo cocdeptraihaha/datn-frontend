@@ -11,11 +11,12 @@ import {
   Loader2,
   MessageCircle,
   Package,
+  RotateCcw,
   Send,
   Sparkles,
   X,
 } from "lucide-react";
-import api from "@/lib/api";
+import customerApi, { getCustomerToken } from "@/lib/customerApi";
 import { formatMoney } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { useCustomerAuth } from "@/components/storefront/CustomerAuthProvider";
@@ -35,9 +36,11 @@ const isExcludedRoute = (pathname: string): boolean =>
 
 const ProductChatCard = ({
   product,
+  ordinal,
   onNavigate,
 }: {
   product: AiChatProduct;
+  ordinal: number;
   onNavigate: () => void;
 }) => (
   <li>
@@ -62,6 +65,7 @@ const ProductChatCard = ({
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block break-words text-sm font-semibold leading-snug">
+          <span className="mr-1 font-mono text-xs sf-muted" aria-label={`Sản phẩm thứ ${ordinal}`}>{ordinal}.</span>
           {product.name}
         </span>
         <span className="mt-1 block text-sm font-bold tracking-tight text-tenant-foreground">
@@ -114,8 +118,8 @@ const AssistantMessage = ({
 
       {products.length > 0 ? (
         <ul className="space-y-2" aria-label="Sản phẩm liên quan">
-          {products.map((product) => (
-            <ProductChatCard key={product.id} product={product} onNavigate={onNavigate} />
+          {products.map((product, index) => (
+            <ProductChatCard key={product.id} product={product} ordinal={index + 1} onNavigate={onNavigate} />
           ))}
         </ul>
       ) : null}
@@ -135,16 +139,17 @@ function StorefrontChatWidgetSession({
   const inputId = useId();
   const launcherRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const statusQuery = useQuery({
     queryKey: queryKeys.aiStorefrontStatus(tenantKey),
-    queryFn: async () => parseStorefrontStatus((await api.get("/ai/storefront/status")).data),
+    queryFn: async () => parseStorefrontStatus((await customerApi.get("/ai/storefront/status")).data),
     enabled: !hidden,
     retry: false,
     staleTime: 60_000,
   });
 
-  const { messages, draft, setDraft, pending, error, send } = useAiChat({
+  const { messages, draft, setDraft, pending, error, send, clear } = useAiChat({
     endpoint: "/ai/storefront/chat",
     errorScope: "storefront",
   });
@@ -154,6 +159,10 @@ function StorefrontChatWidgetSession({
       inputRef.current?.focus();
     }
   }, [open]);
+
+  useEffect(() => {
+    if (open) messagesEndRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open, messages.length, pending]);
 
   const statusEnabled = statusQuery.data === true;
   if (hidden || !statusEnabled) {
@@ -209,6 +218,15 @@ function StorefrontChatWidgetSession({
             </div>
             <button
               type="button"
+              onClick={() => { clear(); inputRef.current?.focus(); }}
+              aria-label="Bắt đầu cuộc trò chuyện mới"
+              title="Bắt đầu cuộc trò chuyện mới"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-tenant-foreground/60 transition-colors hover:bg-tenant-background hover:text-tenant-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:h-11 max-sm:w-11"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               onClick={closePanel}
               aria-label="Đóng trợ lý sản phẩm"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-tenant-foreground/60 transition-colors hover:bg-tenant-background hover:text-tenant-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:h-11 max-sm:w-11"
@@ -226,7 +244,7 @@ function StorefrontChatWidgetSession({
           >
             {messages.length === 0 ? (
               <div className="rounded-2xl border border-tenant-foreground/10 bg-tenant-surface px-3.5 py-3 text-sm leading-relaxed text-tenant-foreground">
-                Xin chào! Tôi có thể giúp bạn tìm sản phẩm, xem giá và so sánh sản phẩm.
+                Xin chào! Tôi có thể tìm sản phẩm theo danh mục và khoảng giá, xem giá và so sánh. Sau khi tìm, bạn có thể hỏi “cái thứ hai” hoặc “loại rẻ hơn” trong vòng 15 phút.
               </div>
             ) : null}
 
@@ -243,6 +261,20 @@ function StorefrontChatWidgetSession({
                     {suggestion}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => { setDraft("Tìm sản phẩm dưới "); inputRef.current?.focus(); }}
+                  className="rounded-full border border-tenant-foreground/15 bg-tenant-background px-3 py-1.5 text-left text-xs font-medium text-tenant-foreground transition-colors hover:border-tenant-primary/50 hover:bg-tenant-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:min-h-10 max-sm:text-sm"
+                >
+                  Nhập ngân sách khác
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setDraft("Tìm sản phẩm từ "); inputRef.current?.focus(); }}
+                  className="rounded-full border border-tenant-foreground/15 bg-tenant-background px-3 py-1.5 text-left text-xs font-medium text-tenant-foreground transition-colors hover:border-tenant-primary/50 hover:bg-tenant-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:min-h-10 max-sm:text-sm"
+                >
+                  Nhập khoảng giá
+                </button>
               </div>
             ) : null}
 
@@ -262,6 +294,19 @@ function StorefrontChatWidgetSession({
               ),
             )}
 
+            {!pending && messages.at(-1)?.role === "assistant" && (messages.at(-1)?.products?.length ?? 0) > 0 ? (
+              <div className="flex flex-wrap gap-2" aria-label="Gợi ý câu hỏi tiếp theo">
+                {[
+                  "Loại rẻ hơn",
+                  ...((messages.at(-1)?.products?.length ?? 0) >= 2 ? ["Cái thứ hai", "So sánh cái thứ nhất và thứ hai"] : []),
+                ].map((suggestion) => (
+                  <button key={suggestion} type="button" onClick={() => handleSuggestion(suggestion)}
+                    className="max-w-full rounded-full border border-tenant-foreground/15 bg-tenant-background px-3 py-1.5 text-xs font-medium text-left text-tenant-foreground hover:border-tenant-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:min-h-10">
+                    {suggestion}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {pending ? (
               <div
                 role="status"
@@ -271,6 +316,7 @@ function StorefrontChatWidgetSession({
                 Đang trả lời...
               </div>
             ) : null}
+            <div ref={messagesEndRef} aria-hidden="true" />
           </div>
 
           {error ? (
@@ -302,7 +348,7 @@ function StorefrontChatWidgetSession({
               }}
               rows={1}
               maxLength={MAX_AI_MESSAGE_LENGTH}
-              placeholder="Nhập câu hỏi về sản phẩm..."
+              placeholder="Ví dụ: từ 500k đến 1tr..."
               className="min-h-11 min-w-0 max-h-24 flex-1 resize-none rounded-xl border border-tenant-foreground/15 bg-tenant-background px-3 py-2.5 text-base leading-snug text-tenant-foreground outline-none transition-colors placeholder:text-tenant-foreground/45 focus:border-tenant-primary focus:ring-2 focus:ring-tenant-primary/25 sm:text-sm"
             />
             <button
@@ -352,14 +398,17 @@ export default function StorefrontChatWidget() {
   const storeSlug = typeof storeParam === "string" ? storeParam : "";
   const hostname = typeof window === "undefined" ? "" : window.location.hostname;
   const tenantKey = `${storeSlug}@${hostname}`;
-  const { account } = useCustomerAuth();
-  const resetKey = `${tenantKey}:${account?.id ?? "guest"}`;
+  const { account, loading } = useCustomerAuth();
+  // Sanctum’s numeric token ID identifies a login session, without placing
+  // the secret portion of its bearer credential in a React key or chat.
+  const tokenId = /^(\d+)\|/.exec(getCustomerToken() ?? "")?.[1] ?? "guest";
+  const resetKey = `${tenantKey}:${account?.id ?? "guest"}:${tokenId}`;
 
   return (
     <StorefrontChatWidgetSession
       key={resetKey}
       tenantKey={tenantKey}
-      hidden={isExcludedRoute(pathname)}
+      hidden={loading || isExcludedRoute(pathname)}
     />
   );
 }

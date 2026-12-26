@@ -105,6 +105,8 @@ export default function CheckoutView() {
 
   const quoteState = useCheckoutQuote({
     cartReady,
+    cartKey: JSON.stringify(items.map((item) => [item.id, item.quantity, item.variant?.price])),
+    customerKey: String(customer?.id ?? "guest"),
     salesBlocked,
     buySession,
     suspensionMessage,
@@ -288,6 +290,7 @@ export default function CheckoutView() {
             couponCode={quoteState.couponCode}
             onCouponChange={quoteState.setCouponInput}
             onApplyCoupon={() => void quoteState.refreshQuote()}
+            onUseRecommendation={(code) => void quoteState.refreshQuote(code)}
           />
         </form>
       </main>

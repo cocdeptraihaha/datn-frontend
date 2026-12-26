@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { fetchSitePages } from "@/page-builder/services/site-pages";
 import { createTestQueryClient } from "../../support/test-utils";
 import {
   adminDashboardQueryOptions,
+  adminTenantReadQueryOptions,
+  useAdminTenantReadQuery,
   sitePagesQueryOptions,
   useAdminInvalidate,
   useAdminListQuery,
@@ -65,6 +67,78 @@ describe("admin queries", () => {
     );
 
     expect(result.current.fetchStatus).toBe("idle");
+    expect(getRequest).not.toHaveBeenCalled();
+  });
+
+  it("binds tenant, member scope, resource and params into the shared cache key and request", async () => {
+    const params = { page: 2, per_page: 20 };
+    const parse = (payload: unknown) => (payload as { data: string[] }).data;
+    getRequest.mockResolvedValue({ data: { data: ["shop-a"] } });
+    const options = adminTenantReadQueryOptions({
+      resource: "inventory/movements", tenantId: "shop-a", memberScope: "member-a", params, parse,
+    });
+    expect(options.queryKey).toEqual(["admin", "inventory/movements", "shop-a", "member-a", params]);
+    expect(options.enabled).toBe(true);
+    const signal = new AbortController().signal;
+    expect(await options.queryFn({ signal })).toEqual(["shop-a"]);
+    expect(getRequest).toHaveBeenCalledWith("/admin/inventory/movements", {
+      params, headers: { "X-Tenant-Id": "shop-a" }, signal,
+    });
+  });
+
+  it("does not display earlier tenant or member results even with a global keepPreviousData default", async () => {
+    const { Wrapper, queryClient } = makeWrapper();
+    queryClient.setDefaultOptions({ queries: { retry: false, placeholderData: keepPreviousData } });
+    let resolveNext!: (value: { data: { label: string } }) => void;
+    getRequest.mockImplementationOnce(async () => ({ data: { label: "private A" } }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveNext = resolve; }))
+      .mockResolvedValueOnce({ data: { label: "new member B" } });
+    const { result, rerender } = renderHook(
+      ({ tenantId, memberScope }) => useAdminTenantReadQuery({
+        resource: "ai/overview", tenantId, memberScope, parse: (raw) => (raw as { label: string }).label,
+      }),
+      { initialProps: { tenantId: "shop-a", memberScope: "member-a" }, wrapper: Wrapper },
+    );
+    await waitFor(() => expect(result.current.data).toBe("private A"));
+    rerender({ tenantId: "shop-b", memberScope: "member-a" });
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(2));
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isPlaceholderData).toBe(false);
+    act(() => resolveNext({ data: { label: "private B" } }));
+    await waitFor(() => expect(result.current.data).toBe("private B"));
+    rerender({ tenantId: "shop-b", memberScope: "member-b" });
+    expect(result.current.data).not.toBe("private B");
+    await waitFor(() => expect(result.current.data).toBe("new member B"));
+  });
+
+  it("aborts obsolete tenant requests and ignores late responses", async () => {
+    let resolveOld!: (value: { data: string }) => void;
+    let oldSignal: AbortSignal | undefined;
+    getRequest.mockImplementationOnce((_url, config) => {
+      oldSignal = config.signal;
+      return new Promise((resolve) => { resolveOld = resolve; });
+    }).mockResolvedValueOnce({ data: "shop-b" });
+    const { Wrapper } = makeWrapper();
+    const { result, rerender } = renderHook(
+      ({ tenantId }) => useAdminTenantReadQuery({ resource: "inventory/movements", tenantId, parse: String }),
+      { initialProps: { tenantId: "shop-a" }, wrapper: Wrapper },
+    );
+    await waitFor(() => expect(getRequest).toHaveBeenCalledTimes(1));
+    rerender({ tenantId: "shop-b" });
+    await waitFor(() => expect(result.current.data).toBe("shop-b"));
+    expect(oldSignal?.aborted).toBe(true);
+    act(() => resolveOld({ data: "old shop A" }));
+    expect(result.current.data).toBe("shop-b");
+    expect(getRequest.mock.calls[1][1].headers["X-Tenant-Id"]).toBe("shop-b");
+  });
+
+  it("fails closed on manual refetch for an absent tenant or disabled permission", async () => {
+    const missing = adminTenantReadQueryOptions({ resource: "ai/overview", tenantId: null, parse: String });
+    const disabled = adminTenantReadQueryOptions({ resource: "ai/overview", tenantId: "shop-a", enabled: false, parse: String });
+    expect(missing.enabled).toBe(false);
+    expect(disabled.enabled).toBe(false);
+    await expect(missing.queryFn({ signal: new AbortController().signal })).rejects.toThrow();
+    await expect(disabled.queryFn({ signal: new AbortController().signal })).rejects.toThrow();
     expect(getRequest).not.toHaveBeenCalled();
   });
 

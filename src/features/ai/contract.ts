@@ -7,6 +7,8 @@ import {
   type AiChatKind,
   type AiChatProduct,
   type AiChatResponse,
+  type AiOverview,
+  type AiOverviewItem,
   type AiReportContext,
   type AiReportContextPeriod,
   type AiReportContextTopic,
@@ -38,9 +40,9 @@ export const AI_SETTING_DESCRIPTIONS: Record<AiSettingKey, string> = {
   storefront: "Hiển thị khung chat tư vấn sản phẩm cho khách trên storefront.",
   merchant: "Cho phép thành viên cửa hàng hỏi trợ lý trong trang quản trị.",
   products: "Tra cứu, so sánh và tư vấn sản phẩm trong danh mục.",
-  inventory: "Xem tình trạng tồn kho theo kho và SKU.",
-  orders: "Tra cứu và tóm tắt tình trạng đơn hàng.",
-  revenue: "Tóm tắt doanh thu và hiệu quả bán hàng.",
+  inventory: "Xem tồn khả dụng, SKU sắp hết hàng và tổng hợp biến động xuất nhập kho.",
+  orders: "Tóm tắt đơn, đơn chờ, đối soát mở, COD chờ chuyển về shop và sản phẩm bán chạy khi có quyền sản phẩm.",
+  revenue: "Tóm tắt giá trị đơn đặt và tiền thực thu, phân biệt giao dịch thật và sandbox.",
   promotions: "Thông tin mã giảm giá và chương trình đang chạy.",
   descriptions: "Gợi ý và rà soát nội dung mô tả sản phẩm.",
   promotion_ideas: "Đề xuất ý tưởng chương trình khuyến mãi.",
@@ -116,7 +118,7 @@ const MERCHANT_SUGGESTIONS: Record<AiTopicKey, { label: string; prompt: string }
 };
 
 export type AiMerchantSuggestion = {
-  topic: AiTopicKey;
+  topic: string;
   label: string;
   prompt: string;
 };
@@ -145,10 +147,20 @@ export const effectiveChatCapabilities = (
 export const buildMerchantSuggestions = (
   capabilities: readonly string[],
 ): AiMerchantSuggestion[] =>
-  effectiveChatCapabilities(capabilities).map((key) => ({
-    topic: key,
-    ...MERCHANT_SUGGESTIONS[key],
-  }));
+  [
+    ...effectiveChatCapabilities(capabilities).map((key) => ({
+      topic: key,
+      ...MERCHANT_SUGGESTIONS[key],
+    })),
+    ...[
+      { topic: "top_products", label: "Bán chạy", prompt: "Sản phẩm nào bán chạy trong 7 ngày gần nhất?", required: ["products", "orders"] },
+      { topic: "inventory_movements", label: "Xuất nhập kho", prompt: "Tổng hợp xuất nhập kho 7 ngày gần nhất.", required: ["inventory"] },
+      { topic: "reconciliations", label: "Đối soát", prompt: "Có bao nhiêu giao dịch cần đối soát?", required: ["orders"] },
+      { topic: "cod_pending", label: "COD chờ nhận", prompt: "COD nào đã thu nhưng chưa chuyển về shop?", required: ["orders"] },
+      { topic: "receipts", label: "Tiền thực thu", prompt: "Tiền thực thu hôm nay là bao nhiêu?", required: ["revenue"] },
+      { topic: "open_orders", label: "Đơn chờ xử lý", prompt: "Có bao nhiêu đơn chờ xử lý?", required: ["orders"] },
+    ].filter((item) => item.required.every((key) => capabilities.includes(key))).map(({ topic, label, prompt }) => ({ topic, label, prompt })),
+  ];
 
 export const capabilityLabel = (key: string): string =>
   Object.prototype.hasOwnProperty.call(AI_SETTING_LABELS, key)
@@ -162,6 +174,14 @@ export type AiAdminTopicLink = {
 };
 
 const TOPIC_ADMIN_LINKS = new Map<string, readonly AiAdminTopicLink[]>([
+  ["overview", [{ href: "/admin", label: "Xem tổng quan cửa hàng", permission: "dashboard.view" }]],
+  ["open_orders", [{ href: "/admin/orders?status=open", label: "Xem đơn chờ", permission: "orders.view" }]],
+  ["low_stock", [{ href: "/admin/inventory?low_stock=1", label: "Xem tồn kho thấp", permission: "inventory.view" }]],
+  ["inventory_movements", [{ href: "/admin/inventory", label: "Xem lịch sử kho", permission: "inventory.view" }]],
+  ["reconciliations", [{ href: "/admin/payments/reconciliations?status=open", label: "Xem đối soát", permission: "orders.view" }]],
+  ["cod_pending", [{ href: "/admin/orders?cod_pending_remittance=1", label: "Xem đơn COD", permission: "orders.view" }]],
+  ["receipts", [{ href: "/admin", label: "Xem tổng quan tài chính", permission: "dashboard.view" }]],
+  ["top_products", [{ href: "/admin/products", label: "Xem sản phẩm", permission: "products.view" }]],
   [
     "products",
     [{ href: "/admin/products", label: "Quản lý sản phẩm", permission: "products.view" }],
@@ -359,6 +379,23 @@ export const parseAiSettings = (payload: unknown): AiSettingsResponse | null => 
   };
 };
 
+export function parseAiOverview(payload: unknown): AiOverview {
+  const value = unwrapData<unknown>(payload);
+  if (!isRecord(value) || typeof value.generated_at !== "string" || !Number.isFinite(Date.parse(value.generated_at)) ||
+      typeof value.period_label !== "string" || !Array.isArray(value.items)) {
+    throw new Error("Invalid AI overview response");
+  }
+  const items: AiOverviewItem[] = [];
+  for (const item of value.items) {
+    if (!isRecord(item) || typeof item.key !== "string" || typeof item.label !== "string" ||
+        typeof item.value !== "string" || typeof item.detail !== "string") {
+      throw new Error("Invalid AI overview item");
+    }
+    items.push({ key: item.key, label: item.label, value: item.value, detail: item.detail });
+  }
+  return { generated_at: value.generated_at, period_label: value.period_label, items };
+}
+
 export const parseAiChatResponse = (payload: unknown): AiChatResponse | null => {
   const data = unwrapData<unknown>(payload);
   if (!isRecord(data)) return null;
@@ -390,6 +427,9 @@ export const parseAiChatResponse = (payload: unknown): AiChatResponse | null => 
   }
 
   const reportContext = parseAiReportContext(data.report_context);
+  const contextToken = typeof data.context_token === "string" && data.context_token.length > 0 && data.context_token.length <= 4096
+    ? data.context_token
+    : null;
 
   return {
     kind: data.kind,
@@ -397,6 +437,7 @@ export const parseAiChatResponse = (payload: unknown): AiChatResponse | null => 
     products,
     topic: typeof data.topic === "string" && data.topic.trim() ? data.topic.trim() : null,
     ...(reportContext ? { report_context: reportContext } : {}),
+    ...(Object.prototype.hasOwnProperty.call(data, "context_token") ? { context_token: contextToken } : {}),
   };
 };
 

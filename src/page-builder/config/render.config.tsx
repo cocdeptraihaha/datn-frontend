@@ -32,10 +32,8 @@ import type {
   CampaignBannerProps,
   CategoryShowcaseProps,
   CollectionListingProps,
-  SplitHeroSectionProps,
   ProductDescriptionProps,
   ProductGalleryProps,
-  ProductHeadingProps,
   ProductPriceProps,
   ProductPurchaseProps,
   ProductRelatedProps,
@@ -73,19 +71,10 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
   components: {
     ...(extraRenderComponents as unknown as Config<SitePageRenderProps, SitePageRootProps>["components"]),
     HeroSection: {
-      render: ({ eyebrow, title, description, buttonLabel, buttonHref, image }) => (
-        <HeroSection
-          eyebrow={eyebrow}
-          title={title}
-          description={description}
-          buttonLabel={buttonLabel}
-          buttonHref={buttonHref}
-          image={image}
-        />
-      ),
+      render: (props) => <HeroSection {...props} />,
     },
     RichTextSection: {
-      render: ({ title, content }) => <RichTextSection title={title} content={content} />,
+      render: (props) => <RichTextSection {...props} />,
     },
     ImageSection: {
       render: ({ image, caption }) => <ImageSection image={image} caption={caption} />,
@@ -117,16 +106,7 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
       ),
     },
     PromoBanner: {
-      render: ({ title, description, buttonLabel, buttonHref, image, align }) => (
-        <PromoBanner
-          title={title}
-          description={description}
-          buttonLabel={buttonLabel}
-          buttonHref={buttonHref}
-          image={image}
-          align={align}
-        />
-      ),
+      render: (props) => <PromoBanner {...props} />,
     },
     CampaignBanner: {
       render: (props: CampaignBannerProps) => (
@@ -139,29 +119,7 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
       ),
     },
     SplitHeroSection: {
-      render: ({
-        eyebrow,
-        title,
-        description,
-        buttonLabel,
-        buttonHref,
-        image,
-        imagePosition,
-        imageRatio,
-        objectPosition,
-      }: SplitHeroSectionProps) => (
-        <SplitHeroSection
-          eyebrow={eyebrow}
-          title={title}
-          description={description}
-          buttonLabel={buttonLabel}
-          buttonHref={buttonHref}
-          image={image}
-          imagePosition={imagePosition}
-          imageRatio={imageRatio}
-          objectPosition={objectPosition}
-        />
-      ),
+      render: (props) => <SplitHeroSection {...props} />,
     },
     CategoryShowcase: {
       render: ({ eyebrow, title, items }: CategoryShowcaseProps) => (
@@ -224,31 +182,7 @@ export const sitePageRenderConfig: Config<SitePageRenderProps, SitePageRootProps
     },
     ProductHeading: {
       fields: { ...blockStyleFields },
-      render: ({
-        eyebrow,
-        alignment,
-        headingLevel,
-        showBrand,
-        showRating,
-        showSku,
-        spacing,
-        size,
-        color,
-        visibility,
-      }: ProductHeadingProps) => (
-        <ProductHeading
-          eyebrow={eyebrow}
-          alignment={alignment}
-          headingLevel={headingLevel}
-          showBrand={showBrand}
-          showRating={showRating}
-          showSku={showSku}
-          spacing={spacing}
-          size={size}
-          color={color}
-          visibility={visibility}
-        />
-      ),
+      render: (props) => <ProductHeading {...props} />,
     },
     ProductPrice: {
       fields: { ...blockStyleFields },

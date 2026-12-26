@@ -7,6 +7,10 @@ export const queryKeys = {
   adminCategories: (params?: ListParams) => ["admin", "categories", params ?? {}] as const,
   adminProducts: (params?: ListParams) => ["admin", "products", params ?? {}] as const,
   adminList: (resource: string, params?: ListParams) => ["admin", resource, params ?? {}] as const,
+  // Preserve the resource prefix for useAdminInvalidate; tenant and optional
+  // permission/session scope are part of the identity, not just HTTP headers.
+  adminTenantRead: (resource: string, tenantId: string | null, params?: ListParams, memberScope?: string) =>
+    ["admin", resource, tenantId ?? "", memberScope ?? "", params ?? {}] as const,
   adminDashboard: ["admin", "dashboard"] as const,
   adminAiSettings: (tenantId?: string | null, memberScope?: string | null) =>
     ["admin", "ai", "settings", tenantId ?? "", memberScope ?? ""] as const,

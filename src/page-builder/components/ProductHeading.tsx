@@ -1,10 +1,13 @@
 "use client";
 
+import { createElement } from "react";
+
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { useProductLayoutContext } from "@/page-builder/product/product-context";
 import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductHeadingProps } from "@/page-builder/types";
+import { headingTypographyClassName, resolveHeadingLevel } from "./text-typography";
 
 const alignClass: Record<string, string> = {
   left: "items-start text-left",
@@ -16,6 +19,8 @@ export default function ProductHeading({
   eyebrow,
   alignment = "left",
   headingLevel = "h1",
+  headingSize,
+  headingWeight,
   showBrand = true,
   showRating = true,
   showSku = false,
@@ -50,7 +55,8 @@ export default function ProductHeading({
     );
   }
 
-  const Heading = headingLevel === "h2" ? "h2" : "h1";
+  const headingTag = resolveHeadingLevel(headingLevel, "h1");
+  const headingClass = headingTypographyClassName({ headingSize, headingWeight }, { size: "text-2xl sm:text-3xl", weight: "font-extrabold" });
   const sku = selectedVariant?.sku ?? variants[0]?.sku;
   const topText = eyebrow?.trim();
   const category = product.category;
@@ -84,9 +90,7 @@ export default function ProductHeading({
         ) : null}
       </div>
 
-      <Heading className="text-2xl font-extrabold tracking-tight text-tenant-foreground max-sm:max-w-full max-sm:break-words max-sm:leading-tight sm:text-3xl">
-        {product.name}
-      </Heading>
+      {createElement(headingTag, { className: `max-w-full break-words [overflow-wrap:anywhere] tracking-tight text-tenant-foreground max-sm:max-w-full max-sm:break-words max-sm:leading-tight ${headingClass}` }, product.name)}
 
       {showSku && sku ? (
         <p className="font-mono text-xs sf-muted max-sm:break-words max-sm:text-sm">

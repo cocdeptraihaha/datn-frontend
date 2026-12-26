@@ -6,9 +6,15 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { TablePagination } from "@/components/admin/TablePagination";
+import type { AdminPageInfo } from "@/lib/query-results";
 import type { InventoryLevel, InventoryLocation } from "./types";
 
 export default function InventoryLevelsPanel({
+  lowStock,
+  onLowStockChange,
+  pageInfo,
+  onPageChange,
   selectedLocation,
   onLocationChange,
   search,
@@ -21,6 +27,10 @@ export default function InventoryLevelsPanel({
   isAdjusting,
   onAdjust,
 }: {
+  lowStock: boolean;
+  onLowStockChange: (enabled: boolean) => void;
+  pageInfo: AdminPageInfo | null;
+  onPageChange: (page: number) => void;
   selectedLocation: string;
   onLocationChange: (value: string) => void;
   search: string;
@@ -52,6 +62,10 @@ export default function InventoryLevelsPanel({
           </select>
         </div>
 
+        <label className="flex shrink-0 items-center gap-2 text-sm">
+          <input type="checkbox" checked={lowStock} onChange={(event) => onLowStockChange(event.target.checked)} />
+          Tồn khả dụng ≤ 10
+        </label>
         <form onSubmit={onSearchSubmit} className="w-full md:w-96 relative">
           <Search className="h-4 w-4 text-[var(--app-muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -140,6 +154,7 @@ export default function InventoryLevelsPanel({
             </table>
           </div>
         )}
+        {pageInfo && <TablePagination page={pageInfo.page} lastPage={pageInfo.lastPage} total={pageInfo.total} perPage={pageInfo.perPage} itemLabel="dòng tồn kho" busy={loading} onPageChange={onPageChange} />}
       </div>
     </>
   );

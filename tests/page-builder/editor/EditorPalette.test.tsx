@@ -44,7 +44,8 @@ describe("EditorPalette", () => {
     const onOpenRoot = vi.fn();
     render(<EditorPalette slug="home" onOpenRoot={onOpenRoot} disabled={false} />);
 
-    const trigger = screen.getByRole("button", { name: "Màu giao diện" });
+    const trigger = screen.getByRole("button", { name: "Màu sắc" });
+    expect(trigger.textContent).toContain("Màu sắc");
     fireEvent.click(trigger);
 
     expect(onOpenRoot).toHaveBeenCalledTimes(1);
@@ -55,10 +56,10 @@ describe("EditorPalette", () => {
     const onOpenRoot = vi.fn();
     render(<EditorPalette slug="about" onOpenRoot={onOpenRoot} disabled={false} />);
 
-    const trigger = screen.getByRole("button", { name: "Màu giao diện" });
+    const trigger = screen.getByRole("button", { name: "Màu sắc" });
     fireEvent.click(trigger);
 
-    const dialog = screen.getByRole("dialog", { name: "Màu giao diện" });
+    const dialog = screen.getByRole("dialog", { name: "Màu sắc cửa hàng" });
     expect(dialog.className).toContain("fixed");
     expect(dialog.className).toContain("inset-x-2");
     expect(dialog.className).toContain("sm:absolute");
@@ -76,7 +77,7 @@ describe("EditorPalette", () => {
   it("disables the palette trigger", () => {
     render(<EditorPalette slug="about" onOpenRoot={vi.fn()} disabled />);
 
-    const trigger = screen.getByRole("button", { name: "Màu giao diện" }) as HTMLButtonElement;
+    const trigger = screen.getByRole("button", { name: "Màu sắc" }) as HTMLButtonElement;
     expect(trigger.disabled).toBe(true);
     fireEvent.click(trigger);
     expect(screen.queryByRole("dialog")).toBeNull();

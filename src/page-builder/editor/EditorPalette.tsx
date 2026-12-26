@@ -8,8 +8,8 @@ import { fetchSitePage, type AdminSitePage } from "@/page-builder/services/site-
 
 const HOME_THEME_HREF = "/admin/online-store/pages/home?panel=theme";
 
-const iconButtonClass =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-45";
+const paletteButtonClass =
+  "inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--app-border)] px-2 text-xs font-semibold text-[var(--app-card-foreground)] transition-colors hover:bg-[var(--app-accent)] hover:text-[var(--app-accent-foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-45";
 
 const readThemeSource = (data: unknown): unknown => {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -132,16 +132,17 @@ export function EditorPalette({ slug, onOpenRoot, disabled }: EditorPaletteProps
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Màu giao diện"
-        title="Màu giao diện"
+        aria-label="Màu sắc"
+        title="Màu sắc cửa hàng"
         aria-haspopup={isHome ? undefined : "dialog"}
         aria-expanded={isHome ? undefined : popoverOpen}
         aria-controls={isHome ? undefined : "editor-palette-popover"}
         disabled={disabled}
         onClick={handleClick}
-        className={iconButtonClass}
+        className={paletteButtonClass}
       >
-        <Palette className="h-4 w-4" aria-hidden />
+        <Palette className="h-4 w-4 shrink-0" aria-hidden />
+        <span>Màu sắc</span>
       </button>
 
       {popoverOpen ? (
@@ -149,12 +150,13 @@ export function EditorPalette({ slug, onOpenRoot, disabled }: EditorPaletteProps
           ref={popoverRef}
           id="editor-palette-popover"
           role="dialog"
-          aria-label="Màu giao diện"
+          aria-label="Màu sắc cửa hàng"
           className="fixed inset-x-2 top-14 z-[70] max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-xl border border-[var(--app-border)] bg-[var(--app-popover)] p-3 text-[var(--app-popover-foreground)] shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-1 sm:w-72"
         >
           <p className="text-xs leading-5 text-[var(--app-popover-foreground)]">
-            Bảng màu được quản lý chung tại trang chủ cho toàn bộ cửa hàng. Mở trang chủ trong tab mới để chỉnh
-            màu mà không mất bản nháp đang sửa.
+            Màu thương hiệu, nền và màu chữ dùng chung toàn cửa hàng, được chỉnh tại trang chủ.
+            Mở trang chủ trong tab mới để giữ nguyên bản nháp đang thiết kế. Lưu và xuất bản trang chủ
+            để áp dụng màu mới cho cửa hàng.
           </p>
           <Link
             href={HOME_THEME_HREF}

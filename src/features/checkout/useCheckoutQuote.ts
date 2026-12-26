@@ -10,6 +10,8 @@ import { newIdempotencyKey } from "./checkout-helpers";
 
 export type UseCheckoutQuoteOptions = {
   cartReady: boolean;
+  cartKey?: string;
+  customerKey?: string;
   salesBlocked: boolean;
   buySession: string | null;
   suspensionMessage: string;
@@ -63,6 +65,8 @@ const resolveSessionId = (buySession: string | null): string => {
 
 export function useCheckoutQuote({
   cartReady,
+  cartKey,
+  customerKey,
   salesBlocked,
   buySession,
   suspensionMessage,
@@ -78,6 +82,7 @@ export function useCheckoutQuote({
 
   const sessionId = resolveSessionId(buySession);
   const mountedRef = useRef(true);
+  const appliedRef = useRef<{ sessionId: string; customerKey?: string; code: string } | null>(null);
   const activeRequestIdRef = useRef(0);
   const applyRequestIdRef = useRef<number | null>(null);
 
@@ -100,18 +105,34 @@ export function useCheckoutQuote({
       setAppliedCouponCode(null);
       setQuoteError(null);
 
-      if (!cartReady || salesBlocked || !sessionId) return;
+      if (!cartReady || salesBlocked || !sessionId) {
+        appliedRef.current = null;
+        return;
+      }
+
+      const prior = appliedRef.current;
+      const retained = prior?.sessionId === sessionId && prior.customerKey === customerKey ? prior.code : null;
+      if (!retained) appliedRef.current = null;
 
       setPendingCount((count) => count + 1);
       try {
-        const fresh = (await quoteMutation.mutateAsync({
-          session_id: sessionId,
-          coupon_code: null,
-        })) as CheckoutQuote;
+        let retainedCode = retained;
+        let fresh: CheckoutQuote;
+        try {
+          fresh = (await quoteMutation.mutateAsync({ session_id: sessionId, coupon_code: retained })) as CheckoutQuote;
+        } catch (err: unknown) {
+          const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
+          if (!retained || !code?.startsWith("discount_")) throw err;
+          if (cancelled || requestId !== activeRequestIdRef.current) return;
+          retainedCode = null;
+          appliedRef.current = null;
+          setRepriceNotice("Mã đã chọn không còn áp dụng cho giỏ hàng này. Vui lòng kiểm tra lại tổng tiền.");
+          fresh = (await quoteMutation.mutateAsync({ session_id: sessionId, coupon_code: null })) as CheckoutQuote;
+        }
 
         if (cancelled || requestId !== activeRequestIdRef.current) return;
         setQuote(fresh);
-        setAppliedCouponCode(null);
+        setAppliedCouponCode(retainedCode);
         setQuoteError(null);
       } catch (err: unknown) {
         if (cancelled || requestId !== activeRequestIdRef.current) return;
@@ -128,7 +149,7 @@ export function useCheckoutQuote({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartReady, salesBlocked, buySession, sessionId]);
+  }, [cartReady, cartKey, customerKey, salesBlocked, buySession, sessionId]);
 
   const activeQuote = salesBlocked ? null : quote;
   const activeQuoteError = salesBlocked ? suspensionMessage : quoteError;
@@ -138,7 +159,7 @@ export function useCheckoutQuote({
     setQuoteError(null);
   };
 
-  const refreshQuote = async () => {
+  const refreshQuote = async (suggestedCode?: string) => {
     if (salesBlocked) {
       setQuote(null);
       setQuoteError(suspensionMessage);
@@ -152,7 +173,7 @@ export function useCheckoutQuote({
       return;
     }
 
-    const desiredCoupon = couponCode.trim() || null;
+    const desiredCoupon = (suggestedCode ?? couponCode).trim() || null;
 
     if (desiredCoupon === appliedCouponCode && quote) {
       setQuoteError(null);
@@ -172,10 +193,16 @@ export function useCheckoutQuote({
 
       if (!mountedRef.current || requestId !== activeRequestIdRef.current) return;
       setQuote(fresh);
+      appliedRef.current = desiredCoupon ? { sessionId, customerKey, code: desiredCoupon } : null;
       setAppliedCouponCode(desiredCoupon);
+      if (suggestedCode !== undefined) setCouponCode(suggestedCode);
       setQuoteError(null);
     } catch (err: unknown) {
       if (!mountedRef.current || requestId !== activeRequestIdRef.current) return;
+      if (suggestedCode !== undefined) {
+        // A code can expire or run out after the suggestion was displayed.
+        setQuote((previous) => previous ? { ...previous, recommended_coupon: null } : previous);
+      }
       const blocked = readSuspensionError(err, suspensionMessage);
       setQuoteError(
         blocked ?? readQuoteErrorMessage(err, APPLY_COUPON_FALLBACK),

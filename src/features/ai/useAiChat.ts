@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "@/lib/api";
+import customerApi from "@/lib/customerApi";
 import {
   AI_MALFORMED_RESPONSE_MESSAGE,
   MAX_AI_MESSAGE_LENGTH,
@@ -12,6 +13,18 @@ import {
   type AiErrorScope,
 } from "./contract";
 import type { AiChatMessage, AiReportContext } from "./types";
+
+const STOREFRONT_CONTEXT_TTL_MS = 15 * 60 * 1000;
+const MAX_STOREFRONT_MESSAGES = 40;
+
+const newConversationId = (): string => {
+  if (typeof globalThis.crypto.randomUUID === "function") return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+};
 
 type UseAiChatOptions = {
   endpoint: string;
@@ -47,14 +60,42 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
   const pendingRef = useRef(false);
   const reportContextRef = useRef<AiReportContext | null>(null);
   const carriesReportContext = errorScope === "merchant";
+  const carriesStorefrontContext = errorScope === "storefront";
+  const storefrontSessionRef = useRef<string | null>(null);
+  const storefrontContextRef = useRef<string | null>(null);
+  const storefrontExpiresRef = useRef(0);
+  const storefrontTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearStorefrontContext = useCallback(() => {
+    storefrontContextRef.current = null;
+    storefrontExpiresRef.current = 0;
+    if (storefrontTimerRef.current !== null) {
+      clearTimeout(storefrontTimerRef.current);
+      storefrontTimerRef.current = null;
+    }
+  }, []);
+
+  const clear = useCallback(() => {
+    sequenceRef.current += 1;
+    pendingRef.current = false;
+    reportContextRef.current = null;
+    storefrontSessionRef.current = null;
+    clearStorefrontContext();
+    setMessages([]);
+    setDraft("");
+    setPending(false);
+    setError(null);
+  }, [clearStorefrontContext]);
 
   useEffect(() => {
     return () => {
       sequenceRef.current += 1;
       pendingRef.current = false;
       reportContextRef.current = null;
+      storefrontSessionRef.current = null;
+      clearStorefrontContext();
     };
-  }, []);
+  }, [clearStorefrontContext]);
 
   const send = useCallback(
     async (override?: string): Promise<boolean> => {
@@ -75,10 +116,10 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
       pendingRef.current = true;
       setPending(true);
       setError(null);
-      setMessages((current) => [
-        ...current,
-        { id: `message-${++idRef.current}`, role: "user", text: message },
-      ]);
+      setMessages((current) => {
+        const next: AiChatMessage[] = [...current, { id: `message-${++idRef.current}`, role: "user", text: message }];
+        return carriesStorefrontContext ? next.slice(-MAX_STOREFRONT_MESSAGES) : next;
+      });
       setDraft("");
 
       const restoreDraft = () => {
@@ -86,7 +127,7 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
       };
 
       const previousReportContext = carriesReportContext ? reportContextRef.current : null;
-      const payload = previousReportContext
+      let payload: Record<string, unknown> = previousReportContext
         ? {
             message,
             report_context: {
@@ -96,17 +137,30 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
             },
           }
         : { message };
+      if (carriesStorefrontContext) {
+        storefrontSessionRef.current ??= newConversationId();
+        if (Date.now() >= storefrontExpiresRef.current) clearStorefrontContext();
+        payload = {
+          message,
+          conversation_id: storefrontSessionRef.current,
+          ...(storefrontContextRef.current ? { context_token: storefrontContextRef.current } : {}),
+        };
+      }
 
       try {
+        // Storefront sends only the tenant-scoped customer token (if any),
+        // never the merchant/admin credential from the admin API client.
+        const client = carriesStorefrontContext ? customerApi : api;
         const response = headers
-          ? await api.post(endpoint, payload, { headers })
-          : await api.post(endpoint, payload);
+          ? await client.post(endpoint, payload, { headers })
+          : await client.post(endpoint, payload);
         if (sequence !== sequenceRef.current) {
           return false;
         }
 
         const parsed = parseAiChatResponse(response?.data);
         if (!parsed) {
+          if (carriesStorefrontContext) clearStorefrontContext();
           restoreDraft();
           setError(AI_MALFORMED_RESPONSE_MESSAGE);
           return false;
@@ -118,17 +172,29 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
             reportContext && reportContext.topic === parsed.topic ? reportContext : null;
         }
 
-        setMessages((current) => [
-          ...current,
-          {
-            id: `message-${++idRef.current}`,
-            role: "assistant",
-            text: parsed.answer,
-            kind: parsed.kind,
-            products: parsed.products,
-            topic: parsed.topic,
-          },
-        ]);
+        if (carriesStorefrontContext) {
+          clearStorefrontContext();
+          if (parsed.kind === "answer" && parsed.products.length > 0 && parsed.context_token) {
+            storefrontContextRef.current = parsed.context_token;
+            storefrontExpiresRef.current = Date.now() + STOREFRONT_CONTEXT_TTL_MS;
+            storefrontTimerRef.current = setTimeout(clearStorefrontContext, STOREFRONT_CONTEXT_TTL_MS);
+          }
+        }
+
+        setMessages((current) => {
+          const next: AiChatMessage[] = [
+            ...current,
+            {
+              id: `message-${++idRef.current}`,
+              role: "assistant",
+              text: parsed.answer,
+              kind: parsed.kind,
+              products: parsed.products,
+              topic: parsed.topic,
+            },
+          ];
+          return carriesStorefrontContext ? next.slice(-MAX_STOREFRONT_MESSAGES) : next;
+        });
         return true;
       } catch (requestError) {
         if (sequence !== sequenceRef.current) {
@@ -136,6 +202,10 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
         }
         if (carriesReportContext && isAiAuthError(requestError)) {
           reportContextRef.current = null;
+        }
+        if (carriesStorefrontContext && isAiAuthError(requestError)) {
+          storefrontSessionRef.current = null;
+          clearStorefrontContext();
         }
         restoreDraft();
         setError(describeAiError(requestError, errorScope));
@@ -147,7 +217,7 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
         }
       }
     },
-    [carriesReportContext, draft, endpoint, errorScope, headers],
+    [carriesReportContext, carriesStorefrontContext, clearStorefrontContext, draft, endpoint, errorScope, headers],
   );
 
   return {
@@ -157,5 +227,6 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
     pending,
     error,
     send,
+    clear,
   };
 }

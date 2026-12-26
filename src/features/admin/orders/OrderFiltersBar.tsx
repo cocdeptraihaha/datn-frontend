@@ -10,6 +10,8 @@ export default function OrderFiltersBar({
   onFinancialChange,
   fulfillmentFilter,
   onFulfillmentChange,
+  codPendingRemittance,
+  onCodPendingRemittanceChange,
   hasFilters,
   onClearFilters,
   onSearchSubmit,
@@ -20,6 +22,8 @@ export default function OrderFiltersBar({
   onFinancialChange: (value: string) => void;
   fulfillmentFilter: string;
   onFulfillmentChange: (value: string) => void;
+  codPendingRemittance: boolean;
+  onCodPendingRemittanceChange: (value: boolean) => void;
   hasFilters: boolean;
   onClearFilters: () => void;
   onSearchSubmit: (e: React.FormEvent) => void;
@@ -70,6 +74,10 @@ export default function OrderFiltersBar({
           </select>
         </label>
 
+        <label className="flex items-center gap-2 text-xs font-semibold text-[var(--app-muted-foreground)]">
+          <input type="checkbox" checked={codPendingRemittance} onChange={(event) => onCodPendingRemittanceChange(event.target.checked)} />
+          COD chưa chuyển về shop
+        </label>
         {hasFilters && (
           <button
             type="button"

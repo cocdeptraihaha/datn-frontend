@@ -1,6 +1,7 @@
 export interface KpiValue {
   value: number;
-  change: number;
+  change: number | null;
+  previous_value?: number;
 }
 
 export interface RecentOrder {
@@ -22,6 +23,7 @@ export interface DashboardMeasures {
   window_days: number;
   booked_orders: number;
   goods_revenue_dong: number;
+  refunded_dong?: number;
   handover_rule: string;
   real_receipt_dong: number;
   cod_remitted_dong: number;
@@ -52,10 +54,13 @@ export interface DashboardReportRange {
 
 export interface DashboardData {
   range?: DashboardReportRange;
+  generated_at?: string;
+  action_counts?: { open_orders: number; low_stock_items: number; low_stock_threshold: number; open_reconciliations: number };
   kpis: {
     total_revenue: KpiValue;
     total_orders: KpiValue;
     total_customers: KpiValue;
+    total_receipts?: KpiValue;
     low_stock_items: KpiValue;
   };
   revenue_trend: Array<{ date: string; label?: string; revenue: number; orders: number }>;
@@ -83,6 +88,8 @@ export const formatDate = (value: string) =>
   new Date(value).toLocaleDateString("vi-VN", {
     day: "2-digit",
     month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
   });
 
 export const trendName = (date: string) =>

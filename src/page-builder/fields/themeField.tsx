@@ -267,7 +267,7 @@ export default function ThemeField({ value, onChange, readOnly }: ThemeFieldProp
   };
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div data-global-theme-controls role="group" aria-label="Bảng màu cửa hàng" className="min-w-0 space-y-3">
       <p className="text-xs text-[var(--app-muted-foreground)]">
         Bảng màu áp dụng cho toàn bộ storefront của shop. Bỏ trống một màu để dùng mặc định.
       </p>

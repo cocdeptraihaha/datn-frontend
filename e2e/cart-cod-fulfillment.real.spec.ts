@@ -85,3 +85,60 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   }
   await expect(orderRow).toContainText("Hoàn thành", { timeout: 30_000 });
 });
+
+// No order is placed: opt in to discovery as the merchant, then request
+// and explicitly apply the real, tenant-scoped checkout quote as a shopper.
+test("checkout recommends only the opted-in code and waits for Sử dụng", async ({ page }) => {
+  await loginUser(page, DEMO_USERS.ownerBepNha);
+  await page.waitForURL("**/admin", { waitUntil: "domcontentloaded" });
+  await page.goto(`${APP}/admin/discounts`);
+  const stamp = Date.now().toString(36).toUpperCase();
+  const privateCode = `VIP${stamp}`;
+  const publicCode = `SHOP${stamp}`;
+  for (const [code, percent] of [[privateCode, "90"], [publicCode, "25"]]) {
+    await page.getByRole("button", { name: "Tạo mã giảm giá" }).click();
+    await page.locator("#discount-code").fill(code);
+    await page.locator("#discount-value").fill(percent);
+    await page.getByRole("button", { name: "Lưu mã giảm giá" }).click();
+    const toggle = page.getByRole("checkbox", { name: `Gợi ý mã ${code} tại thanh toán` });
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).not.toBeChecked();
+    if (code === publicCode) {
+      const saved = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes("/admin/discounts/"));
+      await toggle.check();
+      expect((await saved).status()).toBe(200);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installProvincesMock(page);
+  await page.goto(`${STORE_BEP_NHA}/products/${PRODUCT_BEP_NHA.slug}`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Thêm vào giỏ", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Giỏ hàng của bạn" })).toBeVisible();
+  const quoteRequests: Array<string | null> = [];
+  let submits = 0;
+  page.on("request", req => {
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "POST" && path.endsWith("/checkout/quote")) {
+      quoteRequests.push(req.postDataJSON()?.coupon_code ?? null);
+    }
+    if (req.method() === "POST" && path.endsWith("/api/checkout")) submits++;
+  });
+  await page.goto(`${STORE_BEP_NHA}/checkout`, { waitUntil: "domcontentloaded" });
+  const suggestion = page.getByTestId("checkout-coupon-suggestion");
+  await expect(suggestion).toContainText(publicCode);
+  await expect(page.getByText(privateCode, { exact: true })).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Mã giảm giá" });
+  await expect(input).toHaveValue("");
+  expect(quoteRequests.length).toBeGreaterThan(0);
+  expect(quoteRequests.every(code => code === null)).toBe(true);
+  const inputBox = await input.boundingBox();
+  const suggestionBox = await suggestion.boundingBox();
+  expect(suggestionBox!.y).toBeGreaterThanOrEqual(inputBox!.y + inputBox!.height);
+  expect(suggestionBox!.x + suggestionBox!.width).toBeLessThanOrEqual(390);
+  await suggestion.getByRole("button", { name: "Sử dụng", exact: true }).click();
+  await expect(input).toHaveValue(publicCode);
+  await expect(page.getByText(`Giảm giá (${publicCode})`)).toBeVisible();
+  await expect(suggestion).toHaveCount(0);
+  expect(quoteRequests.filter(code => code === publicCode)).toHaveLength(1);
+  expect(submits).toBe(0);
+});

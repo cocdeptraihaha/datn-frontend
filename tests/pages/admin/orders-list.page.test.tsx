@@ -151,6 +151,17 @@ describe("AdminOrdersPage order links and action state", () => {
     });
   });
 
+  it("loads dashboard order status and COD remittance filters", async () => {
+    navigation.search = "status=open&cod_pending_remittance=1";
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    const toggle = await screen.findByRole("checkbox", { name: /COD/ });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/admin/orders", expect.objectContaining({params: { status: "open", cod_pending_remittance: 1 }})));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/admin/orders", expect.objectContaining({params: { status: "open" }})));
+    expect(navigation.replace).toHaveBeenCalledWith("/admin/orders?status=open", { scroll: false });
+  });
+
   it("opens the exact order from the orderId deep link and removes only that query param on close", async () => {
     navigation.search = "orderId=42&page=3";
 

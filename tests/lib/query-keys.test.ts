@@ -12,6 +12,16 @@ describe("queryKeys", () => {
     expect(queryKeys.adminList("site-pages")).toEqual(["admin", "site-pages", {}]);
   });
 
+  it("preserves resource invalidation prefix while isolating tenant, filters and member scope", () => {
+    const a = queryKeys.adminTenantRead("inventory/movements", "shop-a", { page: 2 });
+    expect(a).toEqual(["admin", "inventory/movements", "shop-a", "", { page: 2 }]);
+    expect(a.slice(0, 2)).toEqual(["admin", "inventory/movements"]);
+    expect(a).not.toEqual(queryKeys.adminTenantRead("inventory/movements", "shop-b", { page: 2 }));
+    expect(a).not.toEqual(queryKeys.adminTenantRead("inventory/movements", "shop-a", { page: 3 }));
+    expect(queryKeys.adminTenantRead("ai/overview", "shop-a", undefined, "a"))
+      .not.toEqual(queryKeys.adminTenantRead("ai/overview", "shop-a", undefined, "b"));
+  });
+
   it("keeps product, order and cart keys unchanged", () => {
     expect(queryKeys.product(5)).toEqual(["products", "5"]);
     expect(queryKeys.products({ page: 1 })).toEqual(["products", { page: 1 }]);

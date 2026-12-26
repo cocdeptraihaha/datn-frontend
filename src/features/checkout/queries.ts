@@ -57,6 +57,8 @@ export type CheckoutQuote = {
   grand_total: string;
   subtotal_dong: number;
   discount_dong: number;
+  /** Public, eligible and strictly better than the currently selected code. */
+  recommended_coupon?: { code: string; amount_dong: number } | null;
   shipping_total_dong?: number;
   shipping_dong: number;
   tax_dong: number;

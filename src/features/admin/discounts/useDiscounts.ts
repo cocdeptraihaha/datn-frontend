@@ -11,6 +11,7 @@ import {
   insertAdminRow,
   removeAdminRow,
   temporaryAdminId,
+  updateAdminRow,
   useAdminListMutation,
   useOptimisticAdminRows,
 } from "@/lib/admin-list-mutations";
@@ -60,6 +61,19 @@ export default function useDiscounts() {
   const filteredDiscounts = discounts.filter((d) =>
     d.code.toLowerCase().includes(searchQuery.toLowerCase()),
   );
+
+  const setCheckoutVisibility = async (id: number, visible: boolean) => {
+    try {
+      await mutateDiscount(
+        id,
+        updateAdminRow(id, (row) => ({ ...row, show_at_checkout: visible })),
+        () => api.put(`/admin/discounts/${id}`, { show_at_checkout: visible }),
+      );
+      toast.success(visible ? "Đã cho phép gợi ý mã tại thanh toán" : "Đã ẩn mã khỏi gợi ý");
+    } catch {
+      toast.error("Không thể cập nhật hiển thị mã");
+    }
+  };
 
   const handleDelete = async (id: number) => {
     if (!confirm("Bạn có chắc chắn muốn xóa mã giảm giá này?")) return;
@@ -162,5 +176,6 @@ export default function useDiscounts() {
     discounts,
     filteredDiscounts,
     handleDelete,
+    setCheckoutVisibility,
   };
 }

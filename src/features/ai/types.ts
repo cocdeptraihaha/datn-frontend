@@ -67,6 +67,8 @@ export type AiChatResponse = {
   products: AiChatProduct[];
   topic: string | null;
   report_context?: AiReportContext;
+  /** Opaque, short-lived storefront result receipt; never rendered. */
+  context_token?: string | null;
 };
 
 export type AiChatMessage = {
@@ -76,4 +78,17 @@ export type AiChatMessage = {
   kind?: AiChatKind;
   products?: AiChatProduct[];
   topic?: string | null;
+};
+
+export type AiOverviewItem = {
+  key: string;
+  label: string;
+  value: string;
+  detail: string;
+};
+
+export type AiOverview = {
+  generated_at: string;
+  period_label: string;
+  items: AiOverviewItem[];
 };

@@ -494,4 +494,39 @@ describe("useCheckoutQuote", () => {
     expect(result.current.activeQuote).toBeNull();
     expect(result.current.activeQuoteError).toBe("Mã giảm giá không hợp lệ.");
   });
+  it("applies the suggested code instead of a different draft and preserves the old quote if the suggestion expires", async () => {
+    const suggestion = { code: "BEST", amount_dong: 200 };
+    postRequest
+      .mockResolvedValueOnce({ data: { data: { token: "base", recommended_coupon: suggestion } } })
+      .mockResolvedValueOnce({ data: { data: { token: "private", recommended_coupon: suggestion } } })
+      .mockRejectedValueOnce({ response: { status: 422, data: { code: "discount_expired", message: "Mã đã hết hạn." } } });
+    const { result } = renderHook(() => useCheckoutQuote(options()), { wrapper: QueryWrapper });
+    await waitFor(() => expect(result.current.activeQuote?.token).toBe("base"));
+    act(() => result.current.setCouponInput("VIP"));
+    await act(async () => { await result.current.refreshQuote(); });
+    await act(async () => { await result.current.refreshQuote("BEST"); });
+    expect(postRequest).toHaveBeenLastCalledWith("/checkout/quote", { session_id: "session-test", coupon_code: "BEST" });
+    expect(result.current.activeQuote?.token).toBe("private");
+    expect(result.current.activeQuote?.recommended_coupon).toBeNull();
+    expect(result.current.appliedCouponCode).toBe("VIP");
+    expect(result.current.couponCode).toBe("VIP");
+    expect(result.current.activeQuoteError).toBe("Mã đã hết hạn.");
+  });
+
+  it("reprices the same explicit coupon on cart changes, and does not retain it across customer changes", async () => {
+    for (const token of ["base", "applied", "changed", "guest"]) postRequest.mockResolvedValueOnce(quoteResponse(token));
+    const { result, rerender } = renderHook((props: UseCheckoutQuoteOptions) => useCheckoutQuote(props), {
+      initialProps: options({ cartKey: "1 item", customerKey: "user1" }), wrapper: QueryWrapper,
+    });
+    await waitFor(() => expect(result.current.activeQuote?.token).toBe("base"));
+    await act(async () => { await result.current.refreshQuote("BEST"); });
+    expect(result.current.couponCode).toBe("BEST");
+    rerender(options({ cartKey: "2 items", customerKey: "user1" }));
+    await waitFor(() => expect(result.current.activeQuote?.token).toBe("changed"));
+    expect(postRequest).toHaveBeenLastCalledWith("/checkout/quote", { session_id: "session-test", coupon_code: "BEST" });
+    rerender(options({ cartKey: "2 items", customerKey: "guest" }));
+    await waitFor(() => expect(result.current.activeQuote?.token).toBe("guest"));
+    expect(result.current.appliedCouponCode).toBeNull();
+    expect(postRequest).toHaveBeenLastCalledWith("/checkout/quote", { session_id: "session-test", coupon_code: null });
+  });
 });

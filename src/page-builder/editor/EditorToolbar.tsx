@@ -155,18 +155,29 @@ export function revealRootThemeFields(dispatch: ((action: PuckAction) => void) |
 
   let attempts = 0;
   const scrollToTheme = () => {
+    const editor = Array.from(document.querySelectorAll<HTMLElement>("[data-global-theme-controls]"))
+      .find((element) => element.getClientRects().length > 0 && element.offsetParent !== null);
+    if (editor) {
+      editor.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      editor.querySelector<HTMLInputElement>('input[type="text"]:not([disabled])')
+        ?.focus({ preventScroll: true });
+      return;
+    }
     const candidates = Array.from(
       document.querySelectorAll<HTMLElement>(
         '[class*="FieldLabel"], label, [class*="SidebarSection"] h2',
       ),
     );
-    const match = candidates.find((element) => element.textContent?.trim() === THEME_FIELD_LABEL);
+    const match = candidates.find(
+      (element) => element.textContent?.trim() === THEME_FIELD_LABEL
+        && element.getClientRects().length > 0 && element.offsetParent !== null,
+    );
     if (match) {
       match.scrollIntoView?.({ block: "center", behavior: "smooth" });
       return;
     }
     attempts += 1;
-    if (attempts <= 4) {
+    if (attempts <= 8) {
       window.setTimeout(scrollToTheme, 80);
     }
   };
@@ -430,6 +441,12 @@ export function EditorToolbar({
           })}
         </div>
 
+        <EditorPalette
+          slug={page.slug}
+          disabled={!snapshot.dispatch}
+          onOpenRoot={() => revealRootThemeFields(snapshot.dispatch)}
+        />
+
         <div
           role="group"
           aria-label="Lịch sử thao tác"
@@ -526,12 +543,6 @@ export function EditorToolbar({
         ) : null}
 
         <AppThemeToggle className="h-8 w-8 rounded-lg" />
-
-        <EditorPalette
-          slug={page.slug}
-          disabled={!snapshot.dispatch}
-          onOpenRoot={() => revealRootThemeFields(snapshot.dispatch)}
-        />
 
         <button
           ref={overflowTriggerRef}

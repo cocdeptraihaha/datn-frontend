@@ -22,6 +22,7 @@ export interface Discount {
   usage_limit: number | null;
   start_date: string | null;
   end_date: string | null;
+  show_at_checkout?: boolean;
   status: DiscountStatus;
 }
 

@@ -52,6 +52,7 @@ export default function DiscountsPage() {
         discounts={discounts.filteredDiscounts}
         isPending={discounts.isPending}
         onDelete={discounts.handleDelete}
+        onVisibility={discounts.setCheckoutVisibility}
       />
     </div>
   );

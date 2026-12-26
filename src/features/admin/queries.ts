@@ -12,6 +12,53 @@ export const adminListQueryOptions = (resource: string, params?: ListParams) => 
   queryFn: async () => (await api.get(`/admin/${resource}`, { params })).data,
 });
 
+type TenantAdminRead<T> = {
+  resource: string;
+  tenantId: string | null;
+  params?: ListParams;
+  memberScope?: string;
+  parse: (payload: unknown) => T;
+  enabled?: boolean;
+};
+
+type TenantAdminReadLifecycle = {
+  staleTime?: number;
+  refetchOnWindowFocus?: boolean;
+  refetchOnReconnect?: boolean;
+  retryOnMount?: boolean;
+  refetchOnMount?: boolean;
+};
+
+/**
+ * Scoped read-only admin requests. Unlike legacy list queries, never show
+ * previous-key placeholder data (even if a global default enables it).
+ * An explicit tenant header and abort signal bind each request to the same
+ * scope as its cache key. Callers still enforce their own feature permissions.
+ */
+export const adminTenantReadQueryOptions = <T,>({
+  resource, tenantId, params, memberScope, parse, enabled = true,
+}: TenantAdminRead<T>) => ({
+  queryKey: queryKeys.adminTenantRead(resource, tenantId, params, memberScope),
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<T> => {
+    // Manual refetch must also fail closed when there is no active tenant.
+    if (!tenantId || !enabled) throw new Error("Admin tenant read is unavailable.");
+    const response = await api.get(`/admin/${resource}`, {
+      ...(params ? { params } : {}),
+      headers: { "X-Tenant-Id": tenantId },
+      signal,
+    });
+    return parse(response.data);
+  },
+  enabled: Boolean(tenantId) && enabled,
+  placeholderData: () => undefined,
+  retry: false as const,
+});
+
+export const useAdminTenantReadQuery = <T,>(
+  read: TenantAdminRead<T>,
+  lifecycle: TenantAdminReadLifecycle = {},
+) => useQuery({ ...adminTenantReadQueryOptions(read), ...lifecycle });
+
 export type AdminDashboardParams = {
   from: string;
   to: string;

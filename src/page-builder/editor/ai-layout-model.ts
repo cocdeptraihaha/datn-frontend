@@ -3,6 +3,7 @@ import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
 import { parseLayoutSlug } from "@/page-builder/layout-slugs";
 import { puckConfig } from "@/page-builder/config/puck.config";
 import {
+  SITE_PAGE_COMPONENT_TYPES,
   SITE_PAGE_GRID_SLOT_NAMES,
   SITE_PAGE_MAX_BLOCKS,
   SITE_PAGE_MAX_DEPTH,
@@ -69,13 +70,13 @@ export const resolveAiLayoutPage = (
 };
 
 /**
- * Every Puck page shares the same four AI capabilities. Merchant channel,
- * `site_pages.manage` permission and the shop's effective `layout_*` switches
- * are enforced by the backend.
+ * Layout capabilities are scoped to the edited page. The published Home
+ * palette is global, so colors must never create an inert per-page override.
+ * Merchant channel, site_pages.manage and effective layout switches remain
+ * enforced by the backend.
  */
 export const aiLayoutActionsForPage = (page: AiLayoutPage): AiLayoutAction[] => {
-  void page;
-  return [...AI_LAYOUT_ACTION_VALUES];
+  return AI_LAYOUT_ACTION_VALUES.filter((action) => action !== "colors" || page === "home");
 };
 
 export const isAiLayoutActionAllowedForPage = (
@@ -100,13 +101,13 @@ export const AI_LAYOUT_ACTIONS: readonly AiLayoutActionDefinition[] = [
   {
     value: "reorder",
     label: "Sắp xếp lại",
-    description: "Đổi thứ tự các khối hiện có, giữ nguyên nội dung, khối lồng và liên kết.",
+    description: "Sắp xếp các khối hiện có và khối cùng cột trong lưới, giữ nguyên nội dung, cha, cột và liên kết.",
     placeholder: "Ví dụ: Đưa khối quan trọng lên đầu trang, sắp xếp lại các khối còn lại.",
   },
   {
     value: "colors",
     label: "Gợi ý bảng màu",
-    description: "Đề xuất màu chính, màu nền và màu chữ hài hòa cho cửa hàng.",
+    description: "Đề xuất màu chính, màu nền và màu chữ dùng chung tại trang chủ.",
     placeholder: "Ví dụ: Bảng màu xanh lá dịu, nền kem sáng và chữ xanh đậm cho cửa hàng thực phẩm hữu cơ.",
   },
   {
@@ -301,6 +302,8 @@ export type AiLayoutColors = {
 };
 
 export type AiLayoutContextNode = {
+  /** Exact opaque identity (synthetic for pre-ID legacy blocks). */
+  id?: string;
   type: string;
   parent: number | null;
   slot?: string;
@@ -309,6 +312,11 @@ export type AiLayoutContextNode = {
   buttonLabel?: string;
   preset?: string;
   align?: string;
+  headingLevel?: string;
+  headingSize?: string;
+  headingWeight?: string;
+  bodySize?: string;
+  bodyWeight?: string;
 };
 
 export type AiLayoutContextColors = {
@@ -437,80 +445,128 @@ const readContextBlock = (
   };
 };
 
-/**
- * Builds the bounded, non-media context sent with an `auto` layout request.
- * Nodes are emitted depth-first (top-level blocks then their Puck slots) with
- * the parent as an earlier node index, and only allowlisted short plain texts
- * plus the three theme colors are included.
- */
-export function buildAiLayoutContext(data: SitePageData): AiLayoutContext {
-  const nodes: AiLayoutContextNode[] = [];
-  const rawContent: unknown = (data as { content?: unknown } | null | undefined)?.content;
-  const content = Array.isArray(rawContent) ? rawContent : [];
+type LayoutTreeSource = {
+  id: string;
+  node: AiLayoutContextNode;
+  block: Record<string, unknown>;
+};
 
-  const visitBlock = (
+/**
+ * Build a full ordered tree without sending raw props, media, URLs or customer
+ * information. Root content and each legacy zone are separate sibling groups;
+ * Grid children keep their parent index and slot. Every block receives a stable
+ * identity for this draft, including old layouts whose children lack IDs.
+ */
+function collectLayoutTree(data: SitePageData): LayoutTreeSource[] {
+  const top = collectTopLevelBlocks(data);
+  if (top.error) throw new AiLayoutInputError(top.error);
+  const validTypes = new Set<string>(SITE_PAGE_COMPONENT_TYPES);
+  const sources: LayoutTreeSource[] = [];
+  const used = new Set<string>();
+  const reserved = new Set<string>();
+  const readId = (record: Record<string, unknown>, props: Record<string, unknown>) =>
+    typeof props.id === "string" && props.id.trim()
+      ? props.id.trim()
+      : typeof record.id === "string" && record.id.trim()
+        ? record.id.trim()
+        : null;
+  // Reserve actual IDs before assigning synthetic nested identities.
+  for (const source of top.sources) reserved.add(source.id);
+  const reserve = (entry: unknown, depth: number): void => {
+    if (depth > SITE_PAGE_MAX_DEPTH) throw new AiLayoutInputError("Bản nháp lồng quá sâu.");
+    if (!isRecord(entry)) return;
+    const props = isRecord(entry.props) ? entry.props : {};
+    const id = readId(entry, props);
+    if (id) reserved.add(id);
+    if (entry.type === "GridSection") {
+      for (const slot of SITE_PAGE_GRID_SLOT_NAMES) {
+        const children = props[slot];
+        if (Array.isArray(children)) children.forEach((child) => reserve(child, depth + 1));
+      }
+    }
+  };
+  const content = Array.isArray(data?.content) ? data.content : [];
+  const zones = isRecord(data?.zones) ? data.zones : {};
+  content.forEach((entry) => reserve(entry, 1));
+  for (const entries of Object.values(zones)) {
+    if (Array.isArray(entries)) entries.forEach((entry) => reserve(entry, 1));
+  }
+
+  const visit = (
     entry: unknown,
     parent: number | null,
     slot: string | undefined,
     depth: number,
-  ): void => {
-    if (depth > SITE_PAGE_MAX_DEPTH) {
-      return;
+    rootId?: string,
+  ) => {
+    if (depth > SITE_PAGE_MAX_DEPTH || sources.length >= SITE_PAGE_MAX_BLOCKS) {
+      throw new AiLayoutInputError("Bản nháp vượt giới hạn độ sâu hoặc 100 khối.");
     }
     const block = readContextBlock(entry);
-    if (!block) {
-      return;
+    if (!block || !isRecord(entry) || !validTypes.has(block.type)) {
+      throw new AiLayoutInputError("Bản nháp có khối không hợp lệ.");
     }
-
-    const nodeIndex = nodes.length;
-    const node: AiLayoutContextNode = { type: block.type, parent };
-    if (slot) {
-      const safeSlot = normalizeContextText(slot, AI_LAYOUT_MAX_SLOT);
-      if (safeSlot) {
-        node.slot = safeSlot;
-      }
+    let id = rootId ?? readId(entry, block.props);
+    if (!id) {
+      let n = sources.length + 1;
+      do { id = `ai-context-${n++}`; } while (reserved.has(id) || used.has(id));
     }
-    const title = normalizeContextText(block.props.title, AI_LAYOUT_MAX_TITLE);
-    if (title) {
-      node.title = title;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,149}$/.test(id) || used.has(id)) {
+      throw new AiLayoutInputError("Mã khối trong bản nháp bị trùng hoặc không hợp lệ.");
     }
-    const rawDescription =
-      block.type === "RichTextSection"
-        ? (block.props.content ?? block.props.description)
-        : block.props.description;
-    const description = normalizeContextText(rawDescription, AI_LAYOUT_MAX_SUBTITLE);
-    if (description) {
-      node.description = description;
-    }
+    used.add(id);
+    const nodeIndex = sources.length;
+    const node: AiLayoutContextNode = { id, type: block.type, parent };
+    if (slot) node.slot = slot;
+    const title = normalizeContextText(block.props.title ?? block.props.eyebrow, AI_LAYOUT_MAX_TITLE);
+    if (title) node.title = title;
+    const description = normalizeContextText(
+      block.type === "RichTextSection" ? (block.props.content ?? block.props.description) : block.props.description,
+      AI_LAYOUT_MAX_SUBTITLE,
+    );
+    if (description) node.description = description;
     const buttonLabel = normalizeContextText(block.props.buttonLabel, AI_LAYOUT_MAX_CTA);
-    if (buttonLabel) {
-      node.buttonLabel = buttonLabel;
-    }
+    if (buttonLabel) node.buttonLabel = buttonLabel;
     const preset = normalizeContextText(block.props.preset, AI_LAYOUT_MAX_STYLE);
-    if (preset) {
-      node.preset = preset;
-    }
-    const align = normalizeContextText(block.props.align, AI_LAYOUT_MAX_STYLE);
-    if (align) {
-      node.align = align;
-    }
-    nodes.push(node);
-
-    for (const slotName of SITE_PAGE_GRID_SLOT_NAMES) {
-      const children = block.props[slotName];
-      if (!Array.isArray(children)) {
-        continue;
+    if (preset) node.preset = preset;
+    const align = normalizeContextText(block.props.textAlignment ?? block.props.align ?? block.props.alignment, AI_LAYOUT_MAX_STYLE);
+    if (align) node.align = align;
+    const styleFields = {
+      headingLevel: ["auto", "h1", "h2", "h3", "h4"],
+      headingSize: ["auto", "sm", "md", "lg", "xl"],
+      headingWeight: ["auto", "normal", "medium", "semibold", "bold", "extrabold"],
+      bodySize: ["auto", "sm", "md", "lg", "xl"],
+      bodyWeight: ["auto", "normal", "medium", "semibold", "bold", "extrabold"],
+    };
+    for (const [field, values] of Object.entries(styleFields)) {
+      const value = block.props[field];
+      if (typeof value === "string" && values.includes(value)) {
+        node[field as keyof typeof styleFields] = value;
       }
-      for (const child of children) {
-        visitBlock(child, nodeIndex, slotName, depth + 1);
+    }
+    sources.push({ id, node, block: entry });
+    if (block.type === "GridSection") {
+      for (const slotName of SITE_PAGE_GRID_SLOT_NAMES) {
+        const children = block.props[slotName];
+        if (Array.isArray(children)) {
+          children.forEach((child) => visit(child, nodeIndex, slotName, depth + 1));
+        }
       }
     }
   };
+  content.forEach((entry, index) => visit(entry, null, undefined, 1, top.sources[index]?.id));
+  Object.entries(zones).forEach(([, entries], index) => {
+    if (Array.isArray(entries)) {
+      // Legacy zone names may contain arbitrary user text. Transport an
+      // opaque group label and retain the real key only in local memory.
+      entries.forEach((entry) => visit(entry, null, `legacy-zone-${index + 1}`, 1));
+    }
+  });
+  return sources;
+}
 
-  for (const entry of content) {
-    visitBlock(entry, null, undefined, 0);
-  }
-
+export function buildAiLayoutContext(data: SitePageData): AiLayoutContext {
+  const nodes = collectLayoutTree(data).map((source) => source.node);
   const colors: AiLayoutContextColors = {};
   const baseRoot = isRecord(data?.root) ? data.root : {};
   const baseProps = isRecord(baseRoot.props) ? baseRoot.props : {};
@@ -842,8 +898,10 @@ export function collectTopLevelBlocks(
       return { blocks: [], sources: [], error: "Dữ liệu trang không hợp lệ." };
     }
     const props = isRecord(entry.props) ? entry.props : {};
-    if (typeof props.id === "string" && props.id.trim()) {
-      const id = props.id.trim();
+    const directId = typeof entry.id === "string" ? entry.id.trim() : "";
+    const propsId = typeof props.id === "string" ? props.id.trim() : "";
+    if (propsId || directId) {
+      const id = propsId || directId;
       if (providedIds.has(id)) {
         return { blocks: [], sources: [], error: `Mã khối bị trùng trong bản nháp: ${id}.` };
       }
@@ -863,7 +921,8 @@ export function collectTopLevelBlocks(
     const record = entry as Record<string, unknown>;
     const type = (record.type as string).trim();
     const props = isRecord(record.props) ? record.props : {};
-    const rawId = typeof props.id === "string" && props.id.trim() ? props.id.trim() : null;
+    const rawId = (typeof props.id === "string" && props.id.trim()) ||
+      (typeof record.id === "string" && record.id.trim()) || null;
     let id = rawId;
     if (id) {
       if (id.length > AI_LAYOUT_MAX_ID) {
@@ -990,6 +1049,59 @@ export type AiLayoutChange = {
   addedIds: string[];
 };
 
+/**
+ * Reorder by exact ID inside each original sibling group. A flat DFS order
+ * must describe the same tree, not a reparent/move across columns. References
+ * to entire legacy zones and nested props stay local and unchanged.
+ */
+function reorderFullTree(baseData: SitePageData, sections: AiLayoutSection[]): SitePageData {
+  const sources = collectLayoutTree(baseData);
+  const byId = new Map(sources.map((source) => [source.id, source]));
+  if (sections.length !== sources.length) {
+    throw new AiLayoutInputError("Trợ lý không trả về đầy đủ cây khối hiện có.");
+  }
+  const ranks = new Map<string, number>();
+  sections.forEach((section, index) => {
+    const source = section.id && byId.get(section.id);
+    if (!source || ranks.has(source.id) || source.node.type !== section.type) {
+      throw new AiLayoutInputError("Thứ tự AI chứa mã khối thiếu, trùng hoặc sai loại.");
+    }
+    ranks.set(source.id, index);
+  });
+  const group = (parent: number | null, slot?: string) =>
+    sources.filter((source) => source.node.parent === parent && source.node.slot === slot)
+      .sort((a, b) => ranks.get(a.id)! - ranks.get(b.id)!);
+  const idsInOrder: string[] = [];
+  const sourceIndex = new Map(sources.map((source, index) => [source.id, index]));
+  const renderGroup = (siblings: LayoutTreeSource[]): Record<string, unknown>[] =>
+    siblings.map((source) => {
+      idsInOrder.push(source.id);
+      if (source.node.type !== "GridSection" || !isRecord(source.block.props)) return source.block;
+      const props = { ...source.block.props };
+      for (const slot of SITE_PAGE_GRID_SLOT_NAMES) {
+        if (Array.isArray(props[slot])) {
+          props[slot] = renderGroup(group(sourceIndex.get(source.id)!, slot));
+        }
+      }
+      return { ...source.block, props };
+    });
+  const content = renderGroup(group(null, undefined));
+  const originalZones: Record<string, unknown> = isRecord(baseData.zones) ? baseData.zones : {};
+  const zones = { ...originalZones };
+  Object.keys(originalZones).forEach((zoneKey, index) => {
+    if (Array.isArray(originalZones[zoneKey])) {
+      zones[zoneKey] = renderGroup(group(null, `legacy-zone-${index + 1}`));
+    }
+  });
+  if (idsInOrder.some((id, index) => id !== sections[index]?.id)) {
+    throw new AiLayoutInputError("Chỉ sắp xếp khối trong cùng cột hoặc nhóm, không chuyển khối sang cha/cột khác.");
+  }
+  return {
+    ...baseData, content: content as unknown as SitePageData["content"],
+    ...(baseData.zones ? { zones } : {}),
+  } as unknown as SitePageData;
+}
+
 export function buildAiLayoutChange({
   action,
   page = "home",
@@ -1000,6 +1112,9 @@ export function buildAiLayoutChange({
 }: BuildAiLayoutChangeInput): AiLayoutChange {
   if (!isAiLayoutAction(action)) {
     throw new AiLayoutInputError("Phản hồi từ trợ lý AI thiếu hành động hợp lệ.");
+  }
+  if (!isAiLayoutActionAllowedForPage(page, action)) {
+    throw new AiLayoutInputError("Màu sắc dùng chung toàn cửa hàng. Hãy mở Màu sắc ở thanh công cụ để chỉnh tại trang chủ.");
   }
 
   const collection = collectTopLevelBlocks(baseData);
@@ -1204,38 +1319,46 @@ export function buildAiLayoutChange({
     }
   } else if (action === "reorder") {
     const { sources } = collection;
-    if (response.sections.length !== sources.length) {
-      throw new AiLayoutInputError(
-        "Trợ lý không trả về đúng danh sách khối hiện có để sắp xếp lại.",
-      );
-    }
-    const sourceById = new Map(sources.map((source) => [source.id, source]));
-    const seen = new Set<string>();
-    const ordered = response.sections.map((section) => {
-      if (section.id === null) {
-        throw new AiLayoutInputError("Khối sắp xếp lại phải giữ nguyên mã khối hiện có.");
-      }
-      const source = sourceById.get(section.id);
-      if (!source) {
-        throw new AiLayoutInputError("Trợ lý trả về khối không tồn tại trong bản nháp.");
-      }
-      if (seen.has(section.id)) {
-        throw new AiLayoutInputError("Trợ lý trả về khối bị trùng trong danh sách sắp xếp.");
-      }
-      if (section.type !== source.type) {
+    const tree = collectLayoutTree(baseData);
+    if (tree.length > sources.length && response.sections.length === tree.length) {
+      nextData = reorderFullTree(baseData, response.sections);
+      summary = `Sắp xếp lại ${tree.length} khối, giữ nguyên cột, liên kết và nội dung.`;
+    } else {
+      // Compatibility with old servers/explicit reorder: top-level permutation,
+      // preserving the entire attached subtree of each root block verbatim.
+      if (response.sections.length !== sources.length) {
         throw new AiLayoutInputError(
-          "Trợ lý đã thay đổi loại khối; chỉ được phép sắp xếp lại thứ tự khối hiện có.",
+          "Trợ lý không trả về đúng danh sách khối hiện có để sắp xếp lại.",
         );
       }
-      seen.add(section.id);
-      return source.block;
-    });
-    if (seen.size !== sources.length) {
-      throw new AiLayoutInputError("Trợ lý đã bỏ sót khối khi sắp xếp lại.");
-    }
+      const sourceById = new Map(sources.map((source) => [source.id, source]));
+      const seen = new Set<string>();
+      const ordered = response.sections.map((section) => {
+        if (section.id === null) {
+          throw new AiLayoutInputError("Khối sắp xếp lại phải giữ nguyên mã khối hiện có.");
+        }
+        const source = sourceById.get(section.id);
+        if (!source) {
+          throw new AiLayoutInputError("Trợ lý trả về khối không tồn tại trong bản nháp.");
+        }
+        if (seen.has(section.id)) {
+          throw new AiLayoutInputError("Trợ lý trả về khối bị trùng trong danh sách sắp xếp.");
+        }
+        if (section.type !== source.type) {
+          throw new AiLayoutInputError(
+            "Trợ lý đã thay đổi loại khối; chỉ được phép sắp xếp lại thứ tự khối hiện có.",
+          );
+        }
+        seen.add(section.id);
+        return source.block;
+      });
+      if (seen.size !== sources.length) {
+        throw new AiLayoutInputError("Trợ lý đã bỏ sót khối khi sắp xếp lại.");
+      }
 
-    nextData = { ...baseData, content: ordered } as unknown as SitePageData;
-    summary = `Sắp xếp lại ${ordered.length} khối.`;
+      nextData = { ...baseData, content: ordered } as unknown as SitePageData;
+      summary = `Sắp xếp lại ${ordered.length} khối.`;
+    }
   } else if (action === "copy") {
     const { sources } = collection;
     const allSourceById = new Map(sources.map((source) => [source.id, source]));

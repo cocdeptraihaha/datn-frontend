@@ -1,8 +1,10 @@
+import { createElement } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { isExternalHref, safeHref } from "@/page-builder/components/links";
 import type { SplitHeroSectionProps } from "@/page-builder/types";
+import { bodyTypographyClassName, headingTypographyClassName, resolveHeadingLevel, textAlignmentClassName } from "./text-typography";
 
 const ratioClass: Record<string, string> = {
   portrait: "aspect-[3/4]",
@@ -23,8 +25,13 @@ export default function SplitHeroSection({
   imagePosition = "right",
   imageRatio = "portrait",
   objectPosition = "center 30%",
+  ...typography
 }: SplitHeroSectionProps) {
   const imageUrl = image?.media?.url;
+  const headingTag = resolveHeadingLevel(typography.headingLevel, "h1");
+  const headingClass = headingTypographyClassName(typography, { size: "text-[1.75rem] sm:text-4xl lg:text-[2.5rem]", weight: "font-bold" });
+  const bodyClass = bodyTypographyClassName(typography, { size: "text-sm sm:text-base" });
+  const bodyAlign = typography.textAlignment === "center" ? "mx-auto" : typography.textAlignment === "right" ? "ml-auto" : "";
   const href = safeHref(buttonHref);
   const showButton = Boolean(buttonLabel && href) && href !== null;
   const imageOrder = imagePosition === "left" ? "lg:order-1" : "lg:order-2";
@@ -44,19 +51,17 @@ export default function SplitHeroSection({
       />
 
       <div className="relative grid gap-8 p-6 max-sm:gap-6 max-sm:p-5 sm:p-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:p-14">
-        <div className={`min-w-0 space-y-5 max-sm:space-y-4 ${textOrder}`}>
+        <div className={`min-w-0 space-y-5 max-sm:space-y-4 ${textOrder} ${textAlignmentClassName(typography.textAlignment)}`}>
           {eyebrow ? (
             <p className="inline-flex max-w-full items-center break-words rounded-full bg-tenant-accent px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-tenant-accent-foreground">
               {eyebrow}
             </p>
           ) : null}
           {title ? (
-            <h1 className="whitespace-pre-line break-words text-[1.75rem] font-bold leading-[1.18] tracking-[-0.03em] text-tenant-foreground sm:text-4xl lg:text-[2.5rem]">
-              {title}
-            </h1>
+            createElement(headingTag, { className: `whitespace-pre-line break-words [overflow-wrap:anywhere] leading-[1.18] tracking-[-0.03em] text-tenant-foreground ${headingClass}` }, title)
           ) : null}
           {description ? (
-            <p className="max-w-md whitespace-pre-line break-words text-sm leading-7 text-tenant-foreground/75 sm:text-base">
+            <p className={`max-w-md whitespace-pre-line break-words [overflow-wrap:anywhere] leading-7 text-tenant-foreground/75 ${bodyClass} ${bodyAlign}`}>
               {description}
             </p>
           ) : null}

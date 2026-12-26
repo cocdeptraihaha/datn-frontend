@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Puck, type Config, type Data } from "@puckeditor/core";
 import { Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { puckConfig } from "@/page-builder/config/puck.config";
+import { getPuckConfigForPage } from "@/page-builder/config/puck.config";
 import {
   EMPTY_PUCK_SNAPSHOT,
   samePuckSnapshot,
@@ -190,6 +190,7 @@ export default function PageEditor({
     () => resolveAiLayoutPage(slug, page?.page_type),
     [page?.page_type, slug],
   );
+  const pagePuckConfig = useMemo(() => getPuckConfigForPage(aiLayoutPage), [aiLayoutPage]);
   const aiPluginContext = useMemo<AiLayoutPluginContextValue>(
     () => ({
       page: aiLayoutPage,
@@ -346,7 +347,7 @@ export default function PageEditor({
                 >
                   <Puck
                     key={editorRevision}
-                    config={puckConfig as unknown as Config}
+                    config={pagePuckConfig as unknown as Config}
                     data={page.draft_data as unknown as Data}
                     onChange={(next) => handleChange(next as unknown as SitePageData)}
                     plugins={PAGE_EDITOR_PLUGINS}

@@ -72,11 +72,47 @@ export default function useAdminOrders({
       ? Number(rawOrderId)
       : null;
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("all");
+  const urlStatus = searchParams.get("status");
+  const urlCodPending = searchParams.get("cod_pending_remittance") === "1";
+  const initialTab = urlStatus && ["open", "confirmed", "completed", "cancelled"].includes(urlStatus) ? urlStatus : "all";
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [codPendingRemittance, setCodPendingRemittance] = useState(urlCodPending);
+  const routeFilterKey = JSON.stringify([initialTab, urlCodPending]);
+  const [previousRouteFilterKey, setPreviousRouteFilterKey] = useState(routeFilterKey);
   const [search, setSearch] = useState("");
   const [financialFilter, setFinancialFilter] = useState("");
   const [fulfillmentFilter, setFulfillmentFilter] = useState("");
   const [page, setPage] = useState(1);
+  if (previousRouteFilterKey !== routeFilterKey) {
+    setPreviousRouteFilterKey(routeFilterKey);
+    setActiveTab(initialTab);
+    setCodPendingRemittance(urlCodPending);
+    setPage(1);
+  }
+  const updateUrlFilters = (status: string, cod: boolean) => {
+    const next = new URLSearchParams(searchParams.toString());
+    if (status !== "all") next.set("status", status); else next.delete("status");
+    if (cod) next.set("cod_pending_remittance", "1"); else next.delete("cod_pending_remittance");
+    if (next.toString() === searchParams.toString()) return;
+    router.replace(next.size ? `${pathname}?${next}` : pathname, { scroll: false });
+  };
+  const changeActiveTab = (status: string) => {
+    setActiveTab(status);
+    updateUrlFilters(status, codPendingRemittance);
+  };
+  const changeCodPendingRemittance = (pending: boolean) => {
+    setCodPendingRemittance(pending);
+    updateUrlFilters(activeTab, pending);
+  };
+  const clearFilters = () => {
+    setActiveTab("all");
+    setCodPendingRemittance(false);
+    setSearch("");
+    setFinancialFilter("");
+    setFulfillmentFilter("");
+    setPage(1);
+    updateUrlFilters("all", false);
+  };
 
   const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -87,6 +123,7 @@ export default function useAdminOrders({
   if (activeTab !== "all") params.status = activeTab;
   if (search) params.search = search;
   if (financialFilter) params.financial_status = financialFilter;
+  if (codPendingRemittance) params.cod_pending_remittance = 1;
   if (fulfillmentFilter) params.fulfillment_status = fulfillmentFilter;
 
   const ordersQuery = useAdminListQuery("orders", params);
@@ -133,7 +170,7 @@ export default function useAdminOrders({
     };
   const loading = ordersQuery.isLoading;
   const hasFilters = Boolean(
-    search || financialFilter || fulfillmentFilter,
+    search || financialFilter || fulfillmentFilter || codPendingRemittance || activeTab !== "all",
   );
 
   const mergeIntoOrder = (orderId: number, updates: Partial<OrderItem>) => {
@@ -342,7 +379,10 @@ export default function useAdminOrders({
     rawOrderId,
     detailQuery,
     activeTab,
-    setActiveTab,
+    setActiveTab: changeActiveTab,
+    codPendingRemittance,
+    setCodPendingRemittance: changeCodPendingRemittance,
+    clearFilters,
     search,
     setSearch,
     financialFilter,

@@ -14,7 +14,25 @@ export type MediaValue = {
   media?: MediaAsset;
 };
 
-export type HeroProps = {
+export type TextHeadingLevel = "h1" | "h2" | "h3" | "h4";
+export type TextSize = "auto" | "sm" | "md" | "lg" | "xl";
+export type TextWeight = "auto" | "normal" | "medium" | "semibold" | "bold" | "extrabold";
+export type TextAlignment = "left" | "center" | "right";
+
+/** Bounded typography presets; missing props preserve existing published layouts. */
+export type HeadingTypographyProps = {
+  headingLevel?: TextHeadingLevel | "auto";
+  headingSize?: TextSize;
+  headingWeight?: TextWeight;
+};
+
+export type TextTypographyProps = HeadingTypographyProps & {
+  bodySize?: TextSize;
+  bodyWeight?: TextWeight;
+  textAlignment?: TextAlignment;
+};
+
+export type HeroProps = TextTypographyProps & {
   id?: string;
   eyebrow?: string;
   title: string;
@@ -24,7 +42,7 @@ export type HeroProps = {
   image?: MediaValue | null;
 };
 
-export type RichTextProps = {
+export type RichTextProps = TextTypographyProps & {
   id?: string;
   title?: string;
   content: string;
@@ -102,7 +120,7 @@ export type ImageGalleryProps = {
   ratio?: "square" | "portrait" | "landscape";
 };
 
-export type PromoBannerProps = {
+export type PromoBannerProps = TextTypographyProps & {
   id?: string;
   title: string;
   description?: string;
@@ -149,7 +167,7 @@ export type CampaignBannerProps = {
   slides?: CampaignSlide[];
 };
 
-export type SplitHeroSectionProps = {
+export type SplitHeroSectionProps = TextTypographyProps & {
   id?: string;
   eyebrow?: string;
   title?: string;
@@ -262,11 +280,11 @@ export type ProductGalleryProps = BlockStyleProps & {
   showZoom?: boolean;
 };
 
-export type ProductHeadingProps = BlockStyleProps & {
+export type ProductHeadingProps = BlockStyleProps & HeadingTypographyProps & {
   id?: string;
   eyebrow?: string;
   alignment?: "left" | "center" | "right";
-  headingLevel?: "h1" | "h2";
+  headingLevel?: TextHeadingLevel | "auto";
   showBrand?: boolean;
   showRating?: boolean;
   showSku?: boolean;

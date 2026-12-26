@@ -193,7 +193,9 @@ function AiLayoutPanelSession({
     } else if (!settings.settings.merchant) {
       unavailableReason = "Trợ lý AI cho merchant đang tắt.";
     } else if (availableActions.length === 0) {
-      unavailableReason = "Chưa bật tính năng bố cục AI nào.";
+      unavailableReason = page !== "home" && settings.settings.layout_colors
+        ? "AI đổi màu dùng chung chỉ hoạt động ở trang chủ. Mở Màu sắc trên thanh công cụ để chỉnh."
+        : "Chưa bật tính năng bố cục AI nào.";
     }
   }
 
@@ -428,9 +430,15 @@ function AiLayoutPanelSession({
           Trợ lý AI
         </h2>
         <p className="mt-1 text-[11px] leading-snug text-[var(--app-muted-foreground)]">
-          Thông tin sản phẩm, danh mục, dữ liệu tệp media đã cấp quyền và ảnh thu nhỏ được chọn có
-          thể được gửi tới Gemini để tạo gợi ý bố cục.
+          Toàn bộ cây khối của bản nháp (mã, loại, thứ tự và nội dung ngắn),
+          cùng dữ liệu sản phẩm, danh mục và ảnh thu nhỏ được cấp quyền có thể được gửi tới Gemini
+          để tạo gợi ý bố cục.
         </p>
+        {page !== "home" ? (
+          <p className="mt-1 text-[11px] leading-snug text-[var(--app-muted-foreground)]">
+            Màu sắc dùng chung toàn cửa hàng được chỉnh tại trang chủ qua Màu sắc trên thanh công cụ.
+          </p>
+        ) : null}
       </div>
 
       {loadingAccessOrSettings ? (

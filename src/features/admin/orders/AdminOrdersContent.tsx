@@ -103,13 +103,13 @@ export default function AdminOrdersContent({
           orders.setFulfillmentFilter(value);
           orders.resetPage();
         }}
-        hasFilters={orders.hasFilters}
-        onClearFilters={() => {
-          orders.setSearch("");
-          orders.setFinancialFilter("");
-          orders.setFulfillmentFilter("");
+        codPendingRemittance={orders.codPendingRemittance}
+        onCodPendingRemittanceChange={(value) => {
+          orders.setCodPendingRemittance(value);
           orders.resetPage();
         }}
+        hasFilters={orders.hasFilters}
+        onClearFilters={orders.clearFilters}
         onSearchSubmit={orders.handleSearchSubmit}
       />
 

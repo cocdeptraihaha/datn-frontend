@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { SuperAdminMobileNavigation } from "./SuperAdminSidebar";
 import { useAuthMeQuery } from "@/lib/auth-queries";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
@@ -61,14 +62,13 @@ export default function SuperAdminHeader() {
   const initials = getInitials(displayName);
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 sm:px-5">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--sa-border)] bg-[var(--sa-bg)] px-3 sm:px-5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel)] text-[var(--sa-accent)] min-[1025px]:hidden">
-          <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <p className="min-w-0 truncate text-sm font-semibold text-[var(--sa-text)] min-[1025px]:hidden">
-          Tenantify Super Admin
-        </p>
+        <SuperAdminMobileNavigation />
+        <div className="min-w-0 leading-tight min-[1025px]:hidden">
+          <p className="truncate text-sm font-bold text-[var(--sa-text)]">Tenantify</p>
+          <p className="truncate text-[11px] text-[var(--sa-muted)]">Quản trị nền tảng</p>
+        </div>
         <div className="hidden min-w-0 items-center gap-2 min-[1025px]:flex">
           <p className="min-w-0 truncate text-sm font-medium text-[var(--sa-muted)]">
             Cổng quản trị nền tảng

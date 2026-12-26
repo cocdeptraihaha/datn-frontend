@@ -1,5 +1,5 @@
 import { expect, test } from "./support/loopback-test";
-import { API, APP, DEMO_USERS, loginUser } from "./support/real-e2e";
+import { API, APP, PLATFORM, DEMO_USERS, loginUser } from "./support/real-e2e";
 
 test("owner signs in to Merchant Admin and signs out", async ({ page }) => {
   await loginUser(page, DEMO_USERS.ownerBepNha);
@@ -169,4 +169,159 @@ test("inventory history uses the selected tenant across two real merchant sessio
     await page.getByRole("button", { name: "Đăng xuất" }).click();
     await page.waitForURL(/auth[/]login$/, { timeout: 30_000 });
   }
+});
+
+
+test("superadmin mobile navigation overlays content and restores keyboard focus", async ({ page }, info) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${PLATFORM}/auth/login?switch=1`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Đăng nhập quản trị nền tảng" })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("link", { name: "Tạo tài khoản" })).toHaveCount(0);
+  await loginUser(page, DEMO_USERS.superadmin, PLATFORM);
+  await page.waitForURL("**/superadmin", { timeout: 120_000, waitUntil: "domcontentloaded" });
+
+  const menu = page.getByRole("button", { name: "Mở điều hướng" });
+  const main = page.getByRole("main");
+  await expect(menu).toBeVisible();
+  await expect(main.locator("h1").first()).toBeVisible({ timeout: 120_000 });
+  const mainTop = async () => await main.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+  const originalY = await mainTop();
+  const headerHeight = await page.getByRole("banner").boundingBox();
+  expect(headerHeight!.height).toBeLessThanOrEqual(64);
+  await expect(page.getByRole("navigation", { name: "Điều hướng quản trị" })).toHaveCount(0);
+
+  await menu.click();
+  const dialog = page.getByRole("dialog", { name: "Điều hướng quản trị nền tảng" });
+  const close = dialog.getByRole("button", { name: "Đóng điều hướng" });
+  await expect(dialog).toBeVisible();
+  await expect(close).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.width).toBeLessThanOrEqual(390);
+  expect(bounds!.height).toBeLessThanOrEqual(844);
+  expect(Math.abs((await mainTop()) - originalY)).toBeLessThanOrEqual(1);
+  await expect(dialog.getByRole("link", { name: "Tổng quan nền tảng" })).toHaveAttribute("aria-current", "page");
+  // Native modal: a programmatic focus attempt outside the dialog cannot
+  // move keyboard focus into the background page.
+  await page.locator('header button[aria-label="Đăng xuất"]').evaluate((el: HTMLButtonElement) => el.focus());
+  expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Tab");
+  expect(await dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  await page.screenshot({ path: info.outputPath("superadmin-drawer-mobile.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  expect(Math.abs((await mainTop()) - originalY)).toBeLessThanOrEqual(1);
+
+  // Close by backdrop, then choose a real permitted route.
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(384, 400);
+  await expect(dialog).not.toBeVisible();
+  await menu.click();
+  await dialog.getByRole("link", { name: "Cửa hàng (Tenants)" }).click();
+  await page.waitForURL("**/superadmin/tenants", { timeout: 60_000 });
+  await expect(dialog).not.toBeVisible();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+
+  // Open menu is also closed when changing to desktop navigation.
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(dialog).not.toBeVisible();
+  await expect(menu).not.toBeVisible();
+  const desktopNav = page.getByRole("navigation", { name: "Điều hướng quản trị" });
+  await expect(desktopNav).toBeVisible();
+  await expect(desktopNav.getByRole("link", { name: "Cửa hàng (Tenants)" })).toHaveAttribute("aria-current", "page");
+  await page.screenshot({ path: info.outputPath("superadmin-desktop-navigation.png") });
+});
+
+test("superadmin reporting and exact billing links work on desktop and mobile", async ({ page }, info) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginUser(page, DEMO_USERS.superadmin, PLATFORM);
+  await page.waitForURL("**/superadmin", { timeout: 120_000, waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Tổng quan nền tảng" })).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText("Không có cảnh báo vận hành đang mở.")).toBeVisible({ timeout: 60_000 });
+  const alerts = page.getByRole("region", { name: "Cảnh báo vận hành" });
+  expect((await alerts.boundingBox())?.y).toBeLessThan(900);
+  await expect(page.getByText("Phí SaaS thu ròng (mô phỏng)", { exact: true })).toBeVisible();
+  const allTimeResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/superadmin/dashboard") && url.searchParams.get("all_time") === "1" && response.ok();
+  });
+  await page.getByLabel("Khoảng thời gian").selectOption("all");
+  const report = (await (await allTimeResponse).json()).data;
+  expect(report.period.all_time).toBe(true);
+  expect(report.metrics.new_tenants_in_period).toBeGreaterThanOrEqual(2);
+  expect(report.growth.reduce((total: number, item: { new_tenants: number }) => total + item.new_tenants, 0)).toBe(report.metrics.new_tenants_in_period);
+  await expect(page.getByText(/Khoảng dữ liệu: Toàn bộ thời gian/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Cửa hàng mới trong kỳ").locator("../..")).toContainText(String(report.metrics.new_tenants_in_period));
+  await page.screenshot({ path: info.outputPath("superadmin-dashboard-desktop.png") });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await alerts.boundingBox())?.y).toBeLessThan(844);
+  await page.screenshot({ path: info.outputPath("superadmin-dashboard-mobile.png") });
+  await page.goto(PLATFORM + "/superadmin/invoices");
+  const mobile = page.getByRole("region", { name: "Danh sách hóa đơn nền tảng" });
+  const paid = mobile.locator("li").filter({ hasText: "DEMO-INV-BEP-0001" });
+  await expect(paid).toBeVisible({ timeout: 120_000 });
+  const pending = mobile.locator("li").filter({ hasText: "DEMO-INV-BEP-0002" });
+  await expect(pending).toBeVisible();
+  await pending.locator("summary").click();
+  await expect(pending.getByRole("button", { name: "Hủy hóa đơn", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  // The demo seeder creates invoices but not SaaS transaction rows.
+  // Record one synthetic sandbox payment only in this runner's isolated SQLite demo.
+  expect(new URL(PLATFORM).hostname).toBe("platform.localhost");
+  expect(new URL(API).hostname).toBe("localhost");
+  // Seed invoices are historical samples without expiry; create a valid fresh invoice
+  // through the actual admin UI instead of bypassing the payment validator.
+  await page.getByRole("button", { name: "Tạo hóa đơn", exact: true }).click();
+  const createDialog = page.getByRole("dialog", { name: "Tạo hóa đơn nền tảng" });
+  await expect(createDialog.locator('option[value="bep-nha"]')).toHaveCount(1, { timeout: 60_000 });
+  await createDialog.locator("#invoice-tenant").selectOption("bep-nha");
+  await createDialog.locator("#invoice-amount").fill("123456");
+  const createdResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/superadmin/invoices") &&
+    response.request().method() === "POST" && response.status() === 201,
+  );
+  await createDialog.getByRole("button", { name: "Tạo hóa đơn", exact: true }).click();
+  const created = (await (await createdResponse).json()).data;
+  const freshInvoice = mobile.locator("li").filter({ hasText: created.invoice_number });
+  await expect(freshInvoice).toBeVisible({ timeout: 60_000 });
+  await freshInvoice.locator("summary").click();
+  await freshInvoice.getByRole("button", { name: "Thanh toán sandbox", exact: true }).click();
+  const payDialog = page.getByRole("dialog", { name: "Thanh toán hóa đơn (sandbox)" });
+  await expect(payDialog).toBeVisible();
+  await payDialog.getByRole("button", { name: "Thanh toán sandbox", exact: true }).click();
+  await expect(payDialog).not.toBeVisible({ timeout: 60_000 });
+  await expect(freshInvoice.getByText("Đã thanh toán", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.screenshot({ path: info.outputPath("superadmin-invoices-mobile.png") });
+  const transactionLink = freshInvoice.getByRole("link", { name: "Giao dịch", exact: true });
+  if (!(await transactionLink.isVisible())) await freshInvoice.locator("summary").click();
+  const target = new URL((await transactionLink.getAttribute("href"))!, PLATFORM);
+  const invoiceId = target.searchParams.get("platform_invoice_id");
+  expect(invoiceId).toBe(String(created.id));
+  expect(target.searchParams.get("tenant_id")).toBe("bep-nha");
+  await transactionLink.click();
+  await expect(page.getByLabel("Mã hóa đơn nền tảng")).toHaveValue(invoiceId!, { timeout: 120_000 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const reverseLink = page.locator("table").first().locator("a").filter({ hasText: "#" + invoiceId }).first();
+  await expect(reverseLink).toBeVisible({ timeout: 30_000 });
+  await reverseLink.click();
+  await expect(page).toHaveURL(new RegExp("invoice_id=" + invoiceId));
+  // Desktop table may be wrapped in a named scroll region; assert visible data, not DOM classes.
+  await expect(page.getByText(created.invoice_number, { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("DEMO-INV-BEP-0001", { exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(PLATFORM + "/superadmin/payments");
+  await expect(page.getByRole("region", { name: "Danh sách kết nối thanh toán cửa hàng" })).toBeVisible({ timeout: 120_000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await page.goto(PLATFORM + "/superadmin/subscriptions");
+  await expect(page.getByRole("region", { name: "Danh sách đăng ký gói" })).toBeVisible({ timeout: 120_000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });

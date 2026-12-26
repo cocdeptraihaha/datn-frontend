@@ -1,8 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryWrapper, createSuperAdminAccess } from "../../support/test-utils";
 import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
-import SuperAdminSidebar from "@/components/superadmin/SuperAdminSidebar";
+import SuperAdminSidebar, { SuperAdminMobileNavigation } from "@/components/superadmin/SuperAdminSidebar";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/superadmin",
@@ -65,5 +65,70 @@ describe("SuperAdminSidebar", () => {
     expect(
       screen.getByRole("link", { name: "Tài nguyên cửa hàng" }).getAttribute("href"),
     ).toBe("/superadmin/resource-usage");
+  });
+});
+
+
+describe("SuperAdminMobileNavigation", () => {
+  let showModalDescriptor: PropertyDescriptor | undefined;
+  let closeDescriptor: PropertyDescriptor | undefined;
+  beforeEach(() => {
+    showModalDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+    closeDescriptor = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    } });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value: function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    } });
+  });
+  afterEach(() => {
+    cleanup();
+    if (showModalDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+    if (closeDescriptor) Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  });
+
+  it("opens a native modal drawer without expanding document flow; close and Escape restore scroll", () => {
+    render(<SuperAdminAccessProvider initialAccess={createSuperAdminAccess({ permissions: ["*"] })}>
+      <SuperAdminMobileNavigation />
+      <main>Dashboard content</main>
+    </SuperAdminAccessProvider>, { wrapper: QueryWrapper });
+    const menu = screen.getByRole("button", { name: "Mở điều hướng" });
+    const nativeDialog = document.querySelector("dialog")!;
+    const previous = document.documentElement.style.overflow;
+    expect(nativeDialog.open).toBe(false);
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(menu);
+    expect(nativeDialog.open).toBe(true);
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    const dialog = screen.getByRole("dialog", { name: "Điều hướng quản trị nền tảng" });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.className).toContain("fixed");
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Đóng điều hướng" }));
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Đóng điều hướng" }));
+    expect(nativeDialog.open).toBe(false);
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    expect(document.documentElement.style.overflow).toBe(previous);
+    fireEvent.click(menu);
+    fireEvent(nativeDialog, new Event("cancel", { bubbles: true, cancelable: true }));
+    expect(nativeDialog.open).toBe(false);
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("shares permission-filtered navigation and closes after choosing a permitted link", () => {
+    render(<SuperAdminAccessProvider initialAccess={createSuperAdminAccess({ permissions: ["platform.view"] })}>
+      <SuperAdminMobileNavigation />
+    </SuperAdminAccessProvider>, { wrapper: QueryWrapper });
+    const menu = screen.getByRole("button", { name: "Mở điều hướng" });
+    fireEvent.click(menu);
+    const dialog = screen.getByRole("dialog", { name: "Điều hướng quản trị nền tảng" });
+    expect(within(dialog).queryByRole("link", { name: "Cửa hàng (Tenants)" })).toBeNull();
+    expect(within(dialog).getByRole("link", { name: "Tổng quan nền tảng" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(within(dialog).getByRole("link", { name: "Tổng quan nền tảng" }));
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
   });
 });

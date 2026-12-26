@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import axios from "axios";
@@ -15,7 +16,7 @@ import {
   AuthField,
   PrimaryButton,
 } from "@/components/auth/auth-ui";
-import { getApiBaseUrl } from "@/lib/api";
+import { getApiBaseUrl, isPlatformHost } from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import {
   LOGIN_FIELD_MAP,
@@ -27,10 +28,16 @@ import {
 import { adminDestination, type LoginUser } from "./loginDestination";
 import { enterAdmin, useAuthPageSession } from "./useAuthPageSession";
 
+// The hostname cannot change without a document navigation. Use a neutral
+// server snapshot to keep hydration consistent even on the platform host.
+const subscribeToHost = () => () => undefined;
+const serverHost = () => null;
+
 export default function LoginForm() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { status: sessionStatus, retry, complete } = useAuthPageSession();
+  const platformLogin = useSyncExternalStore<boolean | null>(subscribeToHost, isPlatformHost, serverHost);
 
   const {
     register,
@@ -110,7 +117,7 @@ export default function LoginForm() {
             <div className="flex flex-col items-center gap-4 py-16 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-slate-900" />
               <p className="text-sm text-slate-500">
-                Đang mở cửa hàng của bạn…
+                {platformLogin === false ? "Đang mở cửa hàng của bạn…" : "Đang kiểm tra phiên đăng nhập…"}
               </p>
             </div>
           ) : (
@@ -132,8 +139,8 @@ export default function LoginForm() {
     <AuthShell>
       <AuthCard>
         <AuthHeading
-          title="Đăng nhập"
-          subtitle="Chào mừng trở lại. Đăng nhập để tiếp tục quản lý cửa hàng của bạn."
+          title={platformLogin ? "Đăng nhập quản trị nền tảng" : "Đăng nhập"}
+          subtitle={platformLogin ? "Dành cho tài khoản được cấp quyền quản trị nền tảng Tenantify." : "Chào mừng trở lại. Đăng nhập để tiếp tục quản lý cửa hàng của bạn."}
         />
 
         <form className="mt-7 space-y-4" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -174,15 +181,21 @@ export default function LoginForm() {
           </div>
         </form>
 
-        <p className="mt-7 text-center text-sm leading-[1.5] text-ml-slate">
-          Bạn mới sử dụng Tenantify?{" "}
-          <Link
-            href="/auth/register"
-            className="font-medium text-ml-ink underline decoration-ml-hairline underline-offset-4 transition-colors duration-150 hover:decoration-ml-ink"
-          >
-            Tạo tài khoản
-          </Link>
-        </p>
+        {platformLogin ? (
+          <p className="mt-7 text-center text-sm leading-[1.5] text-ml-slate">
+            Tài khoản quản trị nền tảng được cấp bởi người quản trị có thẩm quyền.
+          </p>
+        ) : (
+          <p className="mt-7 text-center text-sm leading-[1.5] text-ml-slate">
+            Bạn mới sử dụng Tenantify?{" "}
+            <Link
+              href="/auth/register"
+              className="font-medium text-ml-ink underline decoration-ml-hairline underline-offset-4 transition-colors duration-150 hover:decoration-ml-ink"
+            >
+              Tạo tài khoản
+            </Link>
+          </p>
+        )}
       </AuthCard>
     </AuthShell>
   );

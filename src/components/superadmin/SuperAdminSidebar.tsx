@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -196,9 +196,25 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
 
 export const NAV_TIMESTAMP_ICON = FileClock;
 
-export default function SuperAdminSidebar() {
+function SuperAdminBrand({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <Link href="/superadmin" onClick={onNavigate} className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", SA_FOCUS)}>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] text-[var(--sa-accent)]">
+        <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-bold leading-tight text-[var(--sa-text)]">Tenantify</span>
+        <span className="block truncate text-[11px] leading-tight text-[var(--sa-muted)]">Super Admin Portal</span>
+      </span>
+    </Link>
+  );
+}
+
+function SuperAdminNavigation({ scope, onNavigate }: {
+  scope: "desktop" | "mobile";
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const { can, roleLabel, apiAvailable } = useSuperAdminAccess();
 
   const visibleGroups = SUPERADMIN_NAVIGATION.map((group) => ({
@@ -210,47 +226,14 @@ export default function SuperAdminSidebar() {
   })).filter((group) => group.items.length > 0);
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-[var(--sa-border)] bg-[var(--sa-panel)] min-[1025px]:w-[248px] min-[1025px]:border-b-0 min-[1025px]:border-r">
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--sa-border)] px-3 min-[1025px]:px-4">
-        <Link href="/superadmin" className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", SA_FOCUS)}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] text-[var(--sa-accent)]">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold leading-tight text-[var(--sa-text)]">
-              Tenantify
-            </span>
-            <span className="block truncate text-[11px] leading-tight text-[var(--sa-muted)]">
-              Super Admin Portal
-            </span>
-          </span>
-        </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen((open) => !open)}
-          aria-expanded={mobileOpen}
-          aria-label={mobileOpen ? "Đóng điều hướng" : "Mở điều hướng"}
-          className={cn(
-            "inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-text)] min-[1025px]:hidden",
-            SA_FOCUS,
-          )}
-        >
-          {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
-        </button>
-      </div>
-
       <nav
         aria-label="Điều hướng quản trị"
-        className={cn(
-          "min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-3 py-4",
-          mobileOpen ? "flex" : "hidden",
-          "min-[1025px]:flex",
-        )}
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 py-4"
       >
         {visibleGroups.map((group) => (
-          <section key={group.id} aria-labelledby={`sa-nav-${group.id}`} className="space-y-1">
+          <section key={group.id} aria-labelledby={`sa-nav-${scope}-${group.id}`} className="space-y-1">
             <h2
-              id={`sa-nav-${group.id}`}
+              id={`sa-nav-${scope}-${group.id}`}
               className="select-none px-3 pb-1 text-[10px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-[color:color-mix(in_srgb,var(--sa-muted)_82%,var(--sa-panel))]"
             >
               {group.label}
@@ -264,7 +247,7 @@ export default function SuperAdminSidebar() {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  onClick={() => setMobileOpen(false)}
+                  onClick={onNavigate}
                   className={cn(
                     "flex min-h-[42px] min-w-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
                     SA_FOCUS,
@@ -296,6 +279,7 @@ export default function SuperAdminSidebar() {
           </div>
           <Link
             href="/admin"
+            onClick={onNavigate}
             aria-label="Mở Merchant Admin"
             title="Mở Merchant Admin"
             className={cn(
@@ -308,6 +292,117 @@ export default function SuperAdminSidebar() {
           </Link>
         </div>
       </nav>
+  );
+}
+
+export default function SuperAdminSidebar() {
+  return (
+    <aside className="hidden w-[248px] shrink-0 flex-col border-r border-[var(--sa-border)] bg-[var(--sa-panel)] min-[1025px]:flex">
+      <div className="flex h-16 shrink-0 items-center border-b border-[var(--sa-border)] px-4">
+        <SuperAdminBrand />
+      </div>
+      <SuperAdminNavigation scope="desktop" />
     </aside>
+  );
+}
+
+/** Use the browser's modal dialog so background focus and Escape are handled
+ * natively. It lives within the superadmin theme scope, not in document flow. */
+export function SuperAdminMobileNavigation() {
+  const pathname = usePathname();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
+  const closeMenu = useCallback(() => {
+    if (dialogRef.current?.open) dialogRef.current.close();
+    setOpen(false);
+  }, []);
+
+  const showMenu = () => {
+    const dialog = dialogRef.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    setOpen(true);
+    closeRef.current?.focus();
+  };
+
+  useEffect(() => {
+    // Also close when navigating back or via another programmatic route.
+    if (dialogRef.current?.open) dialogRef.current.close();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const desktop = window.matchMedia("(min-width: 1025px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches && dialogRef.current?.open) closeMenu();
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [closeMenu]);
+
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      if (root.style.overflow === "hidden") root.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  const onClosed = () => {
+    setOpen(false);
+    if (triggerRef.current?.getClientRects().length) triggerRef.current.focus();
+  };
+
+  return (
+    <div className="shrink-0 min-[1025px]:hidden">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={showMenu}
+        aria-expanded={open}
+        aria-controls="sa-mobile-navigation"
+        aria-haspopup="dialog"
+        aria-label="Mở điều hướng"
+        className={cn("inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-text)]", SA_FOCUS)}
+      >
+        <Menu className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <dialog
+        ref={dialogRef}
+        id="sa-mobile-navigation"
+        aria-label="Điều hướng quản trị nền tảng"
+        aria-modal="true"
+        onClose={onClosed}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeMenu();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeMenu();
+        }}
+        className="fixed inset-y-0 left-0 right-auto m-0 h-[100dvh] max-h-[100dvh] w-80 max-w-[90vw] overflow-hidden border-r border-[var(--sa-border)] bg-[var(--sa-panel)] p-0 text-[var(--sa-text)] shadow-2xl backdrop:bg-black/55"
+      >
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[var(--sa-border)] px-3">
+            <SuperAdminBrand onNavigate={closeMenu} />
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={closeMenu}
+              aria-label="Đóng điều hướng"
+              className={cn("inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--sa-muted)] hover:bg-[var(--sa-panel-raised)] hover:text-[var(--sa-text)]", SA_FOCUS)}
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <SuperAdminNavigation scope="mobile" onNavigate={closeMenu} />
+        </div>
+      </dialog>
+    </div>
   );
 }

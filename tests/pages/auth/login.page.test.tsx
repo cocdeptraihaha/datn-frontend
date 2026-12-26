@@ -130,6 +130,17 @@ describe("login destination", () => {
     expect(screen.queryByRole("button", { name: /Đăng nhập bằng (mã khóa|Google|Apple|Facebook|WhatsApp)/i })).toBeNull();
   });
 
+  it("uses platform-specific sign-in copy and has no merchant signup CTA on the platform host", () => {
+    platformHostState.current = true;
+    renderLogin();
+    expect(screen.getByRole("heading", { name: "Đăng nhập quản trị nền tảng" })).toBeTruthy();
+    expect(screen.getByText("Dành cho tài khoản được cấp quyền quản trị nền tảng Tenantify.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Đăng nhập" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Quên mật khẩu?" }).getAttribute("href")).toBe("/auth/forgot-password");
+    expect(screen.queryByRole("link", { name: "Tạo tài khoản" })).toBeNull();
+    expect(screen.queryByText(/quản lý cửa hàng của bạn/)).toBeNull();
+  });
+
   it("sends a restricted platform staff account to /superadmin on the platform host", async () => {
     platformHostState.current = true;
     postRequest.mockResolvedValue(

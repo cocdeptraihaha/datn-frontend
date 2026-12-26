@@ -511,8 +511,8 @@ describe("cart queries", () => {
     ).toBe(1);
   });
 
-  it("rolls back an optimistic quantity update when the server rejects", async () => {
-    putRequest.mockRejectedValue(new Error("rejected"));
+  it("rolls back an optimistic quantity update when the server rejects stock with 422", async () => {
+    putRequest.mockRejectedValue(Object.assign(new Error("rejected"), {response: {status: 422}}));
 
     const { queryClient, Wrapper } = makeWrapper();
     const existing = shopperCart();

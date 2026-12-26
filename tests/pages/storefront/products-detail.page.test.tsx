@@ -137,15 +137,16 @@ describe('ProductDetailPage', () => {
     await screen.findByRole('button', { name: 'Thêm vào giỏ' });
 
     fireEvent.click(byRole('Đen'));
-    expect(byRole('512 GB')).toHaveProperty('disabled', true);
+    expect(byRole('512 GB')).toHaveProperty('disabled', false);
+    expect(byRole('512 GB').title).toBe('Có phiên bản khác');
 
     fireEvent.click(byRole('Thêm vào giỏ'));
     expect(mutateAsyncMock).toHaveBeenCalledTimes(1);
     expect(mutateAsyncMock).toHaveBeenCalledWith(expect.objectContaining({ variant_id: 12 }));
 
-    fireEvent.click(byRole('Trắng'));
     fireEvent.click(byRole('512 GB'));
-    expect(byRole('Đen')).toHaveProperty('disabled', true);
+    expect(byRole('Trắng').getAttribute('aria-pressed')).toBe('true');
+    expect(byRole('Đen')).toHaveProperty('disabled', false);
     expect(byRole('Mua ngay')).toHaveProperty('disabled', false);
 
     fireEvent.click(byRole('Thêm vào giỏ'));
@@ -217,9 +218,11 @@ describe('ProductDetailPage', () => {
       }),
     );
 
-    fireEvent.click(byRole('SKU-B'));
-    expect(screen.getByText('Tạm hết hàng')).toBeTruthy();
-    expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', true);
+    const soldOutSku = byRole('SKU-B');
+    expect(soldOutSku).toHaveProperty('disabled', true);
+    expect(soldOutSku.title).toBe('Hết hàng');
+    fireEvent.click(soldOutSku);
+    expect(byRole('SKU-C').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('không thêm vào giỏ hoặc mua ngay khi cửa hàng tạm dừng', async () => {
@@ -460,10 +463,11 @@ describe('ProductDetailPage', () => {
     fireEvent.click(byRole('AO-GREY'));
     expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute('src')).toContain('main.jpg');
 
-    fireEvent.click(byRole('AO-NAVY'));
-    expect(screen.getByText('Tạm hết hàng')).toBeTruthy();
-    expect(byRole('Thêm vào giỏ')).toHaveProperty('disabled', true);
-    expect(byRole('Mua ngay')).toHaveProperty('disabled', true);
+    const navy = byRole('AO-NAVY');
+    expect(navy).toHaveProperty('disabled', true);
+    expect(navy.title).toBe('Hết hàng');
+    fireEvent.click(navy);
+    expect(byRole('AO-GREY').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('renders semantic related products below reviews and hides the section when empty', async () => {

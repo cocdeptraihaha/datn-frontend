@@ -1,5 +1,5 @@
 import { expect, test, type Response } from "./support/loopback-test";
-import { APP, DEMO_USERS, STORE_BEP_NHA, loginUser } from "./support/real-e2e";
+import { API, APP, DEMO_USERS, STORE_BEP_NHA, loginUser } from "./support/real-e2e";
 
 const SEARCH_PLACEHOLDER = "Tìm theo tên sản phẩm, thương hiệu, mã SKU...";
 
@@ -206,6 +206,77 @@ test("storefront AI keeps a verified recent context and accepts an arbitrary str
     const finalRect = await dialog.boundingBox();
     expect(finalRect && finalRect.x >= 0 && finalRect.x + finalRect.width <= 390).toBeTruthy();
     await testInfo.attach("storefront AI real range and category mobile", { body: await shop.screenshot(), contentType: "image/png" });
+  } finally {
+    await shop.close();
+  }
+});
+
+test("storefront stock controls prefer sellable variants and rollback stale cart quantity", async ({ page, request }, testInfo) => {
+  test.setTimeout(300_000);
+  // The runner provisions private synthetic SQLite; never send fixture writes to VPS.
+  expect(new URL(API).hostname).toBe("localhost");
+  expect(Boolean(process.env.E2E_RUN_ROOT)).toBe(true);
+  await loginUser(page, DEMO_USERS.ownerBepNha);
+  await page.waitForURL("**/admin", { timeout: 120_000, waitUntil: "domcontentloaded" });
+  const token = await page.evaluate(() => localStorage.getItem("access_token"));
+  expect(Boolean(token)).toBe(true);
+  const headers = { Accept: "application/json", Authorization: `Bearer ${token}`, "X-Tenant-Id": "bep-nha" };
+  const stamp = Date.now().toString(36);
+  const slug = `stock-ux-${stamp}`;
+  const soldSku = `OUT-${stamp}`;
+  const activeSku = `IN-${stamp}`;
+  const created = await request.post(`${API}/admin/products`, {
+    headers, data: {
+      name: "Stock UX fixture", slug, base_price: 120000, is_active: true,
+      variants: [{ sku: soldSku, price: 90000, stock_quantity: 0 }, { sku: activeSku, price: 120000, stock_quantity: 0 }],
+    },
+  });
+  expect(created.status()).toBe(201);
+  const product = (await created.json()).data;
+  const active = product.variants.find((v: { sku: string }) => v.sku === activeSku);
+  expect(Boolean(active?.id)).toBe(true);
+  const locations = await request.get(`${API}/admin/locations`, { headers });
+  expect(locations.ok()).toBe(true);
+  const location = (await locations.json()).data.find((l: { is_active: boolean; is_fulfillment: boolean }) => l.is_active && l.is_fulfillment);
+  expect(Boolean(location?.id)).toBe(true);
+  const adjust = (qty: number) => request.post(`${API}/admin/inventory/adjust`, {
+    headers, data: { location_id: location.id, variant_id: active.id, qty, type: "on_hand", reason: "e2e_stock_fixture" },
+  });
+  expect((await adjust(2)).ok()).toBe(true);
+
+  const shop = await page.context().newPage();
+  try {
+    await shop.goto(`${STORE_BEP_NHA}/products/${slug}`, { waitUntil: "domcontentloaded" });
+    await expect(shop.getByRole("heading", { name: "Stock UX fixture" })).toBeVisible({ timeout: 120_000 });
+    await expect(shop.getByRole("button", { name: soldSku, exact: true })).toBeDisabled();
+    await expect(shop.getByRole("button", { name: soldSku, exact: true })).toHaveAttribute("title", "Hết hàng");
+    await expect(shop.getByRole("button", { name: activeSku, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(shop.getByRole("button", { name: "Mua ngay" })).toBeEnabled();
+    await shop.setViewportSize({ width: 390, height: 844 });
+    await testInfo.attach("stock SKU mobile", { body: await shop.screenshot(), contentType: "image/png" });
+    await shop.getByRole("button", { name: "Thêm vào giỏ", exact: true }).click();
+    await expect(shop.getByRole("heading", { name: "Giỏ hàng của bạn" })).toBeVisible({ timeout: 30_000 });
+    await shop.goto(`${STORE_BEP_NHA}/cart`, { waitUntil: "domcontentloaded" });
+    const plus = shop.getByRole("button", { name: "Tăng số lượng", exact: true });
+    const minus = shop.getByRole("button", { name: "Giảm số lượng", exact: true });
+    await expect(plus).toBeEnabled({ timeout: 60_000 });
+    await plus.click();
+    await expect(shop.getByRole("heading", { name: "Giỏ hàng của bạn (2 sản phẩm)" })).toBeVisible();
+    await expect(plus).toBeDisabled();
+    await minus.click();
+    await expect(shop.getByRole("heading", { name: "Giỏ hàng của bạn (1 sản phẩm)" })).toBeVisible();
+    await expect(plus).toBeEnabled();
+
+    // Quantity shown on the cart is intentionally stale: decrease the stock
+    // through the local test fixture, then request an increment that must fail.
+    expect((await adjust(-1)).ok()).toBe(true);
+    const rejected = shop.waitForResponse(response => response.request().method() === "PUT" && /\/api\/cart\/items\/\d+$/.test(new URL(response.url()).pathname));
+    await plus.click();
+    expect((await rejected).status()).toBe(422);
+    await expect(shop.getByRole("heading", { name: "Giỏ hàng của bạn (1 sản phẩm)" })).toBeVisible();
+    await shop.reload({ waitUntil: "domcontentloaded" });
+    await expect(plus).toBeDisabled({ timeout: 60_000 });
+    await testInfo.attach("stock cart limit mobile", { body: await shop.screenshot(), contentType: "image/png" });
   } finally {
     await shop.close();
   }

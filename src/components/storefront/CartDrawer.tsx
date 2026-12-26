@@ -8,7 +8,7 @@ import { useCartQuery } from "@/features/cart/queries";
 import { useStorefrontSuspension } from "./useStorefrontSuspension";
 import { cartItemCount, cartSubtotal, formatCartPrice } from "@/features/storefront/cart/cart-math";
 import { useCartLineActions } from "@/features/storefront/cart/use-cart-line-actions";
-import { readCartErrorMessage } from "@/features/storefront/cart/cart-item";
+import { cartDecrementQuantity, readCartErrorMessage } from "@/features/storefront/cart/cart-item";
 import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import CartDrawerItem from "@/features/storefront/cart/CartDrawerItem";
 
@@ -91,7 +91,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                   item={item}
                   pending={isUpdating(item.id) || item.id < 0}
                   cartBlocked={cartBlocked}
-                  onDecrement={() => updateQuantity(item.id, item.quantity - 1)}
+                  onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity))}
                   onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
                   onRemove={() => removeItem(item.id)}
                 />

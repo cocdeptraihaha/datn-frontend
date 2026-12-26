@@ -58,22 +58,20 @@ export default function ProductDetailFallback({
     attributeGroups,
     optionColors,
     isOptionAvailable,
+    optionStockState,
     handleSelectOption,
     resetSelection,
     setImageChoice,
   } = useProductSelection(product);
 
   const selectedStock = selectedVariant ? variantStockQuantity(selectedVariant) : 0;
-  const maxQuantity = selectedVariant ? Math.max(1, selectedStock) : null;
-  const clampedQuantity =
-    maxQuantity === null
-      ? Math.max(1, quantity)
-      : Math.min(Math.max(1, quantity), maxQuantity);
+  const maxQuantity = selectedStock;
+  const clampedQuantity = Math.min(Math.max(1, quantity), Math.max(1, maxQuantity));
 
   useEffect(() => {
     if (!product) return;
     const price = selectedVariant ? Number(selectedVariant.price) : Number(product.base_price);
-    const inStockNow = selectedVariant ? selectedStock > 0 : true;
+    const inStockNow = selectedVariant ? selectedStock > 0 : (product.variants ?? []).some((variant) => variantStockQuantity(variant) > 0);
     const images = [
       product.thumbnail?.media?.url,
       ...(product.images?.map((img) => img.media?.url) || []),
@@ -234,6 +232,7 @@ export default function ProductDetailFallback({
                   selectedOptions={selectedOptions}
                   optionColors={optionColors}
                   isOptionAvailable={isOptionAvailable}
+                  optionStockState={optionStockState}
                   onSelectOption={handleSelectOption}
                   onReset={resetSelection}
                 />
@@ -244,9 +243,7 @@ export default function ProductDetailFallback({
                   onDecrease={() => setQuantity(Math.max(1, clampedQuantity - 1))}
                   onIncrease={() =>
                     setQuantity(
-                      maxQuantity === null
-                        ? clampedQuantity + 1
-                        : Math.min(clampedQuantity + 1, maxQuantity),
+                      Math.min(clampedQuantity + 1, Math.max(1, maxQuantity)),
                     )
                   }
                 />

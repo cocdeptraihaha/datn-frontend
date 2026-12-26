@@ -194,9 +194,11 @@ describe("Product layout blocks share product data, variants and cart", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "SKU-B" }));
-    expect(screen.getByText("Tạm hết hàng")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Thêm vào giỏ/ })).toHaveProperty("disabled", true);
+    const soldOutSku = screen.getByRole("button", { name: "SKU-B" });
+    expect(soldOutSku).toHaveProperty("disabled", true);
+    expect(soldOutSku.title).toBe("Hết hàng");
+    fireEvent.click(soldOutSku);
+    expect(screen.getByRole("button", { name: "SKU-C" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows color and size from attribute values when options summary is empty", async () => {
@@ -421,10 +423,11 @@ describe("Product layout blocks share product data, variants and cart", () => {
       expect(container.querySelector('img[alt="Áo SKU"]')?.getAttribute("src")).toBe("/main.jpg"),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "AO-NAVY" }));
-    expect(screen.getByText("Tạm hết hàng")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Thêm vào giỏ/ })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: /Mua ngay/ })).toHaveProperty("disabled", true);
+    const navy = screen.getByRole("button", { name: "AO-NAVY" });
+    expect(navy).toHaveProperty("disabled", true);
+    expect(navy.title).toBe("Hết hàng");
+    fireEvent.click(navy);
+    expect(screen.getByRole("button", { name: "AO-GREY" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("renders color swatches from valid attribute color codes and keeps size choices", async () => {
@@ -499,7 +502,10 @@ describe("Product layout blocks share product data, variants and cart", () => {
     fireEvent.click(screen.getByRole("button", { name: "L" }));
     await waitFor(() => expect(screen.getByText(/110\.000/)).toBeTruthy());
 
-    fireEvent.click(screen.getByRole("button", { name: "Xanh" }));
-    expect(screen.getByRole("button", { name: "Xanh" })).toHaveProperty("disabled", true);
+    const blue = screen.getByRole("button", { name: "Xanh" });
+    expect(blue).toHaveProperty("disabled", false);
+    expect(blue.title).toBe("Có phiên bản khác");
+    fireEvent.click(blue);
+    expect(screen.getByRole("button", { name: "M" }).getAttribute("aria-pressed")).toBe("true");
   });
 });

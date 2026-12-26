@@ -2,7 +2,7 @@
 
 import { AlertCircle, Check } from "lucide-react";
 import type { ProductDetail, ProductVariant } from "./types";
-import { variantStockQuantity } from "./variant-selection";
+import { variantStockQuantity, isActiveVariant } from "./variant-selection";
 
 const priceFormatter = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" });
 
@@ -46,12 +46,12 @@ export default function ProductSummary({
         )}
       </div>
 
-      <div className="text-xs font-semibold flex items-center gap-2 max-sm:flex-wrap max-sm:gap-1.5 max-sm:text-sm max-sm:leading-snug">
+      <div aria-live="polite" className="text-xs font-semibold flex items-center gap-2 max-sm:flex-wrap max-sm:gap-1.5 max-sm:text-sm max-sm:leading-snug">
         {!selectedVariant ? (
-          <span className="sf-muted max-sm:break-words max-sm:text-sm">Chọn phiên bản</span>
+          <span className="sf-muted max-sm:break-words max-sm:text-sm">{(product.variants ?? []).some(isActiveVariant) ? "Chọn phiên bản" : "Chưa có phiên bản đang bán"}</span>
         ) : inStock ? (
           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700 flex items-center gap-1 max-sm:max-w-full max-sm:break-words max-sm:px-3 max-sm:py-1.5">
-            <Check className="w-4 h-4 max-sm:shrink-0" /> Còn hàng ({selectedVariant ? variantStockQuantity(selectedVariant) : 10} sản phẩm)
+            <Check className="w-4 h-4 max-sm:shrink-0" /> Còn hàng ({variantStockQuantity(selectedVariant)} sản phẩm)
           </span>
         ) : (
           <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700 flex items-center gap-1 max-sm:max-w-full max-sm:break-words max-sm:px-3 max-sm:py-1.5">

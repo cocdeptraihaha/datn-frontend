@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { SectionCard } from "@/components/admin/AdminUI";
 import {
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useBankHubConnection, type BankHubConnectionStatus } from "./useBankHubConnection";
+import BankHubHostedDialog from "./BankHubHostedDialog";
 
 type LinkedAccount = NonNullable<BankHubConnectionStatus["account"]>;
 
@@ -41,6 +42,8 @@ export default function BankHubConnection({ tenantId }: { tenantId: string }) {
   const { status, action, hostedSession, notice, iframeRef, verifying, closeHostedLink, refresh } =
     useBankHubConnection(tenantId);
   const [confirmAccount, setConfirmAccount] = useState<LinkedAccount | null>(null);
+  const refreshRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
 
   const account = status.data?.account;
   const error = action.error ?? status.error;
@@ -54,97 +57,107 @@ export default function BankHubConnection({ tenantId }: { tenantId: string }) {
   return (
     <SectionCard
       title="SePay Bank Hub sandbox"
-      description="Chọn tài khoản SePay hỗ trợ QR trực tiếp: MBBank, ACB, TPBank; VietinBank hoặc Sacombank cá nhân/hộ kinh doanh; VPBank NEO cá nhân. SePay quyết định ngân hàng có mặt trong Sandbox. COD luôn khả dụng."
+      description="Liên kết tài khoản ngân hàng để nhận tiền qua QR. COD luôn khả dụng."
     >
-      {status.isPending && (
-        <p className="text-sm text-[var(--app-muted-foreground)]">
-          Đang kiểm tra kết nối…
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mb-4 text-sm text-[var(--app-danger)]">
-          {errorMessage ?? "Không thể kết nối SePay. Vui lòng thử lại."}
-        </p>
-      )}
-      {status.data?.enabled === false && (
-        <p className="text-sm text-[var(--app-muted-foreground)]">
-          SePay Bank Hub sandbox chưa được cấu hình trên máy chủ.
-        </p>
-      )}
-      {account && (
-        <div className="mb-4 rounded-xl bg-[var(--app-accent)] px-4 py-3 text-sm text-[var(--app-accent-foreground)]">
-          <p className="font-semibold">
-            Đã liên kết {account.bank_name} •••• {account.last_four}
-          </p>
-          <p>{account.account_holder}</p>
-          <p className="mt-2">
-            {status.isSuccess && !status.isFetching
-              ? qrStatusLabel(account)
-              : "Thông tin từ lần kiểm tra trước; đang chờ xác minh lại."}
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div ref={statusRef} tabIndex={-1} className="min-w-0 flex-1 basis-72 space-y-2 outline-none">
+          {status.isPending && (
+            <p className="text-sm text-[var(--app-muted-foreground)]">
+              Đang kiểm tra kết nối…
+            </p>
+          )}
+          {error && !hostedSession && (
+            <p role="alert" className="text-sm text-[var(--app-danger)]">
+              {errorMessage ?? "Không thể kết nối SePay. Vui lòng thử lại."}
+            </p>
+          )}
+          {status.data?.enabled === false && (
+            <p className="text-sm text-[var(--app-muted-foreground)]">
+              SePay Bank Hub sandbox chưa được cấu hình trên máy chủ.
+            </p>
+          )}
+          {account && (
+            <div className="rounded-xl bg-[var(--app-accent)] px-4 py-3 text-sm text-[var(--app-accent-foreground)]">
+              <p className="font-semibold">
+                Đã liên kết {account.bank_name} •••• {account.last_four}
+              </p>
+              <p>{account.account_holder}</p>
+              <p className="mt-2">
+                {status.isSuccess && !status.isFetching
+                  ? qrStatusLabel(account)
+                  : "Thông tin từ lần kiểm tra trước; đang chờ xác minh lại."}
+              </p>
+            </div>
+          )}
+          {notice && !hostedSession && (
+            <p
+              role="status"
+              className="text-sm text-[var(--app-muted-foreground)]"
+            >
+              {notice}
+            </p>
+          )}
+          {status.data?.enabled && !account && !status.isFetching && !hostedSession && (
+            <p className="text-sm font-medium text-[var(--app-card-foreground)]">Chưa liên kết tài khoản ngân hàng.</p>
+          )}
+          {status.data?.enabled && (
+            <p className="max-w-3xl text-xs leading-relaxed text-[var(--app-muted-foreground)]">
+              QR trực tiếp: MBBank, ACB, TPBank; VietinBank hoặc Sacombank cá nhân/hộ kinh doanh; VPBank NEO cá nhân. SePay quyết định ngân hàng có mặt trong Sandbox.
+            </p>
+          )}
         </div>
-      )}
-      {notice && (
-        <p
-          role="status"
-          className="mb-4 text-sm text-[var(--app-muted-foreground)]"
-        >
-          {notice}
-        </p>
-      )}
-      {hostedSession && (
-        <div className="mb-4 space-y-3">
-          <iframe
-            ref={iframeRef}
-            src={hostedSession.url}
-            title={`${isUnlink ? "Hủy liên kết" : "Liên kết"} tài khoản SePay Bank Hub sandbox`}
-            referrerPolicy="no-referrer"
-            className="h-[580px] w-full rounded-xl border border-[var(--app-border)]"
-          />
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={verifying}
-            onClick={closeHostedLink}
-          >
-            {isUnlink ? "Đóng cửa sổ hủy liên kết" : "Đóng cửa sổ liên kết"}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {status.data?.enabled && !account && !hostedSession && (
+            <button
+              type="button"
+              className="rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
+              disabled={busy || status.isFetching || !status.isSuccess}
+              onClick={() => action.mutate({ purpose: "link" })}
+            >
+              {action.isPending && action.variables?.purpose === "link"
+                ? "Đang tạo phiên liên kết…"
+                : "Kết nối tài khoản ngân hàng"}
+            </button>
+          )}
+          {status.data?.enabled && account && !hostedSession && (
+            <button
+              type="button"
+              className={dangerButtonClass}
+              disabled={busy || status.isFetching || !status.isSuccess || !account.account_key}
+              onClick={() => setConfirmAccount(account)}
+            >
+              {action.isPending && action.variables?.purpose === "unlink" ? "Đang tạo phiên hủy liên kết…" : "Hủy liên kết"}
+            </button>
+          )}
+          {!hostedSession && (status.data?.enabled || status.isError || status.data?.enabled === false) && (
+            <button
+              type="button"
+              className={buttonClass}
+              ref={refreshRef}
+              disabled={busy || status.isFetching || isUnlink}
+              onClick={refresh}
+            >
+              Kiểm tra kết nối
+            </button>
+          )}
         </div>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        {status.data?.enabled && !account && !hostedSession && (
-          <button
-            type="button"
-            className="rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-semibold text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
-            disabled={busy || status.isFetching || !status.isSuccess}
-            onClick={() => action.mutate({ purpose: "link" })}
-          >
-            {action.isPending && action.variables?.purpose === "link"
-              ? "Đang tạo phiên liên kết…"
-              : "Kết nối tài khoản ngân hàng"}
-          </button>
-        )}
-        {status.data?.enabled && account && !hostedSession && (
-          <button
-            type="button"
-            className={dangerButtonClass}
-            disabled={busy || status.isFetching || !status.isSuccess || !account.account_key}
-            onClick={() => setConfirmAccount(account)}
-          >
-            {action.isPending && action.variables?.purpose === "unlink" ? "Đang tạo phiên hủy liên kết…" : "Hủy liên kết"}
-          </button>
-        )}
-        {(status.data?.enabled || status.isError || status.data?.enabled === false) && (
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={busy || status.isFetching || isUnlink}
-            onClick={refresh}
-          >
-            Kiểm tra kết nối
-          </button>
-        )}
       </div>
+      <BankHubHostedDialog
+        url={hostedSession?.url ?? null}
+        unlink={isUnlink}
+        iframeRef={iframeRef}
+        verifying={verifying}
+        checking={busy || status.isFetching}
+        notice={hostedSession ? notice : null}
+        errorMessage={hostedSession && error ? errorMessage ?? "Không thể kết nối SePay. Vui lòng thử lại." : null}
+        onClose={closeHostedLink}
+        onRefresh={refresh}
+        onFocusReturn={() => {
+          const button = refreshRef.current;
+          if (button && !button.disabled) button.focus();
+          else statusRef.current?.focus();
+        }}
+      />
       <Dialog open={!!confirmAccount} onOpenChange={(open) => { if (!open) setConfirmAccount(null); }}>
         <DialogContent className="max-h-[85vh] w-[calc(100%_-_2rem)] overflow-y-auto rounded-2xl sm:w-full sm:max-w-md">
           <DialogHeader>

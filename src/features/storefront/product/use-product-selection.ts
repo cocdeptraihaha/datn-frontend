@@ -8,6 +8,7 @@ import {
   isVariantOptionAvailable,
   resolveVariantSelection,
   selectVariantOption,
+  variantOptionStockState,
 } from "./variant-selection";
 
 type ImageChoice = { productId: number; variantId: number | null; url: string };
@@ -41,6 +42,8 @@ export function useProductSelection(product: ProductDetail | null) {
   const isOptionAvailable = (key: string, value: string): boolean =>
     isVariantOptionAvailable(model, selectedOptions, key, value);
 
+  const optionStockState = (key: string, value: string) => variantOptionStockState(model, selectedOptions, key, value);
+
   const handleSelectOption = (attrKey: string, val: string) => {
     if (!product) return;
     const nextOptions = selectVariantOption(model, selectedOptions, attrKey, val);
@@ -73,6 +76,7 @@ export function useProductSelection(product: ProductDetail | null) {
     attributeGroups: model.attributeGroups,
     optionColors: model.optionColors,
     isOptionAvailable,
+    optionStockState,
     handleSelectOption,
     resetSelection,
     setImageChoice,

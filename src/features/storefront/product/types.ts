@@ -5,6 +5,7 @@ export interface ProductVariant {
   compare_at_price?: string | number | null;
   stock_quantity: number;
   available?: number | null;
+  is_active?: boolean | number;
   options_summary?: Record<string, string> | null;
   attribute_values?: Array<{
     id: number;

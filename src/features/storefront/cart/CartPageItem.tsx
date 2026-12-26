@@ -4,7 +4,7 @@ import Link from "next/link";
 import ProductThumbnail from "@/components/storefront/ProductThumbnail";
 import { Trash2 } from "lucide-react";
 import { formatCartPrice } from "./cart-math";
-import { formatCartVariantOptions } from "./cart-item";
+import { cartStockLimit, formatCartVariantOptions } from "./cart-item";
 import type { CartItemData } from "./cart-types";
 import CartQuantityControl from "./CartQuantityControl";
 
@@ -32,6 +32,8 @@ export default function CartPageItem({
   const sku = item.variant?.sku ?? "";
   const isLongSku = sku.length > 18;
 
+  const stockLimit = cartStockLimit(item.variant?.stock_quantity);
+
   return (
     <div className="p-4 sm:p-6 flex gap-4 sm:gap-6 items-center max-sm:flex-wrap max-sm:items-start max-sm:gap-3">
       <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 max-sm:w-18 max-sm:h-18">
@@ -50,6 +52,15 @@ export default function CartPageItem({
         >
           {item.variant?.product?.name}
         </Link>
+        {stockLimit === 0 ? (
+          <p className="mt-1 text-xs font-medium text-rose-600" role="status">Hết hàng hoặc ngừng bán. Vui lòng xóa khỏi giỏ.</p>
+        ) : stockLimit !== null && item.quantity > stockLimit ? (
+          <p className="mt-1 text-xs font-medium text-rose-600" role="status">Chỉ còn {stockLimit} sản phẩm. Giảm số lượng để tiếp tục.</p>
+        ) : stockLimit !== null && item.quantity === stockLimit ? (
+          <p className="mt-1 text-xs sf-muted" role="status">Đã đạt số lượng tối đa ({stockLimit}).</p>
+        ) : stockLimit === null ? (
+          <p className="mt-1 text-xs sf-muted" role="status">Chưa xác nhận tồn kho.</p>
+        ) : null}
         {item.variant?.options_summary && (
           <p className="text-xs sf-muted mt-1 max-sm:text-sm max-sm:break-words">
             Phân loại:{" "}
@@ -85,6 +96,7 @@ export default function CartPageItem({
         <CartQuantityControl
           variant="page"
           quantity={item.quantity}
+          stockLimit={stockLimit}
           pending={updating}
           blocked={cartBlocked}
           onDecrement={onDecrement}

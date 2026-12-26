@@ -136,7 +136,7 @@ export default function ProductPurchase({
             <button
               type="button"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              disabled={quantity <= 1}
+              disabled={!inStock || quantity <= 1}
               aria-label="Giảm số lượng"
               className="flex h-10 w-10 items-center justify-center sf-muted hover:bg-tenant-background disabled:opacity-40 max-sm:h-12 max-sm:w-12 max-sm:shrink-0 max-sm:text-lg"
             >
@@ -146,7 +146,8 @@ export default function ProductPurchase({
               id={quantityId}
               type="number"
               min={1}
-              max={stock > 0 ? stock : undefined}
+              max={Math.max(1, stock)}
+              disabled={!inStock}
               value={quantity}
               onChange={(event) => setQuantity(Number(event.target.value))}
               className="min-w-0 flex-1 bg-transparent text-center text-sm font-bold text-tenant-foreground outline-none max-sm:min-h-12 max-sm:px-1 max-sm:text-base"
@@ -164,6 +165,7 @@ export default function ProductPurchase({
         </div>
       ) : null}
 
+      {!inStock && <p role="status" className="text-sm font-medium text-rose-600">{selectedVariant ? "Phiên bản này tạm hết hàng" : "Chưa chọn phiên bản có thể mua"}</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {showAddToCart ? (
           <button

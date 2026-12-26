@@ -1,12 +1,13 @@
 "use client";
 
-import { optionColorCode } from "./variant-selection";
+import { optionColorCode, variantOptionStockLabel, type VariantOptionStockState } from "./variant-selection";
 
 interface ProductVariantSelectorProps {
   attributeGroups: Record<string, string[]>;
   selectedOptions: Record<string, string>;
   optionColors?: Record<string, Record<string, string>> | null;
   isOptionAvailable: (key: string, value: string) => boolean;
+  optionStockState: (key: string, value: string) => VariantOptionStockState;
   onSelectOption: (key: string, value: string) => void;
   onReset: () => void;
 }
@@ -16,6 +17,7 @@ export default function ProductVariantSelector({
   selectedOptions,
   optionColors,
   isOptionAvailable,
+  optionStockState,
   onSelectOption,
   onReset,
 }: ProductVariantSelectorProps) {
@@ -42,12 +44,16 @@ export default function ProductVariantSelector({
             {values.map((val) => {
               const isSelected = selectedOptions[attrKey] === val;
               const colorCode = optionColorCode(optionColors, attrKey, val);
+              const stockState = optionStockState(attrKey, val);
+              const stockLabel = variantOptionStockLabel(stockState);
               return (
                 <button
                   key={val}
                   onClick={() => onSelectOption(attrKey, val)}
                   disabled={!isOptionAvailable(attrKey, val)}
                   aria-pressed={isSelected}
+                  aria-label={val}
+                  title={stockLabel ?? undefined}
                   className={`inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-12 max-sm:max-w-full max-sm:items-center max-sm:justify-center max-sm:break-words max-sm:px-4 max-sm:py-2.5 max-sm:text-base max-sm:leading-snug ${
                     isSelected
                       ? "bg-tenant-primary text-tenant-primary-foreground border-tenant-primary shadow-sm shadow-tenant-primary/20"
@@ -61,7 +67,10 @@ export default function ProductVariantSelector({
                       style={{ backgroundColor: colorCode }}
                     />
                   ) : null}
-                  <span>{val}</span>
+                  <span className="min-w-0 text-left">
+                    <span className={stockState === "sold_out" || stockState === "sold_out_combination" ? "line-through" : undefined}>{val}</span>
+                    {stockLabel && <span className="block text-[10px] font-medium leading-snug max-sm:text-xs">{stockLabel}</span>}
+                  </span>
                 </button>
               );
             })}

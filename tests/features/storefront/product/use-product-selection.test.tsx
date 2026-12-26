@@ -53,7 +53,11 @@ describe("useProductSelection", () => {
 
     expect(result.current.selectedVariant?.id).toBe(12);
     expect(result.current.selectedOptions).toEqual({ "Dung lượng": "256 GB", "Màu sắc": "Đen" });
-    expect(result.current.isOptionAvailable("Dung lượng", "512 GB")).toBe(false);
+    expect(result.current.isOptionAvailable("Dung lượng", "512 GB")).toBe(true);
+    expect(result.current.optionStockState("Dung lượng", "512 GB")).toBe("alternate");
+    act(() => result.current.handleSelectOption("Dung lượng", "512 GB"));
+    expect(result.current.selectedVariant?.id).toBe(13);
+    expect(result.current.selectedOptions).toEqual({ "Dung lượng": "512 GB", "Màu sắc": "Trắng" });
   });
 
   it("clears the selection so the purchase actions can block", () => {
@@ -107,7 +111,7 @@ describe("useProductSelection", () => {
     expect(result.current.attributeGroups).toEqual({ SKU: ["AO-01", "AO-02", "AO-03"] });
     expect(result.current.selectedVariant?.id).toBe(31);
     expect(result.current.selectedImage).toBe("/variant-31.jpg");
-    expect(result.current.isOptionAvailable("SKU", "AO-03")).toBe(true);
+    expect(result.current.isOptionAvailable("SKU", "AO-03")).toBe(false);
 
     act(() => result.current.handleSelectOption("SKU", "AO-02"));
     expect(result.current.selectedVariant?.id).toBe(32);
@@ -115,8 +119,8 @@ describe("useProductSelection", () => {
     expect(result.current.selectedImage).toBe("/variant-32.jpg");
 
     act(() => result.current.handleSelectOption("SKU", "AO-03"));
-    expect(result.current.selectedVariant?.id).toBe(33);
-    expect(result.current.selectedImage).toBe("/main.jpg");
+    expect(result.current.selectedVariant?.id).toBe(32);
+    expect(result.current.selectedImage).toBe("/variant-32.jpg");
 
     act(() => result.current.resetSelection());
     expect(result.current.selectedVariant).toBeNull();
@@ -233,7 +237,10 @@ describe("useProductSelection", () => {
     expect(result.current.selectedVariant?.id).toBe(22);
     expect(result.current.selectedOptions).toEqual({ SKU: "SKU-B" });
     expect(result.current.selectedImage).toBe("/sku-b.jpg");
-    expect(result.current.isOptionAvailable("SKU", "SKU-C")).toBe(true);
+    expect(result.current.isOptionAvailable("SKU", "SKU-C")).toBe(false);
+    expect(result.current.optionStockState("SKU", "SKU-C")).toBe("sold_out");
+    act(() => result.current.handleSelectOption("SKU", "SKU-C"));
+    expect(result.current.selectedVariant?.id).toBe(22);
     expect(result.current.isOptionAvailable("SKU", "SKU-UNKNOWN")).toBe(false);
   });
 

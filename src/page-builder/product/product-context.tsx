@@ -13,9 +13,12 @@ import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import {
   buildVariantOptionModel,
+  isActiveVariant,
   isVariantOptionAvailable,
   resolveVariantSelection,
   selectVariantOption,
+  variantOptionStockState,
+  type VariantOptionStockState,
   variantStockQuantity as resolveVariantStock,
 } from "@/features/storefront/product/variant-selection";
 import { resolveProductImages } from "@/features/storefront/product/product-images";
@@ -40,7 +43,8 @@ export type LayoutProductVariant = {
   price: string | number;
   compare_at_price?: string | number | null;
   stock_quantity?: number;
-  available?: number;
+  available?: number | null;
+  is_active?: boolean | number;
   options_summary?: Record<string, string> | null;
   attribute_values?: LayoutProductAttributeValue[];
 };
@@ -76,6 +80,7 @@ type ProductLayoutContextValue = {
   selectedOptions: Record<string, string>;
   selectedVariant: LayoutProductVariant | null;
   isOptionAvailable: (key: string, value: string) => boolean;
+  optionStockState: (key: string, value: string) => VariantOptionStockState;
   selectOption: (key: string, value: string) => void;
   clearSelection: () => void;
   quantity: number;
@@ -98,6 +103,7 @@ const defaultContext: ProductLayoutContextValue = {
   selectedOptions: {},
   selectedVariant: null,
   isOptionAvailable: () => false,
+  optionStockState: () => "unavailable",
   selectOption: () => {},
   clearSelection: () => {},
   quantity: 1,
@@ -206,7 +212,7 @@ function ActiveProductLayoutProvider({
   });
 
   const product = query.data ?? null;
-  const variants = useMemo(() => product?.variants ?? [], [product]);
+  const variants = useMemo(() => (product?.variants ?? []).filter(isActiveVariant), [product]);
   const model = useMemo(() => buildVariantOptionModel(variants), [variants]);
 
   const [optionsChoice, setOptionsChoice] = useState<{
@@ -250,6 +256,11 @@ function ActiveProductLayoutProvider({
   const isOptionAvailable = useCallback(
     (key: string, value: string): boolean =>
       isVariantOptionAvailable(model, selectedOptions, key, value),
+    [model, selectedOptions],
+  );
+
+  const optionStockState = useCallback(
+    (key: string, value: string) => variantOptionStockState(model, selectedOptions, key, value),
     [model, selectedOptions],
   );
 
@@ -324,6 +335,7 @@ function ActiveProductLayoutProvider({
       selectedOptions,
       selectedVariant,
       isOptionAvailable,
+      optionStockState,
       selectOption,
       clearSelection,
       quantity: clampedQuantity,
@@ -341,6 +353,7 @@ function ActiveProductLayoutProvider({
       galleryUrls,
       isAdminPreview,
       isOptionAvailable,
+      optionStockState,
       mode,
       optionColors,
       product,

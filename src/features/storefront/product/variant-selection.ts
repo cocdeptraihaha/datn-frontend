@@ -9,6 +9,9 @@ export type VariantAttributeValue = {
 export type VariantOptionSource = {
   id: number;
   sku?: string | null;
+  available?: number | null;
+  stock_quantity?: number | null;
+  is_active?: boolean | number;
   options_summary?: unknown;
   attribute_values?: VariantAttributeValue[] | null;
 };
@@ -142,7 +145,7 @@ const pickFallbackGroup = (usedKeys: Set<string>): string => {
 export function buildVariantOptionModel<T extends VariantOptionSource>(
   variants: readonly T[] = [],
 ): VariantOptionModel<T> {
-  const normalized = variants.map((variant) => ({
+  const normalized = variants.filter(isActiveVariant).map((variant) => ({
     variant,
     ...normalizeVariant(variant),
   }));
@@ -229,25 +232,60 @@ export function buildVariantOptionModel<T extends VariantOptionSource>(
   return { entries, attributeGroups, optionColors, fallbackGroup, standard };
 }
 
+export type VariantOptionStockState =
+  | "in_stock"
+  | "sold_out"
+  | "sold_out_combination"
+  | "alternate"
+  | "unavailable";
+
+export function isActiveVariant(variant: { is_active?: boolean | number }): boolean {
+  return variant.is_active !== false && variant.is_active !== 0;
+}
+
+const optionCandidates = <T extends VariantOptionSource>(
+  model: VariantOptionModel<T>,
+  key: string,
+  value: string,
+): VariantOptionEntry<T>[] =>
+  model.entries.filter((entry) => optionEquals(entry.options, key, value));
+
+const optionMatches = <T extends VariantOptionSource>(
+  candidates: VariantOptionEntry<T>[],
+  options: Record<string, string>,
+): VariantOptionEntry<T>[] =>
+  candidates.filter((entry) =>
+    Object.entries(options).every(([key, value]) => optionEquals(entry.options, key, value)),
+  );
+
+export function variantOptionStockState<T extends VariantOptionSource>(
+  model: VariantOptionModel<T>,
+  selectedOptions: Record<string, string>,
+  key: string,
+  value: string,
+): VariantOptionStockState {
+  const candidates = optionCandidates(model, key, value);
+  if (!candidates.length) return "unavailable";
+  if (!candidates.some(({ variant }) => variantStockQuantity(variant) > 0)) return "sold_out";
+
+  const compatible = optionMatches(candidates, { ...selectedOptions, [key]: value });
+  if (compatible.some(({ variant }) => variantStockQuantity(variant) > 0)) return "in_stock";
+  if (compatible.length) return "sold_out_combination";
+  return "alternate";
+}
+
 export function isVariantOptionAvailable<T extends VariantOptionSource>(
   model: VariantOptionModel<T>,
   selectedOptions: Record<string, string>,
   key: string,
   value: string,
 ): boolean {
-  if (model.entries.length === 0) {
-    return false;
-  }
-  if (!model.standard) {
-    return model.entries.some((entry) => optionEquals(entry.options, key, value));
-  }
-
-  const requiredEntries = Object.entries({ ...selectedOptions, [key]: value });
-  return model.entries.some((entry) =>
-    requiredEntries.every(([optionKey, optionValue]) =>
-      optionEquals(entry.options, optionKey, optionValue),
-    ),
-  );
+  // A value that leads to a stocked variant stays reachable even if the
+  // current combination is sold out or does not exist. If the entire product
+  // is sold out, retain browsing of the remaining active variant information.
+  const state = variantOptionStockState(model, selectedOptions, key, value);
+  const anyStock = model.entries.some(({ variant }) => variantStockQuantity(variant) > 0);
+  return state !== "unavailable" && (state !== "sold_out" || !anyStock);
 }
 
 export function selectVariantOption<T extends VariantOptionSource>(
@@ -256,33 +294,33 @@ export function selectVariantOption<T extends VariantOptionSource>(
   key: string,
   value: string,
 ): Record<string, string> | null {
-  if (!isVariantOptionAvailable(model, selectedOptions, key, value)) {
-    return null;
-  }
-  if (model.standard) {
-    return { ...selectedOptions, [key]: value };
+  const candidates = optionCandidates(model, key, value);
+  if (!isVariantOptionAvailable(model, selectedOptions, key, value)) return null;
+
+  const nextOptions = { ...selectedOptions, [key]: value };
+  const compatible = optionMatches(candidates, nextOptions);
+  const anyStock = model.entries.some(({ variant }) => variantStockQuantity(variant) > 0);
+  // Preserve explicit partial choices after clearing when at least one stocked
+  // combination remains reachable. A fully sold-out product is view-only.
+  if (model.standard && compatible.some(({ variant }) => !anyStock || variantStockQuantity(variant) > 0)) {
+    return nextOptions;
   }
 
-  const candidates = model.entries.filter((entry) => optionEquals(entry.options, key, value));
-  if (candidates.length === 0) {
-    return null;
-  }
-
+  // The current combination cannot be formed. Keep the clicked value and
+  // move to a real variant, preferring available stock then the fewest changes.
   let best = candidates[0];
+  let bestInStock = -1;
   let bestScore = -1;
   for (const candidate of candidates) {
-    let score = 0;
-    for (const [optionKey, optionValue] of Object.entries(candidate.options)) {
-      if (
-        optionKey !== key &&
-        hasOwn(selectedOptions, optionKey) &&
-        selectedOptions[optionKey] === optionValue
-      ) {
-        score += 1;
-      }
-    }
-    if (score > bestScore) {
+    const inStock = variantStockQuantity(candidate.variant) > 0 ? 1 : 0;
+    const score = Object.entries(candidate.options).reduce(
+      (sum, [optionKey, optionValue]) =>
+        sum + (optionKey !== key && optionEquals(selectedOptions, optionKey, optionValue) ? 1 : 0),
+      0,
+    );
+    if (inStock > bestInStock || (inStock === bestInStock && score > bestScore)) {
       best = candidate;
+      bestInStock = inStock;
       bestScore = score;
     }
   }
@@ -294,7 +332,7 @@ export function resolveVariantSelection<T extends VariantOptionSource>(
   model: VariantOptionModel<T>,
   explicitOptions: Record<string, string> | null,
 ): { selectedVariant: T | null; selectedOptions: Record<string, string> } {
-  const defaultEntry = model.entries[0] ?? null;
+  const defaultEntry = model.entries.find(({ variant }) => variantStockQuantity(variant) > 0) ?? model.entries[0] ?? null;
   if (explicitOptions === null) {
     return {
       selectedVariant: defaultEntry?.variant ?? null,
@@ -321,11 +359,28 @@ export function resolveVariantSelection<T extends VariantOptionSource>(
 export function variantStockQuantity(variant: {
   stock_quantity?: number | null;
   available?: number | null;
+  is_active?: boolean | number;
 }): number {
+  if (!isActiveVariant(variant)) return 0;
   const raw = variant.available ?? variant.stock_quantity ?? 0;
   const amount = Number(raw);
   return Number.isFinite(amount) ? Math.max(0, amount) : 0;
 }
+
+export const variantOptionStockLabel = (state: VariantOptionStockState): string | null => {
+  switch (state) {
+    case "sold_out":
+      return "Hết hàng";
+    case "sold_out_combination":
+      return "Hết hàng tổ hợp này · có phiên bản khác";
+    case "alternate":
+      return "Có phiên bản khác";
+    case "unavailable":
+      return "Không có phiên bản";
+    default:
+      return null;
+  }
+};
 
 export const optionColorCode = (
   optionColors: Record<string, Record<string, string>> | null | undefined,

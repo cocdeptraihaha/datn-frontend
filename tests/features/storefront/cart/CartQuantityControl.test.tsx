@@ -12,6 +12,7 @@ describe("CartQuantityControl", () => {
       <CartQuantityControl
         variant="page"
         quantity={1}
+        stockLimit={5}
         pending={false}
         blocked={false}
         onDecrement={onDecrement}
@@ -37,6 +38,7 @@ describe("CartQuantityControl", () => {
       <CartQuantityControl
         variant="drawer"
         quantity={2}
+        stockLimit={5}
         pending={false}
         blocked={false}
         onDecrement={vi.fn()}
@@ -54,6 +56,7 @@ describe("CartQuantityControl", () => {
       <CartQuantityControl
         variant="drawer"
         quantity={2}
+        stockLimit={5}
         pending={true}
         blocked={false}
         onDecrement={vi.fn()}
@@ -63,5 +66,17 @@ describe("CartQuantityControl", () => {
 
     expect((screen.getByRole("button", { name: "Giảm số lượng" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("does not offer increments at the exact limit or when stock is unknown", () => {
+    const onIncrement = vi.fn();
+    const props = { variant: "page" as const, quantity: 2, pending: false, blocked: false, onDecrement: vi.fn(), onIncrement };
+    const view = render(<CartQuantityControl {...props} stockLimit={2} />);
+    const increment = screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement;
+    expect(increment.disabled).toBe(true);
+    view.rerender(<CartQuantityControl {...props} stockLimit={null} />);
+    expect(increment.disabled).toBe(true);
+    fireEvent.click(increment);
+    expect(onIncrement).not.toHaveBeenCalled();
   });
 });

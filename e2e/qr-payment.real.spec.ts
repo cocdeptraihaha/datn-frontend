@@ -1,6 +1,9 @@
 import { expect, test } from "./support/loopback-test";
 import {
   API,
+  APP,
+  DEMO_USERS,
+  loginUser,
   PRODUCT_GOC_SO,
   STORE_GOC_SO,
   fillCheckoutAddress,
@@ -138,4 +141,85 @@ test("banking checkout shows a pending QR payment and becomes paid after sandbox
   });
   await expect(page.getByText(orderNumber).first()).toBeVisible();
   expect(simulateCalls).toBe(1);
+});
+
+test("merchant Bank Hub hosted dialog fits desktop and mobile while provider controls remain reachable", async ({ page }, info) => {
+  // Real storefront/admin build, synthetic SQLite login, and intercepted
+  // link session/provider only. No bank link, unlink, QR or real provider call.
+  const hostedURL = "https://bankhub.sepay.vn/hosted/layout-fixture";
+  let hostedRequests = 0;
+  let linkRequests = 0;
+  await page.route(apiRoute("/admin/payments/sepay-bank-hub"), route =>
+    route.fulfill({ json: { data: { enabled: true, account: null } } }),
+  );
+  await page.route(apiRoute("/admin/payments/sepay-bank-hub/link"), route => {
+    expect(route.request().method()).toBe("POST");
+    linkRequests++;
+    return route.fulfill({ json: { data: { hosted_link_url: hostedURL } } });
+  });
+  await page.route("https://**.sepay.vn/**", route => {
+    if (route.request().url() !== hostedURL) return route.abort();
+    hostedRequests++;
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: `
+      <!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+      *{box-sizing:border-box} body{margin:0;color:#142c4c;background:#fff;font:16px system-ui;padding:20px;}
+      h1{font-size:20px;margin:0 0 16px} .banks{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}
+      .bank{border:1px solid #cbd5e1;border-radius:10px;padding:16px} .details{min-height:760px;background:#f1f5f9;padding:16px;margin-top:16px;border-radius:10px}
+      button{padding:14px;background:#0651af;color:white;border:none;border-radius:8px}
+      </style></head><body><h1>SePay Sandbox - Giao diện mô phỏng</h1>
+      <div class="banks"><div class="bank">MBBank</div><div class="bank">ACB</div><div class="bank">TPBank</div><div class="bank">VietinBank</div></div>
+      <div class="details">Các bước xác nhận do nhà cung cấp kiểm soát. Đây chỉ là nội dung thử nghiệm.</div>
+      <button type="button">Tiếp tục (mô phỏng)</button></body></html>` });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginUser(page, DEMO_USERS.ownerBepNha);
+  await page.waitForURL("**/admin", { waitUntil: "domcontentloaded" });
+  await page.goto(`${APP}/admin/payments`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Kết nối tài khoản ngân hàng" }).click();
+  const dialog = page.getByTestId("bank-hub-hosted-dialog");
+  const frame = dialog.locator("iframe");
+  await expect(dialog).toBeVisible();
+  await expect(frame).toHaveAttribute("src", hostedURL);
+  await expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
+  const fixture = page.frameLocator('iframe[title="Liên kết tài khoản SePay Bank Hub sandbox"]');
+  const finish = fixture.getByRole("button", { name: "Tiếp tục (mô phỏng)" });
+  await expect(finish).toBeAttached();
+  const close = dialog.getByRole("button", { name: "Đóng cửa sổ liên kết" });
+  const refresh = dialog.getByRole("button", { name: "Kiểm tra kết nối" });
+  const checkLayout = async (w: number, h: number, minWidth: number, minHeight: number) => {
+    await page.setViewportSize({ width: w, height: h });
+    // Allow the Dialog's entry animation and responsive sizing to settle.
+    await expect.poll(async () => {
+      const box = await dialog.boundingBox();
+      const f = await frame.boundingBox();
+      return Boolean(box && f && box.x >= 0 && box.y >= 0 && box.x + box.width <= w + 1 && box.y + box.height <= h + 1 && f.width >= minWidth && f.height >= minHeight);
+    }).toBe(true);
+    // Only the mocked fixture scrolls; the admin and dialog controls stay fixed.
+    await fixture.getByRole("heading").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath(`bank-hub-top-${w}x${h}.png`) });
+    await finish.scrollIntoViewIfNeeded();
+    const f = (await frame.boundingBox())!;
+    const b = (await finish.boundingBox())!;
+    expect(b.y).toBeGreaterThanOrEqual(f.y - 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(f.y + f.height + 1);
+    for (const button of [close, refresh]) {
+      const box = (await button.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(h + 1);
+      await button.click({ trial: true });
+    }
+    expect(await dialog.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(`bank-hub-${w}x${h}.png`) });
+  };
+  await checkLayout(1440, 900, 900, 680);
+  await checkLayout(1280, 720, 900, 480);
+  await checkLayout(390, 844, 340, 600);
+  await checkLayout(390, 650, 340, 400);
+  expect(linkRequests).toBe(1);
+  expect(hostedRequests).toBe(1);
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Bạn đã đóng cửa sổ liên kết. Chưa xác minh kết quả.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeVisible();
 });

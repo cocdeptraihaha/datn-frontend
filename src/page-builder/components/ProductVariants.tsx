@@ -2,7 +2,7 @@
 
 import { Check, AlertCircle } from "lucide-react";
 import { useProductLayoutContext, variantStockQuantity } from "@/page-builder/product/product-context";
-import { optionColorCode } from "@/features/storefront/product/variant-selection";
+import { optionColorCode, variantOptionStockLabel } from "@/features/storefront/product/variant-selection";
 import { blockStyleClassName } from "@/page-builder/components/block-style";
 import type { ProductVariantsProps } from "@/page-builder/types";
 
@@ -27,6 +27,7 @@ export default function ProductVariants({
     selectedOptions,
     selectedVariant,
     isOptionAvailable,
+    optionStockState,
     selectOption,
     clearSelection,
     isAdminPreview,
@@ -123,11 +124,12 @@ export default function ProductVariants({
               className="w-full max-w-xs rounded-xl border border-tenant-foreground/10 bg-tenant-surface px-3 py-2 text-sm font-semibold text-tenant-foreground outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:min-h-12 max-sm:max-w-full max-sm:px-3 max-sm:py-2.5 max-sm:text-base"
             >
               <option value="">Chọn {attributeKey}</option>
-              {values.map((value) => (
-                <option key={value} value={value} disabled={!isOptionAvailable(attributeKey, value)}>
-                  {value}
-                </option>
-              ))}
+              {values.map((value) => {
+                const stockLabel = variantOptionStockLabel(optionStockState(attributeKey, value));
+                return <option key={value} value={value} disabled={!isOptionAvailable(attributeKey, value)}>
+                  {value}{stockLabel ? ` – ${stockLabel}` : ""}
+                </option>;
+              })}
             </select>
           ) : (
             <div className="flex flex-wrap gap-2 max-sm:min-w-0 max-sm:gap-2.5">
@@ -135,6 +137,8 @@ export default function ProductVariants({
                 const isSelected = selectedOptions[attributeKey] === value;
                 const available = isOptionAvailable(attributeKey, value);
                 const colorCode = optionColorCode(optionColors, attributeKey, value);
+                const stockState = optionStockState(attributeKey, value);
+                const stockLabel = variantOptionStockLabel(stockState);
                 return (
                   <button
                     key={value}
@@ -142,6 +146,8 @@ export default function ProductVariants({
                     onClick={() => selectOption(attributeKey, value)}
                     disabled={!available}
                     aria-pressed={isSelected}
+                    aria-label={value}
+                    title={stockLabel ?? undefined}
                     className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-40 max-sm:inline-flex max-sm:min-h-12 max-sm:min-w-12 max-sm:max-w-full max-sm:items-center max-sm:justify-center max-sm:break-words max-sm:px-4 max-sm:py-2.5 max-sm:text-base max-sm:leading-snug ${
                       isSelected
                         ? "border-tenant-primary bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/20"
@@ -155,7 +161,10 @@ export default function ProductVariants({
                         style={{ backgroundColor: colorCode }}
                       />
                     ) : null}
-                    <span>{value}</span>
+                    <span className="min-w-0 text-left">
+                      <span className={stockState === "sold_out" || stockState === "sold_out_combination" ? "line-through" : undefined}>{value}</span>
+                      {stockLabel && <span className="block text-[10px] font-medium leading-snug max-sm:text-xs">{stockLabel}</span>}
+                    </span>
                   </button>
                 );
               })}
@@ -166,6 +175,7 @@ export default function ProductVariants({
 
       {showStock ? (
         <p
+          aria-live="polite"
           className={`flex items-center gap-1 text-xs font-semibold max-sm:break-words max-sm:text-sm ${
             selectedVariant && (stock ?? 0) > 0 ? "text-emerald-600" : "text-rose-600"
           }`}

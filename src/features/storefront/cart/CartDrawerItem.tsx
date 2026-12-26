@@ -3,7 +3,7 @@
 import { Loader2, Trash2 } from "lucide-react";
 import ProductThumbnail from "@/components/storefront/ProductThumbnail";
 import { formatCartPrice } from "./cart-math";
-import { formatCartVariantOptions } from "./cart-item";
+import { cartStockLimit, formatCartVariantOptions } from "./cart-item";
 import type { CartItemData } from "./cart-types";
 import CartQuantityControl from "./CartQuantityControl";
 
@@ -24,6 +24,8 @@ export default function CartDrawerItem({
   onIncrement,
   onRemove,
 }: CartDrawerItemProps) {
+  const stockLimit = cartStockLimit(item.variant?.stock_quantity);
+
   return (
     <div className="relative flex gap-4 rounded-2xl border border-tenant-foreground/10 bg-tenant-background/70 p-3 transition-colors max-sm:flex-wrap max-sm:items-start max-sm:gap-3">
       <ProductThumbnail
@@ -39,6 +41,15 @@ export default function CartDrawerItem({
           <h4 className="line-clamp-1 text-sm font-semibold text-tenant-foreground max-sm:line-clamp-none max-sm:break-words max-sm:text-base">
             {item.variant?.product?.name}
           </h4>
+          {stockLimit === 0 ? (
+            <p className="mt-1 text-xs font-medium text-rose-600" role="status">Hết hàng hoặc ngừng bán. Vui lòng xóa khỏi giỏ.</p>
+          ) : stockLimit !== null && item.quantity > stockLimit ? (
+            <p className="mt-1 text-xs font-medium text-rose-600" role="status">Chỉ còn {stockLimit} sản phẩm. Giảm số lượng để tiếp tục.</p>
+          ) : stockLimit !== null && item.quantity === stockLimit ? (
+            <p className="mt-1 text-xs sf-muted" role="status">Đã đạt số lượng tối đa ({stockLimit}).</p>
+          ) : stockLimit === null ? (
+            <p className="mt-1 text-xs sf-muted" role="status">Chưa xác nhận tồn kho.</p>
+          ) : null}
           {item.variant?.options_summary && (
             <p className="mt-0.5 text-xs sf-muted max-sm:mt-1 max-sm:text-sm max-sm:break-words">
               {formatCartVariantOptions(item.variant.options_summary)}
@@ -54,6 +65,7 @@ export default function CartDrawerItem({
             <CartQuantityControl
               variant="drawer"
               quantity={item.quantity}
+              stockLimit={stockLimit}
               pending={pending}
               blocked={cartBlocked}
               onDecrement={onDecrement}

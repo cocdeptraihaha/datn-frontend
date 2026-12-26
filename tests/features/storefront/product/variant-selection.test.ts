@@ -5,6 +5,7 @@ import {
   resolveVariantSelection,
   selectVariantOption,
   variantStockQuantity,
+  variantOptionStockState,
 } from "@/features/storefront/product/variant-selection";
 
 const colorAttribute = { id: 1, name: "Màu sắc", code: "color" };
@@ -16,6 +17,7 @@ describe("buildVariantOptionModel", () => {
       {
         id: 1,
         sku: "AO-DO-M",
+        stock_quantity: 4,
         options_summary: { "Màu sắc": "Đỏ", "Kích cỡ": "M" },
         attribute_values: [
           { id: 1, value: "do", label: "Đỏ", color_code: "#ff0000", attribute: colorAttribute },
@@ -25,6 +27,7 @@ describe("buildVariantOptionModel", () => {
       {
         id: 2,
         sku: "AO-XANH-M",
+        stock_quantity: 3,
         options_summary: { "Màu sắc": "Xanh", "Kích cỡ": "M" },
         attribute_values: [
           { id: 3, value: "xanh", label: "Xanh", color_code: "blue-ish", attribute: colorAttribute },
@@ -34,6 +37,7 @@ describe("buildVariantOptionModel", () => {
       {
         id: 3,
         sku: "AO-XANH-L",
+        stock_quantity: 6,
         options_summary: { "Màu sắc": "Xanh", "Kích cỡ": "L" },
         attribute_values: [
           { id: 5, value: "xanh", label: "Xanh", color_code: "#0000ff", attribute: colorAttribute },
@@ -57,7 +61,9 @@ describe("buildVariantOptionModel", () => {
     const initial = resolveVariantSelection(model, null);
     expect(initial.selectedVariant?.id).toBe(1);
     expect(isVariantOptionAvailable(model, initial.selectedOptions, "Màu sắc", "Xanh")).toBe(true);
-    expect(isVariantOptionAvailable(model, initial.selectedOptions, "Kích cỡ", "L")).toBe(false);
+    expect(isVariantOptionAvailable(model, initial.selectedOptions, "Kích cỡ", "L")).toBe(true);
+    expect(variantOptionStockState(model, initial.selectedOptions, "Kích cỡ", "L")).toBe("alternate");
+    expect(resolveVariantSelection(model, selectVariantOption(model, initial.selectedOptions, "Kích cỡ", "L")).selectedVariant?.id).toBe(3);
 
     const next = selectVariantOption(model, initial.selectedOptions, "Màu sắc", "Xanh");
     expect(next).toEqual({ "Màu sắc": "Xanh", "Kích cỡ": "M" });
@@ -291,5 +297,54 @@ describe("buildVariantOptionModel", () => {
       },
     ]);
     expect(linked.attributeGroups["constructor"]).toEqual(["a"]);
+  });
+});
+
+describe("stock-aware variant selection", () => {
+  it("starts with the first purchasable SKU, disables globally empty values and reaches stocked combinations", () => {
+    const model = buildVariantOptionModel([
+      { id: 1, sku: "RED-S", options_summary: { Color: "Red", Size: "S" }, available: 0, stock_quantity: 10 },
+      { id: 2, sku: "RED-M", options_summary: { Color: "Red", Size: "M" }, available: 2 },
+      { id: 3, sku: "BLUE-S", options_summary: { Color: "Blue", Size: "S" }, available: 3 },
+      { id: 4, sku: "GREEN-S", options_summary: { Color: "Green", Size: "S" }, available: 0 },
+      { id: 5, sku: "INACTIVE", options_summary: { Color: "White", Size: "L" }, available: 20, is_active: false },
+    ]);
+    const initial = resolveVariantSelection(model, null);
+    expect(initial.selectedVariant?.id).toBe(2);
+    expect(model.attributeGroups.Color).toEqual(["Red", "Blue", "Green"]);
+    expect(variantOptionStockState(model, initial.selectedOptions, "Color", "Green")).toBe("sold_out");
+    expect(isVariantOptionAvailable(model, initial.selectedOptions, "Color", "Green")).toBe(false);
+    expect(selectVariantOption(model, initial.selectedOptions, "Color", "Green")).toBeNull();
+    expect(variantOptionStockState(model, initial.selectedOptions, "Size", "S")).toBe("sold_out_combination");
+    expect(isVariantOptionAvailable(model, initial.selectedOptions, "Size", "S")).toBe(true);
+    const switched = selectVariantOption(model, initial.selectedOptions, "Size", "S");
+    expect(switched).toEqual({ Color: "Blue", Size: "S" });
+    expect(resolveVariantSelection(model, switched).selectedVariant?.id).toBe(3);
+    expect(variantOptionStockState(model, switched ?? {}, "Size", "M")).toBe("alternate");
+    expect(resolveVariantSelection(model, selectVariantOption(model, switched ?? {}, "Size", "M")).selectedVariant?.id).toBe(2);
+  });
+
+  it("keeps sold-out products viewable but never treats their stock as positive", () => {
+    const model = buildVariantOptionModel([
+      { id: 1, sku: "A", available: 0, stock_quantity: 99 },
+      { id: 2, sku: "B", stock_quantity: 0 },
+    ]);
+    const initial = resolveVariantSelection(model, null);
+    expect(initial.selectedVariant?.id).toBe(1);
+    expect(variantStockQuantity(initial.selectedVariant!)).toBe(0);
+    expect(isVariantOptionAvailable(model, initial.selectedOptions, "SKU", "B")).toBe(true);
+    const other = resolveVariantSelection(model, selectVariantOption(model, initial.selectedOptions, "SKU", "B"));
+    expect(other.selectedVariant?.id).toBe(2);
+    expect(variantStockQuantity(other.selectedVariant!)).toBe(0);
+  });
+
+  it("does not replace a shopper's explicitly selected variant if a refresh reports it sold out", () => {
+    const model = buildVariantOptionModel([
+      { id: 1, sku: "A", available: 0 },
+      { id: 2, sku: "B", available: 2 },
+    ]);
+    const exact = resolveVariantSelection(model, { SKU: "A" });
+    expect(exact.selectedVariant?.id).toBe(1);
+    expect(variantStockQuantity(exact.selectedVariant!)).toBe(0);
   });
 });

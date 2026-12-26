@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Eye, ImageOff } from "lucide-react";
 import api from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import { isActiveVariant, variantStockQuantity } from "@/features/storefront/product/variant-selection";
 
 export interface ProductVariantData {
   id: number;
@@ -13,6 +14,8 @@ export interface ProductVariantData {
   price: string | number;
   compare_at_price?: string | number | null;
   stock_quantity: number;
+  available?: number | null;
+  is_active?: boolean | number;
   options_summary?: Record<string, string> | null;
 }
 
@@ -52,18 +55,13 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
   const imageUrl =
     product.thumbnail?.media?.url || product.images?.[0]?.media?.url || null;
 
-  const minPrice =
-    product.variants && product.variants.length > 0
-      ? Math.min(...product.variants.map((v) => Number(v.price)))
-      : Number(product.base_price);
-
-  const totalStock =
-    product.variants && product.variants.length > 0
-      ? product.variants.reduce((acc, v) => acc + (v.stock_quantity || 0), 0)
-      : 10;
-
-  const isOutOfStock = totalStock <= 0;
-  const variantCount = product.variants?.length ?? 0;
+  const activeVariants = product.variants?.filter(isActiveVariant) ?? [];
+  const minPrice = activeVariants.length > 0
+    ? Math.min(...activeVariants.map((v) => Number(v.price)))
+    : Number(product.base_price);
+  const isOutOfStock = Array.isArray(product.variants) && !activeVariants.some((variant) => variantStockQuantity(variant) > 0);
+  const isStockUnknown = !Array.isArray(product.variants);
+  const variantCount = activeVariants.length;
   const hasVariantCount = variantCount > 1;
   const showFooter = showPrice || hasVariantCount;
 
@@ -82,6 +80,9 @@ export default function ProductCard({ product, showPrice = true }: ProductCardPr
             <span className="max-w-full truncate rounded-full bg-tenant-surface/90 px-2.5 py-1 text-[11px] font-semibold text-tenant-foreground/70 shadow-sm ring-1 ring-tenant-foreground/10 backdrop-blur max-sm:text-xs">
               {product.category.name}
             </span>
+          )}
+          {isStockUnknown && (
+            <span className="max-w-full truncate rounded-full bg-tenant-surface/90 px-2.5 py-1 text-[11px] font-semibold sf-muted shadow-sm max-sm:text-xs">Chưa rõ tồn kho</span>
           )}
           {isOutOfStock && (
             <span className="max-w-full truncate rounded-full bg-rose-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm max-sm:text-xs">

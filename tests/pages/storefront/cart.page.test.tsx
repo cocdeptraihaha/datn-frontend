@@ -167,4 +167,23 @@ describe("storefront cart page", () => {
       errorSpy.mockRestore();
     }
   });
+
+  it("prevents exceeding stock, recovers stale overstock and permits removing sold-out rows", async () => {
+    cartState.value.data.data.items = [{ ...item, quantity: 8, variant: { ...item.variant, stock_quantity: 3 } }];
+    const view = render(<CartPage />);
+    const increment = screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement;
+    expect(increment.disabled).toBe(true);
+    fireEvent.click(increment);
+    expect(mutations.update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Giảm số lượng" }));
+    await waitFor(() => expect(mutations.update).toHaveBeenCalledWith({ itemId: 1, quantity: 3 }));
+    await waitFor(() => expect((screen.getByRole("button", {name: "Giảm số lượng"}) as HTMLButtonElement).disabled).toBe(false));
+    cartState.value.data.data.items = [{ ...item, variant: { ...item.variant, stock_quantity: 0 } }];
+    view.rerender(<CartPage />);
+    expect((screen.getByRole("button", {name: "Tăng số lượng"}) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", {name: "Giảm số lượng"}) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Hết hàng hoặc ngừng bán/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", {name: "Xóa Tai nghe khỏi giỏ"}));
+    await waitFor(() => expect(mutations.remove).toHaveBeenCalledWith(1));
+  });
 });

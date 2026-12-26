@@ -13,7 +13,7 @@ import {
   formatCartPrice,
 } from "@/features/storefront/cart/cart-math";
 import { useCartLineActions } from "@/features/storefront/cart/use-cart-line-actions";
-import { readCartErrorMessage } from "@/features/storefront/cart/cart-item";
+import { cartDecrementQuantity, readCartErrorMessage } from "@/features/storefront/cart/cart-item";
 import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import CartPageItem from "@/features/storefront/cart/CartPageItem";
 
@@ -100,7 +100,7 @@ export default function CartPage() {
                     cartBlocked={cartBlocked}
                     skuExpanded={Boolean(expandedSkus[item.id])}
                     onToggleSku={() => toggleSku(item.id)}
-                    onDecrement={() => updateQuantity(item.id, item.quantity - 1)}
+                    onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity))}
                     onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
                     onRemove={() => removeItem(item.id)}
                   />

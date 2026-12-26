@@ -454,7 +454,7 @@ export const reportRangeParamsForPreset = (
   customTo: string,
   now: Date = new Date(),
 ): Record<string, string> => {
-  if (preset === "all") return {};
+  if (preset === "all") return { all_time: "1" };
   if (preset === "custom") {
     const params: Record<string, string> = {};
     if (customFrom) params.from = customFrom;

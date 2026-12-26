@@ -7,7 +7,7 @@ import { Notice, Panel, SA_FOCUS, SA_LINK, SA_MUTED } from "@/components/superad
 import { cn } from "@/lib/utils";
 import { compactFee, monthLabel, type PlanFeeMonth } from "./types";
 
-export default function PlanFeesPanel({ months, endpoint }: { months: PlanFeeMonth[]; endpoint: string }) {
+export default function PlanFeesPanel({ months, endpoint, canView = true }: { months: PlanFeeMonth[]; endpoint: string; canView?: boolean }) {
   const current = months.at(-1);
   if (months.length === 0 || !current) {
     return (
@@ -26,13 +26,13 @@ export default function PlanFeesPanel({ months, endpoint }: { months: PlanFeeMon
   return (
     <Panel
       title="Phí gói ghi nhận trong tháng (mô phỏng)"
-      description={`${monthLabel(current.month)} · VND · sáu tháng gần nhất`}
-      actions={
+      description={`${monthLabel(current.month)} · VND · sáu tháng gần nhất · độc lập bộ lọc`}
+      actions={canView ? (
         <Link href="/superadmin/invoices" className={cn(SA_LINK, SA_FOCUS)}>
           Xem hóa đơn nền tảng
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
-      }
+      ) : undefined}
     >
       <p className="text-3xl font-semibold tabular-nums tracking-tight">{formatMoney(current.amount)}</p>
       <figure className="mt-4" aria-label="Biểu đồ phí gói theo tháng">
@@ -69,7 +69,7 @@ export default function PlanFeesPanel({ months, endpoint }: { months: PlanFeeMon
         </ul>
       </figure>
       <p className={cn("mt-3 text-xs leading-5", SA_MUTED)}>
-        Mọi khoản trong biểu đồ đều là giao dịch mô phỏng (sandbox), không phải doanh thu thật. Chỉ mở thu tiền thật sau khi chốt giá, chu kỳ, nhà cung cấp, gia hạn, hoàn tiền và quá hạn.
+        Số tiền hóa đơn sandbox đã ghi nhận trước khi trừ hoàn phí; không phải doanh thu thật.
       </p>
     </Panel>
   );

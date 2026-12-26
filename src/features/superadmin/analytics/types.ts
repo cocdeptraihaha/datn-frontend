@@ -10,6 +10,7 @@ export type AnalyticsPayload = {
     from?: string | null;
     to?: string | null;
     timezone?: string | null;
+    all_time?: boolean;
     currency?: string | null;
     generated_at?: string | null;
   } | null;

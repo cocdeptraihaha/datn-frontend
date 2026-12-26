@@ -3,9 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle,
-  BarChart3,
-  Building2,
   CreditCard,
   LifeBuoy,
   Receipt,
@@ -111,7 +108,7 @@ export default function DashboardPage() {
   const months = data?.plan_fees?.months ?? [];
   const period = data?.period ?? null;
   const range = period ?? data?.time_range ?? (meta.time_range as DashboardData["time_range"] | undefined) ?? null;
-  const updatedAt = data?.updated_at ?? (meta.updated_at as string | undefined) ?? null;
+  const updatedAt = data?.updated_at ?? (meta.updated_at as string | undefined) ?? (data?.period?.generated_at ?? null);
   const subscriptionStatus = data?.subscription_status ?? null;
   const commerce = data?.commerce ?? null;
   const saasRevenue = data?.saas_revenue ?? null;
@@ -120,7 +117,7 @@ export default function DashboardPage() {
   const totalTenants = readNumber(metrics, "total_tenants");
   const activeTenants = readNumber(metrics, "active_tenants");
   const suspendedTenants = readNumber(metrics, "suspended_tenants");
-  const newTenants = readNumber(metrics, "new_tenants");
+  const newTenants = readNumber(metrics, "new_tenants_in_period", "new_tenants");
   const totalUsers = readNumber(metrics, "total_users");
   const totalSuperAdmins = readNumber(metrics, "total_super_admins");
   const totalPlans = readNumber(metrics, "total_plans");
@@ -135,20 +132,22 @@ export default function DashboardPage() {
     readNumber(metrics, "total_orders", "orders_count") ??
     (commerce?.available ? (commerce.orders ?? null) : null);
   const gmv = readNumber(metrics, "gmv") ?? (commerce?.available ? (commerce.gmv ?? null) : null);
-  const revenue =
-    readNumber(metrics, "platform_revenue", "net_revenue", "revenue") ??
-    saasRevenue?.collected_net_in_period ??
-    null;
+  // Only display the explicitly identified simulation receipts.
+  const sandboxRevenue = saasRevenue?.environment === "sandbox" ? saasRevenue.collected_net_in_period ?? null : null;
   const mrr = readNumber(metrics, "mrr");
   const arr = readNumber(metrics, "arr");
   const openTickets =
     readNumber(metrics, "open_tickets", "open_support_tickets") ?? (data?.support?.open_tickets ?? null);
   const statusTotal = (activeTenants ?? 0) + (suspendedTenants ?? 0);
   const activeShare = statusTotal > 0 ? ((activeTenants ?? 0) / statusTotal) * 100 : 0;
-  const alerts = data?.alerts ?? [];
+  const hasData = Boolean(data && !loading && !dashboardQuery.isError);
+  const countText = (value: number | null) => value === null ? undefined : numberFmt.format(value);
+  const allowedHref = (permission: Parameters<typeof access.can>[0], href: string) => access.can(permission) ? href : undefined;
 
   const rangeLabel =
-    range?.from || range?.to
+    period?.all_time
+      ? `Toàn bộ thời gian · ${range?.from ?? "…"} → ${range?.to ?? "…"}`
+      : range?.from || range?.to
       ? `${range?.from ?? "…"} → ${range?.to ?? "…"}${period?.timezone ? ` (${period.timezone})` : ""}`
       : preset === "all"
         ? "Toàn bộ thời gian"
@@ -178,7 +177,35 @@ export default function DashboardPage() {
         }
       />
 
-      <Panel title="Bộ lọc thời gian" description={`Khoảng dữ liệu: ${rangeLabel}`}>
+
+      {hasData ? (
+        <>
+          <AlertsPanel alerts={data?.alerts} />
+          <section aria-label="Chỉ số hiện tại" className="space-y-2">
+            <div>
+              <h2 className="text-sm font-semibold">Tình trạng hiện tại</h2>
+              <p className={cn("mt-0.5 text-xs", SA_MUTED)}>Số liệu tại thời điểm tải, không phụ thuộc bộ lọc thời gian.</p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+              <KpiCard label="Cửa hàng đã cấp" value={countText(totalTenants)} unavailable={totalTenants === null}
+                hint={activeTenants !== null && suspendedTenants !== null ? `${numberFmt.format(activeTenants)} hoạt động · ${numberFmt.format(suspendedTenants)} tạm khóa` : "Không gồm cửa hàng dự phòng"}
+                href={allowedHref(PERMISSIONS.tenantsView, "/superadmin/tenants")} icon={Store} />
+              <KpiCard label="Gói đang hiệu lực" value={countText(activeSubscriptions)} unavailable={activeSubscriptions === null}
+                hint={`Dùng thử: ${countText(trialCount) ?? "—"} · Hết hạn: ${countText(expiredCount) ?? "—"}`}
+                href={allowedHref(PERMISSIONS.subscriptionsView, "/superadmin/subscriptions?filter=active")} icon={CreditCard} />
+              <KpiCard label="Tài khoản trung tâm" value={countText(totalUsers)} unavailable={totalUsers === null}
+                hint={totalSuperAdmins === null ? undefined : `Gồm ${numberFmt.format(totalSuperAdmins)} quản trị viên`}
+                href={allowedHref(PERMISSIONS.usersView, "/superadmin/users")} icon={Users} />
+              <KpiCard label="Yêu cầu chưa xử lý" value={countText(openTickets)} unavailable={openTickets === null}
+                hint="Đang mở hoặc đang chờ" href={allowedHref(PERMISSIONS.ticketsView, "/superadmin/support-tickets")} icon={LifeBuoy} />
+              <KpiCard label="Giá trị gói hàng tháng (MRR)" value={mrr === null ? undefined : formatMoney(mrr)} unavailable={mrr === null}
+                hint={arr === null ? "Ước tính theo giá gói, không phải thực thu" : `ARR ước tính: ${formatMoney(arr)}`} />
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      <Panel className="!p-3 sm:!p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
           <div className="sm:w-56">
             <label htmlFor="dashboard-range" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
@@ -234,6 +261,10 @@ export default function DashboardPage() {
               className="sm:w-full"
             />
           ) : null}
+          <div className="min-w-0 flex-1 sm:self-center">
+            <p className="text-sm font-semibold">Kết quả theo kỳ</p>
+            <p className={cn("mt-1 text-xs", SA_MUTED)}>Khoảng dữ liệu: {rangeLabel}</p>
+          </div>
           {updatedAt ? (
             <p className={cn("text-xs sm:ml-auto", SA_MUTED)}>
               Cập nhật: {formatVnDateTime(updatedAt)}
@@ -264,143 +295,34 @@ export default function DashboardPage() {
         <EmptyBlock>Chưa có dữ liệu tổng quan.</EmptyBlock>
       ) : (
         <>
-          {partialSources.length > 0 ? (
-            <Notice tone="warning" title="Dữ liệu một phần">
-              Nguồn chưa đầy đủ: {partialSources.join(", ")}.
-            </Notice>
-          ) : null}
-          <section aria-label="Chỉ số cửa hàng" className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--sa-muted)]">
-              Cửa hàng đã cấp
-            </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <KpiCard
-                label="Tổng cửa hàng"
-                value={totalTenants === null ? undefined : numberFmt.format(totalTenants)}
-                unavailable={totalTenants === null}
-                hint="Không tính tenant dự phòng trong pool"
-                href="/superadmin/tenants"
-                icon={Store}
-              />
-              <KpiCard
-                label="Đang hoạt động"
-                value={activeTenants === null ? undefined : numberFmt.format(activeTenants)}
-                unavailable={activeTenants === null}
-                hint="Trạng thái cửa hàng = active"
-                href="/superadmin/tenants?status=active"
-                icon={Building2}
-              />
-              <KpiCard
-                label="Tạm khóa"
-                value={suspendedTenants === null ? undefined : numberFmt.format(suspendedTenants)}
-                unavailable={suspendedTenants === null}
-                hint="Trạng thái cửa hàng = suspended"
-                href="/superadmin/tenants?status=suspended"
-                icon={AlertTriangle}
-              />
-              <KpiCard
-                label="Cửa hàng mới trong kỳ"
-                value={newTenants === null ? undefined : numberFmt.format(newTenants)}
-                unavailable={newTenants === null}
-                hint="Đếm theo lúc cấp cho chủ, loại pool"
-                icon={BarChart3}
-              />
-            </div>
-          </section>
 
-          <section aria-label="Chỉ số đăng ký và vận hành" className="space-y-3">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-[var(--sa-muted)]">
-              Đăng ký gói, tài khoản và vận hành
-            </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <KpiCard
-                label="Tài khoản trung tâm"
-                value={totalUsers === null ? undefined : numberFmt.format(totalUsers)}
-                unavailable={totalUsers === null}
-                hint={totalSuperAdmins === null ? undefined : `Bao gồm ${numberFmt.format(totalSuperAdmins)} quản trị viên nền tảng`}
-                href="/superadmin/users"
-                icon={Users}
-              />
-              <KpiCard
-                label="Cửa hàng có gói hiệu lực"
-                value={activeSubscriptions === null ? undefined : numberFmt.format(activeSubscriptions)}
-                unavailable={activeSubscriptions === null}
-                hint="Một gói hiệu lực cho mỗi cửa hàng đã cấp"
-                href="/superadmin/subscriptions?filter=active"
-                icon={CreditCard}
-              />
-              <KpiCard
-                label="Đăng ký dùng thử"
-                value={trialCount === null ? undefined : numberFmt.format(trialCount)}
-                unavailable={trialCount === null}
-                hint="Trạng thái đăng ký, có thể giao với trạng thái cửa hàng"
-                href="/superadmin/subscriptions?status=trialing"
-              />
-              <KpiCard
-                label="Đăng ký hết hạn"
-                value={expiredCount === null ? undefined : numberFmt.format(expiredCount)}
-                unavailable={expiredCount === null}
-                hint="Trạng thái đăng ký, không phải trạng thái cửa hàng"
-                href="/superadmin/subscriptions?filter=expired"
-              />
-              <KpiCard
-                label="Tổng đơn hàng"
-                value={totalOrders === null ? undefined : numberFmt.format(totalOrders)}
-                unavailable={totalOrders === null}
-                hint={commerce?.partial ? "Chỉ lấy được một phần dữ liệu shop" : "Chỉ hiển thị khi API có nguồn dữ liệu đơn"}
-              />
-              <KpiCard
-                label="GMV"
-                value={gmv === null ? undefined : formatMoney(gmv)}
-                unavailable={gmv === null}
-                hint="GMV không phải doanh thu của Tenantify"
-              />
-              <KpiCard
-                label="Doanh thu nền tảng (sau hoàn)"
-                value={revenue === null ? undefined : formatMoney(revenue)}
-                unavailable={revenue === null}
-                hint="Tách khỏi GMV; chỉ số thật khi có nguồn"
-                href="/superadmin/invoices"
-                icon={Receipt}
-              />
-              <KpiCard
-                label="MRR"
-                value={mrr === null ? undefined : formatMoney(mrr)}
-                unavailable={mrr === null}
-                hint={arr === null ? "ARR chưa có dữ liệu" : `ARR: ${formatMoney(arr)}`}
-              />
-              <KpiCard
-                label="Yêu cầu hỗ trợ đang mở"
-                value={openTickets === null ? undefined : numberFmt.format(openTickets)}
-                unavailable={openTickets === null}
-                hint="Số ticket chưa đóng"
-                href="/superadmin/support-tickets?status=open"
-                icon={LifeBuoy}
-              />
-              <KpiCard
-                label="Gói cước đã tạo"
-                value={totalPlans === null ? undefined : numberFmt.format(totalPlans)}
-                unavailable={totalPlans === null}
-                hint="Danh mục gói dịch vụ"
-                href="/superadmin/plans"
-                icon={CreditCard}
-              />
+          <section aria-label="Chỉ số trong kỳ" className="space-y-2">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <KpiCard label="Cửa hàng mới trong kỳ" value={countText(newTenants)} unavailable={newTenants === null}
+                hint="Theo lúc được cấp cho chủ" />
+              <KpiCard label="Đơn hàng trong kỳ" value={countText(totalOrders)} unavailable={totalOrders === null}
+                hint={commerce?.partial ? "Dữ liệu shop chưa đầy đủ" : "Theo nguồn tổng hợp đơn hàng"} />
+              <KpiCard label="GMV trong kỳ" value={gmv === null ? undefined : formatMoney(gmv)} unavailable={gmv === null}
+                hint="Giá trị đơn, không phải doanh thu Tenantify" />
+              <KpiCard label="Phí SaaS thu ròng (mô phỏng)" value={sandboxRevenue === null ? undefined : formatMoney(sandboxRevenue)}
+                unavailable={sandboxRevenue === null} hint="Sandbox, đã trừ hoàn phí; không phải tiền thật"
+                href={allowedHref(PERMISSIONS.invoicesView, "/superadmin/invoices")} icon={Receipt} />
             </div>
-            <p className={cn("text-xs", SA_MUTED)}>
-              Chỉ số không có trong phản hồi API hiển thị “Chưa có dữ liệu”, không suy đoán từ tổng hóa đơn.
-            </p>
+            {partialSources.length > 0 ? (
+              <Notice tone="warning" title="Một số chỉ số chưa đủ dữ liệu">
+                {partialSources.map((source) =>
+                  source.startsWith("commerce") ? "Dữ liệu đơn hàng chưa đủ ngày hoặc cửa hàng" :
+                  source.startsWith("churn_retention") ? "Chưa đủ mẫu duy trì/rời bỏ" :
+                  source.startsWith("trial_to_paid") ? "Chưa đủ mẫu chuyển đổi dùng thử" :
+                  "Nguồn tổng hợp chưa đầy đủ",
+                ).join("; ")}.
+              </Notice>
+            ) : null}
           </section>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
             <div className="lg:col-span-2">
-              <PlanFeesPanel months={months} endpoint="GET /superadmin/dashboard" />
-            </div>
-            <AlertsPanel alerts={alerts} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
-            <div className="lg:col-span-2">
-              <GrowthPanel growth={data.growth} endpoint="GET /superadmin/dashboard" />
+              <GrowthPanel growth={data.growth} granularity={data.growth_granularity} />
             </div>
             <Panel title="Trạng thái cửa hàng" description="Hoạt động / tạm khóa">
               {statusTotal > 0 ? (
@@ -430,8 +352,8 @@ export default function DashboardPage() {
           </div>
 
           <Panel
-            title="Trạng thái đăng ký gói theo kỳ"
-            description="Tách biệt trạng thái shop (active/suspended); một shop có thể dùng thử hoặc hết hạn."
+            title="Trạng thái đăng ký gói hiện tại"
+            description="Trạng thái đăng ký độc lập với trạng thái hoạt động hoặc tạm khóa của cửa hàng."
           >
             {subscriptionStatus && Object.keys(subscriptionStatus).length > 0 ? (
               <dl className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -445,17 +367,16 @@ export default function DashboardPage() {
                 ))}
               </dl>
             ) : (
-              <Notice tone="muted">Chưa có dữ liệu trạng thái đăng ký gói (API cần `extended=1` và khoảng ngày hợp lệ).</Notice>
+              <Notice tone="muted">Chưa có dữ liệu trạng thái đăng ký gói.</Notice>
             )}
-            {data.data_quality?.tenant_status_vs_subscription ? (
-              <p className={cn("mt-3 text-xs", SA_MUTED)}>{data.data_quality.tenant_status_vs_subscription}</p>
-            ) : null}
           </Panel>
 
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
-            <RecentTenantsPanel recent={recent} />
-            <PlanBreakdownPanel plans={plans} />
+          <section aria-label="Hoạt động gần đây" className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
+            <RecentTenantsPanel recent={recent} canView={access.can(PERMISSIONS.tenantsView)} />
+            <PlanBreakdownPanel plans={plans} canView={access.can(PERMISSIONS.plansView)} />
           </section>
+          <PlanFeesPanel months={months} endpoint="GET /superadmin/dashboard" canView={access.can(PERMISSIONS.invoicesView)} />
+          {totalPlans !== null ? <p className={cn("text-xs", SA_MUTED)}>Số gói cước đã tạo: {numberFmt.format(totalPlans)}</p> : null}
         </>
       )}
     </div>

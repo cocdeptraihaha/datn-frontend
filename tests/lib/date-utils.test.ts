@@ -126,7 +126,7 @@ describe("shared report ranges", () => {
       from: "2025-12-22",
       to: "2026-12-22",
     });
-    expect(reportRangeParamsForPreset("all", "", "", now)).toEqual({});
+    expect(reportRangeParamsForPreset("all", "", "", now)).toEqual({ all_time: "1" });
     expect(reportRangeParamsForPreset("custom", "2026-12-01", "2026-12-05", now)).toEqual({
       from: "2026-12-01",
       to: "2026-12-05",

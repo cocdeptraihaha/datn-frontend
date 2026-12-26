@@ -106,6 +106,57 @@ describe("report date filter defaults and presets", () => {
     });
   });
 
+
+  it("requests real all-time reports while keeping exact growth, operational status and sandbox labels", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        data: {
+          metrics: { total_tenants: 7, new_tenants_in_period: 7, new_tenants: 99, mrr: 20000 },
+          period: { from: "2019-10-01", to: "2026-12-22", all_time: true },
+          growth: [{ label: "2019", new_tenants: 4 }, { label: "2026", new_tenants: 3 }],
+          growth_granularity: "year",
+          alerts: [],
+          saas_revenue: { environment: "sandbox", collected_net_in_period: 250000 },
+        },
+      },
+    });
+    renderWithAccess(<SuperAdminDashboardPage />);
+    expect(await screen.findByText("Không có cảnh báo vận hành đang mở.")).toBeTruthy();
+    const newCard = (await screen.findByText("Cửa hàng mới trong kỳ")).parentElement?.parentElement;
+    expect(newCard?.textContent).toContain("7");
+    expect(newCard?.textContent).not.toContain("99");
+    const receipt = screen.getByText("Phí SaaS thu ròng (mô phỏng)").parentElement?.parentElement;
+    expect(receipt?.textContent).toContain("250.000");
+    expect(receipt?.textContent).toContain("không phải tiền thật");
+    expect(screen.getByText("Số cửa hàng mới theo năm trong kỳ")).toBeTruthy();
+    const alerts = screen.getByRole("region", { name: "Cảnh báo vận hành" });
+    expect(alerts.compareDocumentPosition(screen.getByRole("region", { name: "Chỉ số hiện tại" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Khoảng thời gian"), { target: { value: "all" } });
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.at(-1)?.[1]).toMatchObject({
+      params: { extended: "1", all_time: "1" },
+    }));
+    expect(await screen.findByText(/Toàn bộ thời gian · 2019-10-01/)).toBeTruthy();
+  });
+
+  it("distinguishes absent alerts and does not guess receipts or link without permission", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: { data: { metrics: { total_tenants: 7, revenue: 999999 }, growth: [], saas_revenue: { environment: "unknown", collected_net_in_period: 999999 } } },
+    });
+    render(
+      <SuperAdminAccessProvider initialAccess={createSuperAdminAccess({ permissions: ["platform.view"] })}>
+        <SuperAdminDashboardPage />
+      </SuperAdminAccessProvider>,
+      { wrapper: QueryWrapper },
+    );
+    expect(await screen.findByText("Chưa có dữ liệu cảnh báo vận hành.")).toBeTruthy();
+    expect(screen.queryByText("Không có cảnh báo vận hành đang mở.")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Cửa hàng đã cấp/ })).toBeNull();
+    expect(screen.getByText("Không có cửa hàng mới trong kỳ.")).toBeTruthy();
+    const receipt = screen.getByText("Phí SaaS thu ròng (mô phỏng)").parentElement?.parentElement;
+    expect(receipt?.textContent).toContain("Chưa có dữ liệu");
+    expect(receipt?.textContent).not.toContain("999.999");
+  });
+
   it("keeps non-custom analytics presets while custom pair defaults to VN today/tomorrow", async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: {
@@ -146,5 +197,9 @@ describe("report date filter defaults and presets", () => {
         params: { from: "2026-12-01", to: "2026-12-22" },
       });
     });
+    fireEvent.change(screen.getByLabelText("Khoảng thời gian"), { target: { value: "all" } });
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.at(-1)?.[1]).toMatchObject({
+      params: { all_time: "1" },
+    }));
   });
 });

@@ -7,16 +7,16 @@ import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { dashboardNumberFmt, type PlanBreakdownItem } from "./types";
 
-export default function PlanBreakdownPanel({ plans }: { plans: PlanBreakdownItem[] }) {
+export default function PlanBreakdownPanel({ plans, canView = true }: { plans: PlanBreakdownItem[]; canView?: boolean }) {
   const maxPlan = Math.max(1, ...plans.map((plan) => plan.subscriptions_count ?? 0));
   return (
     <div className={cn(SA_PANEL, "p-4 sm:p-5")}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">Phân bố gói cước</h2>
-        <Link href="/superadmin/plans" className={cn(SA_LINK, SA_FOCUS)}>
+        {canView ? <Link href="/superadmin/plans" className={cn(SA_LINK, SA_FOCUS)}>
           Quản lý
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
-        </Link>
+        </Link> : null}
       </div>
       {plans.length > 0 ? (
         <ul className="mt-4 space-y-3">
@@ -25,12 +25,12 @@ export default function PlanBreakdownPanel({ plans }: { plans: PlanBreakdownItem
             return (
               <li key={plan.id} className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
-                  <Link
+                  {canView ? <Link
                     href={`/superadmin/subscriptions?plan_id=${plan.id}`}
                     className={cn("truncate text-sm font-medium text-[var(--sa-text)] hover:underline", SA_FOCUS)}
                   >
                     {plan.name}
-                  </Link>
+                  </Link> : <span className="truncate text-sm font-medium">{plan.name}</span>}
                   <span className={cn("shrink-0 text-sm tabular-nums", SA_MUTED)}>
                     <span className="font-semibold text-[var(--sa-text)]">{dashboardNumberFmt.format(count)}</span> cửa hàng
                   </span>

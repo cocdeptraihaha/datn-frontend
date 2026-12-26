@@ -6,16 +6,16 @@ import { dashboardNumberFmt, type GrowthPoint } from "./types";
 
 export default function GrowthPanel({
   growth,
-  endpoint,
+  granularity,
 }: {
   growth: GrowthPoint[] | null | undefined;
-  endpoint: string;
+  granularity?: "day" | "month" | "year" | "decade";
 }) {
   if (!growth || growth.length === 0) {
     return (
       <Panel title="Tăng trưởng cửa hàng" description="Số phát sinh trong kỳ theo nguồn API">
         <Notice tone="muted">
-          Chưa có dữ liệu tăng trưởng tại {endpoint}. API dashboard hiện chưa trả `growth`.
+          {growth?.length === 0 ? "Không có cửa hàng mới trong kỳ." : "Chưa có dữ liệu tăng trưởng."}
         </Notice>
       </Panel>
     );
@@ -24,7 +24,7 @@ export default function GrowthPanel({
   const max = Math.max(1, ...growth.map((point) => Number(point.new_tenants ?? point.tenants ?? 0)));
 
   return (
-    <Panel title="Tăng trưởng cửa hàng" description="Số cửa hàng mới theo ngày trong kỳ">
+    <Panel title="Tăng trưởng cửa hàng" description={`Số cửa hàng mới theo ${granularity === "month" ? "tháng" : granularity === "year" ? "năm" : granularity === "decade" ? "thập kỷ" : "ngày"} trong kỳ`}>
       <ul role="list" className="space-y-3">
         {growth.map((point, index) => {
           const label =

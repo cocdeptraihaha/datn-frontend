@@ -55,9 +55,10 @@ export type DashboardData = {
   recent_tenants?: RecentTenant[];
   plan_breakdown?: PlanBreakdownItem[];
   plan_fees?: { months?: PlanFeeMonth[] } | null;
-  period?: { from?: string | null; to?: string | null; timezone?: string | null } | null;
+  period?: { from?: string | null; to?: string | null; timezone?: string | null; all_time?: boolean; generated_at?: string | null } | null;
   subscription_status?: Record<string, number | null> | null;
   growth?: GrowthPoint[] | null;
+  growth_granularity?: "day" | "month" | "year" | "decade";
   alerts?: DashboardAlert[] | null;
   support?: { open_tickets?: number | null; list_filter?: Record<string, string> } | null;
   commerce?: {
@@ -137,7 +138,7 @@ export const alertSummary = (
       return {
         title: "Yêu cầu hỗ trợ đang mở",
         text: `${count ?? 0} ticket đang mở/chờ xử lý.`,
-        href: "/superadmin/support-tickets?status=open",
+        href: "/superadmin/support-tickets",
         tone: count && count > 5 ? "danger" : "warning",
       };
     case "open_system_alerts":

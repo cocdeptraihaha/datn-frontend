@@ -7,15 +7,15 @@ import { cn } from "@/lib/utils";
 import { formatVnDate } from "@/lib/date-utils";
 import type { RecentTenant } from "./types";
 
-export default function RecentTenantsPanel({ recent }: { recent: RecentTenant[] }) {
+export default function RecentTenantsPanel({ recent, canView = true }: { recent: RecentTenant[]; canView?: boolean }) {
   return (
     <div className={cn(SA_PANEL, "p-4 sm:p-5 lg:col-span-2")}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold">Cửa hàng mới</h2>
-        <Link href="/superadmin/tenants" className={cn(SA_LINK, SA_FOCUS)}>
+        {canView ? <Link href="/superadmin/tenants" className={cn(SA_LINK, SA_FOCUS)}>
           Xem tất cả
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
-        </Link>
+        </Link> : null}
       </div>
       {recent.length > 0 ? (
         <TableShell label="Bảng cửa hàng mới">
@@ -36,13 +36,13 @@ export default function RecentTenantsPanel({ recent }: { recent: RecentTenant[] 
                 return (
                   <tr key={tenant.id} className="border-b border-[var(--sa-border)] last:border-0">
                     <td className={SA_TD}>
-                      <Link
+                      {canView ? <Link
                         href={`/superadmin/tenants/${encodeURIComponent(tenant.id)}`}
                         title={label}
                         className={cn("block max-w-[220px] truncate font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
                       >
                         {label}
-                      </Link>
+                      </Link> : <span className="font-medium">{label}</span>}
                       {tenant.users?.[0] ? (
                         <span className={cn("mt-0.5 block max-w-[220px] truncate text-xs", SA_MUTED)}>
                           {tenant.users[0].name || tenant.users[0].email}

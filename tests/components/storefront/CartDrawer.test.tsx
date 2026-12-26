@@ -90,8 +90,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("storefront cart drawer", () => {
-  it("disables checkout and item actions when suspended", () => {
-    suspension.value = { openForSales: false, suspended: false };
+  it("disables checkout and all item actions when suspended", () => {
+    suspension.value = { openForSales: false, suspended: true };
     render(<CartDrawer isOpen onClose={vi.fn()} />);
 
     expect(screen.getByRole("status")).toBeTruthy();
@@ -100,6 +100,18 @@ describe("storefront cart drawer", () => {
     expect(
       (screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it("allows cart reduction and removal after a subscription closure but no new checkout or growth", async () => {
+    suspension.value = { openForSales: false, suspended: false };
+    render(<CartDrawer isOpen onClose={vi.fn()} />);
+    expect((screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("link", { name: /Thanh toán/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Giảm số lượng" }));
+    await waitFor(() => expect(mutations.update).toHaveBeenCalledWith({ itemId: 1, quantity: 1 }));
+    await waitFor(() => expect((screen.getByRole("button", {name: "Xóa Tai nghe khỏi giỏ"}) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" }));
+    await waitFor(() => expect(mutations.remove).toHaveBeenCalledWith(1));
   });
 
   it("reports API update errors in the drawer toast and falls back for remove errors", async () => {

@@ -52,7 +52,7 @@ const readSuspensionError = (
     }
   )?.response;
   const blocked =
-    response?.status === 423 || response?.data?.code === "tenant_suspended";
+    response?.status === 423 || response?.data?.code === "tenant_suspended" || response?.data?.code === "subscription_required";
   if (!blocked) return null;
   return response?.data?.message || suspensionMessage;
 };

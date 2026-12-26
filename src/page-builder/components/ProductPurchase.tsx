@@ -37,7 +37,7 @@ export default function ProductPurchase({
   } = useProductLayoutContext();
   const addToCartMutation = useAddCartItemMutation();
   const startBuyNow = useBuyNowCheckout();
-  const { suspended, openForSales } = useStorefrontSuspension(!isAdminPreview);
+  const { suspended, openForSales, notice } = useStorefrontSuspension(!isAdminPreview);
   const cartBlocked = suspended || !openForSales;
   const addingToCart = addToCartMutation.isPending;
   const blockClass = blockStyleClassName({ spacing, alignment, size, color, visibility });
@@ -68,7 +68,7 @@ export default function ProductPurchase({
       return;
     }
     if (cartBlocked) {
-      toast.error("Cửa hàng đang tạm dừng nhận đơn.");
+      toast.error(notice?.message || "Cửa hàng đang tạm dừng nhận đơn.");
       return;
     }
     if (!selectedVariant) {
@@ -166,6 +166,7 @@ export default function ProductPurchase({
       ) : null}
 
       {!inStock && <p role="status" className="text-sm font-medium text-rose-600">{selectedVariant ? "Phiên bản này tạm hết hàng" : "Chưa chọn phiên bản có thể mua"}</p>}
+      {!isAdminPreview && cartBlocked && inStock && <p role="status" className="text-sm text-tenant-foreground/70">{notice?.message || "Cửa hàng tạm ngừng nhận đơn mới."}</p>}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {showAddToCart ? (
           <button

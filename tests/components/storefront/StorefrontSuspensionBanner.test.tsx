@@ -9,16 +9,18 @@ import StorefrontSuspensionBanner from "@/components/storefront/StorefrontSuspen
 const { infoState } = vi.hoisted(() => ({
   infoState: {
     payload: null as unknown,
+    updatedAt: 0,
   },
 }));
 
 vi.mock("@/features/catalog/queries", () => ({
-  useTenantInfoQuery: () => ({ data: infoState.payload })
+  useTenantInfoQuery: () => ({ data: infoState.payload, dataUpdatedAt: infoState.updatedAt })
 }));
 
 afterEach(() => {
   cleanup();
   clearStorefrontSuspension();
+  infoState.updatedAt = 0;
 });
 
 describe("StorefrontSuspensionBanner", () => {
@@ -45,6 +47,30 @@ describe("StorefrontSuspensionBanner", () => {
     expect(screen.getByRole("link", { name: "support@tenantify.local" }).getAttribute("href")).toBe(
       "mailto:support@tenantify.local",
     );
+  });
+
+  it("shows generic subscription closure and existing order guidance without billing information", () => {
+    infoState.payload = { data: { status: "active", open_for_sales: false, notice: {
+      code: "subscription_required", message: "Cửa hàng tạm ngừng nhận đơn mới.",
+      reason: "Expired subscription", suspension_until: "2026-12-20T10:00:00Z",
+    } } };
+    render(<StorefrontSuspensionBanner />);
+    expect(screen.getByText("Cửa hàng tạm ngừng nhận đơn mới.")).toBeTruthy();
+    expect(screen.getByText(/theo dõi đơn đã đặt/)).toBeTruthy();
+    expect(screen.queryByText("Expired subscription")).toBeNull();
+    expect(screen.queryByText(/Dự kiến mở lại/)).toBeNull();
+  });
+
+  it("honors checkout closure despite a stale active cache, reopens on fresh status", () => {
+    infoState.updatedAt = Date.now() - 1000;
+    infoState.payload = { data: { status: "active", open_for_sales: true, notice: null } };
+    const view = render(<StorefrontSuspensionBanner />);
+    expect(screen.queryByTestId("storefront-suspension-banner")).toBeNull();
+    act(() => notifyStorefrontSuspended({ code: "subscription_required", message: "Cửa hàng tạm ngừng nhận đơn mới." }));
+    expect(screen.getByTestId("storefront-suspension-banner")).toBeTruthy();
+    infoState.updatedAt = Date.now() + 1000;
+    view.rerender(<StorefrontSuspensionBanner />);
+    expect(screen.queryByTestId("storefront-suspension-banner")).toBeNull();
   });
 
   it("renders nothing for an active shop status", () => {

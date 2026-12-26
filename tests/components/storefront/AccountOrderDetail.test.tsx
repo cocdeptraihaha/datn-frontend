@@ -7,7 +7,10 @@ import AccountOrderDetail from "@/features/storefront/account/AccountOrderDetail
 import type { CustomerOrderActions } from "@/features/customer-orders/queries";
 import type { AfterSalesEligibility, AfterSalesRequestRow } from "@/lib/afterSalesApi";
 
-const { addMock } = vi.hoisted(() => ({ addMock: vi.fn() }));
+const { addMock, salesStatus } = vi.hoisted(() => ({ addMock: vi.fn(), salesStatus: { openForSales: true, suspended: false, notice: null as null | {code:string,message:string} } }));
+vi.mock("@/components/storefront/useStorefrontSuspension", () => ({
+  useStorefrontSuspension: () => salesStatus,
+}));
 
 vi.mock("@/lib/customerApi", () => ({
   default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
@@ -350,6 +353,9 @@ afterEach(cleanup);
 describe("customer order detail", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    salesStatus.openForSales = true;
+    salesStatus.suspended = false;
+    salesStatus.notice = null;
     mockQueries();
     URL.createObjectURL = vi.fn(() => "blob:mock");
     URL.revokeObjectURL = vi.fn();
@@ -1187,6 +1193,18 @@ describe("customer order detail", () => {
     ).toBeNull();
     expect(within(cancelledCard).getByText("Yêu cầu đã hủy.")).toBeTruthy();
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining("YC-00007"));
+  });
+
+  it("retains historic order and refund controls but prevents buying again when sales are closed", async () => {
+    salesStatus.openForSales = false;
+    salesStatus.notice = {code:"subscription_required",message:"Cửa hàng tạm ngừng nhận đơn mới."};
+    renderDetail();
+    const buyAgain = await screen.findByRole("button", { name: "Mua lại" });
+    expect(buyAgain).toHaveProperty("disabled", true);
+    fireEvent.click(buyAgain);
+    expect(addMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("Tiến trình giao hàng")).toBeTruthy();
+    expect(await openForm()).toBeTruthy();
   });
 
   it("buys again into the current cart and reports missing or unavailable variants", async () => {

@@ -4,11 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { queryKeys, type ListParams } from "@/lib/query-keys";
 
-export const useTenantInfoQuery = (enabled = true) =>
+export const useTenantInfoQuery = (enabled = true, refreshSalesStatus = false) =>
   useQuery({
     queryKey: queryKeys.tenantInfo,
     queryFn: async () => (await api.get("/tenant-info")).data,
     enabled,
+    ...(refreshSalesStatus ? { staleTime: 30_000, refetchOnWindowFocus: true } : {}),
   });
 
 export const useCategoriesQuery = (params?: ListParams, enabled = true) =>

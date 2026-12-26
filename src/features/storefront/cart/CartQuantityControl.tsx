@@ -42,6 +42,7 @@ interface CartQuantityControlProps {
   stockLimit: number | null;
   pending: boolean;
   blocked: boolean;
+  growthBlocked?: boolean;
   onDecrement: () => void;
   onIncrement: () => void;
 }
@@ -52,6 +53,7 @@ export default function CartQuantityControl({
   stockLimit,
   pending,
   blocked,
+  growthBlocked = false,
   onDecrement,
   onIncrement,
 }: CartQuantityControlProps) {
@@ -70,7 +72,7 @@ export default function CartQuantityControl({
       <span className={styles.value}>{quantity}</span>
       <button
         onClick={onIncrement}
-        disabled={pending || blocked || stockLimit === null || quantity >= stockLimit}
+        disabled={pending || blocked || growthBlocked || stockLimit === null || quantity >= stockLimit}
         aria-label="Tăng số lượng"
         className={styles.increment}
       >

@@ -191,7 +191,7 @@ export function useCheckoutSubmit({
         return;
       }
 
-      if (data?.code === "tenant_suspended") {
+      if (data?.code === "tenant_suspended" || data?.code === "subscription_required") {
         setFormError(data.message || suspensionMessage);
         return;
       }

@@ -132,6 +132,20 @@ describe('ProductDetailPage', () => {
     cleanup();
   });
 
+  it("blocks new purchases when plan is closed without labeling in-stock product sold out", async () => {
+    tenantInfoMock.mockReturnValue({ data:{ data:{ status:"active", open_for_sales:false, notice:{code:"subscription_required",message:"Cửa hàng tạm ngừng nhận đơn mới."} } } });
+    await renderPage(variants);
+    const addButton = await screen.findByRole("button", {name:"Thêm vào giỏ"});
+    const buyButton = screen.getByRole("button", {name:"Mua ngay"});
+    expect(addButton).toHaveProperty("disabled", true);
+    expect(buyButton).toHaveProperty("disabled", true);
+    expect(screen.getByText("Cửa hàng tạm ngừng nhận đơn mới.")).toBeTruthy();
+    fireEvent.click(addButton);
+    fireEvent.click(buyButton);
+    expect(mutateAsyncMock).not.toHaveBeenCalled();
+    expect(buyNowMock).not.toHaveBeenCalled();
+  });
+
   it('chọn tổ hợp hợp lệ và chỉ thêm vào giỏ một lần', async () => {
     await renderPage(variants);
     await screen.findByRole('button', { name: 'Thêm vào giỏ' });

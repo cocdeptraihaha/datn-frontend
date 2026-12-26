@@ -21,11 +21,12 @@ interface CartDrawerProps {
 
 export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const cartQuery = useCartQuery(isOpen);
-  const { openForSales, suspended } = useStorefrontSuspension();
+  const { openForSales, suspended, notice } = useStorefrontSuspension();
   const cartBlocked = !openForSales || suspended;
   const { isUpdating, updateQuantity, removeItem } = useCartLineActions({
-    blocked: cartBlocked,
-    onBlocked: () => toast.error("Cửa hàng đang tạm dừng nhận đơn."),
+    blocked: suspended,
+    growthBlocked: cartBlocked,
+    onBlocked: () => toast.error(notice?.message || "Cửa hàng đang tạm dừng nhận đơn."),
     onError: (scope, error) => {
       console.error(scope === "update" ? "Update item error" : "Remove item error", error);
       toast.error(
@@ -90,9 +91,10 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                   key={item.id}
                   item={item}
                   pending={isUpdating(item.id) || item.id < 0}
-                  cartBlocked={cartBlocked}
-                  onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity))}
-                  onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
+                  cartBlocked={suspended}
+                  growthBlocked={cartBlocked}
+                  onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity), item.quantity)}
+                  onIncrement={() => updateQuantity(item.id, item.quantity + 1, item.quantity)}
                   onRemove={() => removeItem(item.id)}
                 />
               ))
@@ -113,7 +115,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
 
               {cartBlocked ? (
                 <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 max-sm:text-sm">
-                  Cửa hàng đang tạm dừng nhận đơn; chưa thể thanh toán.
+                  {notice?.message || "Cửa hàng đang tạm dừng nhận đơn; chưa thể thanh toán."}
                 </p>
               ) : null}
               <div className="grid grid-cols-2 gap-3 max-sm:gap-2">

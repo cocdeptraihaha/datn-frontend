@@ -8,6 +8,7 @@ export type StorefrontSuspensionNotice = {
 };
 
 let currentNotice: StorefrontSuspensionNotice | null = null;
+let currentNoticeAt = 0;
 const listeners = new Set<() => void>();
 
 const emit = () => {
@@ -26,17 +27,21 @@ const normalizeNotice = (notice: StorefrontSuspensionNotice): StorefrontSuspensi
 
 export const notifyStorefrontSuspended = (notice: StorefrontSuspensionNotice): void => {
   currentNotice = normalizeNotice(notice);
+  currentNoticeAt = Date.now();
   emit();
 };
 
 export const clearStorefrontSuspension = (): void => {
   if (currentNotice === null) return;
   currentNotice = null;
+  currentNoticeAt = 0;
   emit();
 };
 
 export const getStorefrontSuspensionNotice = (): StorefrontSuspensionNotice | null =>
   currentNotice;
+
+export const getStorefrontSuspensionNoticeAt = (): number => currentNoticeAt;
 
 export const subscribeStorefrontSuspension = (listener: () => void): (() => void) => {
   listeners.add(listener);
@@ -51,8 +56,9 @@ export const extractTenantSuspendedNotice = (error: unknown): StorefrontSuspensi
   } | null)?.response;
   const data = response?.data;
   if (!data) return null;
-  if (response?.status !== 423 && data.code !== "tenant_suspended") return null;
-  if (data.code !== "tenant_suspended" && response?.status !== 423) return null;
+  const suspended = response?.status === 423 || data.code === "tenant_suspended";
+  const entitlementClosed = response?.status === 402 && data.code === "subscription_required";
+  if (!suspended && !entitlementClosed) return null;
 
   return normalizeNotice({
     code: typeof data.code === "string" ? data.code : "tenant_suspended",
@@ -67,6 +73,10 @@ export const extractTenantSuspendedNotice = (error: unknown): StorefrontSuspensi
 export const notifyStorefrontSuspensionFromError = (error: unknown): boolean => {
   const notice = extractTenantSuspendedNotice(error);
   if (!notice) return false;
+  // A merchant onboarding or administrative subscription error uses the same
+  // code. Only the checkout/cart endpoints can close storefront sales here.
+  const url = (error as { config?: { url?: string } } | null)?.config?.url;
+  if (notice.code === "subscription_required" && url && !/\/\b(?:cart|checkout)(?:\/|\?|$)/.test(url)) return false;
   notifyStorefrontSuspended(notice);
   return true;
 };

@@ -17,14 +17,14 @@ const formatDateTime = (value?: string | null): string | null => {
 };
 
 export default function StorefrontSuspensionBanner() {
-  const { suspended, notice } = useStorefrontSuspension();
+  const { openForSales, suspended, notice } = useStorefrontSuspension();
 
-  if (!suspended) return null;
+  if (openForSales) return null;
 
   const message = notice?.message || "Cửa hàng tạm dừng nhận đơn mới. Vui lòng quay lại sau.";
-  const reason = notice?.reason?.trim();
+  const reason = suspended ? notice?.reason?.trim() : null;
   const supportEmail = notice?.support_email?.trim();
-  const reopenAt = formatDateTime(notice?.suspension_until);
+  const reopenAt = suspended ? formatDateTime(notice?.suspension_until) : null;
 
   return (
     <div
@@ -45,7 +45,9 @@ export default function StorefrontSuspensionBanner() {
             <p className="text-xs text-amber-900">Dự kiến mở lại: {reopenAt}</p>
           ) : null}
           <p className="text-xs text-amber-900">
-            Các thao tác thêm vào giỏ và thanh toán đang tạm khóa; dữ liệu đơn cũ vẫn được giữ nguyên.
+            {suspended
+              ? "Các thao tác thêm vào giỏ và thanh toán đang tạm khóa; dữ liệu đơn cũ vẫn được giữ nguyên."
+              : "Bạn vẫn có thể giảm hoặc xóa sản phẩm trong giỏ và theo dõi đơn đã đặt."}
             {supportEmail ? (
               <>
                 {" "}Liên hệ hỗ trợ:{" "}

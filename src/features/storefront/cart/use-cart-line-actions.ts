@@ -10,12 +10,14 @@ type CartErrorScope = "update" | "remove";
 
 interface UseCartLineActionsOptions {
   blocked: boolean;
+  growthBlocked?: boolean;
   onBlocked: () => void;
   onError: (scope: CartErrorScope, error: unknown) => void;
 }
 
 export function useCartLineActions({
   blocked,
+  growthBlocked = false,
   onBlocked,
   onError,
 }: UseCartLineActionsOptions) {
@@ -33,9 +35,9 @@ export function useCartLineActions({
     setPendingIds(new Set(pendingIdsRef.current));
   };
 
-  const updateQuantity = async (itemId: number, newQty: number) => {
+  const updateQuantity = async (itemId: number, newQty: number, currentQty?: number) => {
     if (newQty < 1) return;
-    if (blocked) {
+    if (blocked || (growthBlocked && (currentQty === undefined || newQty > currentQty))) {
       onBlocked();
       return;
     }

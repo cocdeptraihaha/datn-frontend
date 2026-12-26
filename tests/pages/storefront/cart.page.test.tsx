@@ -88,12 +88,24 @@ afterEach(cleanup);
 
 describe("storefront cart page", () => {
   it("blocks checkout when the shop is suspended", () => {
-    suspension.value = { openForSales: false, suspended: false };
+    suspension.value = { openForSales: false, suspended: true };
     const { container } = render(<CartPage />);
 
     expect(screen.getByRole("status")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Tiến hành thanh toán/ })).toBeNull();
     expect(container.querySelector('[aria-disabled="true"]')).toBeTruthy();
+  });
+
+  it("blocks new checkout and growth but permits reduction and removal if the plan is expired", async () => {
+    suspension.value = { openForSales: false, suspended: false };
+    render(<CartPage />);
+    expect((screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("link", { name: /Tiến hành thanh toán/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Giảm số lượng" }));
+    await waitFor(() => expect(mutations.update).toHaveBeenCalledWith({ itemId: 1, quantity: 1 }));
+    await waitFor(() => expect((screen.getByRole("button", {name: "Xóa Tai nghe khỏi giỏ"}) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Xóa Tai nghe khỏi giỏ" }));
+    await waitFor(() => expect(mutations.remove).toHaveBeenCalledWith(1));
   });
 
   it("updates quantity and removes items through the shared line controls", async () => {

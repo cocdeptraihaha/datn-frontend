@@ -35,7 +35,7 @@ export default function ProductDetailFallback({
   const cartQuery = useCartQuery();
   const addToCartMutation = useAddCartItemMutation();
   const startBuyNow = useBuyNowCheckout();
-  const { suspended, openForSales } = useStorefrontSuspension();
+  const { suspended, openForSales, notice } = useStorefrontSuspension();
   const cartBlocked = suspended || !openForSales;
 
   const product: ProductDetail | null = unwrapData<ProductDetail>(productQuery.data) ?? null;
@@ -104,7 +104,7 @@ export default function ProductDetailFallback({
 
   const handleAddToCart = (buyNow = false) => {
     if (cartBlocked) {
-      toast.error("Cửa hàng đang tạm dừng nhận đơn.");
+      toast.error(notice?.message || "Cửa hàng đang tạm dừng nhận đơn.");
       return;
     }
     if (!selectedVariant || !product) {
@@ -253,6 +253,7 @@ export default function ProductDetailFallback({
                 addingToCart={addingToCart}
                 inStock={inStock}
                 cartBlocked={cartBlocked}
+                blockedMessage={notice?.message || undefined}
                 onAddToCart={handleAddToCart}
               />
             </div>

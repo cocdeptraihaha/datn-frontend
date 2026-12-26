@@ -484,16 +484,16 @@ describe("storefront checkout validation", () => {
     expect(sessionStorage.getItem("sepay_payment_token:ORD-NOTOKEN")).toBeNull();
   });
 
-  it("blocks checkout when the storefront is suspended", async () => {
+  it.each([["suspended", "tenant_suspended"], ["active", "subscription_required"]])("blocks new checkout when storefront status is %s (%s)", async (status, code) => {
     let resolveCart: ((value: unknown) => void) | null = null;
     vi.mocked(api.get).mockImplementation((url: string) => {
       if (url === "/tenant-info") {
         return Promise.resolve({
           data: {
             data: {
-              status: "suspended",
+              status,
               open_for_sales: false,
-              notice: { code: "tenant_suspended", message: "Cửa hàng đang nghỉ" },
+              notice: { code, message: "Cửa hàng đang nghỉ" },
             },
           },
         });

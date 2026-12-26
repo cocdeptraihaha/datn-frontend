@@ -291,9 +291,9 @@ describe("Product layout blocks share product data, variants and cart", () => {
     );
   });
 
-  it("blocks cart additions and buy-now when the storefront is suspended", async () => {
+  it.each([["suspended", "tenant_suspended"], ["active", "subscription_required"]])("blocks cart additions and buy-now when storefront status is %s (%s)", async (status, code) => {
     tenantInfoMock.mockReturnValue({
-      data: { data: { status: "suspended", open_for_sales: false, notice: null } },
+      data: { data: { status, open_for_sales: false, notice: {code, message: "Cửa hàng tạm ngừng nhận đơn mới."} } },
     });
 
     render(

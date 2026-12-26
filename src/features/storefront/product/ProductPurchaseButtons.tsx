@@ -6,6 +6,7 @@ interface ProductPurchaseButtonsProps {
   addingToCart: boolean;
   inStock: boolean;
   cartBlocked: boolean;
+  blockedMessage?: string;
   onAddToCart: (buyNow?: boolean) => void;
 }
 
@@ -13,6 +14,7 @@ export default function ProductPurchaseButtons({
   addingToCart,
   inStock,
   cartBlocked,
+  blockedMessage,
   onAddToCart,
 }: ProductPurchaseButtonsProps) {
   return (
@@ -45,6 +47,9 @@ export default function ProductPurchaseButtons({
         </button>
       </div>
 
+      {cartBlocked && inStock ? (
+        <p role="status" className="text-sm text-tenant-foreground/70">{blockedMessage || "Cửa hàng tạm ngừng nhận đơn mới."}</p>
+      ) : null}
       <div className="grid grid-cols-3 gap-2 pt-4 text-center text-[11px] sf-muted border-t border-tenant-foreground/10 max-sm:gap-1.5 max-sm:pt-3 max-sm:text-sm max-sm:leading-snug">
         <div className="flex flex-col items-center gap-1 max-sm:min-w-0 max-sm:break-words max-sm:gap-1.5">
           <Truck className="w-4 h-4 sf-muted max-sm:h-5 max-sm:w-5 max-sm:shrink-0" />

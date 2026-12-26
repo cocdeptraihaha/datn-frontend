@@ -19,12 +19,13 @@ import CartPageItem from "@/features/storefront/cart/CartPageItem";
 
 export default function CartPage() {
   const cartQuery = useCartQuery();
-  const { openForSales, suspended } = useStorefrontSuspension();
+  const { openForSales, suspended, notice } = useStorefrontSuspension();
   const cartBlocked = !openForSales || suspended;
   const [expandedSkus, setExpandedSkus] = useState<Record<number, boolean>>({});
   const { isUpdating, updateQuantity, removeItem } = useCartLineActions({
-    blocked: cartBlocked,
-    onBlocked: () => alert("Cửa hàng đang tạm dừng nhận đơn."),
+    blocked: suspended,
+    growthBlocked: cartBlocked,
+    onBlocked: () => alert(notice?.message || "Cửa hàng đang tạm dừng nhận đơn."),
     onError: (scope, error) => {
       const message = readCartErrorMessage(error);
       if (scope === "remove") {
@@ -97,11 +98,12 @@ export default function CartPage() {
                     key={item.id}
                     item={item}
                     updating={isUpdating(item.id)}
-                    cartBlocked={cartBlocked}
+                    cartBlocked={suspended}
+                    growthBlocked={cartBlocked}
                     skuExpanded={Boolean(expandedSkus[item.id])}
                     onToggleSku={() => toggleSku(item.id)}
-                    onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity))}
-                    onIncrement={() => updateQuantity(item.id, item.quantity + 1)}
+                    onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity), item.quantity)}
+                    onIncrement={() => updateQuantity(item.id, item.quantity + 1, item.quantity)}
                     onRemove={() => removeItem(item.id)}
                   />
                 ))}
@@ -132,7 +134,7 @@ export default function CartPage() {
 
               {cartBlocked ? (
                 <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 max-sm:text-sm">
-                  Cửa hàng đang tạm dừng nhận đơn; chưa thể thanh toán.
+                  {notice?.message || "Cửa hàng đang tạm dừng nhận đơn; chưa thể thanh toán."}
                 </p>
               ) : null}
 

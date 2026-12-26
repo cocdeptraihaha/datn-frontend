@@ -11,6 +11,7 @@ interface CartDrawerItemProps {
   item: CartItemData;
   pending: boolean;
   cartBlocked: boolean;
+  growthBlocked?: boolean;
   onDecrement: () => void;
   onIncrement: () => void;
   onRemove: () => void;
@@ -20,6 +21,7 @@ export default function CartDrawerItem({
   item,
   pending,
   cartBlocked,
+  growthBlocked = false,
   onDecrement,
   onIncrement,
   onRemove,
@@ -68,6 +70,7 @@ export default function CartDrawerItem({
               stockLimit={stockLimit}
               pending={pending}
               blocked={cartBlocked}
+              growthBlocked={growthBlocked}
               onDecrement={onDecrement}
               onIncrement={onIncrement}
             />

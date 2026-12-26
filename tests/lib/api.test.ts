@@ -405,6 +405,21 @@ describe("storefront suspension 423 handling", () => {
       support_email: "support@example.test",
     });
   });
+
+  it("recognizes only the storefront sales entitlement error, not administrative subscription errors", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const closedAdapter: AxiosAdapter = async (config) => {
+      throw new AxiosError("Payment Required", AxiosError.ERR_BAD_REQUEST, config, undefined, {
+        status: 402, statusText: "Payment Required",
+        data: { code: "subscription_required", message: "Cửa hàng tạm ngừng nhận đơn mới." },
+        headers: {}, config,
+      });
+    };
+    await expect(api.post("/auth/create-store", {}, { adapter: closedAdapter })).rejects.toMatchObject({response:{status:402}});
+    expect(getStorefrontSuspensionNotice()).toBeNull();
+    await expect(api.post("/cart/items", {}, { adapter: closedAdapter })).rejects.toMatchObject({response:{status:402}});
+    expect(getStorefrontSuspensionNotice()).toMatchObject({ code: "subscription_required" });
+  });
 });
 
 describe("request session boundaries", () => {

@@ -12,6 +12,7 @@ interface CartPageItemProps {
   item: CartItemData;
   updating: boolean;
   cartBlocked: boolean;
+  growthBlocked?: boolean;
   skuExpanded: boolean;
   onToggleSku: () => void;
   onDecrement: () => void;
@@ -23,6 +24,7 @@ export default function CartPageItem({
   item,
   updating,
   cartBlocked,
+  growthBlocked = false,
   skuExpanded,
   onToggleSku,
   onDecrement,
@@ -99,6 +101,7 @@ export default function CartPageItem({
           stockLimit={stockLimit}
           pending={updating}
           blocked={cartBlocked}
+          growthBlocked={growthBlocked}
           onDecrement={onDecrement}
           onIncrement={onIncrement}
         />

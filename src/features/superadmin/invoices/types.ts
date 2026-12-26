@@ -21,6 +21,8 @@ export type ReconcilePayload = {
   status?: string | null;
   transactions?: Array<{
     id: number;
+    platform_invoice_id?: number | null;
+    tenant_id?: string | null;
     type?: string | null;
     status?: string | null;
     amount?: string;
@@ -31,6 +33,8 @@ export type ReconcilePayload = {
   }>;
   reconciliation_cases?: Array<{
     id?: number | string;
+    platform_invoice_id?: number | null;
+    tenant_id?: string | null;
     issue?: string | null;
     status?: string | null;
     provider?: string | null;

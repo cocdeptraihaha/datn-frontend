@@ -11,6 +11,7 @@ import {
   useSuperAdminList,
 } from "@/lib/superadmin/api";
 import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { billingListHref, invoiceTransactionsHref } from "@/lib/superadmin/billingLinks";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {
   AccessDeniedBlock,
@@ -47,10 +48,11 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Đã hủy" },
 ] as const;
 
-export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
+export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: string | null; invoiceId?: string | null }) {
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.invoicesView);
   const canManage = access.can(PERMISSIONS.financeManage);
+  const canViewTransactions = access.can(PERMISSIONS.transactionsView);
 
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -65,7 +67,7 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
 
   const list = useSuperAdminList<InvoiceRow>(
     "invoices",
-    { page, per_page: PAGE_SIZE, ...(status ? { status } : {}), ...(tenantId ? { tenant_id: tenantId } : {}) },
+    { page, per_page: PAGE_SIZE, ...(status ? { status } : {}), ...(tenantId ? { tenant_id: tenantId } : {}), ...(invoiceId ? { invoice_id: invoiceId } : {}) },
     canView,
   );
   const rows = list.rows;
@@ -156,7 +158,9 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
       {
         key: "status",
         header: "Trạng thái",
-        render: (row) => (
+        render: (row) => {
+          const transactionsHref = invoiceTransactionsHref(row.id, row.tenant?.id);
+          return (
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={row.status} />
             {row.is_sandbox === true || (row.environment || "").toLowerCase().includes("sandbox") ? (
@@ -168,16 +172,18 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
                 Thật
               </span>
             ) : null}
-            {row.tenant ? (
+            {transactionsHref && canViewTransactions ? (
               <Link
-                href={`/superadmin/transactions?tenant_id=${encodeURIComponent(row.tenant.id)}`}
+                href={transactionsHref}
+                prefetch={false}
                 className={cn("block min-h-8 items-center text-xs font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
               >
                 Giao dịch
               </Link>
             ) : null}
           </div>
-        ),
+          );
+        },
       },
       {
         key: "billing",
@@ -265,7 +271,7 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
       ),
     });
     return base;
-  }, [canManage, downloadInvoicePdf, pdfBusyId]);
+  }, [canManage, canViewTransactions, downloadInvoicePdf, pdfBusyId]);
 
   if (!canView) {
     return (
@@ -302,8 +308,17 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
           <span>
             Đang lọc theo cửa hàng: <span className="break-all font-mono font-medium">{tenantId}</span>
           </span>
-          <Link href="/superadmin/invoices" className={cn("inline-flex min-h-10 items-center gap-1 rounded-lg font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
+          <Link href={billingListHref("invoices", { invoice_id: invoiceId })} className={cn("inline-flex min-h-10 items-center gap-1 rounded-lg font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
             <X className="h-4 w-4" aria-hidden="true" /> Bỏ lọc cửa hàng
+          </Link>
+        </div>
+      ) : null}
+
+      {invoiceId ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-4 py-3 text-sm">
+          <span>Đang lọc theo hóa đơn: <span className="break-all font-mono font-medium">#{invoiceId}</span></span>
+          <Link href={billingListHref("invoices", { tenant_id: tenantId })} className={cn("inline-flex min-h-10 items-center gap-1 rounded-lg font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
+            <X className="h-4 w-4" aria-hidden="true" /> Bỏ lọc hóa đơn
           </Link>
         </div>
       ) : null}
@@ -348,8 +363,12 @@ export default function InvoiceList({ tenantId }: { tenantId: string | null }) {
         pageInfo={list.pageInfo}
         onPageChange={setPage}
         itemLabel="hóa đơn"
-        emptyMessage={tenantId ? `Không có hóa đơn nào cho cửa hàng ${tenantId}.` : "Chưa có hóa đơn nào."}
+        emptyMessage={invoiceId ? `Không tìm thấy hóa đơn #${invoiceId} phù hợp bộ lọc.` : tenantId ? `Không có hóa đơn nào cho cửa hàng ${tenantId}.` : "Chưa có hóa đơn nào."}
         minWidth={1120}
+        mobileLayout={{
+          summaryKeys: ["number", "tenant", "amount", "status"],
+          wideKeys: ["number", "tenant"],
+        }}
       />
 
       <p className={cn("text-xs", SA_MUTED)}>

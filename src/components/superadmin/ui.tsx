@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
+import { MobileResourceCards, useCompactResource, type MobileResourceLayout } from "./MobileResourceCards";
 import { cn } from "@/lib/utils";
 import { describeMutationError, isApiUnavailable, isForbidden } from "@/lib/superadmin/api";
 
@@ -697,6 +698,7 @@ export function ResourceTable<T>({
   itemLabel,
   emptyMessage,
   minWidth = 720,
+  mobileLayout,
 }: {
   label: string;
   rows: T[];
@@ -711,14 +713,18 @@ export function ResourceTable<T>({
   itemLabel: string;
   emptyMessage: string;
   minWidth?: number;
+  mobileLayout?: MobileResourceLayout;
 }) {
+  const compact = useCompactResource(Boolean(mobileLayout));
   if (loading) return <LoadingBlock />;
   if (error) {
     return <ErrorBlock error={error} onRetry={onRetry} retrying={isFetching} />;
   }
   if (rows.length === 0) return <EmptyBlock>{emptyMessage}</EmptyBlock>;
 
-  const table = (
+  const table = compact && mobileLayout ? (
+    <MobileResourceCards label={label} itemLabel={itemLabel} rows={rows} columns={columns} rowKey={rowKey} layout={mobileLayout} />
+  ) : (
     <TableShell label={label}>
       <table
         className="w-full border-collapse text-left text-sm"

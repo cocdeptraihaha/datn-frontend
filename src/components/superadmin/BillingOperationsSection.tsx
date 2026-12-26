@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Send } from "lucide-react";
+import { RefreshCw, Send, X } from "lucide-react";
+import PlatformInvoiceLink from "./PlatformInvoiceLink";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
@@ -115,9 +117,17 @@ const initialForm = (): EventForm => ({
 export default function BillingOperationsSection({
   canManage,
   onProcessed,
+  tenantId = "",
+  invoiceId = "",
+  reconciliationId = "",
+  clearReconciliationHref,
 }: {
   canManage: boolean;
   onProcessed?: () => void;
+  tenantId?: string;
+  invoiceId?: string;
+  reconciliationId?: string;
+  clearReconciliationHref?: string;
 }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [eventOpen, setEventOpen] = useState(false);
@@ -127,10 +137,14 @@ export default function BillingOperationsSection({
   const [saving, setSaving] = useState(false);
   const [lastOutcome, setLastOutcome] = useState<string | null>(null);
 
-  const params = useMemo(
-    () => (statusFilter ? { status: statusFilter } : undefined),
-    [statusFilter],
-  );
+  const params = useMemo(() => {
+    const filters: Record<string, string> = {};
+    if (statusFilter) filters.status = statusFilter;
+    if (tenantId.trim()) filters.tenant_id = tenantId.trim();
+    if (invoiceId.trim()) filters.platform_invoice_id = invoiceId.trim();
+    if (reconciliationId.trim()) filters.reconciliation_id = reconciliationId.trim();
+    return Object.keys(filters).length ? filters : undefined;
+  }, [statusFilter, tenantId, invoiceId, reconciliationId]);
   const reconciliationQuery = useQuery({
     queryKey: ["superadmin", "billing", "reconciliation", params ?? {}],
     queryFn: async () =>
@@ -246,6 +260,18 @@ export default function BillingOperationsSection({
           </div>
         }
       >
+        {invoiceId || tenantId || reconciliationId ? (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {invoiceId ? <span>Hóa đơn #{invoiceId}</span> : null}
+            {tenantId ? <span className="break-all">Cửa hàng {tenantId}</span> : null}
+            {reconciliationId ? <span className="font-mono">Vụ đối soát #{reconciliationId}</span> : null}
+            {reconciliationId && clearReconciliationHref ? (
+              <Link href={clearReconciliationHref} className={cn("inline-flex min-h-9 items-center gap-1 text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
+                <X className="h-3.5 w-3.5" aria-hidden="true" /> Bỏ lọc vụ đối soát
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
         <div className="mb-4 sm:w-56">
           <label htmlFor="billing-reconciliation-status" className={SA_LABEL}>
             Trạng thái đối soát
@@ -287,7 +313,7 @@ export default function BillingOperationsSection({
                     {item.provider || "sepay_sandbox"} · {item.event_id || "—"}
                   </span>
                   {item.platform_invoice_id ? (
-                    <span className="font-mono">Hóa đơn #{item.platform_invoice_id}</span>
+                    <PlatformInvoiceLink invoiceId={item.platform_invoice_id} tenantId={item.tenant_id} prefix="Hóa đơn #" />
                   ) : null}
                   {item.tenant_id ? (
                     <span className="font-mono">Shop {item.tenant_id}</span>

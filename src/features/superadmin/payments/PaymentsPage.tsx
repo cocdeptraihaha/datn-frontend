@@ -332,6 +332,11 @@ export default function PaymentsPage() {
           itemLabel="cửa hàng"
           emptyMessage="Chưa có dữ liệu kết nối thanh toán."
           minWidth={1120}
+          mobileLayout={{
+            summaryKeys: ["tenant", "connection", "payments"],
+            wideKeys: ["tenant"],
+            actionsAlwaysVisible: true,
+          }}
         />
       )}
 
@@ -407,6 +412,10 @@ export default function PaymentsPage() {
               itemLabel="giao dịch"
               emptyMessage="Không có giao dịch chưa khớp."
               minWidth={900}
+              mobileLayout={{
+                summaryKeys: ["transaction", "issue", "amounts", "status"],
+                wideKeys: ["transaction", "issue"],
+              }}
             />
             {unmatched.pageInfo ? (
               <SaPagination

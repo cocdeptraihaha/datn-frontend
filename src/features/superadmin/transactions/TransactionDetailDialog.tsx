@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import PlatformInvoiceLink from "@/components/superadmin/PlatformInvoiceLink";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { isApiUnavailable } from "@/lib/superadmin/api";
@@ -62,7 +63,7 @@ export default function TransactionDetailDialog({
             <div><dt className={cn("text-xs", SA_MUTED)}>Mã ngoài</dt><dd className="mt-0.5 break-all font-mono text-xs">{detailQuery.data.external_id || "—"}</dd></div>
             <div><dt className={cn("text-xs", SA_MUTED)}>Loại</dt><dd className="mt-0.5">{detailQuery.data.type === "refund" ? "Hoàn phí" : "Thanh toán"}</dd></div>
             <div><dt className={cn("text-xs", SA_MUTED)}>Cửa hàng</dt><dd className="mt-0.5 font-mono text-xs">{detailQuery.data.tenant_id || "—"}</dd></div>
-            <div><dt className={cn("text-xs", SA_MUTED)}>Hóa đơn</dt><dd className="mt-0.5 font-mono text-xs">{detailQuery.data.platform_invoice_id ? `#${detailQuery.data.platform_invoice_id}` : "—"}</dd></div>
+            <div><dt className={cn("text-xs", SA_MUTED)}>Hóa đơn</dt><dd className="mt-0.5"><PlatformInvoiceLink invoiceId={detailQuery.data.platform_invoice_id} tenantId={detailQuery.data.tenant_id} /></dd></div>
             <div><dt className={cn("text-xs", SA_MUTED)}>Số tiền</dt><dd className="mt-0.5 font-semibold tabular-nums">{formatMoney(detailQuery.data.amount)}</dd></div>
             <div><dt className={cn("text-xs", SA_MUTED)}>Trạng thái</dt><dd className="mt-0.5"><StatusBadge status={detailQuery.data.status || "pending"} /></dd></div>
             <div><dt className={cn("text-xs", SA_MUTED)}>Môi trường</dt><dd className="mt-0.5"><EnvironmentBadge environment={detailQuery.data.environment} /></dd></div>

@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Eye, RefreshCw } from "lucide-react";
+import { Eye, RefreshCw, X } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
+import { billingListHref } from "@/lib/superadmin/billingLinks";
+import PlatformInvoiceLink from "@/components/superadmin/PlatformInvoiceLink";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import BillingOperationsSection from "@/components/superadmin/BillingOperationsSection";
 import {
@@ -34,9 +36,13 @@ const PER_PAGE = 15;
 export default function TransactionsList({
   initialTenantId,
   initialInvoiceId,
+  initialTransactionId = "",
+  initialReconciliationId = "",
 }: {
   initialTenantId: string;
   initialInvoiceId: string;
+  initialTransactionId?: string;
+  initialReconciliationId?: string;
 }) {
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.transactionsView);
@@ -53,8 +59,9 @@ export default function TransactionsList({
     if (typeFilter) next.type = typeFilter;
     if (statusFilter) next.status = statusFilter;
     if (invoiceId.trim()) next.platform_invoice_id = invoiceId.trim();
+    if (initialTransactionId) next.transaction_id = initialTransactionId;
     return next;
-  }, [page, tenantId, typeFilter, statusFilter, invoiceId]);
+  }, [page, tenantId, typeFilter, statusFilter, invoiceId, initialTransactionId]);
 
   const list = useSuperAdminList<TransactionRow>("transactions", params, canView);
   const [detailTarget, setDetailTarget] = useState<TransactionRow | null>(null);
@@ -97,17 +104,9 @@ export default function TransactionsList({
     {
       key: "invoice",
       header: "Hóa đơn",
-      render: (row) =>
-        row.platform_invoice_id ? (
-          <Link
-            href={`/superadmin/invoices?tenant_id=${encodeURIComponent(row.tenant_id || "")}`}
-            className={cn("font-mono text-xs text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
-          >
-            #{row.platform_invoice_id}
-          </Link>
-        ) : (
-          <span className={SA_MUTED}>—</span>
-        ),
+      render: (row) => (
+        <PlatformInvoiceLink invoiceId={row.platform_invoice_id} tenantId={row.tenant_id} />
+      ),
     },
     {
       key: "type",
@@ -179,6 +178,14 @@ export default function TransactionsList({
         Không có endpoint gọi cổng thanh toán thật; mọi bản ghi mang `environment=sandbox`. Không suy ra MRR/ARR từ tổng giao dịch.
       </Notice>
 
+      {initialTransactionId ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-4 py-3 text-sm">
+          <span>Đang lọc giao dịch <span className="font-mono">#{initialTransactionId}</span></span>
+          <Link href={billingListHref("transactions", { tenant_id: tenantId, platform_invoice_id: invoiceId, reconciliation_id: initialReconciliationId })} className={cn("inline-flex min-h-10 items-center gap-1 text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
+            <X className="h-4 w-4" aria-hidden="true" /> Bỏ lọc giao dịch
+          </Link>
+        </div>
+      ) : null}
       <Panel title="Bộ lọc giao dịch">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -260,10 +267,16 @@ export default function TransactionsList({
         minWidth={1120}
       />
 
-      <BillingOperationsSection
-        canManage={access.can(PERMISSIONS.financeManage)}
-        onProcessed={() => void list.refetch()}
-      />
+      <div id="billing-reconciliation" className="scroll-mt-24">
+        <BillingOperationsSection
+          canManage={access.can(PERMISSIONS.financeManage)}
+          tenantId={tenantId}
+          invoiceId={invoiceId}
+          reconciliationId={initialReconciliationId}
+          clearReconciliationHref={billingListHref("transactions", { tenant_id: tenantId, platform_invoice_id: invoiceId, transaction_id: initialTransactionId }, "#billing-reconciliation")}
+          onProcessed={() => void list.refetch()}
+        />
+      </div>
 
       {detailTarget ? (
         <TransactionDetailDialog

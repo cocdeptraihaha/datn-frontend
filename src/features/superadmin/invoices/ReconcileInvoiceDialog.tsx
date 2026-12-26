@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { invoiceTransactionsHref } from "@/lib/superadmin/billingLinks";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { isApiUnavailable } from "@/lib/superadmin/api";
@@ -11,6 +13,7 @@ import {
   ErrorBlock,
   LoadingBlock,
   Modal,
+  SA_FOCUS,
   SA_MUTED,
   StatusBadge,
 } from "@/components/superadmin/ui";
@@ -81,7 +84,11 @@ export default function ReconcileInvoiceDialog({
             <EmptyBlock>Chưa có giao dịch nào cho hóa đơn này.</EmptyBlock>
           ) : (
             <ul className="space-y-2">
-              {(reconcileQuery.data.transactions ?? []).map((transaction) => (
+              {(reconcileQuery.data.transactions ?? []).map((transaction) => {
+                const href = transaction.platform_invoice_id === invoice.id && transaction.tenant_id === invoice.tenant?.id
+                  ? invoiceTransactionsHref(invoice.id, invoice.tenant?.id, { transactionId: transaction.id })
+                  : null;
+                return (
                 <li key={transaction.id} className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-3 py-2 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs">{transaction.type || "payment"}</span>
@@ -90,10 +97,15 @@ export default function ReconcileInvoiceDialog({
                     <span className={cn("text-xs", SA_MUTED)}>{transaction.gateway || "—"} · {transaction.environment || "—"}</span>
                   </div>
                   <p className={cn("mt-1 text-xs", SA_MUTED)}>
-                    {transaction.external_id || `#${transaction.id}`} · {formatDateTime(transaction.created_at)}
+                    {href ? (
+                      <Link href={href} prefetch={false} className={cn("font-mono break-all text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
+                        {transaction.external_id || `#${transaction.id}`}
+                      </Link>
+                    ) : transaction.external_id || `#${transaction.id}`} · {formatDateTime(transaction.created_at)}
                   </p>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
           {(reconcileQuery.data.reconciliation_cases ?? []).length > 0 ? (
@@ -102,7 +114,11 @@ export default function ReconcileInvoiceDialog({
                 Vụ đối soát
               </h3>
               <ul className="space-y-2">
-                {(reconcileQuery.data.reconciliation_cases ?? []).map((item) => (
+                {(reconcileQuery.data.reconciliation_cases ?? []).map((item) => {
+                  const href = item.id != null && item.platform_invoice_id === invoice.id && item.tenant_id === invoice.tenant?.id
+                    ? invoiceTransactionsHref(invoice.id, invoice.tenant?.id, { reconciliationId: item.id })
+                    : null;
+                  return (
                   <li
                     key={String(item.id ?? item.issue ?? "")}
                     className="rounded-lg border border-[color:var(--sa-warning)] bg-[var(--sa-panel-raised)] px-3 py-2 text-xs"
@@ -110,6 +126,7 @@ export default function ReconcileInvoiceDialog({
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={item.status || "open"} />
                       <span className="font-semibold">{item.issue || "Vấn đề"}</span>
+                      {href ? <Link href={href} prefetch={false} className={cn("font-mono text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>Vụ đối soát #{item.id}</Link> : null}
                       <span className={SA_MUTED}>{item.provider || "sepay_sandbox"}</span>
                     </div>
                     <p className={cn("mt-1", SA_MUTED)}>
@@ -117,7 +134,8 @@ export default function ReconcileInvoiceDialog({
                       {formatAmount(item.received_amount)} · Tạo: {formatDateTime(item.created_at)}
                     </p>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           ) : null}

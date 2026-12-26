@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  ArrowLeftRight,
   BarChart3,
   Building2,
   ClipboardList,
@@ -121,13 +120,6 @@ export const SUPERADMIN_NAVIGATION: NavGroup[] = [
         href: "/superadmin/invoices",
         icon: Receipt,
         permission: PERMISSIONS.invoicesView,
-      },
-      {
-        name: "Giao dịch SaaS",
-        short: "Giao dịch",
-        href: "/superadmin/transactions",
-        icon: ArrowLeftRight,
-        permission: PERMISSIONS.transactionsView,
       },
       {
         name: "Mã giảm giá",

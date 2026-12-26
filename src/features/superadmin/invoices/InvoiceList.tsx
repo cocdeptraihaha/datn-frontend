@@ -12,8 +12,9 @@ import {
   useSuperAdminList,
 } from "@/lib/superadmin/api";
 import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
-import { billingListHref, invoiceTransactionsHref } from "@/lib/superadmin/billingLinks";
+import { billingListHref } from "@/lib/superadmin/billingLinks";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import BillingOperationsSection from "@/components/superadmin/BillingOperationsSection";
 import {
   AccessDeniedBlock,
   LoadingBlock,
@@ -49,11 +50,20 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Đã hủy" },
 ] as const;
 
-export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: string | null; invoiceId?: string | null }) {
+export default function InvoiceList({
+  tenantId,
+  invoiceId = null,
+  initialTransactionId = null,
+  initialReconciliationId = null,
+}: {
+  tenantId: string | null;
+  invoiceId?: string | null;
+  initialTransactionId?: string | null;
+  initialReconciliationId?: string | null;
+}) {
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.invoicesView);
   const canManage = access.can(PERMISSIONS.financeManage);
-  const canViewTransactions = access.can(PERMISSIONS.transactionsView);
 
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
@@ -65,6 +75,8 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
   const [payTarget, setPayTarget] = useState<InvoiceRow | null>(null);
   const [cancelTarget, setCancelTarget] = useState<InvoiceRow | null>(null);
   const [reconcileTarget, setReconcileTarget] = useState<InvoiceRow | null>(null);
+  const [deepDismissed, setDeepDismissed] = useState(false);
+  const [operationsOpen, setOperationsOpen] = useState(false);
   const [instructionTarget, setInstructionTarget] = useState<InvoiceRow | null>(null);
 
   const list = useSuperAdminList<InvoiceRow>(
@@ -73,6 +85,13 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
     canView,
   );
   const rows = list.rows;
+  const isDeepLinkedTarget = (row: InvoiceRow) =>
+    invoiceId === String(row.id) && (!tenantId || row.tenant?.id === tenantId);
+  const deepLinkedTarget =
+    !deepDismissed && invoiceId && (initialTransactionId || initialReconciliationId)
+      ? rows.find(isDeepLinkedTarget) ?? null
+      : null;
+  const activeDetailTarget = reconcileTarget ?? deepLinkedTarget;
 
   const downloadInvoicePdf = useCallback(
     async (row: InvoiceRow) => {
@@ -160,9 +179,7 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
       {
         key: "status",
         header: "Trạng thái",
-        render: (row) => {
-          const transactionsHref = invoiceTransactionsHref(row.id, row.tenant?.id);
-          return (
+        render: (row) => (
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={row.status} />
             {row.is_sandbox === true || (row.environment || "").toLowerCase().includes("sandbox") ? (
@@ -174,18 +191,8 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
                 Thật
               </span>
             ) : null}
-            {transactionsHref && canViewTransactions ? (
-              <Link
-                href={transactionsHref}
-                prefetch={false}
-                className={cn("block min-h-8 items-center text-xs font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
-              >
-                Giao dịch
-              </Link>
-            ) : null}
           </div>
-          );
-        },
+        ),
       },
       {
         key: "billing",
@@ -231,7 +238,7 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
             onClick={() => setReconcileTarget(row)}
             className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
           >
-            Đối soát
+            Chi tiết
           </button>
           {row.status === "pending" ? (
             <button
@@ -273,19 +280,19 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
       ),
     });
     return base;
-  }, [canManage, canViewTransactions, downloadInvoicePdf, pdfBusyId]);
+  }, [canManage, downloadInvoicePdf, pdfBusyId]);
 
   if (!canView) {
     return (
-      <section className="space-y-4">
+      <div className="space-y-4 sm:space-y-6">
         <PageHeader eyebrow="Gói cước & thanh toán" title="Hóa đơn nền tảng" />
         <AccessDeniedBlock message="Bạn không có quyền xem hóa đơn nền tảng (billing.view)." />
-      </section>
+      </div>
     );
   }
 
   return (
-    <section className="space-y-4 sm:space-y-6" aria-labelledby="platform-invoices-heading">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Hóa đơn nền tảng"
@@ -387,6 +394,29 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
         }}
       />
 
+      <div>
+        <button
+          type="button"
+          onClick={() => setOperationsOpen((open) => !open)}
+          aria-expanded={operationsOpen}
+          aria-controls="invoice-billing-operations"
+          className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
+        >
+          Đối soát & sự kiện thanh toán sandbox
+        </button>
+      </div>
+
+      {operationsOpen ? (
+        <div id="invoice-billing-operations">
+          <BillingOperationsSection
+            canManage={canManage}
+            tenantId={tenantId ?? ""}
+            invoiceId={invoiceId ?? ""}
+            onProcessed={() => void list.refetch()}
+          />
+        </div>
+      ) : null}
+
       <p className={cn("text-xs", SA_MUTED)}>
         Bản ghi thanh toán mô phỏng cũng có thể mang trạng thái “Đã thanh toán”. Hoàn phí không vượt số tiền thực đã trả; sự kiện lặp không ghi nhận tiền hai lần.
       </p>
@@ -427,11 +457,24 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
         />
       ) : null}
 
-      {reconcileTarget ? (
+      {activeDetailTarget ? (
         <ReconcileInvoiceDialog
-          key={`reconcile-${reconcileTarget.id}`}
-          invoice={reconcileTarget}
-          onClose={() => setReconcileTarget(null)}
+          key={`reconcile-${activeDetailTarget.id}-${
+            isDeepLinkedTarget(activeDetailTarget)
+              ? `${initialTransactionId ?? ""}-${initialReconciliationId ?? ""}`
+              : ""
+          }`}
+          invoice={activeDetailTarget}
+          initialTransactionId={
+            isDeepLinkedTarget(activeDetailTarget) ? initialTransactionId : null
+          }
+          initialReconciliationId={
+            isDeepLinkedTarget(activeDetailTarget) ? initialReconciliationId : null
+          }
+          onClose={() => {
+            setDeepDismissed(true);
+            setReconcileTarget(null);
+          }}
         />
       ) : null}
 
@@ -443,15 +486,15 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
         />
       ) : null}
 
-    </section>
+    </div>
   );
 }
 
 export function InvoicesFallback() {
   return (
-    <section className="space-y-4" aria-busy="true">
+    <div className="space-y-4 sm:space-y-6" aria-busy="true">
       <PageHeader eyebrow="Gói cước & thanh toán" title="Hóa đơn nền tảng" />
       <LoadingBlock label="Đang tải…" />
-    </section>
+    </div>
   );
 }

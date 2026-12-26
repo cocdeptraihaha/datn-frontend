@@ -2,13 +2,18 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryWrapper, createSuperAdminAccess } from "../../support/test-utils";
 import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
-import SuperAdminSidebar, { SuperAdminMobileNavigation } from "@/components/superadmin/SuperAdminSidebar";
+import SuperAdminSidebar, { SUPERADMIN_NAVIGATION, SuperAdminMobileNavigation } from "@/components/superadmin/SuperAdminSidebar";
+
+const navState = vi.hoisted(() => ({ pathname: "/superadmin" }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/superadmin",
+  usePathname: () => navState.pathname,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  navState.pathname = "/superadmin";
+});
 
 const renderSidebar = (access = createSuperAdminAccess()) =>
   render(
@@ -66,8 +71,30 @@ describe("SuperAdminSidebar", () => {
       screen.getByRole("link", { name: "Tài nguyên cửa hàng" }).getAttribute("href"),
     ).toBe("/superadmin/resource-usage");
   });
-});
+  it("shows a single Hóa đơn nền tảng item without a transactions item", () => {
+    renderSidebar(createSuperAdminAccess({ role: "super_admin", permissions: ["*"] }));
+    const link = screen.getByRole("link", { name: "Hóa đơn nền tảng" });
+    expect(link.getAttribute("href")).toBe("/superadmin/invoices");
+    expect(
+      SUPERADMIN_NAVIGATION.flatMap((group) => group.items).some(
+        (entry) => entry.name === "Giao dịch SaaS" || entry.name === "Hóa đơn & giao dịch",
+      ),
+    ).toBe(false);
+  });
 
+  it("marks Hóa đơn nền tảng active on the invoices route", () => {
+    navState.pathname = "/superadmin/invoices";
+    renderSidebar(createSuperAdminAccess({ role: "super_admin", permissions: ["*"] }));
+    expect(screen.getByRole("link", { name: "Hóa đơn nền tảng" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("link", { name: "Giao dịch SaaS" })).toBeNull();
+  });
+
+  it("hides Hóa đơn nền tảng without billing.view permission", () => {
+    renderSidebar(createSuperAdminAccess({ permissions: ["platform.view"] }));
+    expect(screen.queryByRole("link", { name: "Hóa đơn & giao dịch" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Hóa đơn nền tảng" })).toBeNull();
+  });
+});
 
 describe("SuperAdminMobileNavigation", () => {
   let showModalDescriptor: PropertyDescriptor | undefined;

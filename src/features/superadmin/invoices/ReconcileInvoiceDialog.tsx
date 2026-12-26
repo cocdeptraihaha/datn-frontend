@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { invoiceTransactionsHref } from "@/lib/superadmin/billingLinks";
@@ -18,15 +19,26 @@ import {
   StatusBadge,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import TransactionDetailPanel from "@/features/superadmin/transactions/TransactionDetailPanel";
 import { formatAmount, formatDateTime } from "./format";
 import type { InvoiceRow, ReconcilePayload } from "./types";
+
+const transactionTypeLabel = (type?: string | null): string => {
+  if (type === "refund") return "Hoàn phí";
+  if (type === "payment" || !type) return "Thanh toán";
+  return type;
+};
 
 export default function ReconcileInvoiceDialog({
   invoice,
   onClose,
+  initialTransactionId = null,
+  initialReconciliationId = null,
 }: {
   invoice: InvoiceRow;
   onClose: () => void;
+  initialTransactionId?: string | null;
+  initialReconciliationId?: string | null;
 }) {
   const reconcileQuery = useQuery({
     queryKey: ["superadmin", "invoices", "reconcile", String(invoice.id)],
@@ -35,16 +47,44 @@ export default function ReconcileInvoiceDialog({
         (await api.get(`${superadminEndpoint("invoices", invoice.id)}/reconcile`)).data,
       ) ?? null,
   });
+  const [selectedTransactionId, setSelectedTransactionId] = useState<string | null>(
+    initialTransactionId?.trim() || null,
+  );
+  const [selectedReconciliationId, setSelectedReconciliationId] = useState<string | null>(
+    initialReconciliationId?.trim() || null,
+  );
+  const invoiceTenantId = invoice.tenant?.id ?? null;
+  const transactions = useMemo(() => {
+    const rows = reconcileQuery.data?.transactions ?? [];
+    return rows.filter(
+      (row) => row.platform_invoice_id === invoice.id && row.tenant_id === invoiceTenantId,
+    );
+  }, [reconcileQuery.data, invoice.id, invoiceTenantId]);
+  const cases = useMemo(() => {
+    const rows = reconcileQuery.data?.reconciliation_cases ?? [];
+    return rows.filter(
+      (row) => row.platform_invoice_id === invoice.id && row.tenant_id === invoiceTenantId,
+    );
+  }, [reconcileQuery.data, invoice.id, invoiceTenantId]);
+  const selectedTransaction =
+    transactions.find(
+      (row) => selectedTransactionId !== null && String(row.id) === selectedTransactionId,
+    ) ?? null;
+  const selectedCaseId =
+    selectedReconciliationId !== null &&
+    cases.some((row) => row.id != null && String(row.id) === selectedReconciliationId)
+      ? selectedReconciliationId
+      : null;
 
   return (
     <Modal
-      title={`Đối soát hóa đơn ${invoice.invoice_number || `#${invoice.id}`}`}
-      description="Đối chiếu tổng thanh toán/hoàn phí với số tiền hóa đơn."
+      title={`Chi tiết hóa đơn ${invoice.invoice_number || `#${invoice.id}`}`}
+      description="Thông tin hóa đơn, lịch sử giao dịch và lịch sử đối soát của hóa đơn."
       onClose={onClose}
       wide
     >
       {reconcileQuery.isLoading ? (
-        <LoadingBlock label="Đang đối soát…" />
+        <LoadingBlock label="Đang tải chi tiết hóa đơn…" />
       ) : reconcileQuery.isError ? (
         isApiUnavailable(reconcileQuery.error) ? (
           <ApiUnavailableBlock
@@ -58,7 +98,7 @@ export default function ReconcileInvoiceDialog({
       ) : !reconcileQuery.data ? (
         <EmptyBlock>Không có dữ liệu đối soát.</EmptyBlock>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={reconcileQuery.data.status || "pending"} />
             <span className={cn("text-xs", SA_MUTED)}>
@@ -80,65 +120,139 @@ export default function ReconcileInvoiceDialog({
               <dd className="mt-0.5 font-semibold tabular-nums">{formatAmount(reconcileQuery.data.totals?.net)}</dd>
             </div>
           </dl>
-          {(reconcileQuery.data.transactions ?? []).length === 0 ? (
-            <EmptyBlock>Chưa có giao dịch nào cho hóa đơn này.</EmptyBlock>
-          ) : (
-            <ul className="space-y-2">
-              {(reconcileQuery.data.transactions ?? []).map((transaction) => {
-                const href = transaction.platform_invoice_id === invoice.id && transaction.tenant_id === invoice.tenant?.id
-                  ? invoiceTransactionsHref(invoice.id, invoice.tenant?.id, { transactionId: transaction.id })
-                  : null;
-                return (
-                <li key={transaction.id} className="rounded-lg border border-[var(--sa-border)] bg-[var(--sa-panel-raised)] px-3 py-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs">{transaction.type || "payment"}</span>
-                    <StatusBadge status={transaction.status || "pending"} />
-                    <span className="tabular-nums font-semibold">{formatAmount(transaction.amount)}</span>
-                    <span className={cn("text-xs", SA_MUTED)}>{transaction.gateway || "—"} · {transaction.environment || "—"}</span>
-                  </div>
-                  <p className={cn("mt-1 text-xs", SA_MUTED)}>
-                    {href ? (
-                      <Link href={href} prefetch={false} className={cn("font-mono break-all text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>
-                        {transaction.external_id || `#${transaction.id}`}
-                      </Link>
-                    ) : transaction.external_id || `#${transaction.id}`} · {formatDateTime(transaction.created_at)}
-                  </p>
-                </li>
-                );
-              })}
-            </ul>
-          )}
-          {(reconcileQuery.data.reconciliation_cases ?? []).length > 0 ? (
-            <div>
-              <h3 className={cn("mb-2 text-xs font-semibold uppercase tracking-wide", SA_MUTED)}>
-                Vụ đối soát
-              </h3>
+          <section aria-labelledby="invoice-transaction-history-heading" className="space-y-2">
+            <h4 id="invoice-transaction-history-heading" className={cn("text-xs font-semibold uppercase tracking-wide", SA_MUTED)}>
+              Lịch sử giao dịch
+            </h4>
+            {transactions.length === 0 ? (
+              <EmptyBlock>Chưa có giao dịch nào cho hóa đơn này.</EmptyBlock>
+            ) : (
               <ul className="space-y-2">
-                {(reconcileQuery.data.reconciliation_cases ?? []).map((item) => {
-                  const href = item.id != null && item.platform_invoice_id === invoice.id && item.tenant_id === invoice.tenant?.id
-                    ? invoiceTransactionsHref(invoice.id, invoice.tenant?.id, { reconciliationId: item.id })
-                    : null;
+                {transactions.map((transaction) => {
+                  const href = invoiceTransactionsHref(invoice.id, invoiceTenantId, {
+                    transactionId: transaction.id,
+                  });
+                  const isSelected =
+                    selectedTransactionId !== null && String(transaction.id) === selectedTransactionId;
                   return (
-                  <li
-                    key={String(item.id ?? item.issue ?? "")}
-                    className="rounded-lg border border-[color:var(--sa-warning)] bg-[var(--sa-panel-raised)] px-3 py-2 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={item.status || "open"} />
-                      <span className="font-semibold">{item.issue || "Vấn đề"}</span>
-                      {href ? <Link href={href} prefetch={false} className={cn("font-mono text-[var(--sa-accent)] hover:underline", SA_FOCUS)}>Vụ đối soát #{item.id}</Link> : null}
-                      <span className={SA_MUTED}>{item.provider || "sepay_sandbox"}</span>
-                    </div>
-                    <p className={cn("mt-1", SA_MUTED)}>
-                      Mong đợi: {formatAmount(item.expected_amount)} · Nhận:{" "}
-                      {formatAmount(item.received_amount)} · Tạo: {formatDateTime(item.created_at)}
-                    </p>
-                  </li>
+                    <li
+                      key={transaction.id}
+                      className={cn(
+                        "rounded-lg border bg-[var(--sa-panel-raised)] px-3 py-2 text-sm",
+                        isSelected ? "border-[var(--sa-accent)]" : "border-[var(--sa-border)]",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium">{transactionTypeLabel(transaction.type)}</span>
+                        <StatusBadge status={transaction.status || "pending"} />
+                        <span className="tabular-nums font-semibold">{formatAmount(transaction.amount)}</span>
+                        <span className={cn("text-xs", SA_MUTED)}>
+                          {transaction.gateway || "—"} · {transaction.environment || "—"}
+                        </span>
+                      </div>
+                      <p className={cn("mt-1 text-xs", SA_MUTED)}>
+                        {href ? (
+                          <Link
+                            href={href}
+                            prefetch={false}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              setSelectedTransactionId(String(transaction.id));
+                              setSelectedReconciliationId(null);
+                            }}
+                            aria-current={isSelected ? "true" : undefined}
+                            className={cn("font-mono break-all text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
+                          >
+                            {transaction.external_id || `#${transaction.id}`}
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTransactionId(String(transaction.id));
+                              setSelectedReconciliationId(null);
+                            }}
+                            aria-expanded={isSelected}
+                            className={cn("font-mono break-all text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
+                          >
+                            {transaction.external_id || `#${transaction.id}`}
+                          </button>
+                        )}{" "}
+                        · Thời gian: {formatDateTime(transaction.created_at)}
+                      </p>
+                    </li>
                   );
                 })}
               </ul>
-            </div>
-          ) : null}
+            )}
+            {selectedTransaction ? (
+              <TransactionDetailPanel
+                key={`detail-${selectedTransaction.id}`}
+                transaction={selectedTransaction}
+              />
+            ) : null}
+          </section>
+
+          <section aria-labelledby="invoice-reconciliation-history-heading" className="space-y-2">
+            <h4 id="invoice-reconciliation-history-heading" className={cn("text-xs font-semibold uppercase tracking-wide", SA_MUTED)}>
+              Lịch sử đối soát
+            </h4>
+            {cases.length === 0 ? (
+              <EmptyBlock>Chưa có bản ghi đối soát nào cho hóa đơn này.</EmptyBlock>
+            ) : (
+              <ul className="space-y-2">
+                {cases.map((item) => {
+                  const caseId = item.id != null ? String(item.id) : null;
+                  const href = caseId
+                    ? invoiceTransactionsHref(invoice.id, invoiceTenantId, { reconciliationId: caseId })
+                    : null;
+                  const isSelected = caseId !== null && selectedCaseId === caseId;
+                  return (
+                    <li
+                      key={caseId ?? item.issue ?? ""}
+                      aria-current={isSelected ? "true" : undefined}
+                      className={cn(
+                        "rounded-lg border bg-[var(--sa-panel-raised)] px-3 py-2 text-xs",
+                        isSelected
+                          ? "border-[var(--sa-accent)]"
+                          : "border-[color:var(--sa-warning)]",
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={item.status || "open"} />
+                        <span className="font-semibold">{item.issue || "Vấn đề"}</span>
+                        {href && caseId ? (
+                          <Link
+                            href={href}
+                            prefetch={false}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              setSelectedReconciliationId(caseId);
+                              setSelectedTransactionId(null);
+                            }}
+                            aria-current={isSelected ? "true" : undefined}
+                            className={cn("font-mono text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
+                          >
+                            {`Vụ đối soát #${item.id}`}
+                          </Link>
+                        ) : caseId ? (
+                          <span className="font-mono">{`Vụ đối soát #${item.id}`}</span>
+                        ) : null}
+                        <span className={SA_MUTED}>{item.provider || "sepay_sandbox"}</span>
+                        {isSelected ? (
+                          <span className="font-medium text-[var(--sa-accent)]">Đang chọn</span>
+                        ) : null}
+                      </div>
+                      <p className={cn("mt-1", SA_MUTED)}>
+                        Mong đợi: {formatAmount(item.expected_amount)} · Nhận:{" "}
+                        {formatAmount(item.received_amount)} · Tạo: {formatDateTime(item.created_at)}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
       )}
     </Modal>

@@ -207,7 +207,7 @@ describe("superadmin invoices PDF action", () => {
     expect(screen.queryByRole("button", { name: "Tạo hóa đơn" })).toBeNull();
     expect(screen.getByRole("button", { name: "Làm mới" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Đối soát" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Chi tiết" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
   });
 });

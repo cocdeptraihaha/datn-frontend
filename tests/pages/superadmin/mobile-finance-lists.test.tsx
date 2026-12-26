@@ -102,7 +102,7 @@ describe("superadmin compact finance lists", () => {
     const paidActions = expand(paid);
     expect(paidActions.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
     expect(paidActions.getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
-    expect(paidActions.getByRole("button", { name: "Đối soát" })).toBeTruthy();
+    expect(paidActions.getByRole("button", { name: "Chi tiết" })).toBeTruthy();
     expect(paidActions.queryByRole("button", { name: "Hủy hóa đơn" })).toBeNull();
     const pendingActions = expand(pending);
     expect(pendingActions.getByRole("button", { name: "Hướng dẫn thanh toán" })).toBeTruthy();

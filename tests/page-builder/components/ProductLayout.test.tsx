@@ -140,6 +140,28 @@ describe("Product layout blocks share product data, variants and cart", () => {
     expect(apiGet).toHaveBeenCalledWith("/products/1");
   });
 
+  it("keeps sold-out dropdown options disabled without appending visible stock text", async () => {
+    apiGet.mockImplementation(async (url: string) => {
+      if (url === "/products/1") return { data: { data: skuOnlyProduct } };
+      throw new Error(`unexpected GET ${url}`);
+    });
+
+    render(
+      <QueryWrapper>
+        <ProductLayoutProvider identifier="1" mode="storefront">
+          <ProductVariants selectorStyle="dropdown" />
+          <ProductPurchase />
+        </ProductLayoutProvider>
+      </QueryWrapper>,
+    );
+
+    const soldOut = await screen.findByRole("option", { name: /^SKU-B$/ });
+    expect(soldOut).toHaveProperty("disabled", true);
+    expect(soldOut.title).toBe("Hết hàng");
+    expect(soldOut.textContent).toBe("SKU-B");
+    expect(await screen.findByRole("button", { name: "Mua ngay" })).toHaveProperty("disabled", false);
+  });
+
   it("falls back to SKU selection when variants have no attributes and keeps variant price, image, stock and cart", async () => {
     apiGet.mockImplementation(async (url: string) => {
       if (url === "/products/1") {
@@ -197,6 +219,8 @@ describe("Product layout blocks share product data, variants and cart", () => {
     const soldOutSku = screen.getByRole("button", { name: "SKU-B" });
     expect(soldOutSku).toHaveProperty("disabled", true);
     expect(soldOutSku.title).toBe("Hết hàng");
+    expect(soldOutSku.textContent?.trim()).toBe("SKU-B");
+    expect(soldOutSku.querySelector(".line-through")?.textContent).toBe("SKU-B");
     fireEvent.click(soldOutSku);
     expect(screen.getByRole("button", { name: "SKU-C" }).getAttribute("aria-pressed")).toBe("true");
   });
@@ -426,6 +450,8 @@ describe("Product layout blocks share product data, variants and cart", () => {
     const navy = screen.getByRole("button", { name: "AO-NAVY" });
     expect(navy).toHaveProperty("disabled", true);
     expect(navy.title).toBe("Hết hàng");
+    expect(navy.textContent?.trim()).toBe("AO-NAVY");
+    expect(navy.querySelector(".line-through")?.textContent).toBe("AO-NAVY");
     fireEvent.click(navy);
     expect(screen.getByRole("button", { name: "AO-GREY" }).getAttribute("aria-pressed")).toBe("true");
   });

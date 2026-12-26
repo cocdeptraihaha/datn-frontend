@@ -221,6 +221,8 @@ describe('ProductDetailPage', () => {
     const soldOutSku = byRole('SKU-B');
     expect(soldOutSku).toHaveProperty('disabled', true);
     expect(soldOutSku.title).toBe('Hết hàng');
+    expect(soldOutSku.textContent?.trim()).toBe('SKU-B');
+    expect(soldOutSku.querySelector('.line-through')?.textContent).toBe('SKU-B');
     fireEvent.click(soldOutSku);
     expect(byRole('SKU-C').getAttribute('aria-pressed')).toBe('true');
   });
@@ -466,6 +468,8 @@ describe('ProductDetailPage', () => {
     const navy = byRole('AO-NAVY');
     expect(navy).toHaveProperty('disabled', true);
     expect(navy.title).toBe('Hết hàng');
+    expect(navy.textContent?.trim()).toBe('AO-NAVY');
+    expect(navy.querySelector('.line-through')?.textContent).toBe('AO-NAVY');
     fireEvent.click(navy);
     expect(byRole('AO-GREY').getAttribute('aria-pressed')).toBe('true');
   });

@@ -46,11 +46,13 @@ export default function ProductVariantSelector({
               const colorCode = optionColorCode(optionColors, attrKey, val);
               const stockState = optionStockState(attrKey, val);
               const stockLabel = variantOptionStockLabel(stockState);
+              const available = isOptionAvailable(attrKey, val);
+              const struckThrough = stockState === "sold_out" || stockState === "sold_out_combination";
               return (
                 <button
                   key={val}
                   onClick={() => onSelectOption(attrKey, val)}
-                  disabled={!isOptionAvailable(attrKey, val)}
+                  disabled={!available}
                   aria-pressed={isSelected}
                   aria-label={val}
                   title={stockLabel ?? undefined}
@@ -68,8 +70,8 @@ export default function ProductVariantSelector({
                     />
                   ) : null}
                   <span className="min-w-0 text-left">
-                    <span className={stockState === "sold_out" || stockState === "sold_out_combination" ? "line-through" : undefined}>{val}</span>
-                    {stockLabel && <span className="block text-[10px] font-medium leading-snug max-sm:text-xs">{stockLabel}</span>}
+                    <span className={struckThrough ? "line-through" : undefined}>{val}</span>
+                    {available && !struckThrough && stockLabel && <span className="block text-[10px] font-medium leading-snug max-sm:text-xs">{stockLabel}</span>}
                   </span>
                 </button>
               );

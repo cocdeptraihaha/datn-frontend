@@ -125,9 +125,12 @@ export default function ProductVariants({
             >
               <option value="">Chọn {attributeKey}</option>
               {values.map((value) => {
-                const stockLabel = variantOptionStockLabel(optionStockState(attributeKey, value));
-                return <option key={value} value={value} disabled={!isOptionAvailable(attributeKey, value)}>
-                  {value}{stockLabel ? ` – ${stockLabel}` : ""}
+                const stockState = optionStockState(attributeKey, value);
+                const stockLabel = variantOptionStockLabel(stockState);
+                const available = isOptionAvailable(attributeKey, value);
+                const struckThrough = stockState === "sold_out" || stockState === "sold_out_combination";
+                return <option key={value} value={value} disabled={!available} title={stockLabel ?? undefined} className={struckThrough ? "line-through" : undefined}>
+                  {value}{available && !struckThrough && stockLabel ? ` – ${stockLabel}` : ""}
                 </option>;
               })}
             </select>
@@ -139,6 +142,7 @@ export default function ProductVariants({
                 const colorCode = optionColorCode(optionColors, attributeKey, value);
                 const stockState = optionStockState(attributeKey, value);
                 const stockLabel = variantOptionStockLabel(stockState);
+                const struckThrough = stockState === "sold_out" || stockState === "sold_out_combination";
                 return (
                   <button
                     key={value}
@@ -162,8 +166,8 @@ export default function ProductVariants({
                       />
                     ) : null}
                     <span className="min-w-0 text-left">
-                      <span className={stockState === "sold_out" || stockState === "sold_out_combination" ? "line-through" : undefined}>{value}</span>
-                      {stockLabel && <span className="block text-[10px] font-medium leading-snug max-sm:text-xs">{stockLabel}</span>}
+                      <span className={struckThrough ? "line-through" : undefined}>{value}</span>
+                      {available && !struckThrough && stockLabel && <span className="block text-[10px] font-medium leading-snug max-sm:text-xs">{stockLabel}</span>}
                     </span>
                   </button>
                 );

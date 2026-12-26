@@ -261,6 +261,8 @@ test("storefront stock controls prefer sellable variants and rollback stale cart
     await expect(shop.getByRole("heading", { name: "Stock UX fixture" })).toBeVisible({ timeout: 120_000 });
     await expect(shop.getByRole("button", { name: soldSku, exact: true })).toBeDisabled();
     await expect(shop.getByRole("button", { name: soldSku, exact: true })).toHaveAttribute("title", "Hết hàng");
+    await expect(shop.getByRole("button", { name: soldSku, exact: true })).toHaveText(soldSku);
+    await expect(shop.getByRole("button", { name: soldSku, exact: true }).locator(".line-through")).toHaveText(soldSku);
     await expect(shop.getByRole("button", { name: activeSku, exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(shop.getByRole("button", { name: "Mua ngay" })).toBeEnabled();
     await shop.setViewportSize({ width: 390, height: 844 });

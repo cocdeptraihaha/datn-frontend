@@ -18,6 +18,7 @@ import {
   getApiFieldErrors,
 } from "@/lib/superadmin/api";
 import { superadminEndpoint } from "@/lib/superadmin/contract";
+import { useSuperadminInvalidate } from "@/lib/superadmin-queries";
 import {
   FieldError,
   Modal,
@@ -42,6 +43,7 @@ export default function PlanFormDialog({
   onDone: () => void;
 }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const invalidateSuperadmin = useSuperadminInvalidate();
   const {
     register,
     handleSubmit,
@@ -60,6 +62,7 @@ export default function PlanFormDialog({
     try {
       if (plan) {
         await api.put(superadminEndpoint("plans", plan.id), payload);
+        invalidateSuperadmin("resources");
         toast.success("Cập nhật gói cước thành công.");
       } else {
         await api.post(superadminEndpoint("plans"), payload);

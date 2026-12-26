@@ -14,15 +14,3 @@ export function groupDomains(items: DomainItem[]): Map<string, DomainItem[]> {
   }
   return groups;
 }
-
-export function matchesDomain(
-  items: DomainItem[] | undefined,
-  needle: string,
-): boolean {
-  if (!items?.length) return false;
-  const query = needle.toLowerCase();
-  return items.some((item) => {
-    const domain = item.domain;
-    return typeof domain === "string" && domain.toLowerCase().includes(query);
-  });
-}

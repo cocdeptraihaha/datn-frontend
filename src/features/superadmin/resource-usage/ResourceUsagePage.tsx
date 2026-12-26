@@ -2,18 +2,18 @@
 
 import DomainsList from "../domains/DomainsList";
 import DomainCell from "./DomainCell";
-import { groupDomains, matchesDomain } from "./groupDomains";
-import type { DomainItem } from "../domains/types";
-import { useSuperAdminList } from "@/lib/superadmin/api";
-import { useMemo, useState } from "react";
+import { groupDomains } from "./groupDomains";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import api from "@/lib/api";
+import { unwrapData } from "@/lib/apiEnvelope";
+import { adminPageInfo } from "@/lib/query-results";
+import { isApiUnavailable } from "@/lib/superadmin/api";
+import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Gauge, RefreshCw } from "lucide-react";
-import {
-  isApiUnavailable,
-  useSuperAdminSingleton,
-} from "@/lib/superadmin/api";
-import { PERMISSIONS } from "@/lib/superadmin/contract";
-import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {
   AccessDeniedBlock,
   ApiUnavailableBlock,
@@ -50,44 +50,58 @@ import {
 } from "./types";
 import ResourceLimitDialog from "./ResourceLimitDialog";
 
+const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
+
 export default function ResourceUsagePage() {
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.resourceUsageView);
   const canManage = access.can(PERMISSIONS.resourceUsageManage);
-
-  const query = useSuperAdminSingleton<ResourcesPayload>("resources", undefined, canView);
-  const tenantsData = query.data?.tenants;
   const canDomains = access.can(PERMISSIONS.domainsView);
-  const domains = useSuperAdminList<DomainItem>(
-    "domains",
-    undefined,
-    canDomains && canView,
-  );
-  const byTenant = useMemo(
-    () => (canDomains ? groupDomains(domains.rows) : groupDomains([])),
-    [canDomains, domains.rows],
-  );
-  const refreshAll = () => {
-    void query.refetch();
-    if (canDomains) void domains.refetch();
-  };
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
 
-  const rows = useMemo(() => {
-    const allRows = tenantsData ?? [];
-    const needle = search.trim().toLowerCase();
-    return allRows.filter((row) => {
-      const id = String(row.tenant?.id ?? "");
-      const name = row.tenant?.name || "";
-      if (needle && ![id, name].join(" ").toLowerCase().includes(needle) && !matchesDomain(byTenant.get(id), needle)) return false;
-      if (statusFilter && rowStatus(row).status !== statusFilter) return false;
-      return true;
-    });
-  }, [tenantsData, search, statusFilter, byTenant]);
+  const params = {
+    page,
+    per_page: PAGE_SIZE,
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(statusFilter ? { status: statusFilter } : {}),
+  };
+
+  const refreshOnce = useRef(false);
+  const query = useQuery<ResourcesPayload | null>({
+    queryKey: ["superadmin", "resources", params],
+    queryFn: async () => {
+      const requestParams = refreshOnce.current ? { ...params, refresh: 1 } : params;
+      refreshOnce.current = false;
+      return (
+        unwrapData<ResourcesPayload | null>(
+          (await api.get(superadminEndpoint("resources"), { params: requestParams })).data,
+        ) ?? null
+      );
+    },
+    enabled: canView,
+  });
+
+  const tenantsData = query.data?.tenants;
+  const pageInfo = useMemo(() => adminPageInfo(query.data), [query.data]);
+
+  const byTenant = useMemo(
+    () => groupDomains(canDomains ? query.data?.domains ?? [] : []),
+    [canDomains, query.data],
+  );
+
+  const rows = tenantsData ?? [];
 
   const [editTarget, setEditTarget] = useState<ResourceRow | null>(null);
+
+  if (pageInfo) {
+    const lastPage = Math.max(1, pageInfo.lastPage);
+    if (page > lastPage) setPage(lastPage);
+  }
 
   if (!canView && canDomains) return <DomainsList />;
   if (!canView) {
@@ -98,6 +112,11 @@ export default function ResourceUsagePage() {
       </div>
     );
   }
+
+  const refreshNow = () => {
+    refreshOnce.current = true;
+    void query.refetch();
+  };
 
   const columns: ResourceColumn<ResourceRow>[] = [
     {
@@ -131,15 +150,11 @@ export default function ResourceUsagePage() {
       render: (row) => (
         <div className="min-w-0 space-y-1">
           {canDomains ? (
-            domains.isLoading ? "Đang tải..." : domains.isError ? (
-              <button type="button" className={SA_FOCUS} onClick={() => void domains.refetch()}>Thử lại</button>
-            ) : (
-              <DomainCell
-                items={byTenant.get(String(row.tenant?.id ?? "")) ?? []}
-                canManage={access.can(PERMISSIONS.domainsManage)}
-                refresh={() => void domains.refetch()}
-              />
-            )
+            <DomainCell
+              items={byTenant.get(String(row.tenant?.id ?? "")) ?? []}
+              canManage={access.can(PERMISSIONS.domainsManage)}
+              refresh={refreshNow}
+            />
           ) : null}
           <p className={cn("text-xs", SA_MUTED)}>{formatMonitoringUsage(row, "domains")}</p>
           {typeof readLimit(row, "domains") === "number" ? (
@@ -208,7 +223,7 @@ export default function ResourceUsagePage() {
         title="Tài nguyên cửa hàng"
         description="Theo dõi tài nguyên và hạn mức sử dụng của cửa hàng."
         actions={
-          <button type="button" onClick={refreshAll} disabled={query.isFetching || (canDomains && domains.isFetching)} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+          <button type="button" onClick={refreshNow} disabled={query.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", query.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
           </button>
         }
@@ -230,7 +245,10 @@ export default function ResourceUsagePage() {
               id="usage-search"
               type="search"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
               className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
               placeholder={canDomains ? "Tên, mã cửa hàng hoặc tên miền…" : "Tên hoặc mã cửa hàng…"}
             />
@@ -240,7 +258,10 @@ export default function ResourceUsagePage() {
             <select
               id="usage-status"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setPage(1);
+              }}
               className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
             >
               <option value="">Tất cả</option>
@@ -272,6 +293,8 @@ export default function ResourceUsagePage() {
           error={null}
           isFetching={query.isFetching}
           onRetry={() => void query.refetch()}
+          pageInfo={pageInfo}
+          onPageChange={(nextPage) => setPage(Math.max(1, nextPage))}
           itemLabel="cửa hàng"
           emptyMessage="Không có dữ liệu tài nguyên nào."
           minWidth={1120}
@@ -285,7 +308,7 @@ export default function ResourceUsagePage() {
           onClose={() => setEditTarget(null)}
           onDone={() => {
             setEditTarget(null);
-            void query.refetch();
+            refreshNow();
           }}
         />
       ) : null}

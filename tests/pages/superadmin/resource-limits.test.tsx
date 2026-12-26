@@ -10,6 +10,9 @@ import {
   type ResourceRow,
 } from "@/features/superadmin/resource-usage/types";
 import { getPlanFeatureLabels, normalizePlanFeatures } from "@/lib/plan-entitlement-display";
+import ResourceUsagePage from "@/features/superadmin/resource-usage/ResourceUsagePage";
+import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
+import { QueryWrapper, createSuperAdminAccess } from "../../support/test-utils";
 
 vi.mock("@/lib/api", () => ({
   TENANT_ID_KEY: "tenant_id",
@@ -114,5 +117,240 @@ describe("typed and legacy plan features", () => {
     const features = { labels: ["Hỗ trợ", "Thống kê"], ai_puck: false, legacy_custom: true };
     expect(getPlanFeatureLabels(features)).toEqual(["Hỗ trợ", "Thống kê"]);
     expect(normalizePlanFeatures(features)).toEqual(features);
+  });
+});
+
+const usageRow: ResourceRow = {
+  tenant: { id: "shop-a", name: "Shop A", status: "active" },
+  report: {
+    active: true,
+    plan_limits: { products: 20, staff: 5, storage_mb: 100 },
+    limits: { products: 20, staff: 5, storage_mb: 100 },
+    overrides: { products: 20, staff: 5 },
+    usage: { products: 2, staff: 1, storage_mb: 50 },
+    remaining: { products: 18, staff: 4, storage_mb: 50 },
+    exceeded: [],
+  },
+};
+
+const embeddedDomain = {
+  id: 9,
+  tenant_id: "shop-a",
+  domain: "shop-a.tenantify.test",
+  kind: "subdomain",
+  status: "verified",
+  ssl_status: "valid",
+  tenant: { id: "shop-a", name: "Shop A" },
+};
+
+type UsageParams = Record<string, unknown>;
+const usageCalls = () =>
+  vi
+    .mocked(api.get)
+    .mock.calls.filter(([url]) => url === "/superadmin/resources")
+    .map(([, config]) => ((config?.params ?? {}) as UsageParams));
+const latestUsageParams = () => {
+  const calls = usageCalls();
+  if (!calls.length) throw new Error("No /superadmin/resources calls");
+  return calls[calls.length - 1];
+};
+
+const usageResponse = (
+  overrides: {
+    tenants?: ResourceRow[];
+    page?: number;
+    lastPage?: number;
+    total?: number;
+    domains?: unknown[];
+  } = {},
+) => ({
+  data: {
+    data: {
+      generated_at: "2026-12-26T10:00:00Z",
+      tenants: overrides.tenants ?? [usageRow],
+      meta: {
+        current_page: overrides.page ?? 1,
+        last_page: overrides.lastPage ?? 2,
+        per_page: 10,
+        total: overrides.total ?? 12,
+      },
+      domains: overrides.domains ?? [embeddedDomain],
+    },
+  },
+});
+const domainsResponse = () => ({
+  data: { data: [embeddedDomain], meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 } },
+});
+
+function renderUsage(access = createSuperAdminAccess()) {
+  return render(
+    <SuperAdminAccessProvider initialAccess={access}>
+      <ResourceUsagePage />
+    </SuperAdminAccessProvider>,
+    { wrapper: QueryWrapper },
+  );
+}
+
+const defaultGet = async (url: string, config?: { params?: unknown }) => {
+  const params = (config?.params ?? {}) as UsageParams;
+  if (url === "/superadmin/resources") {
+    return usageResponse({ page: Number(params.page ?? 1) }) as never;
+  }
+  if (url === "/superadmin/domains") return domainsResponse() as never;
+  throw new Error(`Unexpected GET ${url}`);
+};
+
+describe("superadmin resource usage server list", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(api.put).mockResolvedValue({ data: {} });
+    vi.mocked(api.get).mockImplementation(defaultGet);
+  });
+  it("uses embedded domains, paginates the server page, and does not fetch all domains", async () => {
+    renderUsage();
+    await screen.findByRole("link", { name: "Shop A" });
+    expect(await screen.findByRole("button", { name: /shop-a\.tenantify\.test/ })).toBeTruthy();
+    expect(usageCalls()).toEqual([{ page: 1, per_page: 10 }]);
+    expect(
+      vi.mocked(api.get).mock.calls.some(([url]) => url === "/superadmin/domains"),
+    ).toBe(false);
+    expect(screen.getByText(/Hiển thị 1–10 trong 12 cửa hàng/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(latestUsageParams()).toMatchObject({ page: 2, per_page: 10 }));
+  });
+
+  it("debounces server search, sends server status, resets page, and keeps returned rows unfiltered", async () => {
+    renderUsage();
+    await screen.findByRole("link", { name: "Shop A" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(latestUsageParams()).toMatchObject({ page: 2 }));
+
+    const searchInput = screen.getByLabelText("Tìm cửa hàng");
+    fireEvent.change(searchInput, { target: { value: "nom" } });
+    fireEvent.change(searchInput, { target: { value: "nomatch" } });
+    await waitFor(() =>
+      expect(latestUsageParams()).toMatchObject({
+        page: 1,
+        per_page: 10,
+        search: "nomatch",
+      }),
+    );
+    expect(usageCalls().some((params) => params.search === "nom")).toBe(false);
+    expect(await screen.findByRole("link", { name: "Shop A" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(latestUsageParams()).toMatchObject({ page: 2, search: "nomatch" }));
+    await screen.findByRole("link", { name: "Shop A" });
+
+    fireEvent.change(screen.getByLabelText("Tình trạng"), { target: { value: "over" } });
+    await waitFor(() =>
+      expect(latestUsageParams()).toMatchObject({
+        page: 1,
+        per_page: 10,
+        search: "nomatch",
+        status: "over",
+      }),
+    );
+    expect(await screen.findByRole("link", { name: "Shop A" })).toBeTruthy();
+  });
+
+  it("sends one-shot refresh=1 on explicit refresh and does not persist it", async () => {
+    renderUsage();
+    await screen.findByRole("link", { name: "Shop A" });
+    expect(latestUsageParams()).not.toHaveProperty("refresh");
+
+    fireEvent.click(screen.getByRole("button", { name: "Làm mới" }));
+    await waitFor(() =>
+      expect(latestUsageParams()).toMatchObject({ page: 1, per_page: 10, refresh: 1 }),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Trang sau" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    expect(usageCalls().filter((params) => params.refresh === 1)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(latestUsageParams()).toMatchObject({ page: 2 }));
+    expect(latestUsageParams()).not.toHaveProperty("refresh");
+    expect(usageCalls().filter((params) => params.refresh === 1)).toHaveLength(1);
+  });
+
+  it("sends one-shot refresh=1 after saving a limit override", async () => {
+    renderUsage();
+    await screen.findByRole("link", { name: "Shop A" });
+    fireEvent.click(screen.getByRole("button", { name: "Hạn mức" }));
+    fireEvent.change(screen.getByLabelText("Sản phẩm"), { target: { value: "unlimited" } });
+    fireEvent.change(screen.getByLabelText("Lý do ngoại lệ *"), {
+      target: { value: "Điều chỉnh hạn mức" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức" }));
+
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith("/superadmin/tenants/shop-a/limits", {
+        limits: { max_products: null },
+        reset: [],
+        reason: "Điều chỉnh hạn mức",
+      }),
+    );
+    await waitFor(() =>
+      expect(latestUsageParams()).toMatchObject({ page: 1, per_page: 10, refresh: 1 }),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Trang sau" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(latestUsageParams()).toMatchObject({ page: 2 }));
+    expect(latestUsageParams()).not.toHaveProperty("refresh");
+  });
+
+  it("clamps a stale page back to the last available page", async () => {
+    let pageTwoCalls = 0;
+    vi.mocked(api.get).mockImplementation(async (url: string, config?: { params?: unknown }) => {
+      if (url !== "/superadmin/resources") return domainsResponse() as never;
+      const params = (config?.params ?? {}) as UsageParams;
+      if (Number(params.page ?? 1) === 2) {
+        pageTwoCalls += 1;
+        return usageResponse({ page: 2, lastPage: 1, total: 1 }) as never;
+      }
+      return usageResponse({ page: 1, lastPage: 2, total: 12 }) as never;
+    });
+    renderUsage();
+    await screen.findByRole("link", { name: "Shop A" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    await waitFor(() => expect(pageTwoCalls).toBe(1));
+    await waitFor(() => {
+      const previous = screen.getByRole("button", { name: "Trang trước" }) as HTMLButtonElement;
+      expect(previous.disabled).toBe(true);
+    });
+    expect(screen.getByText(/Hiển thị 1–10 trong 12 cửa hàng/)).toBeTruthy();
+    expect(pageTwoCalls).toBe(1);
+  });
+
+  it("gates embedded domains by permission and keeps the DomainsList fallback for domain-only users", async () => {
+    const first = renderUsage(createSuperAdminAccess({ permissions: ["operations.view"] }));
+    await screen.findByRole("link", { name: "Shop A" });
+    expect(screen.queryByText(/shop-a\.tenantify\.test/)).toBeNull();
+    expect(usageCalls()).toEqual([{ page: 1, per_page: 10 }]);
+    expect(
+      vi.mocked(api.get).mock.calls.some(([url]) => url === "/superadmin/domains"),
+    ).toBe(false);
+    first.unmount();
+
+    vi.mocked(api.get).mockClear();
+    renderUsage(createSuperAdminAccess({ permissions: ["tenants.view"] }));
+    expect(await screen.findByText("shop-a.tenantify.test")).toBeTruthy();
+    expect(
+      vi.mocked(api.get).mock.calls.some(([url]) => url === "/superadmin/domains"),
+    ).toBe(true);
+    expect(
+      vi.mocked(api.get).mock.calls.some(([url]) => url === "/superadmin/resources"),
+    ).toBe(false);
   });
 });

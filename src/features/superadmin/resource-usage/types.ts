@@ -5,6 +5,7 @@ import {
   nonnegativeSafeInteger,
   type CommercialResourceKey,
 } from "@/lib/plan-entitlement-display";
+import type { DomainItem } from "../domains/types";
 
 type ResourceValues = Record<string, number | null>;
 
@@ -25,9 +26,18 @@ export type ResourceRow = {
   report?: ResourceReport | null;
 };
 
+export type ResourcesMeta = {
+  current_page?: number;
+  last_page?: number;
+  per_page?: number;
+  total?: number;
+};
+
 export type ResourcesPayload = {
   generated_at?: string | null;
   tenants?: ResourceRow[] | null;
+  meta?: ResourcesMeta | null;
+  domains?: DomainItem[] | null;
 };
 
 export function resourceReportActive(row: ResourceRow): boolean | undefined {

@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { Wallet } from "lucide-react";
 import { EmptyState, SectionCard } from "@/components/admin/AdminUI";
 import { TablePagination } from "@/components/admin/TablePagination";
@@ -107,8 +108,7 @@ export default function CodSettlementHistorySection({
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)] px-3 py-1.5 text-xs"
                     >
                       <span className="font-medium text-[var(--app-card-foreground)]">
-                        {item.order_number ??
-                          (item.order_id ? `Đơn #${item.order_id}` : "Đơn")}
+                        <OrderNumberLink orderId={item.order_id} orderNumber={item.order_number} fallback="Đơn" />
                       </span>
                       <span className="text-[var(--app-muted-foreground)]">
                         Dự kiến {formatMoney(item.expected_dong ?? 0)} · Khớp{" "}

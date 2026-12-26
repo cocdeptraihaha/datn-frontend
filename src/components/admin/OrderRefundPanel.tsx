@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ReceiptText, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import RefundActionDialog from "@/components/admin/RefundActionDialog";
 import RefundRequestRow from "@/features/admin/payments/refunds/RefundRequestRow";
 import { useRefundActions } from "@/features/admin/payments/refunds/useRefundActions";
@@ -60,13 +59,6 @@ function OrderRefundPanelContent({
             {unlinkedRefunds.length}
           </span>
         </h5>
-        <Link
-          href="/admin/payments/refunds"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-[var(--app-muted-foreground)] hover:text-[var(--app-card-foreground)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
-        >
-          <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
-          Danh sách hoàn tiền
-        </Link>
       </div>
 
       {actions.actionError ? (
@@ -84,6 +76,7 @@ function OrderRefundPanelContent({
             key={row.id ?? `refund-${index}`}
             row={row}
             isOwner={isOwner}
+            embedded
             busyId={actions.busyId}
             onApprove={(target) => void actions.approve(target)}
             onAction={(kind, target) =>

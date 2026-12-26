@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -479,7 +480,7 @@ export default function ReconciliationDetailDialog({
                 <div className="rounded-xl bg-[var(--app-muted)] px-3 py-2">
                   <dt className="text-[11px] font-semibold uppercase tracking-wide text-[var(--app-muted-foreground)]">Đơn hàng</dt>
                   <dd className="mt-0.5 font-medium text-[var(--app-card-foreground)]">
-                    {detail.order_number ?? (detail.order_id ? `#${detail.order_id}` : "—")}
+                    <OrderNumberLink orderId={detail.order_id} orderNumber={detail.order_number} />
                   </dd>
                 </div>
                 <div className="rounded-xl bg-[var(--app-muted)] px-3 py-2">

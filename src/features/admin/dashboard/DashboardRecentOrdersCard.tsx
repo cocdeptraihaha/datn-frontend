@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import Link from "next/link";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 import { AdminCard, EmptyState, StatusPill } from "@/components/admin/AdminUI";
@@ -58,12 +59,7 @@ export default function DashboardRecentOrdersCard({
                   className="transition-colors hover:bg-[var(--app-muted)]"
                 >
                   <td className="px-5 py-3 font-medium text-[var(--app-card-foreground)]">
-                    {canViewOrders ? <Link
-                      href={`/admin/orders/${order.id}`}
-                      className="hover:text-[var(--app-accent-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
-                    >
-                      {order.order_number}
-                    </Link> : order.order_number}
+                    <OrderNumberLink orderId={order.id} orderNumber={order.order_number} disabled={!canViewOrders} />
                   </td>
                   <td className="px-5 py-3 text-[var(--app-muted-foreground)]">
                     {order.customer_name}

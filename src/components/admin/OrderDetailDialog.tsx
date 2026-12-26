@@ -7,6 +7,7 @@ import CodEvidenceDialog, {
 } from "@/components/admin/CodEvidenceDialog";
 import OrderDetailView from "@/features/admin/orders/OrderDetailView";
 import type { OrderInvoice, OrderRefundRow } from "@/components/admin/paymentOperations";
+import type { OrderItemPreview } from "@/lib/order-display";
 import type { CodEvidenceKind } from "@/lib/payment-form-schema";
 
 export interface OrderItem {
@@ -50,6 +51,9 @@ export interface OrderItem {
   invoice?: OrderInvoice | null;
   invoices?: OrderInvoice[] | null;
   refunds?: OrderRefundRow[] | null;
+  refund_links?: Array<{ id: number; status: string }>;
+  item_preview?: OrderItemPreview | null;
+  other_items_count?: number;
   returns?: Array<{
     id: number;
     reason?: string;
@@ -59,6 +63,7 @@ export interface OrderItem {
   items?: Array<{
     id: number;
     product_name: string;
+    image_url?: string | null;
     variant_title?: string;
     sku?: string;
     price: number;

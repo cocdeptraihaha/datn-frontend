@@ -78,6 +78,17 @@ test("guest places a cart COD order and merchant fulfills it to completion", asy
   const orderRow = page.locator("tr").filter({ has: page.getByText(orderNumber, { exact: true }) });
   await expect(orderRow).toBeVisible({ timeout: 120_000 });
 
+  // Order codes navigate to the merchant's numeric order detail, not a search
+  // or a guessed route derived from the visible order number.
+  const orderLink = orderRow.getByRole("link", { name: orderNumber, exact: true });
+  await expect(orderLink).toHaveAttribute("href", /^\/admin\/orders\/\d+$/);
+  const detailPath = await orderLink.getAttribute("href");
+  await orderLink.click();
+  await page.waitForURL(url => url.pathname === detailPath, { timeout: 120_000 });
+  await expect(page.getByRole("heading", { name: `Đơn hàng ${orderNumber}`, exact: true, level: 1 })).toBeVisible({ timeout: 60_000 });
+  await page.goto(`${APP}/admin/orders`, { waitUntil: "domcontentloaded" });
+  await expect(orderRow).toBeVisible({ timeout: 120_000 });
+
   for (const action of ["Xác nhận đơn", "Bắt đầu giao hàng", "Xác nhận đã giao", "Hoàn thành đơn"]) {
     await advanceOrderStatus(page, orderRow, orderNumber, action);
     await page.reload({ waitUntil: "domcontentloaded" });

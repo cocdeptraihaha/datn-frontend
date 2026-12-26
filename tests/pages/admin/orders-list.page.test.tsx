@@ -151,6 +151,33 @@ describe("AdminOrdersPage order links and action state", () => {
     });
   });
 
+  it("links each authoritative refund from the order list and dialog without mutation", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") return { data: { data: [{ ...makeListRow(11),
+        refund_links: [{ id: 101, status: "pending" }, { id: 102, status: "approved" }],
+        item_preview: { product_name: "Historic red shirt", variant_title: "SKU-RS", options_snapshot: { color: "Pink", size: "S" }, image_url: "https://media.example.invalid/cover.jpg" }, other_items_count: 2 }],
+        meta: { current_page: 1, last_page: 1, per_page: 15, total: 1, status_counts: { all: 1 } } } };
+      if (url === "/admin/orders/11") return { data: { data: { ...makeOrder(11),
+        refunds: [{ id: 101, status: "pending", is_cancellation_refund: true }, { id: 102, status: "approved" }],
+        items: [{ id: 1, product_name: "Demo shirt", image_url: "https://media.example.invalid/shirt.png", quantity: 1, price: 1000 }] } } };
+      return emptyAfterSales;
+    });
+    render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    const name = await screen.findByText("Historic red shirt");
+    expect(screen.getByText("S - Pink")).toBeTruthy();
+    expect(screen.getByText("và 2 sản phẩm khác")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Historic red shirt" }).getAttribute("src")).toBe("https://media.example.invalid/cover.jpg");
+    expect(name.compareDocumentPosition(screen.getByRole("link", { name: "ORD-11" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "Hoàn tiền #101" })).getAttribute("href")).toBe("/admin/payments/refunds?refund_id=101&tenant=tenant-1");
+    expect(screen.getByRole("link", { name: "Hoàn tiền #102" }).getAttribute("href")).toBe("/admin/payments/refunds?refund_id=102&tenant=tenant-1");
+    fireEvent.click(screen.getByRole("button", { name: "Xem & Xử lý" }));
+    expect(await screen.findByRole("img", { name: "Demo shirt" })).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Hoàn tiền #101" }).length).toBeGreaterThan(1);
+    expect(screen.getByRole("link", { name: "Mở hồ sơ hoàn tiền #101" }).getAttribute("href")).toBe("/admin/payments/refunds?refund_id=101&tenant=tenant-1");
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
   it("loads dashboard order status and COD remittance filters", async () => {
     navigation.search = "status=open&cod_pending_remittance=1";
     render(<AdminOrdersPage />, { wrapper: QueryWrapper });
@@ -576,4 +603,32 @@ describe("AdminOrdersPage order links and action state", () => {
     expect(api.post).toHaveBeenCalledTimes(1);
     expect(detailCalls).toBe(2);
   });
+
+  it("refreshes the active order drawer after successful paid cancellation", async () => {
+    const initial = { ...makeOrder(11), financial_status: "paid", payment_method: "banking",
+      allowed_actions: ["cancel"], merchant_cancellation: { allowed: true, refund_dong: 360000 } };
+    const fresh = { ...initial, status: "cancelled", allowed_actions: [],
+      refunds: [{ id: 8, amount_dong: 360000, status: "pending", is_cancellation_refund: true }] };
+    let detailCalls = 0;
+    navigation.search = "orderId=11";
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders") return { data: { data: [makeListRow(11)], meta: {
+        current_page: 1, last_page: 1, per_page: 15, total: 1, status_counts: { all: 1 } } } };
+      if (url === "/admin/orders/11") return { data: { data: ++detailCalls === 1 ? initial : fresh } };
+      return emptyAfterSales;
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: { status: "cancelled", allowed_actions: [] } } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+      fireEvent.click(await screen.findByRole("button", { name: /& l.p ho.n ti.n/i }));
+      await waitFor(() => expect(detailCalls).toBe(2));
+      expect(api.put).toHaveBeenCalledWith("/admin/orders/11/status", { status: "cancelled" });
+      expect(api.put).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText(/Ngh\u0129a v\u1ee5 ho\u00e0n ti\u1ec1n do h\u1ee7y \u0111\u01a1n/i)).toBeTruthy();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
 });

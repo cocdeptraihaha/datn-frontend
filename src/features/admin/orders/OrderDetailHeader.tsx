@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowLeft, X } from "lucide-react";
-import { formatDateTime } from "@/lib/format";
+import RefundRecordLinks from "@/components/admin/RefundRecordLinks";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import {
   FulfillmentStatusBadge,
   OrderStatusBadge,
@@ -57,6 +58,9 @@ export default function OrderDetailHeader({
   const completeVisible = status === "confirmed" && can("complete");
   const cancelVisible =
     !cancelled && status !== "completed" && can("cancel");
+  const cancellation = order.merchant_cancellation as { allowed?: boolean; refund_dong?: number; reason?: string | null; code?: string | null } | undefined;
+  const cancellationRefund = cancelVisible && Number(cancellation?.refund_dong ?? 0) > 0 ? Number(cancellation?.refund_dong) : 0;
+  const cancellationBlockedReason = !cancelVisible && !cancelled && status !== "completed" && fulfillment === "unfulfilled" && cancellation?.allowed === false ? cancellation.reason : null;
   const dispatchVisible =
     !cancelled && fulfillment === "unfulfilled" && can("dispatch");
   const deliveredVisible =
@@ -74,6 +78,7 @@ export default function OrderDetailHeader({
   const refusedVisible =
     Boolean(onRefused) &&
     cancelVisible &&
+    cancellationRefund === 0 &&
     status === "confirmed" &&
     ["unfulfilled", "shipped"].includes(fulfillment);
 
@@ -155,6 +160,9 @@ export default function OrderDetailHeader({
               </dd>
             </div>
           </dl>
+          <div className="mt-2 empty:hidden">
+            <RefundRecordLinks refunds={order.refunds ?? order.refund_links} />
+          </div>
         </div>
       </div>
 
@@ -248,7 +256,9 @@ export default function OrderDetailHeader({
                 if (
                   typeof window === "undefined" ||
                   window.confirm(
-                    "Hủy đơn hàng này và tự động hoàn trả tồn kho?",
+                    cancellationRefund > 0
+                      ? `Hủy đơn, giải phóng tồn kho và lập nghĩa vụ hoàn tiền ${formatMoney(cancellationRefund)}? Phiếu chờ chủ cửa hàng duyệt và xác nhận chứng từ. Hệ thống không tự chuyển tiền.`
+                      : "Hủy đơn hàng này và tự động hoàn trả tồn kho?",
                   )
                 ) {
                   onUpdateStatus({ status: "cancelled" });
@@ -256,11 +266,19 @@ export default function OrderDetailHeader({
               }}
               className={dangerButtonClass}
             >
-              Hủy đơn (hoàn tồn kho)
+              {cancellationRefund > 0 ? "Hủy đơn & lập hoàn tiền" : "Hủy đơn (hoàn tồn kho)"}
             </button>
           ) : null}
         </div>
       ) : null}
+      {cancellationRefund > 0 && (
+        <p className="mt-3 rounded-lg border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-3 py-2 text-xs text-[var(--app-warning)]">
+          Hủy đơn sẽ giải phóng tồn kho và lập nghĩa vụ hoàn tiền <strong>{formatMoney(cancellationRefund)}</strong> chờ chủ cửa hàng xử lý. Không tự chuyển tiền.
+        </p>
+      )}
+      {cancellationBlockedReason && (
+        <p className="mt-3 text-xs font-medium text-[var(--app-warning)]">Chưa thể hủy đơn: {cancellationBlockedReason}</p>
+      )}
     </header>
   );
 }

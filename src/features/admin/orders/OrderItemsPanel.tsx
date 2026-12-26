@@ -2,6 +2,8 @@
 
 import { Package, ReceiptText } from "lucide-react";
 import { formatMoney } from "@/lib/format";
+import OrderProductThumbnail from "@/components/OrderProductThumbnail";
+import { orderVariantLabel } from "@/lib/order-display";
 
 const asItems = (value: unknown): Array<Record<string, unknown>> =>
   Array.isArray(value)
@@ -60,29 +62,32 @@ export default function OrderItemsPanel({
             const quantity = numberValue(item.quantity, 0);
             const lineTotal = numberValue(item.total, unitPrice * quantity);
             const name = String(item.product_name || item.name || "Sản phẩm");
-            const variantTitle = String(item.variant_title || "").trim();
+            const variantTitle = orderVariantLabel(item);
             const sku = String(item.sku || "").trim();
             return (
               <li
                 key={String(item.id ?? `item-${index}`)}
                 className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5"
               >
-                <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold text-[var(--app-card-foreground)]">
-                    {name}
-                  </p>
-                  {variantTitle || sku ? (
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--app-muted-foreground)]">
-                      {variantTitle ? (
-                        <span className="break-words">{variantTitle}</span>
-                      ) : null}
-                      {sku ? (
-                        <span>
-                          SKU: <span className="font-mono">{sku}</span>
-                        </span>
-                      ) : null}
+                <div className="flex min-w-0 items-start gap-3">
+                  <OrderProductThumbnail imageUrl={item.image_url} name={name} />
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-[var(--app-card-foreground)]">
+                      {name}
                     </p>
-                  ) : null}
+                    {variantTitle || sku ? (
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--app-muted-foreground)]">
+                        {variantTitle ? (
+                          <span className="break-words">{variantTitle}</span>
+                        ) : null}
+                        {sku ? (
+                          <span>
+                            SKU: <span className="font-mono">{sku}</span>
+                          </span>
+                        ) : null}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center justify-between gap-3 text-xs sm:flex-col sm:items-end sm:justify-start sm:gap-0.5 sm:text-right">
                   <span className="whitespace-nowrap tabular-nums text-[var(--app-muted-foreground)]">

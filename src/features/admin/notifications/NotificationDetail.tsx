@@ -1,7 +1,7 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useEffect, useRef } from "react";
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import api from "@/lib/api";
@@ -103,7 +103,7 @@ export default function NotificationDetail({
       ) : selected ? (
         <div className="space-y-3">
           <h2 className="break-words text-lg font-semibold text-[var(--app-card-foreground)]">
-            Đơn hàng {selected.order_number} đã được đặt
+            Đơn hàng <OrderNumberLink orderId={selected.id} orderNumber={selected.order_number} tenantId={tenantId} /> đã được đặt
           </h2>
           <dl className="space-y-2 text-sm text-[var(--app-card-foreground)]">
             <div>
@@ -143,13 +143,10 @@ export default function NotificationDetail({
               </button>
             </div>
           ) : null}
-          <Link
-            href={`/admin/orders?orderId=${selected.id}`}
-            className={ACTION}
-          >
+          <OrderNumberLink orderId={selected.id} tenantId={tenantId} className={ACTION}>
             Xem đơn hàng{" "}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          </OrderNumberLink>
         </div>
       ) : null}
     </section>

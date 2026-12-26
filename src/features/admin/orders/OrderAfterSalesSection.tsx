@@ -161,7 +161,7 @@ function OrderAfterSalesSectionContent({
   const canDecideLegacy = access.can("orders.update_status");
   const isOwner = access.role === "owner";
 
-  const [legacyOpen, setLegacyOpen] = useState(false);
+  const [legacyChoice, setLegacyChoice] = useState<{ key: string; open: boolean } | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
   const [busyRowId, setBusyRowId] = useState<string | number | null>(null);
   const [legacyNotes, setLegacyNotes] = useState<Record<string, string>>({});
@@ -193,6 +193,13 @@ function OrderAfterSalesSectionContent({
   const unlinkedRefundCount = (refunds ?? []).filter(
     (row) => !isAfterSaleLinkedRefund(row),
   ).length;
+  // Immediately expose a newly created cancellation obligation. Other
+  // historical refund panels retain the existing collapsed-by-default UX.
+  const outstandingCancellation = (refunds ?? []).find(
+    (row) => row.is_cancellation_refund === true && ["pending", "approved"].includes(String(row.status)),
+  );
+  const legacyKey = `${String(orderId)}:${outstandingCancellation?.id ?? ""}`;
+  const legacyOpen = legacyChoice?.key === legacyKey ? legacyChoice.open : Boolean(outstandingCancellation);
   const legacyReturns = asRecordArray(order.returns);
   const orderItems = asRecordArray(order.items);
   const showAfterSalesError = canViewReturns && afterSalesQuery.isError;
@@ -469,7 +476,7 @@ function OrderAfterSalesSectionContent({
             type="button"
             data-testid="legacy-order-panel-toggle"
             aria-expanded={legacyOpen}
-            onClick={() => setLegacyOpen((current) => !current)}
+            onClick={() => setLegacyChoice({ key: legacyKey, open: !legacyOpen })}
             className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-[var(--app-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--app-focus)] sm:px-5"
           >
             <span className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-[var(--app-card-foreground)]">

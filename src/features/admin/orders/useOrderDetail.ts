@@ -146,7 +146,13 @@ export default function useOrderDetail() {
       const saved = unwrapEntity<Record<string, unknown>>(response.data);
       if (saved) mergeOrder(saved);
       toast.success(successMessage);
-      await refreshOrderQueries().catch(() => undefined);
+      // The status write returns a lean resource. On cancellation there may
+      // be a new pending refund, visible only on the full order detail.
+      if (updates.status === "cancelled") {
+        if (!(await resyncOrder())) toast.error(syncFailureMessage);
+      } else {
+        await refreshOrderQueries().catch(() => undefined);
+      }
     } catch (err: unknown) {
       const duplicate = isStaleMoneyError(err);
       if (isAmbiguousWriteError(err) || duplicate) {

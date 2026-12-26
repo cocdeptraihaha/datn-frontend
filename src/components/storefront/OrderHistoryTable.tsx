@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import { formatDate, formatMoney } from "@/lib/format";
+import OrderProductThumbnail from "@/components/OrderProductThumbnail";
+import { orderVariantLabel } from "@/lib/order-display";
 import type { CustomerHistoryOrder } from "@/features/customer-orders/queries";
 
 import {
@@ -41,15 +43,17 @@ function StatusBadge({ meta, scope }: { meta: StatusMeta; scope: string }) {
 interface OrderHistoryTableProps {
   orders: CustomerHistoryOrder[];
   renderAction: (order: CustomerHistoryOrder) => ReactNode;
+  onOpenOrder?: (order: CustomerHistoryOrder) => void;
 }
 
-export function OrderHistoryTable({ orders, renderAction }: OrderHistoryTableProps) {
+export function OrderHistoryTable({ orders, renderAction, onOpenOrder }: OrderHistoryTableProps) {
   return (
     <div role="list" aria-label="Lịch sử đơn hàng" className="space-y-3">
       {orders.map((order) => {
         const items = order.items ?? [];
-        const visibleItems = items.slice(0, 2);
-        const remainingCount = Math.max(items.length - visibleItems.length, 0);
+        const first = items[0];
+        const variant = orderVariantLabel(first);
+        const remainingCount = Math.max(items.length - 1, 0);
         const totalQuantity = items.reduce(
           (sum, item) => sum + (Number(item.quantity) || 0),
           0,
@@ -64,63 +68,44 @@ export function OrderHistoryTable({ orders, renderAction }: OrderHistoryTablePro
             role="listitem"
             className="min-w-0 overflow-hidden rounded-xl border border-tenant-foreground/10 bg-tenant-surface shadow-sm"
           >
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 p-4">
-              <div className="min-w-0">
-                <p className="break-all font-mono text-sm font-semibold text-tenant-foreground">
-                  {order.order_number}
-                </p>
-                <p className="mt-0.5 text-xs text-tenant-foreground/70">
-                  {formatDate(order.created_at ?? "")}
-                </p>
+            <div className="space-y-3 p-4">
+              <div className="flex min-w-0 items-start gap-3">
+                {first ? <OrderProductThumbnail imageUrl={first.image_url} name={first.product_name} storefront className="h-16 w-16" /> : null}
+                <div className="min-w-0 flex-1">
+                  {first ? <>
+                    <p className="break-words text-sm font-semibold text-tenant-foreground">{first.product_name}</p>
+                    {variant ? <p className="break-words text-xs text-tenant-foreground/70">{variant}</p> : null}
+                    {remainingCount > 0 ? <p className="text-xs font-medium text-tenant-foreground/70">{`và ${remainingCount} sản phẩm khác`}</p> : null}
+                    <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-tenant-foreground/80">
+                      {first.price !== undefined && first.price !== null ? <span className="tabular-nums">{`Đơn giá ${formatMoney(first.price)}`}</span> : null}
+                      <span className="font-medium tabular-nums">{`SL ${first.quantity}`}</span>
+                    </div>
+                  </> : <p className="text-xs text-tenant-foreground/70">Chưa có chi tiết sản phẩm</p>}
+                </div>
               </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <StatusBadge meta={orderStatus} scope="Đơn hàng" />
-                <StatusBadge meta={fulfillment} scope="Giao hàng" />
-                <StatusBadge meta={financial} scope="Thanh toán" />
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs text-tenant-foreground">
+                    {onOpenOrder ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenOrder(order)}
+                        className="break-all rounded-sm text-left font-mono font-semibold text-tenant-foreground underline underline-offset-2 hover:text-tenant-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
+                        aria-label={`Xem chi tiết đơn ${order.order_number}`}
+                      >
+                        {order.order_number}
+                      </button>
+                    ) : <span className="break-all font-mono font-semibold text-tenant-foreground">{order.order_number}</span>}
+                  </div>
+                  <p className="mt-0.5 text-xs text-tenant-foreground/70">{formatDate(order.created_at ?? "")}</p>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <StatusBadge meta={orderStatus} scope="Đơn hàng" />
+                  <StatusBadge meta={fulfillment} scope="Giao hàng" />
+                  <StatusBadge meta={financial} scope="Thanh toán" />
+                </div>
               </div>
             </div>
-            {visibleItems.length > 0 ? (
-              <div className="border-t border-tenant-foreground/10 bg-tenant-background px-4 py-3">
-                <ul className="divide-y divide-tenant-foreground/10">
-                  {visibleItems.map((item) => (
-                    <li
-                      key={String(item.id)}
-                      className="flex min-w-0 items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="break-words text-sm font-medium text-tenant-foreground">
-                          {item.product_name}
-                        </p>
-                        {item.variant_title ? (
-                          <p className="break-words text-xs text-tenant-foreground/70">
-                            {item.variant_title}
-                          </p>
-                        ) : null}
-                      </div>
-                      <div className="shrink-0 text-right text-xs text-tenant-foreground/80">
-                        {item.price !== undefined && item.price !== null ? (
-                          <p className="whitespace-nowrap tabular-nums">
-                            {`Đơn giá ${formatMoney(item.price)}`}
-                          </p>
-                        ) : null}
-                        <p className="mt-0.5 whitespace-nowrap font-medium tabular-nums text-tenant-foreground">
-                          {`SL ${item.quantity}`}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                {remainingCount > 0 ? (
-                  <p className="mt-2 text-xs font-medium text-tenant-foreground/70">
-                    {`+${remainingCount} sản phẩm khác`}
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <div className="border-t border-tenant-foreground/10 bg-tenant-background px-4 py-3 text-xs text-tenant-foreground/70">
-                Chưa có chi tiết sản phẩm
-              </div>
-            )}
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-tenant-foreground/10 p-4">
               <div className="min-w-0">
                 <p className="text-xs text-tenant-foreground/70">{`${totalQuantity} sản phẩm`}</p>

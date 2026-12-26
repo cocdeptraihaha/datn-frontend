@@ -1,5 +1,7 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
+import { RefundRecordLink } from "@/components/admin/RefundRecordLinks";
 import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import {
@@ -38,6 +40,7 @@ const dangerButtonClass =
 type RefundRequestRowProps = {
   row: OrderRefundRow;
   isOwner: boolean;
+  embedded?: boolean;
   busyId: number | null;
   onApprove: (row: OrderRefundRow) => void;
   onAction: (kind: RefundActionKind, row: OrderRefundRow) => void;
@@ -46,6 +49,7 @@ type RefundRequestRowProps = {
 export default function RefundRequestRow({
   row,
   isOwner,
+  embedded = false,
   busyId,
   onApprove,
   onAction,
@@ -55,6 +59,7 @@ export default function RefundRequestRow({
   const approved = status === "approved";
   const busy = busyId === row.id;
   const linkedAfterSale = isAfterSaleLinkedRefund(row);
+  const cancellationRefund = row.is_cancellation_refund === true;
 
   return (
     <article
@@ -71,6 +76,7 @@ export default function RefundRequestRow({
           >
             {refundStatusLabel(row.status)}
           </span>
+          {cancellationRefund && <span className="inline-flex rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--app-warning)]">Nghĩa vụ hoàn tiền do hủy đơn</span>}
           {linkedAfterSale ? (
             <span className="inline-flex rounded-full border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--app-info)]">
               Từ đổi trả / hoàn tiền
@@ -78,14 +84,11 @@ export default function RefundRequestRow({
           ) : null}
         </div>
         <p className="text-xs text-[var(--app-muted-foreground)]">
-          {row.order_number
-            ? `Đơn ${row.order_number}`
-            : row.order_id
-              ? `Đơn #${row.order_id}`
-              : "Không gắn đơn"}
+          <OrderNumberLink orderId={row.order_id} orderNumber={row.order_number} fallback="Không gắn đơn" prefix="Đơn " />
           {row.return_id ? ` · Trả hàng #${row.return_id}` : ""}
           {row.created_at ? ` · ${formatDateTime(row.created_at)}` : ""}
         </p>
+        {embedded && <RefundRecordLink refundId={row.id} label={row.id ? `Mở hồ sơ hoàn tiền #${row.id}` : undefined} className="text-xs" />}
         {row.reason ? (
           <p className="text-sm text-[var(--app-card-foreground)]">
             {row.reason}
@@ -131,14 +134,16 @@ export default function RefundRequestRow({
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                 {busy ? "Đang duyệt…" : "Duyệt"}
               </button>
-              <button
-                type="button"
-                onClick={() => onAction("reject", row)}
-                disabled={busyId !== null}
-                className={dangerButtonClass}
-              >
-                Từ chối
-              </button>
+              {!cancellationRefund && (
+                <button
+                  type="button"
+                  onClick={() => onAction("reject", row)}
+                  disabled={busyId !== null}
+                  className={dangerButtonClass}
+                >
+                  Từ chối
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -150,14 +155,16 @@ export default function RefundRequestRow({
               >
                 Xác nhận đã hoàn
               </button>
-              <button
-                type="button"
-                onClick={() => onAction("reject", row)}
-                disabled={busyId !== null}
-                className={dangerButtonClass}
-              >
-                Từ chối
-              </button>
+              {!cancellationRefund && (
+                <button
+                  type="button"
+                  onClick={() => onAction("reject", row)}
+                  disabled={busyId !== null}
+                  className={dangerButtonClass}
+                >
+                  Từ chối
+                </button>
+              )}
             </>
           )}
         </div>

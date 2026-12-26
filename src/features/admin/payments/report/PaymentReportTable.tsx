@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { Download } from "lucide-react";
 import { EmptyState, SectionCard } from "@/components/admin/AdminUI";
 import { formatVnDateTime } from "@/lib/date-utils";
@@ -69,7 +70,7 @@ export default function PaymentReportTable({
                     {SOURCE_LABEL[row.source] ?? row.source}
                   </td>
                   <td className="px-5 py-3 font-medium text-[var(--app-card-foreground)]">
-                    {row.order_number || `#${row.order_id}`}
+                    <OrderNumberLink orderId={row.order_id} orderNumber={row.order_number} />
                   </td>
                   <td className="px-5 py-3 text-[var(--app-muted-foreground)]">
                     {METHOD_LABEL[row.payment_method] ?? row.payment_method}

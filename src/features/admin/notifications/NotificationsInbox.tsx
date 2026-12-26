@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -67,23 +68,22 @@ export default function NotificationsInbox({
               const unread = isNotificationUnread(notice);
               const current = notice.id === orderId;
               return (
-                <li key={notice.id}>
-                  <Link
-                    href={`/admin/notifications?orderId=${notice.id}`}
-                    aria-current={current ? "true" : undefined}
-                    className={`flex min-h-14 min-w-0 items-start gap-3 px-4 py-3 ${current ? "bg-[var(--app-accent)]" : "hover:bg-[var(--app-muted)]"} ${FOCUS}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-[var(--app-primary)]" : "bg-[var(--app-border)]"}`}
-                    />
-                    <span className="min-w-0 space-y-1">
-                      <span className="sr-only">
-                        {unread ? "Chưa đọc" : "Đã đọc"}.{" "}
-                      </span>
-                      <span className="block break-words text-sm font-semibold text-[var(--app-card-foreground)]">
-                        Đơn hàng {notice.order_number} đã được đặt
-                      </span>
+                <li key={notice.id} className={`flex min-h-14 min-w-0 items-start gap-3 px-4 py-3 ${current ? "bg-[var(--app-accent)]" : "hover:bg-[var(--app-muted)]"}`}>
+                  <span
+                    aria-hidden="true"
+                    className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-[var(--app-primary)]" : "bg-[var(--app-border)]"}`}
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="break-words text-sm font-semibold text-[var(--app-card-foreground)]">
+                      <span className="sr-only">{unread ? "Chưa đọc" : "Đã đọc"}. </span>
+                      Đơn hàng <OrderNumberLink orderId={notice.id} orderNumber={notice.order_number} tenantId={tenantId} /> đã được đặt
+                    </div>
+                    <Link
+                      href={`/admin/notifications?orderId=${notice.id}`}
+                      aria-current={current ? "true" : undefined}
+                      className={`block min-w-0 rounded-sm ${FOCUS}`}
+                      aria-label={`Xem thông báo của đơn ${notice.order_number}`}
+                    >
                       <span className="block break-words text-sm text-[var(--app-card-foreground)]">
                         {notice.customer_name || "Khách mua hàng"}
                       </span>
@@ -93,8 +93,9 @@ export default function NotificationsInbox({
                       >
                         {orderNotificationTime(notice.created_at)}
                       </time>
-                    </span>
-                  </Link>
+                      <span className="mt-1 block text-xs font-semibold text-[var(--app-primary)] underline underline-offset-2">Xem thông báo</span>
+                    </Link>
+                  </div>
                 </li>
               );
             })}

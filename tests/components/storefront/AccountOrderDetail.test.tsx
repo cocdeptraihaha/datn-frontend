@@ -54,6 +54,7 @@ const baseOrder = {
       quantity: 2,
       total: 300000,
       options_snapshot: { "Màu sắc": "Đỏ", "Kích thước": "M" },
+      image_url: "https://media.example.invalid/historic-shirt.jpg",
     },
     {
       id: 2,
@@ -358,7 +359,9 @@ describe("customer order detail", () => {
     const { container } = renderDetail();
 
     await screen.findByText("Tiến trình giao hàng");
-    expect(screen.getByText("Đỏ / M")).toBeTruthy();
+    expect(screen.getByText("M - Đỏ")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Áo" }).getAttribute("src")).toBe("https://media.example.invalid/historic-shirt.jpg");
+    expect(screen.getByRole("img", { name: "Chưa có ảnh: Quần" })).toBeTruthy();
     expect(screen.queryByText(/SKU/)).toBeNull();
     expect(screen.getByText(/2 × 150\.000/)).toBeTruthy();
     expect(

@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Loader2, Mail, MapPin, Phone, Star } from "lucide-react";
 import {
@@ -154,7 +155,7 @@ export default function CustomerDetailDialog({
                       className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium truncate">{order.order_number}</p>
+                        <p className="font-medium break-words"><OrderNumberLink orderId={order.id} orderNumber={order.order_number} /></p>
                         <p className="text-xs text-[var(--app-muted-foreground)]">
                           {formatDateTime(order.created_at)} · {order.payment_method.toUpperCase()}
                         </p>

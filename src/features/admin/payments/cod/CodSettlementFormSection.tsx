@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { Loader2, Wallet } from "lucide-react";
 import { SectionCard } from "@/components/admin/AdminUI";
 import { formatMoney } from "@/lib/format";
@@ -75,9 +76,9 @@ export default function CodSettlementFormSection({
               {eligible.map((order) => {
                 const checked = parsedOrderIds.ids.includes(order.id);
                 return (
-                  <label
+                  <div
                     key={order.id}
-                    className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                    className={`flex min-h-11 items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                       checked
                         ? "border-[var(--app-focus)] bg-[var(--app-accent)] text-[var(--app-accent-foreground)]"
                         : "border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-card-foreground)]"
@@ -85,6 +86,8 @@ export default function CodSettlementFormSection({
                   >
                     <input
                       type="checkbox"
+                      id={`cod-eligible-${order.id}`}
+                      aria-label={`Chọn đơn ${order.order_number}`}
                       checked={checked}
                       onChange={() => toggleOrder(order.id)}
                       disabled={submitting}
@@ -92,8 +95,9 @@ export default function CodSettlementFormSection({
                     />
                     <span className="min-w-0">
                       <span className="block font-semibold">
-                        {order.order_number}
+                        <OrderNumberLink orderId={order.id} orderNumber={order.order_number} disabled={submitting} />
                       </span>
+                      <label htmlFor={`cod-eligible-${order.id}`} className="block cursor-pointer">
                       {order.customer_name ? (
                         <span className="block text-[var(--app-muted-foreground)]">
                           {order.customer_name}
@@ -102,8 +106,9 @@ export default function CodSettlementFormSection({
                       <span className="block tabular-nums">
                         Đã thu: {formatMoney(order.expected_dong)}
                       </span>
+                      </label>
                     </span>
-                  </label>
+                  </div>
                 );
               })}
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { TriangleAlert } from "lucide-react";
 import { EmptyState, SectionCard, StatusPill } from "@/components/admin/AdminUI";
 import { TablePagination } from "@/components/admin/TablePagination";
@@ -93,7 +94,7 @@ export default function ReconciliationsTable({
                     </span>
                   </td>
                   <td className="px-5 py-3 font-medium text-[var(--app-card-foreground)]">
-                    {row.order_number ?? (row.order_id ? `#${row.order_id}` : "—")}
+                    <OrderNumberLink orderId={row.order_id} orderNumber={row.order_number} />
                   </td>
                   <td className="px-5 py-3 text-[var(--app-muted-foreground)]">
                     {row.source ? SOURCE_LABEL[row.source] ?? row.source : "—"}

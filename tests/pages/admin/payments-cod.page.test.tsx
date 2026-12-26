@@ -131,6 +131,13 @@ describe("admin COD settlement page", () => {
     );
 
     const checkbox = await screen.findByRole("checkbox");
+    const orderLink = screen.getByRole("link", { name: "ORD-C42" });
+    expect(orderLink.getAttribute("href")).toBe("/admin/orders/42");
+    expect(screen.getByRole("link", { name: "ORD-C41" }).getAttribute("href")).toBe("/admin/orders/41");
+    // Clicking the order link should not toggle its separate COD checkbox.
+    orderLink.addEventListener("click", event => event.preventDefault(), { once: true });
+    fireEvent.click(orderLink);
+    expect((checkbox as HTMLInputElement).checked).toBe(false);
     fireEvent.click(checkbox);
     expect((screen.getByLabelText("Mã đơn COD (cách nhau dấu phẩy)") as HTMLInputElement).value).toBe(
       "42",

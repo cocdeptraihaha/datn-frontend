@@ -31,6 +31,7 @@ const NO_ORDER_FILTERS: CustomerOrderHistoryFilters = {};
 export default function AccountOrdersPanel({ active }: { active: boolean }) {
   const { theme } = useStorefrontTheme();
   const [ordersPage, setOrdersPage] = useState(1);
+  const [openOrderNumber, setOpenOrderNumber] = useState<string | null>(null);
   const [orderSearchDraft, setOrderSearchDraft] = useState("");
   const [appliedOrderNumber, setAppliedOrderNumber] = useState<string | null>(null);
   const ordersQuery = useCustomerOrderHistoryQuery(
@@ -169,9 +170,13 @@ export default function AccountOrdersPanel({ active }: { active: boolean }) {
         <div className="space-y-3">
           <OrderHistoryTable
             orders={orders}
+            onOpenOrder={(order) => setOpenOrderNumber(order.order_number)}
             renderAction={(order) => {
               return (
-                <Dialog>
+                <Dialog
+                  open={openOrderNumber === order.order_number}
+                  onOpenChange={open => setOpenOrderNumber(current => open ? order.order_number : current === order.order_number ? null : current)}
+                >
                   <DialogTrigger asChild>
                     <button
                       type="button"

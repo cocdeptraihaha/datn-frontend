@@ -1,5 +1,6 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -112,11 +113,9 @@ export default function RefundActionDialog({
       description={
         <>
           {formatMoney(refundAmountDong(refund))}
-          {refund.order_number
-            ? ` · Đơn ${refund.order_number}`
-            : refund.order_id
-              ? ` · Đơn #${refund.order_id}`
-              : ""}
+          {refund.order_number || refund.order_id ? (
+            <> · <OrderNumberLink orderId={refund.order_id} orderNumber={refund.order_number} prefix="Đơn " disabled={submitting} /></>
+          ) : null}
         </>
       }
       onClose={onClose}

@@ -7,15 +7,15 @@ import { unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
 import { adminPageInfo, type AdminPageInfo } from "@/lib/query-results";
 import type { OrderRefundRow } from "@/components/admin/paymentOperations";
 
-export function useRefundList(tenantId: string) {
+export function useRefundList(tenantId: string, refundId: number | null = null) {
   const [page, setPage] = useState(1);
 
   const query = useQuery({
-    queryKey: ["admin", "refunds", tenantId, page],
+    queryKey: ["admin", "refunds", tenantId, page, refundId],
     queryFn: async ({ signal }) =>
       (
         await api.get("/admin/refunds", {
-          params: { page },
+          params: { page: refundId === null ? page : 1, ...(refundId !== null ? { refund_id: refundId } : {}) },
           signal,
           headers: { "X-Tenant-Id": tenantId },
         })
@@ -29,7 +29,8 @@ export function useRefundList(tenantId: string) {
     }
   }, [query.isError, query.error]);
 
-  const rows = unwrapList<OrderRefundRow>(query.data);
+  const list = unwrapList<OrderRefundRow>(query.data);
+  const rows = refundId === null ? list : list.filter(row => row.id === refundId);
   const pageInfo: AdminPageInfo | null = adminPageInfo(query.data);
   const meta = unwrapMeta(query.data);
 

@@ -1,5 +1,9 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
+import RefundRecordLinks from "@/components/admin/RefundRecordLinks";
+import OrderProductThumbnail from "@/components/OrderProductThumbnail";
+import { orderVariantLabel, remainingOrderItems } from "@/lib/order-display";
 import { Eye, RefreshCw, ShoppingBag } from "lucide-react";
 import type { AdminPageInfo } from "@/lib/query-results";
 import { TablePagination } from "@/components/admin/TablePagination";
@@ -57,7 +61,7 @@ export default function OrderListTable({
           <table className="w-full text-left text-sm">
             <thead className="bg-[var(--app-muted)] border-b border-[var(--app-border)] text-[var(--app-muted-foreground)] text-xs font-bold uppercase tracking-wider">
               <tr>
-                <th className="py-3.5 px-6">Mã đơn</th>
+                <th className="py-3.5 px-6">Sản phẩm / Mã đơn</th>
                 <th className="py-3.5 px-6">Khách hàng</th>
                 <th className="py-3.5 px-6">Thanh toán</th>
                 <th className="py-3.5 px-6">Giao hàng</th>
@@ -67,18 +71,32 @@ export default function OrderListTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--app-border)]">
-              {orders.map((order) => (
+              {orders.map((order) => {
+                const first = order.item_preview ? { ...order.items?.[0], ...order.item_preview } : order.items?.[0];
+                const variant = orderVariantLabel(first);
+                const otherCount = remainingOrderItems(order.other_items_count, order.items?.length ?? 0);
+                return (
                 <tr
                   key={order.id}
                   aria-busy={isPending(order.id)}
                   className="hover:bg-[var(--app-muted)] transition-colors"
                 >
-                  <td className="py-4 px-6">
-                    <div className="font-bold text-[var(--app-card-foreground)]">
-                      {order.order_number}
-                    </div>
-                    <div className="text-[11px] text-[var(--app-muted-foreground)]">
-                      {new Date(order.created_at).toLocaleString("vi-VN")}
+                  <td className="min-w-[15rem] max-w-[24rem] py-4 px-6">
+                    <div className="flex items-start gap-3">
+                      {first?.product_name ? <OrderProductThumbnail imageUrl={first.image_url} name={first.product_name} /> : null}
+                      <div className="min-w-0">
+                        {first?.product_name ? <>
+                          <div className="break-words font-bold text-[var(--app-card-foreground)]">{first.product_name}</div>
+                          {variant ? <div className="break-words text-xs text-[var(--app-muted-foreground)]">{variant}</div> : null}
+                          {otherCount > 0 ? <div className="text-xs text-[var(--app-muted-foreground)]">{`và ${otherCount} sản phẩm khác`}</div> : null}
+                        </> : <div className="text-xs text-[var(--app-muted-foreground)]">Chưa có chi tiết sản phẩm</div>}
+                        <div className="mt-1 break-all text-xs">
+                          <OrderNumberLink orderId={order.id} orderNumber={order.order_number} />
+                        </div>
+                        <div className="text-[11px] text-[var(--app-muted-foreground)]">
+                          {new Date(order.created_at).toLocaleString("vi-VN")}
+                        </div>
+                      </div>
                     </div>
                   </td>
                   <td className="py-4 px-6">
@@ -93,6 +111,7 @@ export default function OrderListTable({
                     <div className="flex flex-col items-start gap-1">
                       <PaymentStatusBadge status={order.financial_status} />
                       <PaymentMethodChip method={order.payment_method} />
+                      <RefundRecordLinks refunds={order.refund_links} />
                     </div>
                   </td>
                   <td className="py-4 px-6">
@@ -116,7 +135,8 @@ export default function OrderListTable({
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -435,8 +435,9 @@ describe("account page", () => {
     expect(screen.queryByRole("button", { name: "Tiếp tục thanh toán" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tải biên nhận A4" })).toBeNull();
 
-    fireEvent.click(detailButtons[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Xem chi tiết đơn ORD-42" }));
     const pendingDialog = await screen.findByRole("dialog");
+    expect(within(pendingDialog).getByText("Mã đơn ORD-42")).toBeTruthy();
     expect(
       within(pendingDialog).getByRole("button", { name: "Tiếp tục thanh toán" }),
     ).toBeTruthy();

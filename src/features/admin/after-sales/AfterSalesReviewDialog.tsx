@@ -1,7 +1,7 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useState } from "react";
-import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -141,16 +141,7 @@ export default function AfterSalesReviewDialog({
               Đơn hàng
             </p>
             <p className="mt-0.5 font-semibold text-[var(--app-card-foreground)]">
-              {row.order_id ? (
-                <Link
-                  href={`/admin/orders/${row.order_id}`}
-                  className="text-[var(--app-primary)] underline-offset-2 hover:underline"
-                >
-                  {row.order_number || `#${row.order_id}`}
-                </Link>
-              ) : (
-                row.order_number || "—"
-              )}
+              <OrderNumberLink orderId={row.order_id} orderNumber={row.order_number} />
             </p>
           </div>
           <div>

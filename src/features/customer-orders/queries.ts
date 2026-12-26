@@ -11,6 +11,7 @@ export type CustomerHistoryOrderItem = {
   id: number | string;
   variant_id?: number | string | null;
   product_name: string;
+  image_url?: string | null;
   variant_title?: string | null;
   sku?: string | null;
   price?: number | string | null;

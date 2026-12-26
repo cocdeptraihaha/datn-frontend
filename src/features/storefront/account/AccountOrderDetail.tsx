@@ -29,6 +29,8 @@ import {
   type StatusTone,
 } from "@/lib/orderStatus";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import OrderProductThumbnail from "@/components/OrderProductThumbnail";
+import { orderVariantLabel } from "@/lib/order-display";
 import AccountOrderActions, {
   AccountOrderRequestTracking,
 } from "./AccountOrderActions";
@@ -269,33 +271,22 @@ function OrderLines({ items }: { items: CustomerHistoryOrderItem[] }) {
   return (
     <ul className="divide-y divide-tenant-foreground/10">
       {items.map((item) => {
-        const variant = item.variant_title?.trim() ?? "";
-        const options =
-          !variant &&
-          item.options_snapshot &&
-          typeof item.options_snapshot === "object"
-            ? Object.entries(item.options_snapshot)
-                .map(([key, value]) => `${key}: ${String(value)}`)
-                .join(" · ")
-            : "";
+        const variant = orderVariantLabel(item);
         const hasPrice = item.price !== undefined && item.price !== null;
         return (
           <li
             key={String(item.id)}
             className="flex items-start justify-between gap-3 py-3 text-sm first:pt-0 last:pb-0"
           >
-            <div className="min-w-0 space-y-1">
+            <div className="flex min-w-0 items-start gap-2">
+              <OrderProductThumbnail imageUrl={item.image_url} name={item.product_name} storefront className="h-12 w-12" />
+              <div className="min-w-0 space-y-1">
               <p className="break-words font-medium leading-snug text-tenant-foreground">
                 {item.product_name}
               </p>
               {variant ? (
                 <p className="break-words text-xs text-tenant-foreground/70">
-                  {item.variant_title}
-                </p>
-              ) : null}
-              {options ? (
-                <p className="break-words text-xs text-tenant-foreground/70">
-                  {options}
+                  {variant}
                 </p>
               ) : null}
               <p className="text-xs tabular-nums text-tenant-foreground/70">
@@ -303,6 +294,7 @@ function OrderLines({ items }: { items: CustomerHistoryOrderItem[] }) {
                   ? `${item.quantity} × ${formatMoney(item.price)}`
                   : `SL: ${item.quantity}`}
               </p>
+              </div>
             </div>
             <span className="shrink-0 text-sm font-semibold tabular-nums text-tenant-foreground">
               {item.total !== undefined && item.total !== null

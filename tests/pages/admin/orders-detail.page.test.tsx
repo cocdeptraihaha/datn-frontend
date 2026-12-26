@@ -247,4 +247,29 @@ describe("order detail page COD evidence", () => {
     expect(screen.getByRole("button", { name: "Shop đã nhận tiền" })).toBeTruthy();
     expect(api.put).toHaveBeenCalledTimes(1);
   });
+
+  it("resyncs full detail on successful paid cancellation with a lean status response", async () => {
+    const initial = { ...order, financial_status: "paid", payment_method: "banking", cod: null,
+      allowed_actions: ["cancel"], merchant_cancellation: { allowed: true, refund_dong: 360000 }, refunds: [] };
+    const fresh = { ...initial, status: "cancelled", allowed_actions: [],
+      refunds: [{ id: 8, amount_dong: 360000, status: "pending", is_cancellation_refund: true }] };
+    let detailCalls = 0;
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/orders/42") return { data: { data: ++detailCalls === 1 ? initial : fresh } };
+      return { data: { data: [] } };
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: { data: { status: "cancelled", allowed_actions: [] } } });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      render(<OrderDetailPage />, { wrapper: QueryWrapper });
+      fireEvent.click(await screen.findByRole("button", { name: /& l.p ho.n ti.n/i }));
+      await waitFor(() => expect(detailCalls).toBe(2));
+      expect(api.put).toHaveBeenCalledWith("/admin/orders/42/status", { status: "cancelled" });
+      expect(api.put).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole("button", { name: /& l.p ho.n ti.n/i })).toBeNull());
+    } finally {
+      confirm.mockRestore();
+    }
+  });
+
 });

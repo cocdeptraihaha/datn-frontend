@@ -570,4 +570,19 @@ describe("shared order after-sales section", () => {
       ),
     );
   });
+  it("opens a newly created cancellation refund automatically and preserves owner proof controls", async () => {
+    const initial = makeOrder({ status: "confirmed", fulfillment_status: "unfulfilled", payment_method: "banking" });
+    const view = render(<OrderAfterSalesSection order={initial} />, { wrapper: QueryWrapper });
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    const cancelled = { ...initial, status: "cancelled", refunds: [{ id: 91, order_id: 42, order_number: "ORD-42", amount_dong: 200000, status: "pending", reason: "Hủy đơn đã thanh toán", is_cancellation_refund: true, is_sandbox: true }] };
+    view.rerender(<OrderAfterSalesSection order={cancelled} />);
+    const row = await screen.findByTestId("refund-row-91");
+    expect(screen.getByTestId("legacy-order-panel-toggle").getAttribute("aria-expanded")).toBe("true");
+    expect(within(row).getByText("Nghĩa vụ hoàn tiền do hủy đơn")).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Duyệt" })).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: "Từ chối" })).toBeNull();
+    fireEvent.click(screen.getByTestId("legacy-order-panel-toggle"));
+    expect(screen.queryByTestId("refund-row-91")).toBeNull();
+  });
+
 });

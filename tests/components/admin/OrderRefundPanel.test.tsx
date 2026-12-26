@@ -110,8 +110,8 @@ describe("OrderRefundPanel", () => {
     expect(screen.getByText("Hoàn tiền thủ công")).toBeTruthy();
     expect(screen.getByText("Hoàn thủ công")).toBeTruthy();
     expect(screen.getByText("Chờ duyệt")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Danh sách hoàn tiền" }).getAttribute("href")).toBe(
-      "/admin/payments/refunds",
+    expect(screen.getByRole("link", { name: "Mở hồ sơ hoàn tiền #4" }).getAttribute("href")).toBe(
+      "/admin/payments/refunds?refund_id=4&tenant=shop-a",
     );
     expect(screen.queryByRole("button", { name: "Yêu cầu hoàn tiền" })).toBeNull();
     expect(screen.queryByRole("link", { name: /Xem yêu cầu đổi trả/ })).toBeNull();

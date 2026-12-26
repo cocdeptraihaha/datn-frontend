@@ -2,7 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
+import RefundRequestRow from "@/features/admin/payments/refunds/RefundRequestRow";
 import AdminRefundsPage from "@/app/(app)/admin/payments/refunds/page";
+
+const navigation = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(navigation.search) }));
 
 const accessState = vi.hoisted(() => ({
   role: "owner" as string | null,
@@ -75,6 +79,7 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  navigation.search = "";
   accessState.role = "owner";
   accessState.tenantId = "shop-a";
   accessState.loading = false;
@@ -97,6 +102,58 @@ describe("admin refunds page", () => {
         headers: { "X-Tenant-Id": "shop-a" },
       }),
     );
+  });
+
+  it("opens only the exact refund record and does not trigger an action", async () => {
+    navigation.search = "refund_id=2&tenant=shop-a";
+    mockGet(); // Defensively do not display other records, even with a stale list response.
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    expect(await screen.findByTestId("refund-row-2")).toBeTruthy();
+    expect(screen.queryByTestId("refund-row-1")).toBeNull();
+    expect(screen.queryByTestId("refund-row-3")).toBeNull();
+    expect(api.get).toHaveBeenCalledWith("/admin/refunds", expect.objectContaining({
+      params: { page: 1, refund_id: 2 }, headers: { "X-Tenant-Id": "shop-a" },
+    }));
+    expect(screen.getByRole("link", { name: "Xem toàn bộ danh sách" }).getAttribute("href")).toBe("/admin/payments/refunds");
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("shows an explicit missing record rather than a broad list for unknown refund ID", async () => {
+    navigation.search = "refund_id=999&tenant=shop-a";
+    mockGet();
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    expect(await screen.findByText("Không tìm thấy hồ sơ hoàn tiền")).toBeTruthy();
+    expect(screen.queryByTestId("refund-row-1")).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("blocks invalid links, other tenant links and users without orders.view before querying", async () => {
+    navigation.search = "refund_id=abc&tenant=shop-a";
+    mockGet();
+    const view = render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    expect(await screen.findByText("Mã hồ sơ hoàn tiền không hợp lệ.")).toBeTruthy();
+    expect(api.get).not.toHaveBeenCalled();
+    navigation.search = "refund_id=1&tenant=shop-b";
+    view.rerender(<AdminRefundsPage />);
+    expect(await screen.findByText("Liên kết hoàn tiền thuộc cửa hàng khác.")).toBeTruthy();
+    expect(api.get).not.toHaveBeenCalled();
+    navigation.search = "refund_id=1&tenant=shop-a";
+    accessState.permissions = [];
+    view.rerender(<AdminRefundsPage />);
+    expect(await screen.findByText("Bạn không có quyền xem yêu cầu hoàn tiền.")).toBeTruthy();
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it("hides the exact record immediately when the merchant changes shops", async () => {
+    navigation.search = "refund_id=2&tenant=shop-a";
+    mockGet();
+    const view = render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByTestId("refund-row-2");
+    accessState.tenantId = "shop-b";
+    view.rerender(<AdminRefundsPage />);
+    expect(screen.queryByTestId("refund-row-2")).toBeNull();
+    expect(await screen.findByText("Liên kết hoàn tiền thuộc cửa hàng khác.")).toBeTruthy();
+    expect(vi.mocked(api.get).mock.calls.every(([, config]) => config?.headers?.["X-Tenant-Id"] === "shop-a")).toBe(true);
   });
 
   it("approves a pending request once", async () => {
@@ -389,5 +446,12 @@ describe("admin refunds page", () => {
     rerender(<AdminRefundsPage />);
     expect(screen.getByText("Bạn không có quyền xem yêu cầu hoàn tiền.")).toBeTruthy();
     expect(api.get).not.toHaveBeenCalled();
+  });
+  it.each(["pending", "approved"])("keeps cancellation refunds as a non-rejectable obligation (%s)", status => {
+    render(<RefundRequestRow row={{ id: 10, order_id: 42, order_number: "ORD-CANCEL", amount_dong: 120000, status, is_cancellation_refund: true }} isOwner={true} busyId={null} onApprove={vi.fn()} onAction={vi.fn()} />);
+    expect(screen.getByText("Nghĩa vụ hoàn tiền do hủy đơn")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Đơn ORD-CANCEL" }).getAttribute("href")).toBe("/admin/orders/42");
+    expect(screen.queryByRole("button", { name: "Từ chối" })).toBeNull();
+    expect(screen.getByRole("button", { name: status === "pending" ? "Duyệt" : "Xác nhận đã hoàn" })).toBeTruthy();
   });
 });

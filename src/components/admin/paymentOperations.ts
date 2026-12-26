@@ -98,6 +98,7 @@ export type OrderRefundRow = {
   status?: string;
   return_id?: number | null;
   after_sale_request_id?: number | null;
+  is_cancellation_refund?: boolean;
   reference?: string | null;
   proof_note?: string | null;
   rejection_reason?: string | null;

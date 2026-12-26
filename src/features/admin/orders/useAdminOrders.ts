@@ -354,7 +354,13 @@ export default function useAdminOrders({
       toast.success(
         unwrapMessage(response.data) || "Cập nhật đơn hàng thành công!",
       );
-      await refreshOrderQueries().catch(() => undefined);
+      // A cancelled paid order may carry a newly created refund which is
+      // only returned by the full detail endpoint, not the status response.
+      if (updates.status === "cancelled") {
+        if (!(await resyncOrder(orderId))) toast.error(syncFailureMessage);
+      } else {
+        await refreshOrderQueries().catch(() => undefined);
+      }
     } catch (error: unknown) {
       const duplicate = isStaleMoneyError(error);
       if (isAmbiguousWriteError(error) || duplicate) {

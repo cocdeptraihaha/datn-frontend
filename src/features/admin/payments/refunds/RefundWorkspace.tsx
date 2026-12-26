@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import { EmptyState, PageHeader, SectionCard } from "@/components/admin/AdminUI";
 import RefundActionDialog from "@/components/admin/RefundActionDialog";
@@ -11,11 +12,13 @@ import RefundRequestRow from "./RefundRequestRow";
 export default function RefundWorkspace({
   tenantId,
   isOwner,
+  refundId = null,
 }: {
   tenantId: string;
   isOwner: boolean;
+  refundId?: number | null;
 }) {
-  const list = useRefundList(tenantId);
+  const list = useRefundList(tenantId, refundId);
   const actions = useRefundActions({ refetchList: list.query.refetch });
   const { query, rows, pageInfo, meta, setPage } = list;
 
@@ -39,6 +42,13 @@ export default function RefundWorkspace({
         }
       />
 
+      {refundId !== null ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-3 text-sm">
+          <span className="font-semibold">Hồ sơ hoàn tiền #{refundId}</span>
+          <Link href="/admin/payments/refunds" className="font-semibold text-[var(--app-primary)] underline">Xem toàn bộ danh sách</Link>
+        </div>
+      ) : null}
+
       {actions.actionError ? (
         <div
           role="alert"
@@ -49,11 +59,11 @@ export default function RefundWorkspace({
       ) : null}
 
       <SectionCard
-        title="Danh sách yêu cầu hoàn tiền"
+        title={refundId === null ? "Danh sách yêu cầu hoàn tiền" : `Hồ sơ #${refundId}`}
         description={
           query.isError
             ? "Không tải được danh sách yêu cầu hoàn tiền"
-            : `${Number(meta.total ?? rows.length).toLocaleString("vi-VN")} yêu cầu`
+            : `${Number(refundId !== null ? rows.length : meta.total ?? rows.length).toLocaleString("vi-VN")} yêu cầu`
         }
         bodyClassName="p-0"
       >
@@ -80,8 +90,8 @@ export default function RefundWorkspace({
         ) : rows.length === 0 ? (
           <EmptyState
             icon={RotateCcw}
-            title="Chưa có yêu cầu hoàn tiền"
-            description="Yêu cầu đổi trả / hoàn tiền mới được theo dõi tại Đổi trả / Hoàn tiền; đây là danh sách hoàn tiền thủ công chưa gắn đổi trả."
+            title={refundId === null ? "Chưa có yêu cầu hoàn tiền" : "Không tìm thấy hồ sơ hoàn tiền"}
+            description={refundId === null ? "Yêu cầu đổi trả / hoàn tiền mới được theo dõi tại Đổi trả / Hoàn tiền; đây là danh sách hoàn tiền thủ công chưa gắn đổi trả." : "Hồ sơ không tồn tại trong cửa hàng hiện tại hoặc không còn khả dụng."}
           />
         ) : (
           <div className="divide-y divide-[var(--app-border)]">
@@ -100,7 +110,7 @@ export default function RefundWorkspace({
           </div>
         )}
 
-        {pageInfo ? (
+        {refundId === null && pageInfo ? (
           <TablePagination
             page={pageInfo.page}
             lastPage={pageInfo.lastPage}

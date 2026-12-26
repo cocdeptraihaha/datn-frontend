@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { Inbox, RefreshCw } from "lucide-react";
 import { TablePagination } from "@/components/admin/TablePagination";
 import { formatDateTime } from "@/lib/format";
@@ -101,16 +101,7 @@ export default function AfterSalesTable({
                         {requestCode(row)}
                       </div>
                       <div className="mt-0.5 break-words text-[11px] text-[var(--app-muted-foreground)]">
-                        {row.order_id ? (
-                          <Link
-                            href={`/admin/orders/${row.order_id}`}
-                            className="hover:underline"
-                          >
-                            {row.order_number || `Đơn #${row.order_id}`}
-                          </Link>
-                        ) : (
-                          row.order_number || "—"
-                        )}
+                        <OrderNumberLink orderId={row.order_id} orderNumber={row.order_number} />
                       </div>
                       {row.created_at ? (
                         <div className="text-[11px] text-[var(--app-muted-foreground)]">

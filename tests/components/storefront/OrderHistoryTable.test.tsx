@@ -57,6 +57,7 @@ describe("OrderHistoryTable", () => {
 
     expect(screen.getByText(formatDate(orders[0].created_at))).toBeTruthy();
     expect(screen.getByText("Trà")).toBeTruthy();
+    expect(screen.queryByText("và 0 sản phẩm khác")).toBeNull();
 
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text|border)-(?:slate|gray)-\d/);
     expect(container.innerHTML).not.toMatch(/\b(?:bg|text)-white\b/);
@@ -83,7 +84,7 @@ describe("OrderHistoryTable", () => {
     expect(badgeClass("Chưa giao")).toContain("text-tenant-foreground/80");
     expect(badgeClass("Chưa giao")).not.toMatch(/slate-|gray-/);
   });
-  it("shows up to two product rows with variant, unit price, quantity and summed footer quantity", () => {
+  it("shows only the first product as the main title with its variant, price, quantity and additional line count", () => {
     const manyOrders: CustomerHistoryOrder[] = [
       {
         ...orders[0],
@@ -91,7 +92,7 @@ describe("OrderHistoryTable", () => {
         order_number: "ORD-2001",
         grand_total: 610000,
         items: [
-          { id: 11, product_name: "Trà sen", variant_title: "Hộp 250g", price: 120000, quantity: 2, total: 240000 },
+          { id: 11, product_name: "Trà sen", variant_title: "SKU-REG", sku: "SKU-REG", options_snapshot: { color: "Pink", size: "S" }, image_url: "https://media.example.invalid/tea.jpg", price: 120000, quantity: 2, total: 240000 },
           { id: 12, product_name: "Bánh pía", variant_title: "Gói 4 cái", price: 90000, quantity: 3, total: 270000 },
           { id: 13, product_name: "Mứt gừng", price: 50000, quantity: 1, total: 50000 },
         ],
@@ -105,16 +106,20 @@ describe("OrderHistoryTable", () => {
       />,
     );
 
-    expect(screen.getByText("Trà sen")).toBeTruthy();
-    expect(screen.getByText("Hộp 250g")).toBeTruthy();
+    const title = screen.getByText("Trà sen");
+    expect(title).toBeTruthy();
+    expect(title.compareDocumentPosition(screen.getByText("ORD-2001")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("S - Pink")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Trà sen" }).getAttribute("src")).toBe("https://media.example.invalid/tea.jpg");
+    expect(screen.queryByText("SKU-REG")).toBeNull();
     expect(screen.getByText(/Đơn giá 120\.000/)).toBeTruthy();
     expect(screen.getByText("SL 2")).toBeTruthy();
-    expect(screen.getByText("Bánh pía")).toBeTruthy();
-    expect(screen.getByText("Gói 4 cái")).toBeTruthy();
-    expect(screen.getByText(/Đơn giá 90\.000/)).toBeTruthy();
-    expect(screen.getByText("SL 3")).toBeTruthy();
+    expect(screen.queryByText("Bánh pía")).toBeNull();
+    expect(screen.queryByText("Gói 4 cái")).toBeNull();
+    expect(screen.queryByText(/Đơn giá 90\.000/)).toBeNull();
+    expect(screen.queryByText("SL 3")).toBeNull();
     expect(screen.queryByText("Mứt gừng")).toBeNull();
-    expect(screen.getByText("+1 sản phẩm khác")).toBeTruthy();
+    expect(screen.getByText("và 2 sản phẩm khác")).toBeTruthy();
     expect(screen.getByText("6 sản phẩm")).toBeTruthy();
     expect(screen.getByText(/610\.000/)).toBeTruthy();
   });

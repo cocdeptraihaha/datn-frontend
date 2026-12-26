@@ -2,6 +2,8 @@
 
 import { useMerchantRealtime } from "@/lib/useMerchantRealtime";
 import Link from "next/link";
+import { Fragment } from "react";
+import { adminOrderHref } from "@/components/admin/OrderNumberLink";
 import { Bell } from "lucide-react";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import {
@@ -17,8 +19,8 @@ import useAnnouncements from "@/features/admin/announcements/useAnnouncements";
 import { Megaphone, ShoppingBag } from "lucide-react";
 
 export function OrderNotificationBell() {
-  const { tenantId, can } = useAdminAccess();
-  const allowed = Boolean(tenantId) && can("orders.view");
+  const { tenantId, can, loading, switchingStoreId } = useAdminAccess();
+  const allowed = Boolean(tenantId) && !loading && !switchingStoreId && can("orders.view");
   const ordersQuery = useOrderNotifications(allowed ? tenantId : null, 1, 5, true);
   useMerchantRealtime(tenantId, allowed);
   const platform = useAnnouncements(true);
@@ -49,6 +51,7 @@ export function OrderNotificationBell() {
 
     return {
       key: `order-${order.id}`,
+      orderHref: adminOrderHref(order.id),
       href: `/admin/notifications?orderId=${encodeURIComponent(String(order.id))}`,
       title: order.order_number ? `Đơn hàng ${order.order_number}` : "Đơn hàng",
       subtitle: order.customer_name ?? "",
@@ -65,6 +68,7 @@ export function OrderNotificationBell() {
 
     return {
       key: `announcement-${announcement.id}`,
+      orderHref: null,
       href: `/admin/announcements#announcement-${encodeURIComponent(String(announcement.id))}`,
       title: announcement.title ?? "Thông báo",
       subtitle: "Thông báo hệ thống",
@@ -126,9 +130,18 @@ export function OrderNotificationBell() {
             <p className="px-4 py-4 text-sm text-[var(--app-muted-foreground)]">Chưa có thông báo.</p>
           ) : null}
           {rows.map((row) => (
-            <DropdownMenuItem key={row.key} asChild className="min-h-12 rounded-none px-4 py-3">
+            <Fragment key={row.key}>
+            {row.orderHref && (
+              <DropdownMenuItem asChild className="min-h-9 rounded-none px-4 py-2">
+                <Link href={row.orderHref} prefetch={false} className="font-semibold text-[var(--app-primary)] underline underline-offset-2">
+                  {row.title}
+                </Link>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem asChild className="min-h-12 rounded-none px-4 py-3">
               <Link
                 href={row.href}
+                aria-label={row.orderHref ? `Xem thông báo của ${row.title}` : undefined}
                 onClick={() => {
                   if (row.platformId != null) platform.markRead(row.platformId);
                 }}
@@ -143,7 +156,7 @@ export function OrderNotificationBell() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium">{row.title}</span>
+                    <span className="truncate text-sm font-medium">{row.orderHref ? "Xem thông báo" : row.title}</span>
                     {row.unread ? <span className="sr-only">Chưa đọc</span> : null}
                     {row.unread ? (
                       <span
@@ -163,6 +176,7 @@ export function OrderNotificationBell() {
                 </span>
               </Link>
             </DropdownMenuItem>
+            </Fragment>
           ))}
         </div>
         <div className="border-t p-2">

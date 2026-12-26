@@ -138,33 +138,35 @@ export default function UsersList() {
       />
 
       <Panel title="Tìm kiếm & lọc">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-4">
           <form
             onSubmit={(event) => {
               event.preventDefault();
               setPage(1);
               void usersQuery.refetch();
             }}
-            className="relative sm:col-span-2"
+            className="min-w-0"
           >
-            <label htmlFor="user-search" className="sr-only">
-              Tìm tài khoản
+            <label htmlFor="user-search" className={cn(SA_LABEL, "mb-1")}>
+              Tìm kiếm
             </label>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
-            <input
-              id="user-search"
-              type="search"
-              placeholder="Tìm theo tên hoặc email…"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              className={cn(SA_INPUT, "pl-9", SA_FOCUS)}
-            />
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
+              <input
+                id="user-search"
+                type="search"
+                placeholder="Tìm theo tên hoặc email…"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+                className={cn(SA_INPUT, "h-11 pl-9", SA_FOCUS)}
+              />
+            </div>
           </form>
-          <div>
-            <label htmlFor="user-super-filter" className={SA_LABEL}>
+          <div className="min-w-0">
+            <label htmlFor="user-super-filter" className={cn(SA_LABEL, "mb-1")}>
               Quyền nền tảng
             </label>
             <select
@@ -174,49 +176,51 @@ export default function UsersList() {
                 setFilterSuperAdmin(event.target.value);
                 setPage(1);
               }}
-              className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+              className={cn(SA_SELECT, "h-11", SA_FOCUS)}
             >
               <option value="">Tất cả quyền hạn</option>
               <option value="true">Chỉ Super Admin</option>
               <option value="false">Không phải Super Admin</option>
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="user-role-filter" className={SA_LABEL}>Vai trò nền tảng</label>
-              <select
-                id="user-role-filter"
-                value={filterRole}
-                onChange={(event) => {
-                  setFilterRole(event.target.value);
-                  setPage(1);
-                }}
-                className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
-              >
-                <option value="">Tất cả vai trò</option>
-                {ROLE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="user-locked-filter" className={SA_LABEL}>Khóa tài khoản</label>
-              <select
-                id="user-locked-filter"
-                value={filterLocked}
-                onChange={(event) => {
-                  setFilterLocked(event.target.value);
-                  setPage(1);
-                }}
-                className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
-              >
-                <option value="">Tất cả</option>
-                <option value="true">Đang bị khóa</option>
-                <option value="false">Không bị khóa</option>
-              </select>
-            </div>
+          <div className="min-w-0">
+            <label htmlFor="user-role-filter" className={cn(SA_LABEL, "mb-1")}>
+              Vai trò nền tảng
+            </label>
+            <select
+              id="user-role-filter"
+              value={filterRole}
+              onChange={(event) => {
+                setFilterRole(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_SELECT, "h-11", SA_FOCUS)}
+            >
+              <option value="">Tất cả vai trò</option>
+              {ROLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="user-locked-filter" className={cn(SA_LABEL, "mb-1")}>
+              Khóa tài khoản
+            </label>
+            <select
+              id="user-locked-filter"
+              value={filterLocked}
+              onChange={(event) => {
+                setFilterLocked(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_SELECT, "h-11", SA_FOCUS)}
+            >
+              <option value="">Tất cả</option>
+              <option value="true">Đang bị khóa</option>
+              <option value="false">Không bị khóa</option>
+            </select>
           </div>
         </div>
       </Panel>

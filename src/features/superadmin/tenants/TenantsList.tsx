@@ -132,30 +132,32 @@ export default function TenantsList({
       />
 
       <Panel title="Tìm kiếm & lọc" description="Lọc theo mã, tên miền, chủ sở hữu, trạng thái cửa hàng và trạng thái đăng ký.">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end">
           <form
             onSubmit={(event) => {
               event.preventDefault();
               setPage(1);
               void tenantsQuery.refetch();
             }}
-            className="relative md:col-span-2"
+            className="md:col-span-2"
           >
-            <label htmlFor="tenant-search" className="sr-only">
-              Tìm cửa hàng
+            <label htmlFor="tenant-search" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
+              Tìm kiếm
             </label>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
-            <input
-              id="tenant-search"
-              type="search"
-              placeholder="Tìm theo mã, tên miền, email chủ sở hữu…"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-              className={cn(SA_INPUT, "pl-9", FOCUS)}
-            />
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
+              <input
+                id="tenant-search"
+                type="search"
+                placeholder="Tìm theo mã, tên miền, email chủ sở hữu…"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+                className={cn(SA_INPUT, "h-11 pl-9", FOCUS)}
+              />
+            </div>
           </form>
           <div>
             <label htmlFor="tenant-status-filter" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
@@ -170,7 +172,7 @@ export default function TenantsList({
                   setStatusFilter(event.target.value);
                   setPage(1);
                 }}
-                className={cn(SA_SELECT, FOCUS)}
+                className={cn(SA_SELECT, "h-11", FOCUS)}
               >
                 <option value="">Tất cả trạng thái</option>
                 <option value="active">Đang hoạt động</option>
@@ -189,7 +191,7 @@ export default function TenantsList({
                 setSubscriptionFilter(event.target.value);
                 setPage(1);
               }}
-              className={cn(SA_SELECT, FOCUS)}
+              className={cn(SA_SELECT, "h-11", FOCUS)}
             >
               <option value="">Tất cả đăng ký</option>
               <option value="trialing">Dùng thử</option>

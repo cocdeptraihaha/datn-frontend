@@ -4,6 +4,7 @@ export interface TenantItem {
   data?: { store_name?: string | null } | null;
   status: "active" | "suspended" | string;
   created_at: string;
+  updated_at?: string | null;
   domains?: Array<{ id: number; domain: string }> | null;
   users?: Array<{ id: number; name: string; email: string; pivot?: { role?: string | null } | null }> | null;
   active_subscription?: {

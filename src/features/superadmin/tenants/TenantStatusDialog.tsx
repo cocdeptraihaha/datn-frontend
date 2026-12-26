@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import api from "@/lib/api";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { describeMutationError } from "@/lib/superadmin/api";
-import { superadminEndpoint } from "@/lib/superadmin/contract";
 import {
   ConfirmDialog,
   SA_FOCUS,
@@ -14,6 +12,7 @@ import {
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 import { tenantLabel, type TenantItem } from "./types";
+import { useUpdateTenantStatus } from "./tenant-status";
 
 export default function TenantStatusDialog({
   tenant,
@@ -29,17 +28,21 @@ export default function TenantStatusDialog({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+  const updateStatus = useUpdateTenantStatus();
 
   const confirm = async () => {
-    if (busy) return;
+    if (submittingRef.current) return;
     if (nextStatus === "suspended" && !reason.trim()) {
       setError("Vui lòng nhập lý do tạm khóa cửa hàng.");
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      await api.put(superadminEndpoint("tenants", tenant.id) + "/status", {
+      await updateStatus.mutateAsync({
+        tenantId: tenant.id,
         status: nextStatus,
         reason: reason.trim() || undefined,
       });
@@ -50,6 +53,7 @@ export default function TenantStatusDialog({
       setError(message);
       toast.error(message);
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };

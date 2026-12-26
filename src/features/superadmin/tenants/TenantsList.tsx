@@ -45,6 +45,7 @@ import {
 import AssignSubscriptionDialog from "./AssignSubscriptionDialog";
 import TenantStatusDialog from "./TenantStatusDialog";
 import CreateTenantDialog from "./CreateTenantDialog";
+import { useTenantList } from "./tenant-status";
 
 const PER_PAGE = 15;
 const FOCUS = SA_FOCUS;
@@ -78,7 +79,7 @@ export default function TenantsList({
     return next;
   }, [page, search, statusFilter, subscriptionFilter]);
 
-  const tenantsQuery = useSuperAdminList<TenantItem>("tenants", params, canView);
+  const tenantsQuery = useTenantList(params, canView);
   const plansQuery = useSuperAdminList<PlanItem>("plans", undefined, canView);
   const tenants = tenantsQuery.rows;
   const plans = plansQuery.rows;
@@ -368,7 +369,6 @@ export default function TenantsList({
           onClose={() => setStatusTarget(null)}
           onDone={() => {
             setStatusTarget(null);
-            void tenantsQuery.refetch();
           }}
         />
       ) : null}

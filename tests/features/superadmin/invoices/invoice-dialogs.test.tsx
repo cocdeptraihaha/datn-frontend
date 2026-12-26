@@ -2,10 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { toast } from "sonner";
-import { QueryWrapper } from "../../../support/test-utils";
 import RefundInvoiceDialog from "@/features/superadmin/invoices/RefundInvoiceDialog";
 import PayInvoiceDialog from "@/features/superadmin/invoices/PayInvoiceDialog";
-import CreateInvoiceDialog from "@/features/superadmin/invoices/CreateInvoiceDialog";
 import CancelInvoiceDialog from "@/features/superadmin/invoices/CancelInvoiceDialog";
 import type { InvoiceRow } from "@/features/superadmin/invoices/types";
 
@@ -39,12 +37,6 @@ describe("superadmin invoice dialogs", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
-    vi.mocked(api.get).mockImplementation((url: string) => {
-      if (url === "/superadmin/tenants" || url === "/superadmin/plans") {
-        return Promise.resolve({ data: { data: [] } });
-      }
-      return Promise.reject(new Error(`Unexpected GET ${url}`));
-    });
   });
 
   afterEach(() => {
@@ -113,21 +105,6 @@ describe("superadmin invoice dialogs", () => {
       expect.objectContaining({ idempotency_key: expect.stringMatching(/^pay-/) }),
     );
     expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it("requires a tenant when creating an invoice and does not post on cancel", async () => {
-    const onClose = vi.fn();
-    render(
-      <CreateInvoiceDialog initialTenantId={null} onClose={onClose} onDone={vi.fn()} />,
-      { wrapper: QueryWrapper },
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Tạo hóa đơn" }));
-    expect(await screen.findByText("Vui lòng chọn cửa hàng.")).toBeTruthy();
-    expect(api.post).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("cancels a pending invoice with an empty body and prevents duplicate submits", async () => {

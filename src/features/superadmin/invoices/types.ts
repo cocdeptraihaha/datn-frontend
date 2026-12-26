@@ -61,15 +61,3 @@ export type PaymentInstructionPayload = {
     account_holder?: string | null;
   } | null;
 };
-
-export type InvoiceListRow = {
-  id: string;
-  store_name?: string | null;
-  data?: { store_name?: string | null } | null;
-};
-
-export type InvoicePlanOption = {
-  id: number;
-  name: string;
-  price?: string | number;
-};

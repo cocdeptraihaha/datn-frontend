@@ -47,7 +47,7 @@ import TenantStatusDialog from "./TenantStatusDialog";
 import CreateTenantDialog from "./CreateTenantDialog";
 import { useTenantList } from "./tenant-status";
 
-const PER_PAGE = 15;
+const PER_PAGE = 10;
 const FOCUS = SA_FOCUS;
 
 export default function TenantsList({

@@ -35,13 +35,24 @@ export type HistoryEntry = {
   cancelled_at?: string | null;
 };
 
-export const SUBSCRIPTION_PER_PAGE = 15;
+export const SUBSCRIPTION_PER_PAGE = 10;
 
-export const SUBSCRIPTION_FILTER_OPTIONS: ReadonlyArray<{ value: FilterValue; label: string }> = [
-  { value: "all", label: "Tất cả" },
-  { value: "active", label: "Đang hoạt động" },
-  { value: "expiring", label: "Sắp hết hạn trong 7 ngày" },
-  { value: "expired", label: "Đã hết hạn" },
+export type SubscriptionFilterOption = {
+  value: string;
+  label: string;
+  filter: FilterValue;
+  status: string;
+};
+
+export const SUBSCRIPTION_FILTER_OPTIONS: ReadonlyArray<SubscriptionFilterOption> = [
+  { value: "all", label: "Tất cả", filter: "all", status: "" },
+  { value: "filter:active", label: "Đang hiệu lực", filter: "active", status: "" },
+  { value: "status:trialing", label: "Dùng thử", filter: "all", status: "trialing" },
+  { value: "filter:expiring", label: "Sắp hết hạn trong 7 ngày", filter: "expiring", status: "" },
+  { value: "status:past_due", label: "Quá hạn thanh toán", filter: "all", status: "past_due" },
+  { value: "status:cancelled", label: "Đã hủy", filter: "all", status: "cancelled" },
+  { value: "status:suspended", label: "Tạm ngưng", filter: "all", status: "suspended" },
+  { value: "filter:expired", label: "Đã hết hạn", filter: "expired", status: "" },
 ];
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("vi-VN", {
@@ -62,13 +73,3 @@ export const historyStatusLabel = (entry: HistoryEntry): string => {
   if (typeof entry.plan === "string") return entry.plan;
   return entry.plan?.name?.trim() || "—";
 };
-
-export const SUBSCRIPTION_STATUS_FILTER_OPTIONS = [
-  { value: "", label: "Tất cả trạng thái đăng ký" },
-  { value: "active", label: "Đang hiệu lực" },
-  { value: "trialing", label: "Dùng thử" },
-  { value: "past_due", label: "Quá hạn thanh toán" },
-  { value: "cancelled", label: "Đã hủy" },
-  { value: "suspended", label: "Tạm ngưng" },
-  { value: "expired", label: "Đã hết hạn" },
-] as const;

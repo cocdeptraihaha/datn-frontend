@@ -198,4 +198,16 @@ describe("superadmin invoices PDF action", () => {
     renderPage(createSuperAdminAccess({ permissions: ["billing.view", "billing.manage"] }));
     await screen.findByText("INV-001");
     expect(screen.queryByRole("button", { name: "Hủy hóa đơn" })).toBeNull();
-  });});
+  });
+
+  it("hides the create invoice action from billing managers while keeping other actions", async () => {
+    renderPage(createSuperAdminAccess({ permissions: ["billing.view", "billing.manage"] }));
+    await screen.findByText("INV-001");
+
+    expect(screen.queryByRole("button", { name: "Tạo hóa đơn" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Làm mới" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Đối soát" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
+  });
+});

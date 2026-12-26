@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Loader2, RefreshCw, Store, History } from "lucide-react";
+import { Loader2, RefreshCw, Search, Store, History } from "lucide-react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
@@ -14,6 +15,8 @@ import {
   PageHeader,
   SA_BTN_SECONDARY,
   SA_FOCUS,
+  SA_INPUT,
+  SA_LABEL,
   SA_MUTED,
   SA_PANEL,
   SA_SELECT,
@@ -30,13 +33,14 @@ import {
   formatSubscriptionDate,
   SUBSCRIPTION_FILTER_OPTIONS,
   SUBSCRIPTION_PER_PAGE,
-  SUBSCRIPTION_STATUS_FILTER_OPTIONS,
   type FilterValue,
   type SubscriptionRow,
 } from "./types";
 import ChangePlanDialog from "./ChangePlanDialog";
 import SubscriptionActionDialog, { type SubscriptionActionType } from "./SubscriptionActionDialog";
 import SubscriptionHistoryDialog from "./SubscriptionHistoryDialog";
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 export default function SubscriptionsList({
   initialFilter,
@@ -53,6 +57,8 @@ export default function SubscriptionsList({
   const compact = useCompactResource();
 
   const [filter, setFilter] = useState<FilterValue>(initialFilter);
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const [page, setPage] = useState(1);
   const [planId, setPlanId] = useState(initialPlanId);
   const [status, setStatus] = useState(initialStatus);
@@ -72,6 +78,7 @@ export default function SubscriptionsList({
     {
       page,
       per_page: SUBSCRIPTION_PER_PAGE,
+      ...(debouncedSearch ? { search: debouncedSearch } : {}),
       ...(activeFilter ? { filter: activeFilter } : {}),
       ...(planId ? { plan_id: planId } : {}),
       ...(status ? { status } : {}),
@@ -92,24 +99,43 @@ export default function SubscriptionsList({
 
   const isInitialLoading = list.isLoading && rows.length === 0;
   const emptyMessage =
-    filter === "all" && planId === ""
+    filter === "all" && planId === "" && status === "" && !debouncedSearch
       ? "Chưa có đăng ký gói nào."
       : "Không có đăng ký nào phù hợp với bộ lọc đã chọn.";
 
-  const handleFilterChange = (next: FilterValue) => {
-    setFilter(next);
+  const selectedStatusFilter = (() => {
+    if (filter !== "all") {
+      const match = SUBSCRIPTION_FILTER_OPTIONS.find(
+        (option) => option.filter === filter && option.status === "",
+      );
+      if (match) return match.value;
+    }
+    const statusMatch = SUBSCRIPTION_FILTER_OPTIONS.find((option) => option.status === status);
+    if (statusMatch) return statusMatch.value;
+    if (status === "active" || status === "expired") {
+      const dateMatch = SUBSCRIPTION_FILTER_OPTIONS.find((option) => option.filter === status);
+      if (dateMatch) return dateMatch.value;
+    }
+    return "all";
+  })();
+
+  const handleStatusFilterChange = (value: string) => {
+    const option = SUBSCRIPTION_FILTER_OPTIONS.find((item) => item.value === value);
+    if (!option) return;
+    setFilter(option.filter);
+    setStatus(option.status);
     setPage(1);
   };
 
   const renderTenant = (row: SubscriptionRow) => (
-    <>
+    <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
       {row.tenant ? (
         <Link
           href={`/superadmin/tenants/${encodeURIComponent(row.tenant.id)}`}
-          className={cn("inline-flex min-h-10 items-center gap-2 rounded-lg font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
+          className={cn("inline-flex min-h-10 max-w-full items-center gap-2 rounded-lg font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
         >
           <Store className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="break-words">{row.tenant.name || "Cửa hàng chưa đặt tên"}</span>
+          <span className="min-w-0 whitespace-normal break-words [overflow-wrap:anywhere]">{row.tenant.name || "Cửa hàng chưa đặt tên"}</span>
         </Link>
       ) : (
         <span className={cn("inline-flex min-h-10 items-center gap-2", SA_MUTED)}>
@@ -120,12 +146,12 @@ export default function SubscriptionsList({
       {row.tenant ? (
         <Link
           href={`/superadmin/invoices?tenant_id=${encodeURIComponent(row.tenant.id)}`}
-          className={cn("mt-0.5 inline-flex min-h-9 items-center rounded-lg text-xs font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
+          className={cn("inline-flex min-h-9 max-w-full items-center rounded-lg text-xs font-medium text-[var(--sa-accent)] hover:underline", SA_FOCUS)}
         >
           Hóa đơn cửa hàng
         </Link>
       ) : null}
-    </>
+    </div>
   );
 
   const renderActions = (row: SubscriptionRow) => (
@@ -198,6 +224,25 @@ export default function SubscriptionsList({
       />
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+        <div className="flex min-w-0 flex-col gap-1 lg:w-72">
+          <label htmlFor="subscription-search" className={SA_LABEL}>
+            Tìm kiếm
+          </label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
+            <input
+              id="subscription-search"
+              type="search"
+              placeholder="Tìm theo tên hoặc mã cửa hàng, tên gói…"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              className={cn(SA_INPUT, "h-11 pl-9", SA_FOCUS)}
+            />
+          </div>
+        </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="plan-filter" className="text-xs font-semibold uppercase tracking-wide text-[var(--sa-muted)]">
             Gói cước
@@ -232,41 +277,16 @@ export default function SubscriptionsList({
           </label>
           <select
             id="status-filter"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
+            value={selectedStatusFilter}
+            onChange={(event) => handleStatusFilterChange(event.target.value)}
             className={cn(SA_SELECT, "w-full sm:w-56", SA_FOCUS)}
           >
-            {SUBSCRIPTION_STATUS_FILTER_OPTIONS.map((option) => (
-              <option key={option.value || "all"} value={option.value}>
+            {SUBSCRIPTION_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
           </select>
-        </div>
-        <div role="group" aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
-          {SUBSCRIPTION_FILTER_OPTIONS.map((option) => {
-            const isActive = filter === option.value;
-            return (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => handleFilterChange(option.value)}
-                className={cn(
-                  "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm font-medium transition",
-                  SA_FOCUS,
-                  isActive
-                    ? "border-[var(--sa-accent)] bg-[var(--sa-accent)] text-[var(--sa-on-accent)]"
-                    : "border-[var(--sa-border)] bg-[var(--sa-panel)] text-[var(--sa-text)] hover:bg-[var(--sa-panel-raised)]",
-                )}
-              >
-                {option.label}
-              </button>
-            );
-          })}
         </div>
       </div>
 

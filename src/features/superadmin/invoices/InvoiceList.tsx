@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
-import { Download, Loader2, Plus, RefreshCw, Store, X } from "lucide-react";
+import { Download, Loader2, RefreshCw, Search, Store, X } from "lucide-react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -19,9 +20,9 @@ import {
   PageHeader,
   Panel,
   ResourceTable,
-  SA_BTN,
   SA_BTN_SECONDARY,
   SA_FOCUS,
+  SA_INPUT,
   SA_LABEL,
   SA_MUTED,
   SA_SELECT,
@@ -35,10 +36,10 @@ import RefundInvoiceDialog from "./RefundInvoiceDialog";
 import PayInvoiceDialog from "./PayInvoiceDialog";
 import ReconcileInvoiceDialog from "./ReconcileInvoiceDialog";
 import PaymentInstructionDialog from "./PaymentInstructionDialog";
-import CreateInvoiceDialog from "./CreateInvoiceDialog";
 import CancelInvoiceDialog from "./CancelInvoiceDialog";
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 
 const STATUS_OPTIONS = [
   { value: "", label: "Tất cả trạng thái" },
@@ -55,6 +56,8 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
   const canViewTransactions = access.can(PERMISSIONS.transactionsView);
 
   const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
   const [page, setPage] = useState(1);
   const [pdfBusyId, setPdfBusyId] = useState<number | null>(null);
 
@@ -63,11 +66,10 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
   const [cancelTarget, setCancelTarget] = useState<InvoiceRow | null>(null);
   const [reconcileTarget, setReconcileTarget] = useState<InvoiceRow | null>(null);
   const [instructionTarget, setInstructionTarget] = useState<InvoiceRow | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
 
   const list = useSuperAdminList<InvoiceRow>(
     "invoices",
-    { page, per_page: PAGE_SIZE, ...(status ? { status } : {}), ...(tenantId ? { tenant_id: tenantId } : {}), ...(invoiceId ? { invoice_id: invoiceId } : {}) },
+    { page, per_page: PAGE_SIZE, ...(debouncedSearch ? { search: debouncedSearch } : {}), ...(status ? { status } : {}), ...(tenantId ? { tenant_id: tenantId } : {}), ...(invoiceId ? { invoice_id: invoiceId } : {}) },
     canView,
   );
   const rows = list.rows;
@@ -289,16 +291,9 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
         title="Hóa đơn nền tảng"
         description="Hóa đơn, thanh toán sandbox, hoàn phí và đối soát từng hóa đơn. Mọi giao dịch đều mang nhãn mô phỏng (sandbox); không gọi cổng thanh toán thật."
         actions={
-          <>
-            {canManage ? (
-              <button type="button" onClick={() => setCreateOpen(true)} className={cn(SA_BTN, SA_FOCUS)}>
-                <Plus className="h-4 w-4" aria-hidden="true" /> Tạo hóa đơn
-              </button>
-            ) : null}
-            <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
-              <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
-            </button>
-          </>
+          <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+            <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
+          </button>
         }
       />
 
@@ -324,24 +319,45 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
       ) : null}
 
       <Panel title="Bộ lọc hóa đơn">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="sm:w-64">
-            <label htmlFor="invoice-status" className={SA_LABEL}>Trạng thái</label>
-            <select
-              id="invoice-status"
-              value={status}
-              onChange={(event) => {
-                setStatus(event.target.value);
-                setPage(1);
-              }}
-              className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
-            >
-              {STATUS_OPTIONS.map((option) => (
-                <option key={option.value || "all"} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="min-w-0 sm:w-72">
+              <label htmlFor="invoice-search" className={SA_LABEL}>
+                Tìm kiếm
+              </label>
+              <div className="relative mt-1.5">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]" aria-hidden="true" />
+                <input
+                  id="invoice-search"
+                  type="search"
+                  placeholder="Tìm theo tên hoặc mã cửa hàng, số hóa đơn…"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPage(1);
+                  }}
+                  className={cn(SA_INPUT, "h-11 pl-9", SA_FOCUS)}
+                />
+              </div>
+            </div>
+            <div className="sm:w-64">
+              <label htmlFor="invoice-status" className={SA_LABEL}>Trạng thái</label>
+              <select
+                id="invoice-status"
+                value={status}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  setPage(1);
+                }}
+                className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+              >
+                {STATUS_OPTIONS.map((option) => (
+                  <option key={option.value || "all"} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           {list.pageInfo ? (
             <p className={cn("text-sm", SA_MUTED)} aria-live="polite">
@@ -363,7 +379,7 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
         pageInfo={list.pageInfo}
         onPageChange={setPage}
         itemLabel="hóa đơn"
-        emptyMessage={invoiceId ? `Không tìm thấy hóa đơn #${invoiceId} phù hợp bộ lọc.` : tenantId ? `Không có hóa đơn nào cho cửa hàng ${tenantId}.` : "Chưa có hóa đơn nào."}
+        emptyMessage={invoiceId ? `Không tìm thấy hóa đơn #${invoiceId} phù hợp bộ lọc.` : tenantId ? `Không có hóa đơn nào cho cửa hàng ${tenantId}.` : debouncedSearch ? `Không tìm thấy hóa đơn phù hợp với từ khóa “${debouncedSearch}”.` : "Chưa có hóa đơn nào."}
         minWidth={1120}
         mobileLayout={{
           summaryKeys: ["number", "tenant", "amount", "status"],
@@ -427,16 +443,6 @@ export default function InvoiceList({ tenantId, invoiceId = null }: { tenantId: 
         />
       ) : null}
 
-      {createOpen ? (
-        <CreateInvoiceDialog
-          initialTenantId={tenantId}
-          onClose={() => setCreateOpen(false)}
-          onDone={() => {
-            setCreateOpen(false);
-            void list.refetch();
-          }}
-        />
-      ) : null}
     </section>
   );
 }

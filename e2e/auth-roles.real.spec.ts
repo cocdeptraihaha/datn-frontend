@@ -1,5 +1,5 @@
 import { expect, test } from "./support/loopback-test";
-import { API, APP, PLATFORM, DEMO_USERS, loginUser } from "./support/real-e2e";
+import { API, APP, PLATFORM, PLATFORM_API, DEMO_USERS, loginUser } from "./support/real-e2e";
 
 test("owner signs in to Merchant Admin and signs out", async ({ page }) => {
   await loginUser(page, DEMO_USERS.ownerBepNha);
@@ -279,18 +279,30 @@ test("superadmin reporting and exact billing links work on desktop and mobile", 
   expect(new URL(PLATFORM).hostname).toBe("platform.localhost");
   expect(new URL(API).hostname).toBe("localhost");
   // Seed invoices are historical samples without expiry; create a valid fresh invoice
-  // through the actual admin UI instead of bypassing the payment validator.
-  await page.getByRole("button", { name: "Tạo hóa đơn", exact: true }).click();
-  const createDialog = page.getByRole("dialog", { name: "Tạo hóa đơn nền tảng" });
-  await expect(createDialog.locator('option[value="bep-nha"]')).toHaveCount(1, { timeout: 60_000 });
-  await createDialog.locator("#invoice-tenant").selectOption("bep-nha");
-  await createDialog.locator("#invoice-amount").fill("123456");
-  const createdResponse = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/superadmin/invoices") &&
-    response.request().method() === "POST" && response.status() === 201,
+  // through the authenticated platform API instead of the removed create UI.
+  await expect(page.getByRole("button", { name: "Tạo hóa đơn", exact: true })).toHaveCount(0);
+  const token = await page.evaluate(() => localStorage.getItem("access_token"));
+  expect(Boolean(token)).toBe(true);
+  const created = await page.evaluate(
+    async ({ token: authToken, url }) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ tenant_id: "bep-nha", amount: 123456 }),
+      });
+      if (response.status !== 201) {
+        throw new Error(`Unexpected invoice create status ${response.status}`);
+      }
+      const payload = await response.json();
+      return payload.data as { id: number; invoice_number: string };
+    },
+    { token, url: `${PLATFORM_API}/superadmin/invoices` },
   );
-  await createDialog.getByRole("button", { name: "Tạo hóa đơn", exact: true }).click();
-  const created = (await (await createdResponse).json()).data;
+  await page.reload({ waitUntil: "domcontentloaded" });
   const freshInvoice = mobile.locator("li").filter({ hasText: created.invoice_number });
   await expect(freshInvoice).toBeVisible({ timeout: 60_000 });
   await freshInvoice.locator("summary").click();

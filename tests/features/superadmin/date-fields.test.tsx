@@ -4,7 +4,6 @@ import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
 import AnnouncementCreateDialog from "@/features/superadmin/announcements/AnnouncementCreateDialog";
 import CouponFormDialog from "@/features/superadmin/coupons/CouponFormDialog";
-import CreateInvoiceDialog from "@/features/superadmin/invoices/CreateInvoiceDialog";
 import { announcementDateTime } from "@/features/superadmin/announcements/types";
 import { couponDateTime, couponToForm } from "@/features/superadmin/coupons/types";
 
@@ -19,15 +18,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
   vi.mocked(api.put).mockResolvedValue({ data: { data: {} } });
-  vi.mocked(api.get).mockImplementation((url: string) => {
-    if (url === "/superadmin/tenants") {
-      return Promise.resolve({ data: { data: [{ id: "shop-a", store_name: "Shop A" }] } });
-    }
-    if (url === "/superadmin/plans") {
-      return Promise.resolve({ data: { data: [] } });
-    }
-    return Promise.reject(new Error(`Unexpected GET ${url}`));
-  });
 });
 
 afterEach(() => {
@@ -265,71 +255,5 @@ describe("superadmin datetime fields", () => {
     });
     expect(form.startsAt).toBe("2026-12-22T00:30");
     expect(form.expiresAt).toBe("");
-  });
-});
-
-describe("invoice date-only fields", () => {
-  it("initializes fresh billing dates to VN today/tomorrow and refreshes after create", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-21T17:30:00Z"));
-    try {
-      render(
-        <CreateInvoiceDialog initialTenantId="shop-a" onClose={vi.fn()} onDone={vi.fn()} />,
-        { wrapper: QueryWrapper },
-      );
-      expect((screen.getByLabelText("Kỳ bắt đầu") as HTMLInputElement).value).toBe("22/12/2026");
-      expect((screen.getByLabelText("Kỳ kết thúc") as HTMLInputElement).value).toBe("23/12/2026");
-      vi.setSystemTime(new Date("2026-12-24T17:30:00Z"));
-      fireEvent.click(screen.getByRole("button", { name: "Tạo hóa đơn" }));
-      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
-      expect(api.post).toHaveBeenCalledWith(
-        "/superadmin/invoices",
-        expect.objectContaining({
-          billing_start: "2026-12-22",
-          billing_end: "2026-12-23",
-        }),
-      );
-      await waitFor(() => {
-        expect((screen.getByLabelText("Kỳ bắt đầu") as HTMLInputElement).value).toBe("25/12/2026");
-      });
-      expect((screen.getByLabelText("Kỳ kết thúc") as HTMLInputElement).value).toBe("26/12/2026");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("submits billing_start and billing_end as yyyy-MM-dd", async () => {
-    const onDone = vi.fn();
-    render(
-      <CreateInvoiceDialog initialTenantId="shop-a" onClose={vi.fn()} onDone={onDone} />,
-      { wrapper: QueryWrapper },
-    );
-
-    fireEvent.change(screen.getByLabelText("Kỳ bắt đầu"), { target: { value: "01122026" } });
-    fireEvent.change(screen.getByLabelText("Kỳ kết thúc"), { target: { value: "31122026" } });
-    expect((screen.getByLabelText("Kỳ bắt đầu") as HTMLInputElement).value).toBe("01/12/2026");
-    expect((screen.getByLabelText("Kỳ kết thúc") as HTMLInputElement).value).toBe("31/12/2026");
-    fireEvent.click(screen.getByRole("button", { name: "Tạo hóa đơn" }));
-
-    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
-    expect(api.post).toHaveBeenCalledWith(
-      "/superadmin/invoices",
-      expect.objectContaining({
-        billing_start: "2026-12-01",
-        billing_end: "2026-12-31",
-      }),
-    );
-    expect(onDone).toHaveBeenCalledTimes(1);
-  });
-
-  it("blocks invoice creation for an impossible date", async () => {
-    render(
-      <CreateInvoiceDialog initialTenantId="shop-a" onClose={vi.fn()} onDone={vi.fn()} />,
-      { wrapper: QueryWrapper },
-    );
-    fireEvent.change(screen.getByLabelText("Kỳ bắt đầu"), { target: { value: "31022026" } });
-    fireEvent.click(screen.getByRole("button", { name: "Tạo hóa đơn" }));
-    expect(await screen.findByText("Ngày không hợp lệ.")).toBeTruthy();
-    expect(api.post).not.toHaveBeenCalled();
   });
 });

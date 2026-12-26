@@ -141,3 +141,16 @@ describe("Puck full-tree AI contract", () => {
     expect(() => buildAiLayoutContext(duplicate)).toThrow(/trùng/);
   });
 });
+
+
+it("formats factual color and reordered layout proposals without altering draft actions", () => {
+  const reordered = apply(["listing", "grid", "image-b", "text-a", "catalog", "legacy-product-heading", "zone-icon"]);
+  expect(reordered.summary).toContain("\n\nGiữ nguyên cột, liên kết và nội dung.");
+  const colors = buildAiLayoutChange({
+    action: "colors", page: "home", baseData: { root: { props: {} }, content: [], zones: {} },
+    response: { action: "colors", sections: [], colors: { primary: "#112233", background: "#EFEFEF", foreground: "#111111" } },
+    selectedMediaIds: [], mediaLibrary: [],
+  });
+  expect(colors.summary).toBe("Đổi màu trang:\n- Màu chính: #112233\n- Màu nền: #EFEFEF\n- Màu chữ: #111111");
+  expect(colors.changed).toBe(true);
+});

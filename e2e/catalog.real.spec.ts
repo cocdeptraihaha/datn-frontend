@@ -131,6 +131,12 @@ test("storefront AI keeps a verified recent context and accepts an arbitrary str
     expect(firstResponse.request().postDataJSON().context_token).toBeUndefined();
     expect((await firstResponse.request().allHeaders()).authorization).toBeUndefined();
     await expect(dialog.getByRole("list", { name: "Sản phẩm liên quan" }).last()).toBeVisible();
+    const firstFormatted = dialog.getByTestId("ai-message-text").last();
+    await expect(firstFormatted.locator("ol li").first()).toBeVisible();
+    expect(await firstFormatted.locator("ol li").count()).toBe(first.products.length);
+    await expect(firstFormatted.locator("ul li").first()).toBeVisible();
+    expect(await firstFormatted.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await testInfo.attach("storefront AI formatted desktop", { body: await shop.screenshot(), contentType: "image/png" });
 
     const compared = shop.waitForResponse(isChat);
     await dialog.getByRole("button", { name: "So sánh cái thứ nhất và thứ hai" }).click();
@@ -203,6 +209,11 @@ test("storefront AI keeps a verified recent context and accepts an arbitrary str
     expect(refined.products.map((p: { id: number }) => p.id)).toEqual(category.products.slice(0, 2).map((p: { id: number }) => p.id));
     expect(refinedResponse.request().postDataJSON().context_token === category.context_token).toBeTruthy();
     await expect(dialog.getByText(/không quá 500.000/)).toBeVisible();
+    const mobileFormatted = dialog.getByTestId("ai-message-text").last();
+    await expect(mobileFormatted.locator("ol li").first()).toBeVisible();
+    expect(await mobileFormatted.locator("ol li").count()).toBe(refined.products.length);
+    await expect(mobileFormatted.locator("ul li").first()).toBeVisible();
+    expect(await mobileFormatted.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const finalRect = await dialog.boundingBox();
     expect(finalRect && finalRect.x >= 0 && finalRect.x + finalRect.width <= 390).toBeTruthy();
     await testInfo.attach("storefront AI real range and category mobile", { body: await shop.screenshot(), contentType: "image/png" });

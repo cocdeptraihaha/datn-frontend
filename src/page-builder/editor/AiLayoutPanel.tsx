@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import AiMessageText from "@/features/ai/AiMessageText";
 import {
   AlertTriangle,
   Loader2,
@@ -36,6 +37,34 @@ const ALL_ACTIONS: readonly AiLayoutAction[] = ["create", "reorder", "colors", "
 
 const isAiLayoutAction = (value: unknown): value is AiLayoutAction =>
   typeof value === "string" && (ALL_ACTIONS as readonly string[]).includes(value);
+
+/** Measure wrapped content without growing the editor canvas or its sidebar. */
+function resizePromptInput(textarea: HTMLTextAreaElement, panel: HTMLElement | null, header: HTMLElement | null, composer: HTMLElement | null) {
+  if (textarea.clientWidth === 0) return; // Hidden plugin tab; resize on reveal.
+  const previousScroll = textarea.scrollTop;
+  const caretAtEnd = textarea.ownerDocument.activeElement === textarea &&
+    textarea.selectionStart === textarea.value.length &&
+    textarea.selectionEnd === textarea.value.length;
+
+  // Clear the last measured height so deletions and resets shrink as well.
+  // The CSS min/max height owns the responsive cap.
+  textarea.style.height = "auto";
+  textarea.style.overflowY = "hidden";
+  const borderHeight = textarea.offsetHeight - textarea.clientHeight;
+  const naturalHeight = textarea.scrollHeight + borderHeight;
+  // On phones Puck uses a short, shared bottom drawer rather than a full
+  // viewport-height sidebar. Reserve the pinned header, composer chrome and
+  // a little scrollable conversation area; never push Send below the drawer.
+  const form = textarea.parentElement;
+  const chromeHeight = composer && form ? composer.offsetHeight - form.offsetHeight : 0;
+  const panelLimit = panel && header && composer
+    ? Math.max(40, panel.clientHeight - header.offsetHeight - chromeHeight - Math.min(48, Math.round(panel.clientHeight * 0.12)))
+    : naturalHeight;
+  textarea.style.height = `${Math.min(naturalHeight, panelLimit)}px`;
+  const isCapped = textarea.scrollHeight > textarea.clientHeight + 1;
+  textarea.style.overflowY = isCapped ? "auto" : "hidden";
+  textarea.scrollTop = isCapped ? (caretAtEnd ? textarea.scrollHeight : previousScroll) : 0;
+}
 
 type RequestResult = {
   id: string;
@@ -92,6 +121,10 @@ function AiLayoutPanelSession({
   onApplyDraft,
 }: SessionProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const promptCountId = useId();
   const logRef = useRef<HTMLDivElement | null>(null);
 
   const [settings, setSettings] = useState<AiSettings | null>(null);
@@ -179,6 +212,37 @@ function AiLayoutPanelSession({
   const settingsStillLoading = canFetchSettings && settingsLoading;
   const loadingAccessOrSettings =
     accessLoading || (settingsStillLoading && !settings && !settingsError);
+
+  useLayoutEffect(() => {
+    if (textareaRef.current) resizePromptInput(textareaRef.current, panelRef.current, headerRef.current, composerRef.current);
+  }, [prompt, loadingAccessOrSettings, settingsError, error]);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    const form = textarea?.parentElement;
+    const panel = panelRef.current;
+    const header = headerRef.current;
+    const composer = composerRef.current;
+    if (!textarea || !form || !panel || !header || !composer) return;
+    const resize = () => resizePromptInput(textarea, panel, header, composer);
+    const readLayout = () => [form.clientWidth, panel.clientHeight, header.offsetHeight, composer.offsetHeight - form.offsetHeight].join(":");
+    let layout = readLayout();
+    // React only to width/available space/chrome changes, not the textarea's
+    // own height, preventing a resize-observer loop while typing.
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const next = readLayout();
+      if (next !== layout) {
+        layout = next;
+        resize();
+      }
+    });
+    [form, panel, header, composer].forEach((element) => observer?.observe(element));
+    window.addEventListener("resize", resize);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [loadingAccessOrSettings, settingsError]);
 
   let unavailableReason: string | null = null;
   if (!accessLoading && !settingsStillLoading && !settingsError) {
@@ -419,26 +483,32 @@ function AiLayoutPanelSession({
     setError(null);
   };
 
+  const disclosure = (
+    <>
+      <p className="mt-1 text-[11px] leading-snug text-[var(--app-muted-foreground)]">
+        Toàn bộ cây khối của bản nháp (mã, loại, thứ tự và nội dung ngắn),
+        cùng dữ liệu sản phẩm, danh mục và ảnh thu nhỏ được cấp quyền có thể được gửi tới Gemini
+        để tạo gợi ý bố cục.
+      </p>
+      {page !== "home" ? (
+        <p className="mt-1 text-[11px] leading-snug text-[var(--app-muted-foreground)]">
+          Màu sắc dùng chung toàn cửa hàng được chỉnh tại trang chủ qua Màu sắc trên thanh công cụ.
+        </p>
+      ) : null}
+    </>
+  );
   return (
     <div
+      ref={panelRef}
       data-testid="ai-layout-panel"
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--app-card)] text-[var(--app-card-foreground)]"
     >
-      <div className="shrink-0 border-b border-[var(--app-border)] px-3 py-2.5">
+      <div ref={headerRef} className="shrink-0 border-b border-[var(--app-border)] px-3 py-2.5 max-sm:py-1.5">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--app-card-foreground)]">
           <Sparkles className="h-4 w-4 shrink-0 text-[var(--app-primary)]" aria-hidden />
           Trợ lý AI
         </h2>
-        <p className="mt-1 text-[11px] leading-snug text-[var(--app-muted-foreground)]">
-          Toàn bộ cây khối của bản nháp (mã, loại, thứ tự và nội dung ngắn),
-          cùng dữ liệu sản phẩm, danh mục và ảnh thu nhỏ được cấp quyền có thể được gửi tới Gemini
-          để tạo gợi ý bố cục.
-        </p>
-        {page !== "home" ? (
-          <p className="mt-1 text-[11px] leading-snug text-[var(--app-muted-foreground)]">
-            Màu sắc dùng chung toàn cửa hàng được chỉnh tại trang chủ qua Màu sắc trên thanh công cụ.
-          </p>
-        ) : null}
+        <div className="hidden sm:block">{disclosure}</div>
       </div>
 
       {loadingAccessOrSettings ? (
@@ -474,6 +544,7 @@ function AiLayoutPanelSession({
             aria-busy={pending}
             className="min-h-0 min-w-0 flex-1 space-y-2.5 overflow-y-auto bg-[var(--app-canvas)] px-3 py-3"
           >
+            <div className="sm:hidden">{disclosure}</div>
             {unavailableReason ? (
               <div
                 role="status"
@@ -508,12 +579,12 @@ function AiLayoutPanelSession({
               if (message.kind === "error") {
                 return (
                   <div key={message.id} className="flex justify-start">
-                    <p
+                    <div
                       role="alert"
-                      className="max-w-[92%] whitespace-pre-wrap break-words rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--app-danger)]"
+                      className="min-w-0 max-w-[92%] rounded-2xl border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-3 py-2 text-xs leading-relaxed text-[var(--app-danger)]"
                     >
-                      {message.text}
-                    </p>
+                      <AiMessageText text={message.text} />
+                    </div>
                   </div>
                 );
               }
@@ -522,12 +593,12 @@ function AiLayoutPanelSession({
               if (proposal.id !== latestProposalId) {
                 return (
                   <div key={message.id} className="flex justify-start">
-                    <p
+                    <div
                       data-testid="ai-layout-assistant-reply"
-                      className="max-w-[92%] whitespace-pre-wrap break-words rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs leading-relaxed text-[var(--app-card-foreground)]"
+                      className="min-w-0 max-w-[92%] rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs leading-relaxed text-[var(--app-card-foreground)]"
                     >
-                      {proposal.summary}
-                    </p>
+                      <AiMessageText text={proposal.summary} />
+                    </div>
                   </div>
                 );
               }
@@ -551,12 +622,12 @@ function AiLayoutPanelSession({
               return (
                 <div key={message.id} className="min-w-0 space-y-1.5">
                   <div className="flex justify-start">
-                    <p
+                    <div
                       data-testid="ai-layout-assistant-reply"
-                      className="max-w-[92%] whitespace-pre-wrap break-words rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs leading-relaxed text-[var(--app-card-foreground)]"
+                      className="min-w-0 max-w-[92%] rounded-2xl border border-[var(--app-border)] bg-[var(--app-card)] px-3 py-2 text-xs leading-relaxed text-[var(--app-card-foreground)]"
                     >
-                      {proposal.summary}
-                    </p>
+                      <AiMessageText text={proposal.summary} />
+                    </div>
                   </div>
                   <div className="min-w-0 space-y-1.5 pl-0.5">
                     {isStale ? (
@@ -632,7 +703,7 @@ function AiLayoutPanelSession({
             ) : null}
           </div>
 
-          <div className="shrink-0 space-y-2 border-t border-[var(--app-border)] bg-[var(--app-card)] p-3">
+          <div ref={composerRef} className="shrink-0 space-y-2 border-t border-[var(--app-border)] bg-[var(--app-card)] p-3 max-sm:space-y-1.5 max-sm:p-2">
             {blockReason ? (
               <p role="status" className="text-[11px] text-[var(--app-warning)]">
                 {blockReason}
@@ -649,6 +720,7 @@ function AiLayoutPanelSession({
               <textarea
                 ref={textareaRef}
                 aria-label="Mô tả mong muốn"
+                aria-describedby={promptCountId}
                 value={prompt}
                 onChange={(event) => setPrompt(event.target.value.slice(0, AI_LAYOUT_MAX_PROMPT))}
                 onKeyDown={(event) => {
@@ -662,11 +734,12 @@ function AiLayoutPanelSession({
                   }
                 }}
                 rows={1}
+                wrap="soft"
                 maxLength={AI_LAYOUT_MAX_PROMPT}
                 disabled={!assistantReady || pending || Boolean(unavailableReason)}
                 placeholder="Nhập yêu cầu..."
                 aria-invalid={error ? true : undefined}
-                className="min-h-10 min-w-0 max-h-28 flex-1 resize-none rounded-xl border border-[var(--app-input)] bg-[var(--app-card)] px-2.5 py-2 text-base leading-snug text-[var(--app-card-foreground)] outline-none transition-colors placeholder:text-[var(--app-muted-foreground)] focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-xs"
+                className="min-h-10 min-w-0 max-h-[min(11rem,32dvh)] flex-1 resize-none overflow-x-hidden overflow-y-hidden overscroll-y-contain rounded-xl border border-[var(--app-input)] bg-[var(--app-card)] px-2.5 py-2 text-base leading-snug text-[var(--app-card-foreground)] outline-none transition-colors placeholder:text-[var(--app-muted-foreground)] focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-60 sm:max-h-[min(9rem,32dvh)] sm:text-xs"
               />
               <button
                 type="submit"
@@ -681,6 +754,9 @@ function AiLayoutPanelSession({
                 )}
               </button>
             </form>
+            <p id={promptCountId} data-testid="ai-layout-prompt-count" className="text-right text-[10px] leading-none tabular-nums text-[var(--app-muted-foreground)]">
+              {prompt.length.toLocaleString("vi-VN")}/{AI_LAYOUT_MAX_PROMPT.toLocaleString("vi-VN")} ký tự
+            </p>
           </div>
         </>
       )}

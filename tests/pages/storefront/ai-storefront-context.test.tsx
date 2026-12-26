@@ -151,3 +151,16 @@ it("preserves the existing merchant request shape", async () => {
   expect(api.post).toHaveBeenCalledWith("/admin/ai/chat", { message: "Tóm tắt cửa hàng" }, { headers: { "X-Tenant-Id": "merchant-a" } });
   expect(customerApi.post).not.toHaveBeenCalled();
 });
+
+
+it("renders multiline assistant budget and products without HTML interpretation", async () => {
+  render(<StorefrontChatWidget />, { wrapper: QueryWrapper });
+  fireEvent.click(await screen.findByRole("button", { name: "Mở trợ lý sản phẩm" }));
+  vi.mocked(customerApi.post).mockResolvedValueOnce(result("Tìm thấy 2 sản phẩm.\n\nBộ lọc:\n- Giá dưới 350.000 ₫\n\n1. Áo A (100.000 ₫)\n2. Áo B (200.000 ₫)"));
+  await sendText("dưới 350k");
+  await screen.findByText("Bộ lọc:");
+  const body = screen.getByTestId("ai-message-text");
+  expect(within(body).getAllByRole("list")).toHaveLength(2);
+  expect(within(body).getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByRole("list", { name: "Sản phẩm liên quan" })).toBeTruthy();
+});

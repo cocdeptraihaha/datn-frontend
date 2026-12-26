@@ -26,6 +26,7 @@ import {
   type DescriptionAssistantMode,
 } from "./description-assistant";
 import { useDescriptionAssistant } from "./useDescriptionAssistant";
+import AiMessageText from "@/features/ai/AiMessageText";
 
 const PRIMARY_BUTTON_CLASS =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-medium text-[var(--app-primary-foreground)] shadow-sm transition-colors hover:bg-[var(--app-primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] disabled:cursor-not-allowed disabled:opacity-50";
@@ -252,9 +253,7 @@ function DescriptionAssistantPanel({
                   Chưa lưu
                 </span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--app-card-foreground)]">
-                {preview}
-              </p>
+              <AiMessageText text={preview} className="text-sm leading-relaxed text-[var(--app-card-foreground)]" />
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <button
                   type="button"

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MerchantAiAssistant from "@/features/ai/admin/MerchantAiAssistant";
 import { QueryWrapper } from "../../support/test-utils";
@@ -110,4 +110,19 @@ it("switching tenant under limited staff permissions removes prior-store finance
   expect(screen.queryByText("Shop A receipt")).toBeNull();
   expect(overviewCalls()).toHaveLength(2);
   expect(api.post).not.toHaveBeenCalled();
+});
+
+
+it("renders a deterministic report response as spaced paragraphs and a semantic list", async () => {
+  vi.mocked(api.post).mockResolvedValue({
+    data: { data: { kind: "answer", topic: "orders", products: [], answer: "Đơn hàng hôm nay:\n- Kỳ này: 5 đơn\n- Kỳ trước: 3 đơn\n\nThay đổi số đơn: 2." } },
+  });
+  render(<MerchantAiAssistant />, { wrapper: QueryWrapper });
+  fireEvent.click(await screen.findByRole("button", { name: "Mở trợ lý AI" }));
+  await screen.findByText("tenant-a");
+  fireEvent.click(screen.getByRole("button", { name: /^Đơn hàng$/ }));
+  await screen.findByText("Đơn hàng hôm nay:");
+  const body = screen.getAllByTestId("ai-message-text").at(-1)!;
+  expect(within(body).getAllByRole("listitem").map((node) => node.textContent)).toEqual(["Kỳ này: 5 đơn", "Kỳ trước: 3 đơn"]);
+  expect(within(body).getByText("Thay đổi số đơn: 2.")).toBeTruthy();
 });

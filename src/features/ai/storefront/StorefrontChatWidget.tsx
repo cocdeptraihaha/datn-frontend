@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import AiMessageText from "@/features/ai/AiMessageText";
 import Image from "next/image";
 import { useParams, usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -94,7 +95,7 @@ const AssistantMessage = ({
     (isEmpty ? "Không tìm thấy thông tin phù hợp." : "Trợ lý chưa có câu trả lời.");
 
   return (
-    <div className="max-w-[92%] space-y-2">
+    <div className="min-w-0 max-w-[92%] space-y-2">
       <div
         className={`rounded-2xl border px-3.5 py-2.5 text-sm leading-relaxed ${
           message.kind === "refusal"
@@ -113,7 +114,7 @@ const AssistantMessage = ({
             Chưa có kết quả
           </span>
         ) : null}
-        <p className="whitespace-pre-wrap break-words">{text}</p>
+        <AiMessageText text={text} />
       </div>
 
       {products.length > 0 ? (

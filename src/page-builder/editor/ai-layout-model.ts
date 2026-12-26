@@ -11,11 +11,12 @@ import {
 } from "@/page-builder/site-page-schema";
 import type { GridPreset, MediaValue, SitePageData } from "@/page-builder/types";
 
-export const AI_LAYOUT_MAX_PROMPT = 500;
+export const AI_LAYOUT_MAX_PROMPT = 2000;
 export const AI_LAYOUT_MAX_BLOCKS = SITE_PAGE_MAX_BLOCKS;
 export const AI_LAYOUT_MAX_ID = 150;
 export const AI_LAYOUT_MAX_TITLE = 255;
 export const AI_LAYOUT_MAX_SUBTITLE = 1000;
+export const AI_LAYOUT_MAX_RICH_TEXT_BODY = 3000;
 export const AI_LAYOUT_MAX_CTA = 255;
 export const AI_LAYOUT_MAX_STYLE = 50;
 export const AI_LAYOUT_MAX_SLOT = 50;
@@ -95,7 +96,7 @@ export const AI_LAYOUT_ACTIONS: readonly AiLayoutActionDefinition[] = [
   {
     value: "create",
     label: "Tạo bố cục",
-    description: "Tạo bố cục từ các khối hero, danh mục, sản phẩm, thư viện ảnh, lưới cột và banner.",
+    description: "Tạo bố cục hoặc thêm khối văn bản có tiêu đề, hero, danh mục, sản phẩm, thư viện ảnh, lưới cột và banner.",
     placeholder: "Ví dụ: Tạo trang chủ cho cửa hàng đồ gia dụng, mở đầu bằng hero giới thiệu bộ sưu tập mới.",
   },
   {
@@ -113,7 +114,7 @@ export const AI_LAYOUT_ACTIONS: readonly AiLayoutActionDefinition[] = [
   {
     value: "copy",
     label: "Tối ưu nội dung chữ",
-    description: "Gợi ý tiêu đề, mô tả và nhãn nút cho khối hiện có, giữ nguyên bố cục và liên kết.",
+    description: "Gợi ý tiêu đề, nội dung văn bản, mô tả và nhãn nút cho khối hiện có, giữ nguyên bố cục, định dạng và liên kết.",
     placeholder: "Ví dụ: Viết lại tiêu đề và mô tả ngắn gọn, ấm áp hơn cho các khối hiện có.",
   },
 ];
@@ -134,6 +135,7 @@ export const AI_LAYOUT_CREATE_TYPES = [
   "CategoryShowcase",
   "ImageGallery",
   "GridSection",
+  "RichTextSection",
 ] as const;
 
 export type AiLayoutCreateType = (typeof AI_LAYOUT_CREATE_TYPES)[number];
@@ -147,6 +149,7 @@ export const AI_LAYOUT_GRID_LEAF_TYPES = [
   "SplitHeroSection",
   "CategoryShowcase",
   "ImageGallery",
+  "RichTextSection",
 ] as const;
 
 /** Existing equal-width presets reused so AI grids never need custom spans. */
@@ -174,6 +177,7 @@ const CREATE_TYPE_SLUG: Record<AiLayoutCreateType, string> = {
   CategoryShowcase: "category-showcase",
   ImageGallery: "image-gallery",
   GridSection: "grid",
+  RichTextSection: "text",
 };
 
 export const AI_LAYOUT_BLOCK_LABELS: Record<string, string> = {
@@ -410,26 +414,35 @@ const CONTEXT_SECRET_TEXT =
 const CONTEXT_PERSONAL_DATA =
   /\b[\w.+-]+@[\w-]+\.[\w.-]+\b|(?:\+?\d[\d\s.-]{7,}\d)/;
 
-const normalizeContextText = (value: unknown, maxLength: number): string | undefined => {
+const normalizeContextText = (value: unknown, maxLength: number, preserveLineBreaks = false): string | undefined => {
   if (typeof value !== "string") {
     return undefined;
   }
-  const withoutControls = Array.from(value, (character) => {
+  const source = preserveLineBreaks ? value.replace(/\r\n?|\u2028|\u2029/g, "\n") : value;
+  const withoutControls = Array.from(source, (character) => {
     const code = character.charCodeAt(0);
+    if (preserveLineBreaks && character === "\n") return character;
     return code < 32 || code === 127 ? " " : character;
   }).join("");
-  const normalized = withoutControls.replace(/\s+/g, " ").trim();
+  const normalized = preserveLineBreaks
+    ? withoutControls.split("\n").map((line) => line.replace(/\s+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim()
+    : withoutControls.replace(/\s+/g, " ").trim();
   if (!normalized) {
     return undefined;
   }
+  // Folding whitespace for safety checks is unchanged even when sending
+  // intentional paragraphs in RichText content.
+  const safetyText = normalized.replace(/\s+/g, " ");
   if (
-    FORBIDDEN_TEXT.test(normalized) ||
-    CONTEXT_SECRET_TEXT.test(normalized) ||
-    CONTEXT_PERSONAL_DATA.test(normalized)
+    FORBIDDEN_TEXT.test(safetyText) ||
+    CONTEXT_SECRET_TEXT.test(safetyText) ||
+    CONTEXT_PERSONAL_DATA.test(safetyText)
   ) {
     return undefined;
   }
-  const truncated = normalized.slice(0, maxLength).trim();
+  const truncated = preserveLineBreaks
+    ? Array.from(normalized).slice(0, maxLength).join("").trim()
+    : normalized.slice(0, maxLength).trim();
   return truncated || undefined;
 };
 
@@ -520,9 +533,11 @@ function collectLayoutTree(data: SitePageData): LayoutTreeSource[] {
     if (slot) node.slot = slot;
     const title = normalizeContextText(block.props.title ?? block.props.eyebrow, AI_LAYOUT_MAX_TITLE);
     if (title) node.title = title;
+    const isRichText = block.type === "RichTextSection";
     const description = normalizeContextText(
-      block.type === "RichTextSection" ? (block.props.content ?? block.props.description) : block.props.description,
-      AI_LAYOUT_MAX_SUBTITLE,
+      isRichText ? (block.props.content ?? block.props.description) : block.props.description,
+      isRichText ? AI_LAYOUT_MAX_RICH_TEXT_BODY : AI_LAYOUT_MAX_SUBTITLE,
+      isRichText,
     );
     if (description) node.description = description;
     const buttonLabel = normalizeContextText(block.props.buttonLabel, AI_LAYOUT_MAX_CTA);
@@ -581,7 +596,7 @@ export function buildAiLayoutContext(data: SitePageData): AiLayoutContext {
   return { nodes, colors };
 }
 
-const parseOptionalText = (value: unknown, field: string, maxLength: number): string | null => {
+const parseOptionalText = (value: unknown, field: string, maxLength: number, countCodePoints = false): string | null => {
   if (value === null || value === undefined) {
     return null;
   }
@@ -592,7 +607,7 @@ const parseOptionalText = (value: unknown, field: string, maxLength: number): st
   if (!trimmed) {
     return null;
   }
-  if (trimmed.length > maxLength) {
+  if ((countCodePoints ? Array.from(trimmed).length : trimmed.length) > maxLength) {
     throw new AiLayoutInputError(`Trường ${field} trong gợi ý vượt quá ${maxLength} ký tự.`);
   }
   if (FORBIDDEN_TEXT.test(trimmed)) {
@@ -601,6 +616,13 @@ const parseOptionalText = (value: unknown, field: string, maxLength: number): st
     );
   }
   return trimmed;
+};
+
+const assertRichTextFields = (section: AiLayoutSection): void => {
+  if (section.cta !== null || section.media_id !== null || section.category_slug ||
+      section.items?.length || section.columns?.length) {
+    throw new AiLayoutInputError("Khối Văn bản chỉ hỗ trợ tiêu đề và nội dung chữ.");
+  }
 };
 
 const parsePositiveMediaId = (value: unknown, invalidMessage: string): number | null => {
@@ -746,7 +768,7 @@ function parseSectionRow(item: unknown, nested: boolean): AiLayoutSection {
     id,
     type,
     title: parseOptionalText(item.title, "tiêu đề", AI_LAYOUT_MAX_TITLE),
-    subtitle: parseOptionalText(item.subtitle, "mô tả", AI_LAYOUT_MAX_SUBTITLE),
+    subtitle: parseOptionalText(item.subtitle, "mô tả", type === "RichTextSection" ? AI_LAYOUT_MAX_RICH_TEXT_BODY : AI_LAYOUT_MAX_SUBTITLE, type === "RichTextSection"),
     cta: parseOptionalText(item.cta, "nhãn nút", AI_LAYOUT_MAX_CTA),
     media_id: mediaId,
     ...(categorySlug !== null ? { category_slug: categorySlug } : {}),
@@ -1197,6 +1219,19 @@ export function buildAiLayoutChange({
           }
           break;
         }
+        case "RichTextSection": {
+          const title = parseOptionalText(section.title, "tiêu đề văn bản", AI_LAYOUT_MAX_TITLE);
+          const body = parseOptionalText(section.subtitle, "nội dung văn bản", AI_LAYOUT_MAX_RICH_TEXT_BODY, true);
+          assertRichTextFields(section);
+          if (!body) {
+            throw new AiLayoutInputError("Khối Văn bản mới phải có nội dung.");
+          }
+          // Blank title intentionally means a body-only block; never leave
+          // Puck's default placeholder heading/content in generated text.
+          props.title = title ?? "";
+          props.content = body;
+          break;
+        }
         case "ProductGrid": {
           if (section.category_slug) {
             props.source = "category";
@@ -1292,6 +1327,15 @@ export function buildAiLayoutChange({
       );
     }
 
+    const newSections = response.sections.filter((section) => section.id === null);
+    if (newSections.length > 0 && newSections.every((section) => section.type === "RichTextSection")) {
+      const retainedIds = response.sections.filter((section) => section.id !== null).map((section) => section.id);
+      if (retainedIds.length !== collection.sources.length ||
+          collection.sources.some((source, index) => retainedIds[index] !== source.id)) {
+        throw new AiLayoutInputError("Thêm khối Văn bản phải giữ nguyên tất cả các khối đang có và thứ tự của chúng.");
+      }
+    }
+
     if (page === "product" || page === "collection") {
       const missing = collection.sources
         .filter((source) => !seenExistingIds.has(source.id))
@@ -1311,7 +1355,7 @@ export function buildAiLayoutChange({
 
     nextData = { ...baseData, content: blocks } as unknown as SitePageData;
     if (createdCount > 0 && reusedCount > 0) {
-      summary = `Thêm ${createdCount} khối, giữ ${reusedCount} khối.`;
+      summary = `Bố cục đề xuất:\n- Thêm ${createdCount} khối.\n- Giữ nguyên ${reusedCount} khối.`;
     } else if (createdCount > 0) {
       summary = `Thêm ${createdCount} khối.`;
     } else {
@@ -1322,7 +1366,7 @@ export function buildAiLayoutChange({
     const tree = collectLayoutTree(baseData);
     if (tree.length > sources.length && response.sections.length === tree.length) {
       nextData = reorderFullTree(baseData, response.sections);
-      summary = `Sắp xếp lại ${tree.length} khối, giữ nguyên cột, liên kết và nội dung.`;
+      summary = `Sắp xếp lại ${tree.length} khối.\n\nGiữ nguyên cột, liên kết và nội dung.`;
     } else {
       // Compatibility with old servers/explicit reorder: top-level permutation,
       // preserving the entire attached subtree of each root block verbatim.
@@ -1360,76 +1404,104 @@ export function buildAiLayoutChange({
       summary = `Sắp xếp lại ${ordered.length} khối.`;
     }
   } else if (action === "copy") {
-    const { sources } = collection;
+    // Use the exact, locally reconstructed full tree. Never use AI-provided
+    // indexes or new parent/slot values to target an existing block.
+    const sources = collectLayoutTree(baseData);
     const allSourceById = new Map(sources.map((source) => [source.id, source]));
-    const copySourceById = new Map(
-      sources
-        .filter((source) => isAiLayoutCopyType(source.type))
-        .map((source) => [source.id, source]),
-    );
-    const seen = new Set<string>();
     const sectionsById = new Map<string, AiLayoutSection>();
     for (const section of response.sections) {
       if (section.id === null) {
         throw new AiLayoutInputError("Cập nhật nội dung chữ phải giữ nguyên mã khối hiện có.");
       }
-      const source = copySourceById.get(section.id);
+      const source = allSourceById.get(section.id);
       if (!source) {
-        if (allSourceById.has(section.id)) {
-          throw new AiLayoutInputError(
-            "Trợ lý chỉ được cập nhật nội dung chữ trên các khối được hỗ trợ (không hỗ trợ khối " +
-              `"${section.type}").`,
-          );
-        }
         throw new AiLayoutInputError("Trợ lý trả về khối không tồn tại trong bản nháp.");
       }
-      if (seen.has(section.id)) {
+      if (!isAiLayoutCopyType(source.node.type)) {
+        throw new AiLayoutInputError(
+          `Trợ lý chỉ được cập nhật nội dung chữ trên khối được hỗ trợ (không hỗ trợ "${source.node.type}").`,
+        );
+      }
+      if (sectionsById.has(section.id)) {
         throw new AiLayoutInputError("Trợ lý trả về khối bị trùng trong danh sách cập nhật.");
       }
-      if (section.type !== source.type) {
+      if (section.type !== source.node.type) {
         throw new AiLayoutInputError(
           "Trợ lý đã thay đổi loại khối; chỉ được phép cập nhật chữ trên khối hiện có.",
         );
       }
-      seen.add(section.id);
-      sectionsById.set(section.id, section);
+      if (section.type === "RichTextSection") {
+        assertRichTextFields(section);
+        const title = parseOptionalText(section.title, "tiêu đề văn bản", AI_LAYOUT_MAX_TITLE);
+        const subtitle = parseOptionalText(section.subtitle, "nội dung văn bản", AI_LAYOUT_MAX_RICH_TEXT_BODY, true);
+        if (!title && !subtitle) {
+          throw new AiLayoutInputError("Cần tiêu đề hoặc nội dung chữ để cập nhật khối Văn bản.");
+        }
+        sectionsById.set(section.id, { ...section, title, subtitle });
+      } else {
+        sectionsById.set(section.id, section);
+      }
+    }
+    if (sectionsById.size === 0) {
+      throw new AiLayoutInputError("Trợ lý chưa chọn khối nào để cập nhật nội dung chữ.");
     }
 
     const updatedBlocks = new Set<string>();
-    // Copy keeps every section at its exact index; only the supported blocks
-    // returned by the assistant have text fields replaced.
-    const content = baseContent.map((raw, index) => {
-      const source = sources[index];
+    let sourceIndex = 0;
+    // Traverse the same root, grid-slot and legacy-zone order as the context.
+    // Only changed blocks and their local ancestors are cloned; IDs, parents,
+    // slot order, typography, links, media and unrelated fields remain intact.
+    const rewrite = (raw: unknown): unknown => {
+      const source = sources[sourceIndex++];
+      if (!source || source.block !== raw) {
+        throw new AiLayoutInputError("Cây khối thay đổi trong khi chuẩn bị cập nhật nội dung chữ.");
+      }
+      const originalProps = isRecord(source.block.props) ? source.block.props : {};
+      let props = originalProps;
       const section = sectionsById.get(source.id);
-      if (!section || !isAiLayoutCopyType(source.type)) {
-        return raw;
-      }
-      const mapping = COPY_FIELD_MAP[source.type];
-      if (!mapping) {
-        return raw;
-      }
-      const props = isRecord(source.block.props) ? { ...source.block.props } : {};
-      let touched = false;
-      const applyText = (value: string | null, propKey: string | undefined) => {
-        if (!propKey || value === null) {
-          return;
-        }
-        if (props[propKey] !== value) {
+      const mapping = COPY_FIELD_MAP[source.node.type];
+      if (section && mapping) {
+        const applyText = (value: string | null, propKey: string | undefined) => {
+          if (!propKey || value === null || originalProps[propKey] === value) return;
+          if (props === originalProps) props = { ...originalProps };
           props[propKey] = value;
-          touched = true;
           updatedBlocks.add(source.id);
-        }
-      };
-      applyText(section.title, mapping.title);
-      applyText(section.subtitle, mapping.subtitle);
-      applyText(section.cta, mapping.cta);
-      if (!touched) {
-        return raw;
+        };
+        applyText(section.title, mapping.title);
+        applyText(section.subtitle, mapping.subtitle);
+        applyText(section.cta, mapping.cta);
       }
-      return { ...source.block, props };
-    });
-
-    nextData = { ...baseData, content } as unknown as SitePageData;
+      if (source.node.type === "GridSection") {
+        for (const slot of SITE_PAGE_GRID_SLOT_NAMES) {
+          const children = originalProps[slot];
+          if (!Array.isArray(children)) continue;
+          const next = children.map(rewrite);
+          if (next.some((child, index) => child !== children[index])) {
+            if (props === originalProps) props = { ...originalProps };
+            props[slot] = next;
+          }
+        }
+      }
+      return props === originalProps ? raw : { ...source.block, props };
+    };
+    const content = baseContent.map(rewrite);
+    const originalZones: Record<string, unknown> = isRecord(baseData.zones) ? baseData.zones : {};
+    let zones = originalZones;
+    for (const [key, entries] of Object.entries(originalZones)) {
+      if (!Array.isArray(entries)) continue;
+      const next = entries.map(rewrite);
+      if (next.some((entry, index) => entry !== entries[index])) {
+        if (zones === originalZones) zones = { ...originalZones };
+        zones[key] = next;
+      }
+    }
+    if (sourceIndex !== sources.length) {
+      throw new AiLayoutInputError("Danh sách khối cập nhật không khớp cây bản nháp.");
+    }
+    nextData = {
+      ...baseData, content,
+      ...(zones !== originalZones ? { zones } : {}),
+    } as unknown as SitePageData;
     summary =
       updatedBlocks.size > 0
         ? `Cập nhật chữ ở ${updatedBlocks.size} khối.`
@@ -1470,7 +1542,7 @@ export function buildAiLayoutChange({
         },
       },
     } as unknown as SitePageData;
-    summary = "Đổi màu trang.";
+    summary = `Đổi màu trang:\n- Màu chính: ${primary.trim()}\n- Màu nền: ${background.trim()}\n- Màu chữ: ${foreground.trim()}`;
   }
 
   const validation = validateSitePageDraftData(nextData);

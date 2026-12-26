@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import AiMessageText from "@/features/ai/AiMessageText";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -73,7 +74,7 @@ const AssistantBubble = ({
             Chưa có dữ liệu phù hợp
           </span>
         ) : null}
-        <p className="whitespace-pre-wrap break-words">{text}</p>
+        <AiMessageText text={text} />
       </div>
 
       {links.length > 0 ? (

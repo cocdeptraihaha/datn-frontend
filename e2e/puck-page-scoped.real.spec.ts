@@ -169,6 +169,17 @@ test("Puck AI mock full-tree reorder requires Apply thử and supports undo and 
   await prompt.fill("Đưa mục cuối lên đầu và đảo thứ tự hai khối con trong cột 1");
   await page.getByRole("button", { name: "Gửi yêu cầu" }).click();
   await expect(page.getByRole("button", { name: "Áp dụng thử", exact: true })).toBeVisible({ timeout: 30_000 });
+  const formatted = page.getByTestId("ai-message-text").filter({ hasText: "Sắp xếp lại 5 khối." }).last();
+  await expect(formatted.locator("p")).toHaveCount(2);
+  await expect(formatted.locator("p").nth(1)).toHaveText("Giữ nguyên cột, liên kết và nội dung.");
+  expect(await formatted.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await testInfo.attach("Puck AI formatted desktop panel", { body: await page.screenshot(), contentType: "image/png" });
+  // The editor is designed around its canvas; verify response wrapping in a narrow browser too.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(formatted).toBeVisible();
+  expect(await formatted.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await testInfo.attach("Puck AI formatted narrow panel", { body: await page.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await expect.poll(readOrder).toEqual(original); // proposal cannot mutate the draft
   await page.getByRole("button", { name: "Áp dụng thử", exact: true }).click();
   await expect.poll(readOrder).toEqual(rearranged);
@@ -325,4 +336,197 @@ test("Puck global color toolbar edits Home draft and keeps other page drafts sep
     await popup.close();
   }
   await testInfo.attach("global color link keeps current editor", { body: await page.screenshot(), contentType: "image/png" });
+});
+
+test("Puck AI creates heading and body text and rewrites nested text only after apply", async ({ page, request }, testInfo) => {
+  test.setTimeout(240_000);
+  expect(new URL(API).hostname).toBe("localhost");
+  await loginUser(page, DEMO_USERS.ownerGocSo);
+  await page.waitForURL("**/admin", { timeout: 120_000, waitUntil: "domcontentloaded" });
+  const token = await page.evaluate(() => localStorage.getItem("access_token"));
+  expect(Boolean(token)).toBe(true);
+  const headers = { Accept: "application/json", Authorization: `Bearer ${token}`, "X-Tenant-Id": "goc-so" };
+  const slug = "collection-layout";
+  await seedLayout(request, headers, slug, "collection", [
+    { type: "GridSection", props: { id: "rich-grid", preset: "halves", column1: [
+      { type: "RichTextSection", props: { id: "rich-nested", title: "Văn bản cũ", content: "Nội dung ban đầu", headingLevel: "h3", headingSize: "lg" } },
+    ], column2: [
+      { type: "RichTextSection", props: { id: "rich-untouched", title: "Khối giữ nguyên", content: "Không thay đổi" } },
+    ], column3: [], column4: [] } },
+    { type: "RichTextSection", props: { id: "rich-last", title: "Khối cuối", content: "Giữ nguyên cuối trang" } },
+  ]);
+  const endpoint = `${API}/admin/site-pages/${slug}`;
+  const before = (await (await request.get(endpoint, { headers })).json()).data;
+  const cors = { "access-control-allow-origin": APP, "access-control-allow-credentials": "true" };
+  await page.route("**/api/admin/ai/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    await route.fulfill({ headers: cors, json: { data: {
+      owner: true, configured: true, capabilities: ["layout_create", "layout_copy"],
+      settings: { storefront: false, merchant: true, products: false, inventory: false, orders: false, revenue: false, promotions: false, descriptions: false, promotion_ideas: false, layout_create: true, layout_reorder: false, layout_colors: false, layout_copy: true },
+    } } });
+  });
+  const heading = "Chào mừng bạn";
+  const longVietnamese = (prefix: string, limit: number) =>
+    prefix + "Khám phá sản phẩm phù hợp với nhu cầu của bạn. ".repeat(limit).slice(0, limit - prefix.length - 1) + "ế";
+  const fullPrompt = longVietnamese("Dùng block văn bản viết nội dung có heading.\n\n", 2000);
+  const rewritePrompt = longVietnamese("Viết lại nội dung văn bản cũ trong cột thứ nhất.\n\n", 1500);
+  const body = longVietnamese("Khám phá sản phẩm của cửa hàng.\n\n", 3000);
+  const nestedBody = longVietnamese("Nội dung mới cho văn bản trong cột.\n\n", 3000);
+  let calls = 0;
+  await page.route("**/api/admin/ai/layout", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    calls++;
+    const payload = route.request().postDataJSON();
+    const nodes = payload.context.nodes as Array<{ id: string; type: string; slot?: string; parent: number | null; headingLevel?: string; description?: string }>;
+    expect(payload.action).toBe("auto");
+    expect(payload.page).toBe("collection");
+    expect(nodes.find((node) => node.id === "rich-nested")).toMatchObject({ parent: 0, slot: "column1", headingLevel: "h3" });
+    const reference = (id: string, type: string) => ({ id, type, title: null, subtitle: null, cta: null, media_id: null });
+    if (calls === 1) {
+      expect(payload.prompt).toBe(fullPrompt);
+      await route.fulfill({ headers: cors, json: { data: {
+        action: "create", colors: null, sections: [
+          reference("rich-grid", "GridSection"),
+          { id: null, type: "RichTextSection", title: heading, subtitle: body, cta: null, media_id: null },
+          reference("rich-last", "RichTextSection"),
+        ],
+      } } });
+    } else {
+      expect(payload.prompt).toBe(rewritePrompt);
+      expect(nodes.find((node) => node.type === "RichTextSection" && node.id.startsWith("ai-text-"))?.description).toBe(body);
+      await route.fulfill({ headers: cors, json: { data: {
+        action: "copy", colors: null, sections: [
+          { id: "rich-nested", type: "RichTextSection", title: null, subtitle: nestedBody, cta: null, media_id: null },
+        ],
+      } } });
+    }
+  });
+
+  await openEditor(page, slug);
+  await page.locator("nav").getByText("AI", { exact: true }).click();
+  const prompt = page.getByRole("textbox", { name: "Mô tả mong muốn" });
+  const apply = page.getByRole("button", { name: "Áp dụng thử", exact: true });
+  const preview = previewContent(page);
+  const newHeading = preview.getByRole("heading", { name: heading, level: 2 });
+  const nested = preview.locator('[data-puck-component="rich-nested"]');
+  const panel = page.getByTestId("ai-layout-panel");
+  const send = panel.getByRole("button", { name: "Gửi yêu cầu" });
+  const counter = panel.getByTestId("ai-layout-prompt-count");
+  const height = async () => prompt.evaluate((element) => element.getBoundingClientRect().height);
+  const metrics = async () => prompt.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    available: element.clientHeight,
+    content: element.scrollHeight,
+    scrollWidth: element.scrollWidth,
+    width: element.clientWidth,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  const verifyAutoGrow = async (maxHeight: number) => {
+    await prompt.fill("");
+    await expect(counter).toHaveText("0/2.000 ký tự");
+    const initial = await height();
+    const frameBefore = await previewFrame(page).boundingBox();
+    await prompt.fill("Dòng một\nDòng hai\nDòng ba");
+    await expect.poll(height).toBeGreaterThan(initial + 8);
+    const expanded = await height();
+    await prompt.fill(fullPrompt);
+    await expect.poll(async () => (await metrics()).overflowY).toBe("auto");
+    const capped = await metrics();
+    expect(capped.height).toBeGreaterThan(expanded);
+    expect(capped.height).toBeLessThanOrEqual(maxHeight + 2);
+    expect(capped.content).toBeGreaterThan(capped.available);
+    expect(capped.scrollWidth).toBeLessThanOrEqual(capped.width + 1);
+    await expect(counter).toHaveText("2.000/2.000 ký tự");
+    await expect(send).toBeVisible();
+    await expect(counter).toBeVisible();
+    for (const locator of [send, counter]) {
+      const bounds = await locator.boundingBox();
+      const panelBounds = await panel.boundingBox();
+      expect(bounds && panelBounds && bounds.x >= panelBounds.x - 1 &&
+        bounds.x + bounds.width <= panelBounds.x + panelBounds.width + 1 &&
+        bounds.y + bounds.height <= panelBounds.y + panelBounds.height + 1).toBeTruthy();
+    }
+    const frameAfter = await previewFrame(page).boundingBox();
+    expect(Math.abs(frameAfter!.width - frameBefore!.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(frameAfter!.height - frameBefore!.height)).toBeLessThanOrEqual(1);
+    await prompt.fill("");
+    await expect.poll(height).toBeLessThanOrEqual(initial + 1);
+    await expect(counter).toHaveText("0/2.000 ký tự");
+    return initial;
+  };
+
+  await expect(prompt).toHaveAttribute("maxlength", "2000");
+  const desktopInitial = await verifyAutoGrow(144);
+  // Shift+Enter inserts a newline instead of submitting.
+  await prompt.fill("Dòng đầu");
+  await prompt.press("End");
+  await prompt.press("Shift+Enter");
+  await expect(prompt).toHaveValue("Dòng đầu\n");
+  expect(calls).toBe(0);
+  await prompt.fill("");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileInitial = await verifyAutoGrow(176);
+  await prompt.fill(fullPrompt + "ế");
+  await expect(prompt).toHaveValue(fullPrompt);
+  await expect(counter).toHaveText("2.000/2.000 ký tự");
+  await testInfo.attach("autosized Puck prompt mobile", { body: await page.screenshot(), contentType: "image/png" });
+  await prompt.press("Enter");
+  await expect(prompt).toHaveValue("");
+  await expect.poll(height).toBeLessThanOrEqual(mobileInitial + 1);
+  await expect(counter).toHaveText("0/2.000 ký tự");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(height).toBeLessThanOrEqual(desktopInitial + 1);
+  await expect(apply).toBeVisible({ timeout: 30_000 });
+  await expect(newHeading).toHaveCount(0);
+  await apply.click();
+  await expect(newHeading).toBeVisible();
+  expect(await newHeading.locator("..").locator("p").textContent()).toBe(body);
+  await expect(nested.getByRole("heading", { name: "Văn bản cũ", level: 3 })).toBeVisible();
+  await expect(preview.getByRole("heading", { name: "Khối giữ nguyên" })).toBeVisible();
+  await testInfo.attach("created text heading and body", { body: await page.screenshot(), contentType: "image/png" });
+  const undo = page.getByRole("button", { name: "Hoàn tác", exact: true }).filter({ hasText: "Hoàn tác" });
+  await undo.click();
+  await expect(newHeading).toHaveCount(0);
+  await apply.click();
+  await expect(newHeading).toBeVisible();
+  await prompt.fill(rewritePrompt);
+  await expect.poll(height).toBeGreaterThan(desktopInitial + 8);
+  await testInfo.attach("autosized Puck prompt desktop", { body: await page.screenshot(), contentType: "image/png" });
+  await send.click();
+  await expect(prompt).toHaveValue("");
+  await expect.poll(height).toBeLessThanOrEqual(desktopInitial + 1);
+  await expect(counter).toHaveText("0/2.000 ký tự");
+  await expect(apply).toBeVisible({ timeout: 30_000 });
+  await expect(nested.locator("p")).toHaveText("Nội dung ban đầu");
+  await apply.click();
+  await expect(nested.locator("p")).toHaveText(/Nội dung mới cho văn bản trong cột/);
+  await expect(nested.getByRole("heading", { name: "Văn bản cũ", level: 3 })).toBeVisible();
+  await undo.click();
+  await expect(nested.locator("p")).toHaveText("Nội dung ban đầu");
+  await apply.click();
+  await expect(nested.locator("p")).toHaveText(/Nội dung mới cho văn bản trong cột/);
+  expect(calls).toBe(2);
+  await page.getByRole("button", { name: "Lưu nháp", exact: true }).click();
+  await expect(saveStatus(page)).toHaveText("Đã lưu", { timeout: 60_000 });
+  const saved = (await (await request.get(endpoint, { headers })).json()).data;
+  expect(saved.published_version).toBe(before.published_version);
+  expect(saved.draft_data.content[0].props.column1[0].props).toMatchObject({
+    id: "rich-nested", title: "Văn bản cũ", content: nestedBody, headingLevel: "h3", headingSize: "lg",
+  });
+  expect(saved.draft_data.content[0].props.column2[0].props).toMatchObject({ id: "rich-untouched", content: "Không thay đổi" });
+  expect(saved.draft_data.content[1]).toMatchObject({ type: "RichTextSection", props: { title: heading, content: body } });
+  expect(saved.draft_data.content[2].props.id).toBe("rich-last");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(previewFrame(page)).toBeVisible({ timeout: 120_000 });
+  await expect(previewContent(page).getByRole("heading", { name: heading, level: 2 })).toBeVisible();
+  await expect(previewContent(page).locator('[data-puck-component="rich-nested"]').locator("p")).toHaveText(/Nội dung mới cho văn bản trong cột/);
+  await page.locator("nav").getByText("AI", { exact: true }).click();
+  await expect(prompt).toHaveValue("");
+  await expect.poll(height).toBeLessThanOrEqual(desktopInitial + 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(height).toBeLessThanOrEqual(mobileInitial + 1);
+  await prompt.fill("Dòng một\nDòng hai\nDòng ba");
+  await expect.poll(height).toBeGreaterThan(mobileInitial + 8);
+  await prompt.fill("");
+  await expect.poll(height).toBeLessThanOrEqual(mobileInitial + 1);
 });

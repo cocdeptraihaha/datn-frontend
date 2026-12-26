@@ -90,6 +90,20 @@ test("merchant AI opens deterministic overview without calling chat provider", a
   await expect(summary.getByText(/Đơn chờ/).first()).toBeVisible();
   expect(overviewCalls).toBe(1);
   expect(chatCalls).toBe(0);
+
+  // Deterministic shortcut uses the real API and needs no model key.
+  const aiDialog = page.getByRole("dialog", { name: "Trợ lý AI" });
+  await aiDialog.getByRole("button", { name: "Đơn hàng", exact: true }).click();
+  const responseText = aiDialog.getByTestId("ai-message-text").last();
+  await expect(responseText.locator("ul li").first()).toBeVisible({ timeout: 30000 });
+  expect(await responseText.locator("ul li").count()).toBeGreaterThanOrEqual(2);
+  expect(await responseText.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: "e2e/artifacts/merchant-ai-formatted-mobile.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(responseText.locator("ul li").first()).toBeVisible();
+  expect(await responseText.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.screenshot({ path: "e2e/artifacts/merchant-ai-formatted-desktop.png" });
+  expect(chatCalls).toBe(1);
 });
 
 

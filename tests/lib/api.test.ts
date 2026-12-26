@@ -11,6 +11,7 @@ import {
   clearStorefrontSuspension,
   getStorefrontSuspensionNotice,
 } from "@/lib/storefront-suspension";
+import { superadminEndpoint } from "@/lib/superadmin/contract";
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_ROOT_DOMAIN = "localhost";
@@ -563,6 +564,78 @@ describe("write and conflict error handling", () => {
       expect.stringContaining("/checkout/quote"),
       422,
       expect.objectContaining({ code: "discount_unknown" }),
+    );
+  });
+
+  it("does not log a handled superadmin user lock 422 but still rejects it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      const response = {
+        status: 422,
+        statusText: "Unprocessable Entity",
+        data: {
+          message: "Dữ liệu không hợp lệ.",
+          errors: { reason: ["Lý do khóa là bắt buộc."] },
+        },
+        headers: {},
+        config,
+      };
+      throw new AxiosError("Request failed", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+    });
+
+    await expect(
+      api.put(`${superadminEndpoint("users", 4242)}/lock`, { reason: "Fixture" }, { adapter }),
+    ).rejects.toMatchObject({
+      response: { status: 422, data: { errors: { reason: ["Lý do khóa là bắt buộc."] } } },
+    });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["non-numeric id", "put", "/superadmin/users/abc/lock", 422],
+    ["another endpoint", "put", "/superadmin/users/4242/unlock", 422],
+    ["another method", "post", "/superadmin/users/4242/lock", 422],
+    ["server error", "put", "/superadmin/users/4242/lock", 500],
+  ])(
+    "still logs a %s failure for the superadmin user lock route",
+    async (_label, method, url, status) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const adapter = vi.fn<AxiosAdapter>(async (config) => {
+        const response = { status, statusText: "Error", data: { message: "Fixture" }, headers: {}, config };
+        throw new AxiosError("Request failed", AxiosError.ERR_BAD_REQUEST, config, undefined, response);
+      });
+
+      await expect(
+        api.request({ method, url, data: { reason: "Fixture" }, adapter }),
+      ).rejects.toMatchObject({ response: { status } });
+      expect(adapter).toHaveBeenCalledTimes(1);
+      expect(log).toHaveBeenCalledWith(
+        "[api]",
+        method.toUpperCase(),
+        expect.stringContaining(url),
+        status,
+        { message: "Fixture" },
+      );
+    },
+  );
+
+  it("still logs a network failure on the superadmin user lock route", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter = vi.fn<AxiosAdapter>(async (config) => {
+      throw new AxiosError("Network Error", AxiosError.ERR_NETWORK, config);
+    });
+
+    await expect(
+      api.put(`${superadminEndpoint("users", 4242)}/lock`, { reason: "Fixture" }, { adapter }),
+    ).rejects.toMatchObject({ code: AxiosError.ERR_NETWORK });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      "[api]",
+      "PUT",
+      expect.stringContaining("/superadmin/users/4242/lock"),
+      "NETWORK_ERROR",
+      "Network Error",
     );
   });
 });

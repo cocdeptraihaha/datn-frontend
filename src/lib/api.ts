@@ -28,6 +28,18 @@ const logRequestError = (source: string, error: unknown) => {
   );
 };
 
+const isHandledSuperadminUserLockError = (error: unknown) => {
+  const err = error as {
+    config?: { method?: string; url?: string };
+    response?: { status?: number };
+  };
+  return (
+    err.response?.status === 422 &&
+    String(err.config?.method ?? "").toLowerCase() === "put" &&
+    /^\/superadmin\/users\/\d+\/lock$/.test(err.config?.url ?? "")
+  );
+};
+
 const isHandledQuoteValidationError = (error: unknown) => {
   const err = error as {
     config?: { method?: string; url?: string };
@@ -170,7 +182,7 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (!isHandledQuoteValidationError(error)) {
+    if (!isHandledQuoteValidationError(error) && !isHandledSuperadminUserLockError(error)) {
       logRequestError("api", error);
     }
     return Promise.reject(error);

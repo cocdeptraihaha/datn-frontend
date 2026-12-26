@@ -55,6 +55,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Verify managed-storefront health contract
+        run: python3 scripts/test-health-ci-result.py
+
       - name: Build
         run: npm run build
 
@@ -485,12 +488,5 @@ jobs:
             echo "Expected one health result"
             exit 1
           fi
-          sed -n 's/^HEALTH_CI_RESULT //p' "$tmpdir/output" | jq -e '
-            .schema == 1 and .required_scope_status == "passed" and
-            .api_up_http == 200 and .managed_hosts > 0 and
-            .active_tenants > 0 and .active_without_healthy_managed_host == 0 and
-            .healthy_hosts == .managed_hosts and .observed_storefront_rows == .managed_hosts and
-            .homepage_http_200 == .managed_hosts and .storefront_status_http_200 == .managed_hosts and
-            .shop_info_http_200 == .managed_hosts and .healthy_rows == .managed_hosts
-          ' >/dev/null
+          sed -n 's/^HEALTH_CI_RESULT //p' "$tmpdir/output" | jq -e -f scripts/health-ci-result.jq >/dev/null
           printf '%s sha=%s post_deploy_managed_storefronts=passed\n' "$(date -u +%FT%TZ)" "$GITHUB_SHA"

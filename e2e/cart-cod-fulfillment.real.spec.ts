@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./support/loopback-test";
 import {
+  API,
   APP,
   DEMO_USERS,
   PRODUCT_BEP_NHA,
@@ -152,4 +153,58 @@ test("checkout recommends only the opted-in code and waits for Sử dụng", asy
   await expect(suggestion).toHaveCount(0);
   expect(quoteRequests.filter(code => code === publicCode)).toHaveLength(1);
   expect(submits).toBe(0);
+});
+
+// Browser layout test with synthetic BankHub/notice status only; no link,
+// payment, or provider mutation. The merchant session is the isolated fixture.
+test("payment notices are compact and shown only below the verified linked bank", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await loginUser(page, DEMO_USERS.ownerBepNha);
+  await page.waitForURL("**/admin", { waitUntil: "domcontentloaded" });
+  let linked = false;
+  let noticeRequests = 0;
+  const key = "a".repeat(64);
+  const apiOrigin = new URL(API).origin;
+  await page.route(url => url.origin === apiOrigin && url.pathname === "/api/admin/payments/sepay-bank-hub", route =>
+    route.fulfill({ json: { data: {
+      enabled: true,
+      account: linked ? { account_key: key, bank_name: "MBBank", account_holder: "FIXTURE HOLDER", last_four: "1234", qr_status: "ready" } : null,
+      active_account_keys: linked ? [key] : [],
+    } } }),
+  );
+  await page.route(url => url.origin === apiOrigin && url.pathname === "/api/admin/payment-notices", route => {
+    noticeRequests++;
+    return route.fulfill({ json: { data: [{
+      id: 9, order_id: 9, order_number: "ORD-9", amount_dong: 240000,
+      message: "Đã nhận thanh toán cho đơn hàng.", payment_content: "SEVQR BH1X0123456789ABCDEF thanh toan", created_at: "2026-12-18T18:23:45Z",
+    }], meta: { bank_hub_linked: linked } } });
+  });
+
+  await page.goto(`${APP}/admin/payments`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeEnabled({ timeout: 60_000 });
+  const noticeHeading = page.getByRole("heading", { name: "Thông báo thanh toán", exact: true });
+  await expect(noticeHeading).toHaveCount(0);
+  expect(noticeRequests).toBe(0);
+
+  linked = true;
+  await page.getByRole("button", { name: "Kiểm tra kết nối" }).click();
+  const row = page.getByRole("list", { name: "Thông báo thanh toán" }).getByRole("listitem");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(/ORD-9\s*-\s*240\.000\s+₫\s*-\s*SEVQR BH1X0123456789ABCDEF thanh toan\s*-\s*01:23:45 19\/12\/2026/);
+  await expect(row.getByRole("link", { name: "ORD-9" })).toHaveAttribute("href", "/admin/orders/9");
+  const bankHeading = await page.getByRole("heading", { name: "SePay Bank Hub sandbox" }).boundingBox();
+  const notices = await noticeHeading.boundingBox();
+  expect(notices!.y).toBeGreaterThan(bankHeading!.y);
+  expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toBeVisible();
+  expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(row.getByRole("link", { name: "ORD-9" })).toBeVisible();
+
+  linked = false;
+  await page.getByRole("button", { name: "Kiểm tra kết nối" }).click();
+  await expect(page.getByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeEnabled();
+  await expect(noticeHeading).toHaveCount(0);
 });

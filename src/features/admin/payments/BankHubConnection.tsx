@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { useBankHubConnection, type BankHubConnectionStatus } from "./useBankHubConnection";
 import BankHubHostedDialog from "./BankHubHostedDialog";
+import PaymentNoticesCard from "@/components/admin/PaymentNoticesCard";
 
 type LinkedAccount = NonNullable<BankHubConnectionStatus["account"]>;
 
@@ -38,8 +39,8 @@ function accountMatches(a: LinkedAccount | null | undefined, b: LinkedAccount | 
   return !!a?.account_key && a.account_key === b?.account_key;
 }
 
-export default function BankHubConnection({ tenantId }: { tenantId: string }) {
-  const { status, action, hostedSession, notice, iframeRef, verifying, closeHostedLink, refresh } =
+export default function BankHubConnection({ tenantId, canViewOrders }: { tenantId: string; canViewOrders: boolean }) {
+  const { status, action, hostedSession, notice, iframeRef, verifying, closeHostedLink, refresh, isVerifiedLinked } =
     useBankHubConnection(tenantId);
   const [confirmAccount, setConfirmAccount] = useState<LinkedAccount | null>(null);
   const refreshRef = useRef<HTMLButtonElement>(null);
@@ -55,6 +56,7 @@ export default function BankHubConnection({ tenantId }: { tenantId: string }) {
   const confirmValid = accountMatches(account, confirmAccount) && status.data?.enabled === true && status.isSuccess && !status.isFetching;
 
   return (
+    <>
     <SectionCard
       title="SePay Bank Hub sandbox"
       description="Liên kết tài khoản ngân hàng để nhận tiền qua QR. COD luôn khả dụng."
@@ -186,5 +188,7 @@ export default function BankHubConnection({ tenantId }: { tenantId: string }) {
         </DialogContent>
       </Dialog>
     </SectionCard>
+    {canViewOrders && isVerifiedLinked && <PaymentNoticesCard tenantId={tenantId} enabled />}
+    </>
   );
 }

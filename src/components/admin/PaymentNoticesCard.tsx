@@ -1,54 +1,60 @@
 "use client";
 
+import OrderNumberLink from "@/components/admin/OrderNumberLink";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, RefreshCw } from "lucide-react";
 import { SectionCard } from "@/components/admin/AdminUI";
 import api from "@/lib/api";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 
 export type AdminPaymentNotice = {
   id: number | string;
   type?: string | null;
-  title?: string | null;
-  message?: string | null;
-  body?: string | null;
+  payment_content?: string | null;
+  order_id?: number | string | null;
   order_number?: string | null;
   amount_vnd?: number | null;
   amount_dong?: number | null;
   created_at?: string | null;
 };
 
-const NOTICE_TITLES: Record<string, string> = {
-  paid: "Thanh toán thành công",
-  refunded: "Đã hoàn tiền",
-  payment_paid: "Thanh toán thành công",
-  payment_succeeded: "Thanh toán thành công",
-  payment_expired: "Hết hạn thanh toán",
-  payment_failed: "Thanh toán không thành công",
-  refund: "Đã hoàn tiền",
-  refund_completed: "Đã hoàn tiền",
-};
+const noticeDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hourCycle: "h23",
+});
 
-const noticeTitle = (notice: AdminPaymentNotice): string => {
-  const title = notice.title?.trim();
-  if (title) return title;
-  if (notice.type && NOTICE_TITLES[notice.type]) return NOTICE_TITLES[notice.type];
-  return "Thông báo thanh toán";
-};
+export function formatPaymentNoticeTime(value: string | null | undefined): string {
+  if (!value || !/(Z|[+-]\d{2}:\d{2})$/i.test(value)) return "—";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  const parts = Object.fromEntries(noticeDateFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.hour}:${parts.minute}:${parts.second} ${parts.day}/${parts.month}/${parts.year}`;
+}
 
 export function useAdminPaymentNotices(tenantId: string | null, enabled: boolean) {
   return useQuery({
     queryKey: ["admin", "payment-notices", tenantId],
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const response = await api.get("/admin/payment-notices", {
         signal,
         headers: tenantId ? { "X-Tenant-Id": tenantId } : undefined,
       });
       const listed = unwrapList<AdminPaymentNotice>(response.data);
-      if (listed.length > 0) return listed;
       const nested = unwrapData<{ notices?: AdminPaymentNotice[] }>(response.data)?.notices;
-      return Array.isArray(nested) ? nested : listed;
+      const envelope = response.data as { meta?: { bank_hub_linked?: boolean } } | null;
+      return {
+        notices: listed.length > 0 || !Array.isArray(nested) ? listed : nested,
+        bankHubLinked: envelope?.meta?.bank_hub_linked === true,
+      };
     },
     enabled: enabled && Boolean(tenantId),
     retry: false,
@@ -58,19 +64,24 @@ export function useAdminPaymentNotices(tenantId: string | null, enabled: boolean
 export default function PaymentNoticesCard({
   tenantId,
   enabled,
+  requirePersistedLink = false,
 }: {
   tenantId: string | null;
   enabled: boolean;
+  requirePersistedLink?: boolean;
 }) {
   const query = useAdminPaymentNotices(tenantId, enabled);
-  const notices = query.data ?? [];
+  const notices = query.data?.notices ?? [];
 
   if (!enabled) return null;
+  // Staff can read notices but not account/hosted-link data. The merchant
+  // notices endpoint exposes only the tenant's last verified link flag.
+  if (requirePersistedLink && (!query.isFetchedAfterMount || !query.isSuccess || query.isFetching || !query.data?.bankHubLinked)) return null;
 
   return (
     <SectionCard
       title="Thông báo thanh toán"
-      description="Cập nhật khi thanh toán hoặc hoàn tiền được xác nhận."
+      description={requirePersistedLink ? "Theo trạng thái liên kết được xác minh gần nhất." : "Cập nhật khi thanh toán hoặc hoàn tiền được xác nhận."}
       action={
         <button
           type="button"
@@ -104,40 +115,24 @@ export default function PaymentNoticesCard({
           Chưa có thông báo thanh toán nào.
         </div>
       ) : (
-        <ul className="space-y-3">
+        <ul aria-label="Thông báo thanh toán" className="divide-y divide-[var(--app-border)]">
           {notices.map((notice) => {
-            const amount = notice.amount_vnd ?? notice.amount_dong ?? null;
-            const message = notice.message ?? notice.body ?? null;
+            const amount = notice.amount_dong ?? notice.amount_vnd;
+            const hasAmount = typeof amount === "number" && Number.isSafeInteger(amount) && amount >= 0;
+            const memo = typeof notice.payment_content === "string" ? notice.payment_content.trim() : "";
+            const time = formatPaymentNoticeTime(notice.created_at);
             return (
               <li
                 key={notice.id}
-                className="rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] p-4"
+                className="min-w-0 py-2.5 text-sm leading-relaxed text-[var(--app-card-foreground)] [overflow-wrap:anywhere]"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="text-sm font-semibold text-[var(--app-card-foreground)]">
-                    {noticeTitle(notice)}
-                  </p>
-                  {notice.created_at ? (
-                    <span className="text-xs text-[var(--app-muted-foreground)]">
-                      {formatDate(notice.created_at)}
-                    </span>
-                  ) : null}
-                </div>
-                {message ? (
-                  <p className="mt-1.5 text-sm text-[var(--app-muted-foreground)]">{message}</p>
-                ) : null}
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--app-muted-foreground)]">
-                  {notice.order_number ? (
-                    <span>
-                      Đơn <span className="font-mono font-medium text-[var(--app-card-foreground)]">{notice.order_number}</span>
-                    </span>
-                  ) : null}
-                  {amount !== null ? (
-                    <span className="font-semibold tabular-nums text-[var(--app-card-foreground)]">
-                      {formatMoney(amount)}
-                    </span>
-                  ) : null}
-                </div>
+                <OrderNumberLink orderId={notice.order_id} orderNumber={notice.order_number} tenantId={tenantId} className="font-mono" />
+                <span aria-hidden="true"> - </span>
+                <span className="whitespace-nowrap font-semibold tabular-nums">{hasAmount ? formatMoney(amount) : "—"}</span>
+                <span aria-hidden="true"> - </span>
+                <span title={memo ? undefined : "Chưa lưu nội dung thanh toán"}>{memo || "—"}</span>
+                <span aria-hidden="true"> - </span>
+                <time dateTime={time === "—" ? undefined : notice.created_at ?? undefined} className="whitespace-nowrap text-xs tabular-nums text-[var(--app-muted-foreground)]">{time}</time>
               </li>
             );
           })}

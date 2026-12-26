@@ -77,6 +77,10 @@ export function useBankHubConnection(tenantId: string) {
 
   const status = useQuery({
     queryKey: ["admin", "payments", "sepay-bank-hub", tenantId],
+    // The app's default cache freshness must not substitute for a new
+    // provider-backed connection check when reopening the payment page.
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async ({ signal }) =>
       unwrapData<BankHubConnectionStatus>((await api.get(endpoint, { headers, signal })).data),
     refetchInterval: ({ state }) =>
@@ -222,5 +226,22 @@ export function useBankHubConnection(tenantId: string) {
           : null
         : notice;
 
-  return { status, action, hostedSession, notice: displayNotice, iframeRef, verifying, closeHostedLink, refresh };
+  // Payment notices must not reappear from a cached account after a refresh,
+  // a hosted action, or a provider response whose membership is incomplete.
+  const activeKeys = status.data?.active_account_keys;
+  const selectedKey = status.data?.account?.account_key;
+  const isVerifiedLinked = confirmed
+    && status.isFetchedAfterMount
+    && !status.isFetching
+    && !action.isPending
+    && !hostedSession
+    && !verifying
+    && status.dataUpdatedAt >= action.submittedAt
+    && status.data?.account?.qr_status !== "not_linked"
+    && isAccountKey(selectedKey)
+    && Array.isArray(activeKeys)
+    && activeKeys.every(isAccountKey)
+    && activeKeys.includes(selectedKey);
+
+  return { status, action, hostedSession, notice: displayNotice, iframeRef, verifying, closeHostedLink, refresh, isVerifiedLinked };
 }

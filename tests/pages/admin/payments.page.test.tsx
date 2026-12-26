@@ -3,12 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
 import PaymentsPage from "@/app/(app)/admin/payments/page";
+import { formatPaymentNoticeTime } from "@/components/admin/PaymentNoticesCard";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { accessState } = vi.hoisted(() => ({
   accessState: {
     tenantId: "shop-a" as string | null,
     role: "owner" as string | null,
     loading: false,
+    switchingStoreId: null as string | null,
     can: (() => true) as (permission: string) => boolean,
   },
 }));
@@ -24,12 +27,15 @@ vi.mock("@/lib/api", async () =>
 afterEach(cleanup);
 
 describe("AdminPaymentsPage", () => {
+  let persistedLinked: boolean | undefined;
   beforeEach(() => {
     vi.resetAllMocks();
     accessState.tenantId = "shop-a";
     accessState.role = "owner";
     accessState.loading = false;
+    accessState.switchingStoreId = null;
     accessState.can = () => true;
+    persistedLinked = false;
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/admin/payments/sepay-bank-hub") {
         return { data: { data: { enabled: true, account: null } } } as never;
@@ -43,12 +49,14 @@ describe("AdminPaymentsPage", () => {
                 event: "paid",
                 title: "Thanh toán thành công",
                 message: "Đã nhận thanh toán cho đơn hàng.",
+                payment_content: "SEVQR BH1X0123456789ABCDEF thanh toan",
+                order_id: 9,
                 order_number: "ORD-9",
                 amount_dong: 240000,
-                created_at: "2026-12-18T10:00:00Z",
+                created_at: "2026-12-18T18:23:45Z",
               },
             ],
-            meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
+            meta: { current_page: 1, last_page: 1, per_page: 15, total: 1, bank_hub_linked: persistedLinked },
           },
         } as never;
       }
@@ -97,7 +105,8 @@ describe("AdminPaymentsPage", () => {
     });
   };
 
-  it("shows owner navigation links, payment notices and Bank Hub connection", async () => {
+  it("shows owner navigation links and Bank Hub connection with a compact inline notice below the verified link", async () => {
+    linkedFixture();
     render(<PaymentsPage />, { wrapper: QueryWrapper });
 
     expect(screen.getByRole("link", { name: /Báo cáo thanh toán/ }).getAttribute("href")).toBe(
@@ -113,10 +122,16 @@ describe("AdminPaymentsPage", () => {
       "/admin/payments/cod",
     );
 
-    expect(await screen.findByText("Đã nhận thanh toán cho đơn hàng.")).toBeTruthy();
-    expect(screen.getByText("ORD-9")).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Hủy liên kết$/ })).toBeNull();
+    const message = await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan");
+    const row = message.closest("li")!;
+    expect(row.textContent?.replace(/\u00a0/g, " ")).toBe("ORD-9 - 240.000 ₫ - SEVQR BH1X0123456789ABCDEF thanh toan - 01:23:45 19/12/2026");
+    expect(within(row).getByRole("link", { name: "ORD-9" }).getAttribute("href")).toBe("/admin/orders/9");
+    expect(screen.queryByText("Thanh toán thành công")).toBeNull();
+    expect(screen.queryByText("Đã nhận thanh toán cho đơn hàng.")).toBeNull();
+    const bankHeading = screen.getByRole("heading", { name: "SePay Bank Hub sandbox" });
+    const noticeHeading = screen.getByRole("heading", { name: "Thông báo thanh toán" });
+    expect(bankHeading.compareDocumentPosition(noticeHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Hủy liên kết$/ })).toBeTruthy();
 
     const noticesCall = vi.mocked(api.get).mock.calls.find(([url]) => url === "/admin/payment-notices");
     expect(noticesCall?.[1]).toMatchObject({ headers: { "X-Tenant-Id": "shop-a" } });
@@ -124,6 +139,7 @@ describe("AdminPaymentsPage", () => {
 
   it("keeps staff on permitted pages without owner-only report or COD links", async () => {
     accessState.role = "staff";
+    persistedLinked = true;
     accessState.can = (permission: string) => permission === "orders.view";
 
     render(<PaymentsPage />, { wrapper: QueryWrapper });
@@ -133,11 +149,12 @@ describe("AdminPaymentsPage", () => {
     expect(screen.queryByRole("link", { name: /Báo cáo thanh toán/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Thu hộ COD/ })).toBeNull();
     expect(screen.getByText(/Chỉ chủ cửa hàng có quyền kết nối tài khoản ngân hàng/)).toBeTruthy();
-    expect(await screen.findByText("Đã nhận thanh toán cho đơn hàng.")).toBeTruthy();
+    expect(await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan")).toBeTruthy();
   });
 
   it("allows admin navigation links while keeping Bank Hub owner-only", async () => {
     accessState.role = "admin";
+    persistedLinked = true;
 
     render(<PaymentsPage />, { wrapper: QueryWrapper });
 
@@ -153,7 +170,95 @@ describe("AdminPaymentsPage", () => {
         .mocked(api.get)
         .mock.calls.some(([url]) => url === "/admin/payments/sepay-bank-hub"),
     ).toBe(false);
-    expect(await screen.findByText("Đã nhận thanh toán cho đơn hàng.")).toBeTruthy();
+    expect(await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan")).toBeTruthy();
+  });
+
+  it("does not invent a payment amount, time, content, or order link when fields are absent or invalid", async () => {
+    linkedFixture();
+    const previous = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url === "/admin/payment-notices") return { data: { data: [{ id: 91, order_id: "invalid", order_number: "ORD-91", amount_dong: null, message: "Thông báo cũ", title: "Thanh toán thành công", created_at: "invalid", reference: "PRIVATE-REFERENCE" }] } } as never;
+      return previous(url, config);
+    });
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    const list = await screen.findByRole("list", { name: "Thông báo thanh toán" });
+    expect(within(list).getByRole("listitem").textContent).toBe("ORD-91 - — - — - —");
+    expect(within(list).queryByRole("link")).toBeNull();
+    expect(screen.queryByText("PRIVATE-REFERENCE")).toBeNull();
+  });
+
+  it("does not fetch notices for an unlinked owner, even if history is present", async () => {
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" });
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => url === "/admin/payment-notices")).toBe(false);
+  });
+
+  it("hides staff notice rows if the last verified connection is absent or false, without owner-only lookup", async () => {
+    accessState.role = "staff";
+    const { rerender } = render(<PaymentsPage />, { wrapper: QueryWrapper });
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === "/admin/payment-notices")).toBe(true));
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+    expect(bankStatusCalls()).toBe(0);
+    persistedLinked = undefined;
+    accessState.tenantId = "shop-b";
+    rerender(<PaymentsPage />);
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url, config]) => url === "/admin/payment-notices" && config?.headers?.["X-Tenant-Id"] === "shop-b")).toBe(true));
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+  });
+
+  it("hides stale notice rows while checking the provider, on error, and when active membership is incomplete", async () => {
+    linkedFixture();
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan");
+    failStatus = true;
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+    failStatus = false;
+    connection = { enabled: true, account: sampleAccount, active_account_keys: null };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    await waitFor(() => expect((screen.getByRole("button", { name: "Kiểm tra kết nối" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+    connection = { enabled: true, account: sampleAccount };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan");
+    connection = { enabled: true, account: null };
+    fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
+    await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" });
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+  });
+
+  it("revalidates a still-fresh cached owner status before displaying notices on page reopen", async () => {
+    linkedFixture();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(["admin", "payments", "sepay-bank-hub", "shop-a"], {
+      enabled: true, account: sampleAccount, active_account_keys: [sampleAccount.account_key],
+    });
+    connection = { enabled: true, account: null };
+    render(<QueryClientProvider client={client}><PaymentsPage /></QueryClientProvider>);
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+    await screen.findByRole("button", { name: "Kết nối tài khoản ngân hàng" });
+    expect(bankStatusCalls()).toBe(1);
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => url === "/admin/payment-notices")).toBe(false);
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+  });
+
+  it("revalidates a cached staff link flag without making an owner-only request", async () => {
+    accessState.role = "staff";
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+    client.setQueryData(["admin", "payment-notices", "shop-a"], { bankHubLinked: true, notices: [{ id: 1, order_number: "OLD" }] });
+    render(<QueryClientProvider client={client}><PaymentsPage /></QueryClientProvider>);
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
+    await waitFor(() => expect(client.getQueryData(["admin", "payment-notices", "shop-a"])).toMatchObject({ bankHubLinked: false }));
+    expect(screen.queryByText("OLD")).toBeNull();
+    expect(bankStatusCalls()).toBe(0);
+  });
+
+  it("formats notice time explicitly in UTC+7 without inferring missing timestamps", () => {
+    expect(formatPaymentNoticeTime("2026-12-18T17:00:59Z")).toBe("00:00:59 19/12/2026");
+    expect(formatPaymentNoticeTime("2026-12-19T03:05:09+07:00")).toBe("03:05:09 19/12/2026");
+    for (const value of [null, undefined, "", "not-a-date", "2026-12-19T03:05:09"]) expect(formatPaymentNoticeTime(value)).toBe("—");
   });
 
   it("hides notices and payment links from staff without orders.view", async () => {
@@ -188,7 +293,9 @@ describe("AdminPaymentsPage", () => {
   it("ignores wrong purpose, wrong origin and wrong source; confirms only a fresh successful backend response", async () => {
     linkedFixture();
     render(<PaymentsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan");
     const frame = await openUnlink();
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
     const calls = bankStatusCalls();
     hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK", "https://bankhub.sepay.vn.evil.test");
     hostedEvent(frame, "FINISHED_BANK_ACCOUNT_UNLINK", new URL(hostedUrl).origin, window);
@@ -203,6 +310,7 @@ describe("AdminPaymentsPage", () => {
     expect(screen.queryByText(/Đã liên kết MBBank/)).toBeNull();
     expect(screen.queryByTitle("Hủy liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Kết nối tài khoản ngân hàng" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
   });
 
   it("accepts verified removal of the chosen account while another linked account remains", async () => {
@@ -345,6 +453,7 @@ describe("AdminPaymentsPage", () => {
     connection = { enabled: true, account: sampleAccount };
     hostedEvent(frame, "FINISHED_BANK_ACCOUNT_LINK");
     expect(await screen.findByText("Đã liên kết tài khoản ngân hàng.")).toBeTruthy();
+    expect(await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Hủy liên kết$/ })).toBeTruthy();
     expect(screen.queryByTitle("Liên kết tài khoản SePay Bank Hub sandbox")).toBeNull();
   });
@@ -355,6 +464,7 @@ describe("AdminPaymentsPage", () => {
     render(<PaymentsPage />, { wrapper: QueryWrapper });
     expect(await screen.findByText(/Đã liên kết OCB/)).toBeTruthy();
     expect(screen.getByText(/Tenantify chưa hỗ trợ thanh toán QR qua VA/)).toBeTruthy();
+    expect(await screen.findByText("SEVQR BH1X0123456789ABCDEF thanh toan")).toBeTruthy();
     expect(screen.queryByText("Đủ điều kiện thanh toán QR.")).toBeNull();
     expect(screen.getByRole("button", { name: /^Hủy liên kết$/ })).toBeTruthy();
   });

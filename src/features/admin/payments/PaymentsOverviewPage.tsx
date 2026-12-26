@@ -7,7 +7,8 @@ import BankHubConnection from "./BankHubConnection";
 import PaymentsNavigation, { buildPaymentNavLinks } from "./PaymentsNavigation";
 
 export default function PaymentsOverviewPage() {
-  const { role, loading, tenantId, can } = useAdminAccess();
+  const { role, loading, tenantId, can, switchingStoreId } = useAdminAccess();
+  const ready = !loading && !switchingStoreId && Boolean(tenantId);
   const canViewOrders = can("orders.view");
   const isOwnerOrAdmin = role === "owner" || role === "admin";
 
@@ -22,18 +23,19 @@ export default function PaymentsOverviewPage() {
 
       <PaymentsNavigation links={links} />
 
-      {canViewOrders && tenantId ? (
-        <PaymentNoticesCard tenantId={tenantId} enabled={canViewOrders} />
-      ) : null}
-
-      {role === "owner" && tenantId ? (
-        <BankHubConnection key={tenantId} tenantId={tenantId} />
+      {role === "owner" && ready && tenantId ? (
+        <BankHubConnection key={tenantId} tenantId={tenantId} canViewOrders={canViewOrders} />
       ) : (
-        <p className="text-sm text-[var(--app-muted-foreground)]">
-          {loading
-            ? "Đang tải cửa hàng…"
-            : "Chỉ chủ cửa hàng có quyền kết nối tài khoản ngân hàng."}
-        </p>
+        <>
+          <p className="text-sm text-[var(--app-muted-foreground)]">
+            {!ready
+              ? "Đang tải cửa hàng…"
+              : "Chỉ chủ cửa hàng có quyền kết nối tài khoản ngân hàng."}
+          </p>
+          {ready && role !== "owner" && canViewOrders && tenantId && (
+            <PaymentNoticesCard key={tenantId} tenantId={tenantId} enabled requirePersistedLink />
+          )}
+        </>
       )}
     </div>
   );

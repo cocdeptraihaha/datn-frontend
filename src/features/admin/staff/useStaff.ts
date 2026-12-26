@@ -19,6 +19,7 @@ import {
   useAdminListQuery,
 } from "@/features/admin/queries";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
+import { useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
 import {
   groupFieldPaths,
   mapMerchantApiErrors,
@@ -40,6 +41,8 @@ import {
 export default function useStaff() {
   const { can, loading: accessLoading } = useAdminAccess();
   const canManage = !accessLoading && can("staff.manage");
+  const entitlements = useMerchantEntitlements(canManage);
+  const inviteGate = entitlements.gate("staff", "staff.manage");
 
   const [submitting, setSubmitting] = useState(false);
   const {
@@ -115,6 +118,7 @@ export default function useStaff() {
 
   const sendInvitation = async (values: StaffInviteFormValues) => {
     if (submitting) return;
+    if (inviteGate.blocked) { toast.error(inviteGate.reason ?? "Không thể mời nhân viên."); return; }
     const email = values.email.toLowerCase();
     const id =
       invitations.find((invite) => invite.email.toLowerCase() === email)?.id ??
@@ -309,6 +313,7 @@ export default function useStaff() {
   };
 
   return {
+    entitlements, inviteGate,
     accessLoading,
     canManage,
     loading,

@@ -1,3 +1,4 @@
+import { parseAiSettings as parseSharedAiSettings } from "@/lib/aiAssistant";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { AiMalformedResponseError, sanitizeAiAnswer } from "@/lib/aiAssistant";
 import {
@@ -38,7 +39,7 @@ export const AI_SETTING_LABELS: Record<AiSettingKey, string> = {
 
 export const AI_SETTING_DESCRIPTIONS: Record<AiSettingKey, string> = {
   storefront: "Hiển thị khung chat tư vấn sản phẩm cho khách trên storefront.",
-  merchant: "Cho phép thành viên cửa hàng hỏi trợ lý trong trang quản trị.",
+  merchant: "Công tắc chung cho AI quản trị và AI thiết kế. Từng tính năng còn phụ thuộc vào gói cước và quyền thành viên.",
   products: "Tra cứu, so sánh và tư vấn sản phẩm trong danh mục.",
   inventory: "Xem tồn khả dụng, SKU sắp hết hàng và tổng hợp biến động xuất nhập kho.",
   orders: "Tóm tắt đơn, đơn chờ, đối soát mở, COD chờ chuyển về shop và sản phẩm bán chạy khi có quyền sản phẩm.",
@@ -341,43 +342,7 @@ export const parseStorefrontStatus = (payload: unknown): boolean => {
   return isRecord(data) && data.enabled === true;
 };
 
-export const parseAiSettings = (payload: unknown): AiSettingsResponse | null => {
-  const data = unwrapData<unknown>(payload);
-  if (!isRecord(data)) return null;
-  if (typeof data.owner !== "boolean" || typeof data.configured !== "boolean") return null;
-  if (!isRecord(data.settings)) return null;
-
-  const settings = {} as AiSettings;
-  for (const key of AI_CORE_SETTING_KEYS) {
-    const value = data.settings[key];
-    if (typeof value !== "boolean") return null;
-    settings[key] = value;
-  }
-  for (const key of AI_LAYOUT_KEYS) {
-    if (!Object.prototype.hasOwnProperty.call(data.settings, key)) continue;
-    const value = data.settings[key];
-    if (typeof value !== "boolean") return null;
-    settings[key] = value;
-  }
-
-  if (
-    !Array.isArray(data.capabilities) ||
-    !data.capabilities.every((capability): capability is string => typeof capability === "string")
-  ) {
-    return null;
-  }
-
-  const capabilities = Array.from(
-    new Set(data.capabilities.map((capability) => capability.trim()).filter(Boolean)),
-  );
-
-  return {
-    owner: data.owner,
-    configured: data.configured,
-    settings,
-    capabilities,
-  };
-};
+export const parseAiSettings = (payload: unknown): AiSettingsResponse | null => parseSharedAiSettings(payload);
 
 export function parseAiOverview(payload: unknown): AiOverview {
   const value = unwrapData<unknown>(payload);
@@ -551,6 +516,9 @@ export const describeAiError = (error: unknown, scope: AiErrorScope): string => 
   }
   if (status === 401) {
     return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+  }
+  if (status === 402) {
+    return readVietnameseServerMessage(readErrorData(error)) || "Gói cước hiện tại không cho phép sử dụng tính năng AI này.";
   }
   if (status === 403) {
     if (scope === "settings") {

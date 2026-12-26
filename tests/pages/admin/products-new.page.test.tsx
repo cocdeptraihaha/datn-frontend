@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import AdminNewProductPage from "@/app/(app)/admin/products/new/page";
 
 const { pushMock, replaceMock } = vi.hoisted(() => ({
@@ -31,6 +32,7 @@ vi.mock("@/components/admin/AdminAccessProvider", async () =>
 afterEach(cleanup);
 
 const readOnlyGet = async (url: string) => {
+  if (url === "/admin/subscription/entitlements") return entitlementResponse();
   if (url === "/admin/categories") {
     return { data: { data: [{ id: 1, name: "Áo" }] } };
   }
@@ -77,6 +79,7 @@ describe("admin new product form", () => {
     await screen.findByLabelText("Tên sản phẩm *");
     fillRequired();
 
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
@@ -118,6 +121,7 @@ describe("admin new product form", () => {
     fireEvent.change(skuInputs[0], { target: { value: "DUP-1" } });
     fireEvent.change(skuInputs[1], { target: { value: "DUP-1" } });
 
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     const errors = await screen.findAllByText("Mã SKU bị trùng trong danh sách.");
@@ -146,6 +150,7 @@ describe("admin new product form", () => {
     fireEvent.click(screen.getByLabelText(/Sản phẩm có nhiều phiên bản/));
     fireEvent.click(screen.getByRole("button", { name: "Thêm biến thể SKU" }));
 
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     expect(await screen.findByText("Tên sản phẩm đã tồn tại.")).toBeTruthy();
@@ -217,6 +222,7 @@ describe("admin new product form", () => {
     render(<AdminNewProductPage />, { wrapper: QueryWrapper });
     await screen.findByLabelText("Tên sản phẩm *");
 
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     const priceError = await screen.findByText("Vui lòng nhập giá cơ bản.");
@@ -271,6 +277,7 @@ describe("admin new product form", () => {
       target: { value: "" },
     });
 
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
@@ -311,6 +318,7 @@ describe("admin new product form", () => {
       },
     ];
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/attributes") return { data: { data: attributes } };
       return readOnlyGet(url);
     });
@@ -340,6 +348,7 @@ describe("admin new product form", () => {
     fireEvent.change(screen.getByLabelText("Size cho biến thể 1"), {
       target: { value: "4" },
     });
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
@@ -375,6 +384,7 @@ describe("admin new product form", () => {
     ) as HTMLInputElement;
     fireEvent.change(variantPrice, { target: { value: "" } });
 
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Lưu sản phẩm" }).disabled).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Lưu sản phẩm" }));
 
     expect(await screen.findByText("Vui lòng nhập giá bán.")).toBeTruthy();
@@ -384,4 +394,17 @@ describe("admin new product form", () => {
     );
     expect(api.post).not.toHaveBeenCalled();
   });
+  it("prevents a direct create route from submitting once quota is exhausted", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) =>
+      url === "/admin/subscription/entitlements"
+        ? entitlementResponse("tenant-1", { usage: {products:10,staff:1,storage_mb:1,domains:0,database_mb:2}, remaining:{products:0,staff:4,storage_mb:99,domains:null,database_mb:null} })
+        : readOnlyGet(url));
+    render(<AdminNewProductPage />, { wrapper: QueryWrapper });
+    await screen.findByText(/Đã dùng hết hạn mức sản phẩm/);
+    fillRequired();
+    expect(screen.getByRole<HTMLButtonElement>("button",{name:"Lưu sản phẩm"}).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button",{name:"Lưu sản phẩm"}));
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
 });

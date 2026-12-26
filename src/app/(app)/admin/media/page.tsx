@@ -4,10 +4,11 @@ import { Loader2, UploadCloud } from "lucide-react";
 import MediaGrid from "@/features/admin/media/MediaGrid";
 import MediaRenameDialog from "@/features/admin/media/MediaRenameDialog";
 import useMediaLibrary from "@/features/admin/media/useMediaLibrary";
+import { QuotaNotice } from "@/features/admin/subscription/MerchantEntitlementSummary";
 
 export default function AdminMediaPage() {
   const {
-    uploading,
+    uploading, entitlements, uploadGate,
     copiedId,
     renameTarget,
     renaming,
@@ -43,12 +44,14 @@ export default function AdminMediaPage() {
             type="file"
             ref={fileInputRef}
             onChange={handleFileUpload}
+            disabled={uploading || uploadGate.blocked}
             accept="image/jpeg,image/png,image/webp,image/svg+xml,video/mp4"
             className="hidden"
           />
           <button
             onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
+            disabled={uploading || uploadGate.blocked}
+            title={uploadGate.reason ?? undefined}
             className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] text-[var(--app-primary-foreground)] text-sm font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
           >
             {uploading ? (
@@ -60,6 +63,8 @@ export default function AdminMediaPage() {
           </button>
         </div>
       </div>
+
+      <QuotaNotice read={entitlements} resource="storage_mb" gate={uploadGate} />
 
       <MediaGrid
         mediaList={mediaList}

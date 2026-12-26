@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import StaffPage from "@/app/(app)/admin/staff/page";
 
 vi.mock("@/lib/api", async () =>
@@ -31,6 +32,7 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(api.get).mockImplementation(async (url: string) => {
+    if (url === "/admin/subscription/entitlements") return entitlementResponse();
     if (url === "/admin/staff") return { data: { data: [member] } };
     if (url === "/admin/staff/invitations") return { data: { data: [] } };
     throw new Error(`Unexpected GET ${url}`);

@@ -46,11 +46,20 @@ export type AiSettingKey = (typeof AI_SETTING_KEYS)[number];
 export type AiSettingsValues = Record<AiCoreSettingKey, boolean> &
   Partial<Record<AiLayoutKey, boolean>>;
 
+export type AiPlanFeatures = { ai_admin: boolean; ai_puck: boolean; ai_storefront: boolean };
+
+export const aiSettingAllowedByPlan = (features: AiPlanFeatures | undefined, key: AiSettingKey): boolean => {
+  if (!features) return true; // Legacy response during a staged frontend rollout; API remains authoritative.
+  if (key === "merchant") return features.ai_admin || features.ai_puck;
+  return key === "storefront" ? features.ai_storefront : key.startsWith("layout_") ? features.ai_puck : features.ai_admin;
+};
+
 export type AiSettings = {
   owner: boolean;
   configured: boolean;
   settings: AiSettingsValues;
   capabilities: string[];
+  plan_features?: AiPlanFeatures;
 };
 
 export const DEFAULT_AI_SETTINGS: Required<AiSettingsValues> = {
@@ -109,11 +118,18 @@ export const parseAiSettings = (payload: unknown): AiSettings | null => {
     new Set(data.capabilities.map((capability) => capability.trim()).filter(Boolean)),
   );
 
+  const rawPlan = data.plan_features;
+  let planFeatures: AiPlanFeatures | undefined;
+  if (rawPlan !== undefined) {
+    if (!isRecord(rawPlan) || typeof rawPlan.ai_admin !== "boolean" || typeof rawPlan.ai_puck !== "boolean" || typeof rawPlan.ai_storefront !== "boolean") return null;
+    planFeatures = { ai_admin: rawPlan.ai_admin, ai_puck: rawPlan.ai_puck, ai_storefront: rawPlan.ai_storefront };
+  }
   return {
     owner: data.owner,
     configured: data.configured,
     settings,
     capabilities,
+    ...(planFeatures ? { plan_features: planFeatures } : {}),
   };
 };
 

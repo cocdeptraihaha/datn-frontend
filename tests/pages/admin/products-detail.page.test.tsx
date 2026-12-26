@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import AdminProductDetailPage from "@/app/(app)/admin/products/[identifier]/page";
 
 const { pushMock, access } = vi.hoisted(() => ({
@@ -76,6 +77,7 @@ const product = {
 afterEach(cleanup);
 
 const readOnlyGet = async (url: string) => {
+  if (url === "/admin/subscription/entitlements") return entitlementResponse();
   if (url === "/admin/products/7") return { data: { data: product } };
   if (url === "/admin/categories") return { data: { data: [{ id: 1, name: "Áo" }] } };
   if (url === "/admin/attributes") return { data: { data: [] } };
@@ -115,6 +117,7 @@ describe("admin edit product form", () => {
   it("does not let a stale product response overwrite after the tenant changes", async () => {
     const deferred: Array<{ resolve: (value: unknown) => void }> = [];
     vi.mocked(api.get).mockImplementation(((url: string) => {
+      if (url === "/admin/subscription/entitlements") return Promise.resolve(entitlementResponse());
       if (url === "/admin/products/7") {
         return new Promise((resolve) => deferred.push({ resolve }));
       }
@@ -225,6 +228,7 @@ describe("admin edit product form", () => {
 
   it("omits attribute_value_ids for legacy summary-only variants when editing unrelated fields", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/products/7") {
         return {
           data: {
@@ -291,6 +295,7 @@ describe("admin edit product form", () => {
       },
     ];
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/products/7") {
         return {
           data: {
@@ -353,6 +358,7 @@ describe("admin edit product form", () => {
       },
     ];
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/products/7") {
         return {
           data: {
@@ -401,6 +407,7 @@ describe("admin edit product form", () => {
       },
     ];
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/products/7") {
         return {
           data: {
@@ -446,6 +453,7 @@ describe("admin edit product form", () => {
       },
     ];
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/products/7") {
         return {
           data: {
@@ -616,6 +624,7 @@ describe("admin edit product form", () => {
 
   it("keeps zero base and variant prices on edit instead of clearing them", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse();
       if (url === "/admin/products/7") {
         return {
           data: {

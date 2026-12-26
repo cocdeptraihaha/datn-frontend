@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { getPlanFeatureLabels } from "@/lib/plan-entitlement-display";
 import { ArrowRight, BadgeCheck, Check, CreditCard } from "lucide-react";
 import { formatMoney, type Plan } from "@/features/subscription/subscriptionTypes";
 
@@ -10,6 +11,7 @@ type PaidPlanCardProps = {
 };
 
 export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
+  const labels = getPlanFeatureLabels(plan?.features).slice(0, 5);
   return (
     <section
       aria-labelledby="paid-plan-title"
@@ -34,7 +36,7 @@ export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
         {plan?.name ?? "Starter"}
       </h2>
       <p className="relative mt-1 text-sm leading-[1.5] text-white/60">
-        Một gói duy nhất, mọi tính năng cần để vận hành cửa hàng.
+        Quyền lợi và hạn mức theo gói đã chọn.
       </p>
 
       <div className="relative mt-6 flex items-end gap-1.5">
@@ -47,24 +49,16 @@ export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
         Thanh toán hàng tháng qua hoá đơn trong trang quản trị.
       </p>
 
-      <ul className="relative mt-6 space-y-3 text-sm text-white/85">
-        {(plan?.features?.length
-          ? plan.features
-          : [
-              "Không giới hạn sản phẩm",
-              "Tên miền phụ riêng của cửa hàng",
-              "Quản lý đơn hàng và tồn kho",
-              "Hỗ trợ kỹ thuật qua email",
-            ]
-        )
-          .slice(0, 5)
-          .map((feature) => (
+      {labels.length > 0 ? (
+        <ul className="relative mt-6 space-y-3 text-sm text-white/85">
+          {labels.map((feature) => (
             <li key={feature} className="flex items-start gap-2.5">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-ml-mint" strokeWidth={2.5} />
               <span>{feature}</span>
             </li>
           ))}
-      </ul>
+        </ul>
+      ) : null}
 
       <div className="relative mt-auto pt-8">
         <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-[13px] leading-[1.5] text-white/70">

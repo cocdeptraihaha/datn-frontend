@@ -408,6 +408,7 @@ export default function MerchantAiAssistant({ hidden = false }: { hidden?: boole
     !settingsQuery.isError &&
     settings !== null &&
     settings.settings.merchant &&
+    settings.plan_features?.ai_admin !== false &&
     capabilities.length > 0;
 
   useEffect(() => {
@@ -422,6 +423,7 @@ export default function MerchantAiAssistant({ hidden = false }: { hidden?: boole
     settingsQuery.isError ||
     !settings ||
     !settings.settings.merchant ||
+    settings.plan_features?.ai_admin === false ||
     capabilities.length === 0
   ) {
     return null;

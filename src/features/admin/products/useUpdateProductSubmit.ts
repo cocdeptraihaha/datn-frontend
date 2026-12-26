@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin-list-mutations";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
+import { useRefreshMerchantEntitlements, useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
 import { persistVariantImages } from "@/components/admin/VariantImageField";
 import type { VariantImageDraft } from "@/components/admin/variant-images";
 import type { ProductFormValues } from "@/lib/product-form-schema";
@@ -44,6 +45,9 @@ export default function useUpdateProductSubmit({
   const router = useRouter();
   const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
   const { can, tenantId } = useAdminAccess();
+  const entitlements = useMerchantEntitlements();
+  const storageGate = entitlements.gate("storage_mb", "media.upload");
+  const refreshQuota = useRefreshMerchantEntitlements();
   const [submitting, setSubmitting] = useState(false);
 
   const onSubmit = async (values: ProductFormValues) => {
@@ -156,13 +160,16 @@ export default function useUpdateProductSubmit({
           }
         }
         if (drafts.length > 0) {
+          const uploadDrafts = storageGate.blocked ? drafts.filter(draft => !draft.file) : drafts;
+          if (uploadDrafts.length !== drafts.length) toast.warning(storageGate.reason ?? "Không thể tải ảnh mới.");
           const failed = await persistVariantImages({
             productId: Number(id),
             savedVariants,
-            drafts,
+            drafts: uploadDrafts,
             altText: values.name,
             tenantId,
           });
+          void refreshQuota();
           if (failed.length > 0) {
             toast.warning(
               `Không thể cập nhật ảnh cho: ${failed.join(", ")}`,

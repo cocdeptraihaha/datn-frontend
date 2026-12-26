@@ -22,6 +22,7 @@ export const queryKeys = {
     ["admin", "customers", String(identifier), "detail"] as const,
   subscriptionPlans: ["subscription", "plans"] as const,
   subscriptionState: ["subscription", "state"] as const,
+  merchantEntitlements: (tenantId: string | null) => ["admin", "subscription-entitlements", tenantId ?? ""] as const,
   superadminDashboard: ["superadmin", "dashboard"] as const,
   superadminList: (resource: string, params?: ListParams) =>
     ["superadmin", resource, params ?? {}] as const,

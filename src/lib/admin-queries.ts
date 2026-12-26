@@ -7,8 +7,12 @@ export const useAdminInvalidate = () => {
   const queryClient = useQueryClient();
   return useCallback(
     (resources: string | string[], storefront = false) => {
-      for (const resource of Array.isArray(resources) ? resources : [resources]) {
+      const changed = Array.isArray(resources) ? resources : [resources];
+      for (const resource of changed) {
         void queryClient.invalidateQueries({ queryKey: ["admin", resource] });
+      }
+      if (changed.some(resource => ["products", "media", "categories", "staff", "staff/invitations"].includes(resource))) {
+        void queryClient.invalidateQueries({ queryKey: ["admin", "subscription-entitlements"] });
       }
       if (storefront) {
         void queryClient.invalidateQueries({ queryKey: ["products"] });

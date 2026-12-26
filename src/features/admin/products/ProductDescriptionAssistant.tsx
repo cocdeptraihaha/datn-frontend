@@ -323,6 +323,9 @@ export default function ProductDescriptionAssistant({
     staleTime: 60_000,
   });
 
+  if (hasPermission && settingsQuery.data?.plan_features?.ai_admin === false) {
+    return <p className="text-xs text-[var(--app-muted-foreground)]">Viết mô tả bằng AI không thuộc gói cước hiện tại.</p>;
+  }
   const enabled =
     hasPermission && isDescriptionAssistantEnabled(settingsQuery.data, hasPermission);
   if (!enabled || !tenantId) return null;

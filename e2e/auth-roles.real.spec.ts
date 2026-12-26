@@ -325,3 +325,140 @@ test("superadmin reporting and exact billing links work on desktop and mobile", 
   await expect(page.getByRole("region", { name: "Danh sách đăng ký gói" })).toBeVisible({ timeout: 120_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });
+
+
+test("superadmin nullable plan limits and merchant quota guards use real entitlements", async ({ page }, testInfo) => {
+  test.setTimeout(600_000);
+  // This test only runs through npm run test:e2e and its disposable demo SQLite.
+  expect(new URL(API).hostname).toBe("localhost");
+  expect(new URL(PLATFORM).hostname).toBe("platform.localhost");
+
+  await loginUser(page, DEMO_USERS.superadmin, PLATFORM);
+  await expect(page).toHaveURL(PLATFORM + "/superadmin", { timeout: 120_000 });
+  await page.goto(PLATFORM + "/superadmin/plans", { waitUntil: "domcontentloaded" });
+  const scale = page.locator("article").filter({ has: page.getByRole("heading", { name: "Demo Scale", exact: true }) });
+  await expect(scale).toBeVisible({ timeout: 120_000 });
+  await expect(scale.getByText("Không giới hạn", { exact: true }).first()).toBeVisible();
+  await scale.getByRole("button", { name: "Chỉnh sửa gói Demo Scale" }).click();
+  const planDialog = page.getByRole("dialog");
+  await expect(planDialog.getByLabel("Sản phẩm tối đa")).toHaveValue("");
+  await expect(planDialog.getByLabel("Nhân viên tối đa")).toHaveValue("");
+  await expect(planDialog.getByLabel("AI quản trị")).toHaveValue("default");
+  await planDialog.getByLabel("Nhân viên tối đa").fill("0");
+  await planDialog.getByLabel("AI quản trị").selectOption("disabled");
+  await expect(planDialog.getByLabel("Nhân viên tối đa")).toHaveValue("0");
+  await page.screenshot({ path: testInfo.outputPath("plan-null-zero-desktop.png") });
+  await planDialog.getByRole("button", { name: "Hủy" }).click();
+
+  await scale.getByRole("button", { name: "Chỉnh sửa gói Demo Scale" }).click();
+  const unchanged = page.getByRole("dialog");
+  await expect(unchanged.getByLabel("Nhân viên tối đa")).toHaveValue("");
+  const savePlan = page.waitForResponse((response) =>
+    response.request().method() === "PUT" && /\/superadmin\/plans\/\d+$/.test(new URL(response.url()).pathname));
+  await unchanged.getByRole("button", { name: "Cập nhật gói" }).click();
+  const savedPlan = await savePlan;
+  expect(savedPlan.ok()).toBe(true);
+  expect(savedPlan.request().postDataJSON()).not.toHaveProperty("limits");
+  await expect(unchanged).toHaveCount(0);
+  await expect(scale.getByText("Không giới hạn", { exact: true }).first()).toBeVisible();
+
+  const merchant = await page.context().newPage();
+  let overrideApplied = false;
+  const resourcePage = PLATFORM + "/superadmin/resource-usage";
+  const tenantRow = page.getByRole("row").filter({ hasText: "Bếp Nhà" });
+  const keys = ["products", "staff", "storage_mb"] as const;
+  const labels = { products: "Sản phẩm", staff: "Nhân viên", storage_mb: "Dung lượng media" };
+  const unit = { products: "", staff: "", storage_mb: " MB" };
+
+  const refreshMerchant = async () => {
+    const pending = merchant.waitForResponse((response) => response.request().method() === "GET" &&
+      new URL(response.url()).pathname.endsWith("/admin/subscription/entitlements"), { timeout: 120_000 });
+    await merchant.goto(APP + "/admin/subscription", { waitUntil: "domcontentloaded" });
+    const response = await pending;
+    expect(response.ok()).toBe(true);
+    expect(response.request().headers()["x-tenant-id"]).toBe("bep-nha");
+    const data = (await response.json()).data;
+    expect(data.tenant_id).toBe("bep-nha");
+    expect(data.active).toBe(true);
+    const summary = merchant.getByRole("region", { name: "Quyền và hạn mức hiệu lực" });
+    await expect(summary.getByText(data.plan.name, { exact: true })).toBeVisible({ timeout: 120_000 });
+    return { summary, data };
+  };
+
+  try {
+    await loginUser(merchant, DEMO_USERS.ownerBepNha);
+    await merchant.waitForURL("**/admin", { timeout: 120_000, waitUntil: "domcontentloaded" });
+    const { summary, data } = await refreshMerchant();
+    const format = (value: number) => value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+    for (const key of keys) {
+      const article = summary.locator("article").filter({ has: merchant.getByRole("heading", { name: labels[key], exact: true }) });
+      const storage = key === "storage_mb";
+      const used = storage ? data.storage_bytes / 1048576 : data.usage[key];
+      const cap = storage ? (data.storage_limit_bytes === null ? null : data.storage_limit_bytes / 1048576) : data.limits[key];
+      const left = storage ? (data.storage_remaining_bytes === null ? null : data.storage_remaining_bytes / 1048576) : data.remaining[key];
+      expect(typeof used).toBe("number");
+      await expect(article).toContainText(format(used) + unit[key] + " / " + (cap === null ? "Không giới hạn" : format(cap) + unit[key]));
+      if (left !== null && cap !== null && used < cap) await expect(article).toContainText("Còn " + format(left) + unit[key]);
+    }
+    await summary.screenshot({ path: testInfo.outputPath("merchant-entitlement-desktop.png") });
+    await merchant.setViewportSize({ width: 390, height: 844 });
+    await expect(summary).toBeVisible();
+    expect(await merchant.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await summary.screenshot({ path: testInfo.outputPath("merchant-entitlement-mobile.png") });
+
+    await page.goto(resourcePage, { waitUntil: "domcontentloaded" });
+    await expect(tenantRow).toBeVisible({ timeout: 120_000 });
+    await tenantRow.getByRole("button", { name: "Hạn mức", exact: true }).click();
+    const limitDialog = page.getByRole("dialog");
+    for (const key of keys) await expect(limitDialog.locator("#limit-" + key + "-mode")).toHaveValue("inherit");
+    for (const key of keys) {
+      await limitDialog.locator("#limit-" + key + "-mode").selectOption("finite");
+      await limitDialog.locator("#limit-" + key).fill("0");
+    }
+    await limitDialog.getByLabel("Lý do ngoại lệ *").fill("E2E isolated: verify blocked additions at zero quota");
+    const setLimits = page.waitForResponse((response) => response.request().method() === "PUT" &&
+      new URL(response.url()).pathname.endsWith("/superadmin/tenants/bep-nha/limits"));
+    await limitDialog.getByRole("button", { name: "Lưu hạn mức" }).click();
+    const changed = await setLimits;
+    expect(changed.ok()).toBe(true);
+    overrideApplied = true;
+    expect(changed.request().postDataJSON()).toMatchObject({ limits: { max_products: 0, max_staff: 0, max_storage_mb: 0 } });
+    await expect(limitDialog).toHaveCount(0);
+
+    const limited = await refreshMerchant();
+    expect(limited.data.limits).toMatchObject({ products: 0, staff: 0, storage_mb: 0 });
+    expect(limited.data.remaining).toMatchObject({ products: 0, staff: 0, storage_mb: 0 });
+    for (const key of keys) {
+      const article = limited.summary.locator("article").filter({ has: merchant.getByRole("heading", { name: labels[key], exact: true }) });
+      await expect(article).toContainText(/Vượt hạn mức|Đã dùng hết/);
+    }
+    await merchant.setViewportSize({ width: 1280, height: 900 });
+    for (const target of [
+      { path: "/admin/products", button: "Thêm sản phẩm" },
+      { path: "/admin/staff", button: "Gửi lời mời" },
+      { path: "/admin/media", button: "Tải lên tệp mới" },
+    ]) {
+      await merchant.goto(APP + target.path, { waitUntil: "domcontentloaded" });
+      await expect(merchant.getByRole("button", { name: target.button, exact: true })).toBeDisabled({ timeout: 120_000 });
+      await expect(merchant.getByText(/Đã vượt hạn mức|Đã dùng hết hạn mức/).first()).toBeVisible({ timeout: 120_000 });
+      await merchant.screenshot({ path: testInfo.outputPath("quota-zero-" + target.path.split("/").pop() + ".png") });
+    }
+  } finally {
+    await merchant.close();
+    if (overrideApplied) {
+      await page.goto(resourcePage, { waitUntil: "domcontentloaded" });
+      await expect(tenantRow).toBeVisible({ timeout: 120_000 });
+      await tenantRow.getByRole("button", { name: "Hạn mức", exact: true }).click();
+      const reset = page.getByRole("dialog");
+      for (const key of keys) await reset.locator("#limit-" + key + "-mode").selectOption("inherit");
+      await reset.getByLabel("Lý do ngoại lệ *").fill("E2E isolated: restore initial plan quota inheritance");
+      const restored = page.waitForResponse((response) => response.request().method() === "PUT" &&
+        new URL(response.url()).pathname.endsWith("/superadmin/tenants/bep-nha/limits"));
+      await reset.getByRole("button", { name: "Lưu hạn mức" }).click();
+      const response = await restored;
+      expect(response.ok()).toBe(true);
+      expect(response.request().postDataJSON().reset).toEqual(["max_products", "max_staff", "max_storage_mb"]);
+      await expect(reset).toHaveCount(0);
+    }
+  }
+});

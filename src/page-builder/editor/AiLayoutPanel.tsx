@@ -191,7 +191,7 @@ function AiLayoutPanelSession({
 
   const availableActions = useMemo(
     () =>
-      settings
+      settings && settings.plan_features?.ai_puck !== false
         ? ALL_ACTIONS.filter(
             (action) =>
               isAiLayoutActionAllowedForPage(page, action) &&
@@ -206,7 +206,7 @@ function AiLayoutPanelSession({
       hasPagePermission &&
       tenantId &&
       settings?.configured &&
-      settings.settings.merchant,
+      settings.settings.merchant && settings.plan_features?.ai_puck !== false,
   );
 
   const settingsStillLoading = canFetchSettings && settingsLoading;
@@ -252,6 +252,8 @@ function AiLayoutPanelSession({
       unavailableReason = "Chưa xác định được cửa hàng đang quản lý.";
     } else if (!settings) {
       unavailableReason = "Không tải được cài đặt trợ lý AI.";
+    } else if (settings.plan_features?.ai_puck === false) {
+      unavailableReason = "AI thiết kế giao diện không thuộc gói cước hiện tại.";
     } else if (!settings.configured) {
       unavailableReason = "Trợ lý AI chưa được cấu hình.";
     } else if (!settings.settings.merchant) {

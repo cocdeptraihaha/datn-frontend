@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import FormFieldError from "@/components/admin/FormFieldError";
 import {
   buildPlanPayload,
-  createEmptyPlanForm,
+  planFormValuesFor,
   mapPlanApiErrors,
   planFormSchema,
   type PlanFormValues,
@@ -29,24 +29,8 @@ import {
   SA_SELECT,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import { COMMERCIAL_PLAN_LIMITS, MONITORING_PLAN_LIMITS, PLAN_AI_FEATURES, formatPlanLimit, readPlanLimit } from "@/lib/plan-entitlement-display";
 import type { PlanItem } from "./types";
-
-function defaultValuesFor(plan: PlanItem | null): PlanFormValues {
-  if (!plan) return createEmptyPlanForm();
-  return {
-    name: plan.name,
-    slug: plan.slug,
-    price: String(plan.price ?? 0),
-    interval: plan.interval === "year" ? "year" : "month",
-    trialDays: String(plan.trial_days ?? 0),
-    maxProducts: String(plan.limits?.max_products ?? 50),
-    maxStorageMb: String(plan.limits?.max_storage_mb ?? 500),
-    maxStaff: String(plan.limits?.max_staff ?? 5),
-    maxDomains: String(plan.limits?.max_domains ?? 1),
-    features: plan.features ? plan.features.join(", ") : "",
-    isActive: plan.is_active,
-  };
-}
 
 export default function PlanFormDialog({
   plan,
@@ -65,14 +49,14 @@ export default function PlanFormDialog({
     formState: { errors },
   } = useForm<PlanFormValues>({
     resolver: zodResolver(planFormSchema),
-    defaultValues: defaultValuesFor(plan),
+    defaultValues: planFormValuesFor(plan),
     mode: "onTouched",
   });
 
   const onSubmit = async (values: PlanFormValues) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    const payload = buildPlanPayload(values);
+    const payload = buildPlanPayload(values, plan);
     try {
       if (plan) {
         await api.put(superadminEndpoint("plans", plan.id), payload);
@@ -104,7 +88,7 @@ export default function PlanFormDialog({
   return (
     <Modal
       title={plan ? "Chỉnh Sửa Gói Cước" : "Tạo Gói Cước SaaS Mới"}
-      description="Cấu hình chi phí, thời hạn, giới hạn tài nguyên và quyền lợi cho cửa hàng."
+      description="Cấu hình giá, thời hạn, hạn mức tài nguyên được thực thi và quyền AI của gói. Mô tả quyền lợi chỉ dùng để hiển thị."
       onClose={onClose}
       wide
     >
@@ -163,61 +147,97 @@ export default function PlanFormDialog({
               id="plan-trial-days"
               type="number"
               min="0"
+              max="365"
+              step="1"
               {...register("trialDays")}
               className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
             />
             <FormFieldError id="plan-trial-days-error" message={errors.trialDays?.message} />
+              <p className="mt-1 text-xs text-[var(--sa-muted)]">0 = thời gian dùng thử mặc định của nền tảng.</p>
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label htmlFor="plan-max-products" className={SA_LABEL}>Max Sản phẩm</label>
-            <input
-              id="plan-max-products"
-              type="number"
-              min="0"
-              aria-invalid={errors.maxProducts ? true : undefined}
-              aria-describedby={errors.maxProducts ? "plan-max-products-error" : undefined}
-              {...register("maxProducts")}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-            />
-            <FormFieldError id="plan-max-products-error" message={errors.maxProducts?.message} />
+        <fieldset className="space-y-2 rounded-xl border border-[var(--sa-border)] p-3">
+          <legend className={cn(SA_LABEL, "px-1")}>Hạn mức được thực thi</legend>
+          <p className="text-xs text-[var(--sa-muted)]">
+            Để trống = không giới hạn. Nhập 0 = không cấp thêm tài nguyên. Chỉ nhập số nguyên không âm.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {COMMERCIAL_PLAN_LIMITS.map((field) => {
+              const id = "plan-limit-" + field.key;
+              const error = errors[field.formKey];
+              return (
+                <div key={field.key} className="min-w-0">
+                  <label htmlFor={id} className={SA_LABEL}>{field.label} tối đa{field.unit ? " (MB)" : ""}</label>
+                  <input
+                    id={id}
+                    type="number"
+                    min="0"
+                    max="2147483647"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="Không giới hạn"
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? id + "-error" : undefined}
+                    {...register(field.formKey)}
+                    className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+                  />
+                  <FormFieldError id={id + "-error"} message={error?.message} />
+                </div>
+              );
+            })}
           </div>
-          <div>
-            <label htmlFor="plan-max-storage" className={SA_LABEL}>Max Dung lượng (MB)</label>
-            <input
-              id="plan-max-storage"
-              type="number"
-              min="0"
-              aria-invalid={errors.maxStorageMb ? true : undefined}
-              aria-describedby={errors.maxStorageMb ? "plan-max-storage-error" : undefined}
-              {...register("maxStorageMb")}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-            />
-            <FormFieldError id="plan-max-storage-error" message={errors.maxStorageMb?.message} />
+          <p className="text-xs text-[var(--sa-muted)]">
+            Tên miền và database chỉ theo dõi; không dùng để chặn tăng tài nguyên.
+          </p>
+          {plan ? (
+            <dl className="grid gap-2 text-xs sm:grid-cols-2">
+              {MONITORING_PLAN_LIMITS.filter((field) => readPlanLimit(plan.limits, field.key) !== undefined).map((field) => (
+                <div key={field.key} className="flex justify-between gap-2 border-t border-[var(--sa-border)] pt-2">
+                  <dt className="text-[var(--sa-muted)]">{field.label} (giá trị cũ, chỉ theo dõi)</dt>
+                  <dd>{formatPlanLimit(readPlanLimit(plan.limits, field.key), field.unit)}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="space-y-2 rounded-xl border border-[var(--sa-border)] p-3">
+          <legend className={cn(SA_LABEL, "px-1")}>Quyền sử dụng AI</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {PLAN_AI_FEATURES.map(({ key, label }) => (
+              <div key={key}>
+                <label htmlFor={"plan-" + key} className={SA_LABEL}>{label}</label>
+                <select
+                  id={"plan-" + key}
+                  {...register(key)}
+                  aria-invalid={errors[key] ? true : undefined}
+                  aria-describedby={errors[key] ? "plan-" + key + "-error" : undefined}
+                  className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
+                >
+                  <option value="default">Mặc định (bật)</option>
+                  <option value="enabled">Bật</option>
+                  <option value="disabled">Tắt</option>
+                </select>
+                <FormFieldError id={"plan-" + key + "-error"} message={errors[key]?.message} />
+              </div>
+            ))}
           </div>
-          <div>
-            <label htmlFor="plan-max-staff" className={SA_LABEL}>Max Nhân viên</label>
-            <input id="plan-max-staff" type="number" min="0" {...register("maxStaff")} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
-            <FormFieldError id="plan-max-staff-error" message={errors.maxStaff?.message} />
-          </div>
-          <div>
-            <label htmlFor="plan-max-domains" className={SA_LABEL}>Max Tên miền</label>
-            <input id="plan-max-domains" type="number" min="0" {...register("maxDomains")} className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)} />
-            <FormFieldError id="plan-max-domains-error" message={errors.maxDomains?.message} />
-          </div>
-        </div>
+          <p className="text-xs text-[var(--sa-muted)]">
+            Mặc định duy trì tương thích với gói cũ còn hiệu lực. Quyền của gói không thay thế quyền của người dùng hoặc cài đặt AI của cửa hàng.
+          </p>
+        </fieldset>
 
         <div>
-          <label htmlFor="plan-features" className={SA_LABEL}>Tính năng (cách nhau bằng dấu phẩy)</label>
-          <input
+          <label htmlFor="plan-features" className={SA_LABEL}>Mô tả quyền lợi (mỗi dòng một mục)</label>
+          <textarea
             id="plan-features"
-            type="text"
+            rows={3}
             {...register("features")}
-            placeholder="custom_domain, payment_gateways, priority_support"
-            className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+            placeholder="Ví dụ: Hỗ trợ kỹ thuật qua email"
+            className={cn(SA_INPUT, "mt-1.5 resize-y py-2", SA_FOCUS)}
           />
+          <p className="mt-1 text-xs text-[var(--sa-muted)]">Nội dung này chỉ hiển thị, không cấp quyền kỹ thuật.</p>
           <FormFieldError id="plan-features-error" message={errors.features?.message} />
         </div>
 

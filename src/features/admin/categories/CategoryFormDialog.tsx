@@ -14,6 +14,7 @@ export default function CategoryFormDialog({
   errors,
   parentId,
   imagePreview,
+  imageBlockedReason,
   submitting,
   onSubmit,
   onClose,
@@ -26,6 +27,7 @@ export default function CategoryFormDialog({
   errors: FieldErrors<CategoryFormValues>;
   parentId: string;
   imagePreview: string | null;
+  imageBlockedReason?: string | null;
   submitting: boolean;
   onSubmit: React.FormEventHandler<HTMLFormElement>;
   onClose: () => void;
@@ -143,10 +145,12 @@ export default function CategoryFormDialog({
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
+                      disabled={Boolean(imageBlockedReason) || submitting}
                       onChange={onImageChange}
                       className="hidden"
                     />
                   </label>
+                  {imageBlockedReason ? <p className="text-xs text-[var(--app-muted-foreground)]">{imageBlockedReason}</p> : null}
                   {imagePreview ? (
                     <button
                       type="button"

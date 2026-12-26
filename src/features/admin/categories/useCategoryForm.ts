@@ -1,5 +1,6 @@
 "use client";
 
+import { useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
@@ -38,6 +39,8 @@ export default function useCategoryForm(categories: Category[]) {
   const [existingMediaId, setExistingMediaId] = useState<number | null>(null);
   const [imageRemoved, setImageRemoved] = useState(false);
 
+  const entitlements = useMerchantEntitlements();
+  const mediaGate = entitlements.gate("storage_mb", "media.upload");
   const { saveCategory, deleteCategory } = useCategoryMutations(categories);
 
   const handleOpenModal = (category?: Category) => {
@@ -63,7 +66,7 @@ export default function useCategoryForm(categories: Category[]) {
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || mediaGate.blocked) return;
 
     if (imagePreview && imageFile) URL.revokeObjectURL(imagePreview);
     setImageFile(file);
@@ -145,6 +148,7 @@ export default function useCategoryForm(categories: Category[]) {
   };
 
   return {
+    mediaGate,
     modalOpen,
     submitting,
     editingId,

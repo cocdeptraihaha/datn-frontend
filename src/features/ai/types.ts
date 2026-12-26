@@ -2,6 +2,7 @@ import {
   AI_CHANNEL_KEYS,
   AI_LAYOUT_KEYS,
   AI_TOPIC_KEYS,
+  type AiPlanFeatures,
 } from "@/lib/aiAssistant";
 
 export { AI_CHANNEL_KEYS, AI_LAYOUT_KEYS, AI_TOPIC_KEYS };
@@ -30,6 +31,7 @@ export type AiSettingsResponse = {
   configured: boolean;
   settings: AiSettings;
   capabilities: string[];
+  plan_features?: AiPlanFeatures;
 };
 
 export type AiChatKind = "answer" | "refusal" | "empty";

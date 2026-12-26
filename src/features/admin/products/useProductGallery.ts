@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import api from "@/lib/api";
 import { compressImageForUpload } from "@/lib/image-compression";
 import { unwrapData, unwrapEntity } from "@/lib/apiEnvelope";
+import { useMerchantEntitlements, useRefreshMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
+import { storageUploadReason } from "@/features/admin/subscription/merchant-entitlements";
 import {
   mapProductGallery,
   type AdminProduct,
@@ -22,6 +24,9 @@ export default function useProductGallery({
   setProductImages: (images: ProductGalleryImage[]) => void;
   getProductName: () => string;
 }) {
+  const entitlement = useMerchantEntitlements();
+  const refreshQuota = useRefreshMerchantEntitlements();
+  const uploadGate = entitlement.gate("storage_mb", "media.upload");
   const [imageBusy, setImageBusy] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -33,6 +38,7 @@ export default function useProductGallery({
 
   const handleUploadImages = async (files: FileList | null) => {
     if (!files?.length || !productId) return;
+    if (uploadGate.blocked) { toast.error(uploadGate.reason ?? "Không thể tải ảnh."); return; }
 
     setImageBusy(true);
     try {
@@ -43,8 +49,11 @@ export default function useProductGallery({
         (image) => image.variant_id == null && image.is_thumbnail,
       );
 
+      let addedBytes = 0;
       for (const [index, file] of Array.from(files).entries()) {
         const upload = await compressImageForUpload(file);
+        const reason = storageUploadReason(entitlement, addedBytes + upload.size);
+        if (reason) throw new Error(reason);
         const mediaData = new FormData();
         mediaData.append("file", upload);
         mediaData.append("alt_text", getProductName() || file.name);
@@ -54,6 +63,7 @@ export default function useProductGallery({
         const mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id;
 
         if (!mediaId) throw new Error("Media upload failed");
+        addedBytes += upload.size;
         await api.post(`/admin/products/${productId}/images`, {
           media_id: mediaId,
           is_thumbnail: !hasThumbnail && index === 0,
@@ -63,11 +73,12 @@ export default function useProductGallery({
 
       await refreshImages(productId);
       toast.success("Đã thêm ảnh sản phẩm");
-    } catch {
-      toast.error("Không tải được ảnh lên. Thử lại.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không tải được ảnh lên. Thử lại.");
     } finally {
       setImageBusy(false);
       if (imageInputRef.current) imageInputRef.current.value = "";
+      void refreshQuota();
     }
   };
 

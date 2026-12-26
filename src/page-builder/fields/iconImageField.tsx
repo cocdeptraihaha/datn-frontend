@@ -6,6 +6,8 @@ import { ImagePlus, Loader2, Upload, X } from "lucide-react";
 import api from "@/lib/api";
 import { compressImageForUpload } from "@/lib/image-compression";
 import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
+import { useMerchantEntitlements, useRefreshMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
+import { storageUploadReason } from "@/features/admin/subscription/merchant-entitlements";
 import type { MediaValue } from "@/page-builder/types";
 
 const MAX_ICON_BYTES = 2048 * 1024;
@@ -36,6 +38,9 @@ const toMediaValue = (row: MediaRow, alt?: string): MediaValue => ({
 });
 export default function IconImageField({ value, onChange, readOnly }: IconImageFieldProps) {
   const inputId = useId();
+  const entitlements = useMerchantEntitlements(!readOnly);
+  const refreshQuota = useRefreshMerchantEntitlements();
+  const mediaGate = entitlements.gate("storage_mb", "media.upload");
   const [uploading, setUploading] = useState(false);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -69,9 +74,8 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
     const file = input.files?.[0];
-    if (!file) {
-      return;
-    }
+    if (!file) return;
+    if (readOnly || mediaGate.blocked) { setError(mediaGate.reason ?? "Không thể tải ảnh."); input.value = ""; return; }
 
     if (!ACCEPTED_TYPES.includes(file.type)) {
       setError("Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.");
@@ -88,6 +92,8 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
         return;
       }
 
+      const reason = storageUploadReason(entitlements, upload.size);
+      if (reason) { setError(reason); return; }
       const form = new FormData();
       form.append("file", upload);
       form.append("purpose", "site_icon");
@@ -102,6 +108,7 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
       }
 
       onChange(toMediaValue(row, value?.alt));
+      void refreshQuota();
     } catch (err) {
       console.error("[icon-upload]", err);
       setError("Tải ảnh thất bại. Giá trị trước đó vẫn được giữ.");
@@ -146,7 +153,7 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={handleFile}
-              disabled={readOnly || uploading}
+              disabled={readOnly || uploading || mediaGate.blocked}
               className="sr-only"
             />
           </label>
@@ -181,6 +188,8 @@ export default function IconImageField({ value, onChange, readOnly }: IconImageF
           Đang dùng biểu tượng mặc định. Tải ảnh hoặc chọn từ thư viện để thay thế.
         </p>
       )}
+
+      {!readOnly && mediaGate.reason ? <p className="text-xs text-[var(--app-muted-foreground)]">{mediaGate.reason}</p> : null}
 
       {error ? (
         <p role="alert" className="rounded-lg border border-[var(--app-danger-border)] bg-[var(--app-danger-bg)] px-2.5 py-1.5 text-xs text-[var(--app-danger)]">

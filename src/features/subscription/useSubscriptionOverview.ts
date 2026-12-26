@@ -53,7 +53,7 @@ export function useSubscriptionOverview() {
     toast.error("Không thể tải thông tin gói cước. Vui lòng thử lại.");
   }, [queryError, router]);
 
-  const plan = state?.plan ?? plans[0] ?? null;
+  const plan = state?.plan ?? state?.trial_plan ?? plans[0] ?? null;
   const price = plan ? Number(plan.price) : 1;
   const trialDays = state?.trial_days ?? 7;
   const hasAccess = Boolean(state?.can_create_store);

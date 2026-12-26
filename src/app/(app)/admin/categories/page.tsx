@@ -24,7 +24,7 @@ export default function AdminCategoriesPage() {
     register,
     errors,
     parentId,
-    imagePreview,
+    imagePreview, mediaGate,
     handleOpenModal,
     handleImageChange,
     handleRemoveImage,
@@ -76,6 +76,7 @@ export default function AdminCategoriesPage() {
           errors={errors}
           parentId={parentId}
           imagePreview={imagePreview}
+          imageBlockedReason={mediaGate.reason}
           submitting={submitting}
           onSubmit={onSubmit}
           onClose={closeModal}

@@ -247,6 +247,9 @@ export default function useSubscriptionInvoicePayment({
       queryClient.invalidateQueries({
         queryKey: ["admin", "subscription", tenantId, "invoices"],
       }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.merchantEntitlements(tenantId) }),
+      queryClient.invalidateQueries({ queryKey: ["admin", "ai", "settings", tenantId] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-ai-settings", tenantId] }),
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptionState }),
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptionPlans }),
     ]);

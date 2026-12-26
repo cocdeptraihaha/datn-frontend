@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getPlanFeatureLabels } from "@/lib/plan-entitlement-display";
 import {
   ArrowRight,
   Check,
@@ -26,7 +27,7 @@ type StorePlanStepProps = {
 };
 
 function PlanFeatureList({ plan }: { plan: MerchantPlan }) {
-  const features = Array.isArray(plan.features) ? plan.features.slice(0, 5) : [];
+  const features = getPlanFeatureLabels(plan.features).slice(0, 5);
   if (features.length === 0) return null;
 
   return (

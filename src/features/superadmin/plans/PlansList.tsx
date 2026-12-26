@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Edit2, Layers, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Edit2, Layers, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
@@ -18,7 +18,8 @@ import {
   SA_PANEL,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
-import { formatLimit, type PlanItem } from "./types";
+import type { PlanItem } from "./types";
+import { COMMERCIAL_PLAN_LIMITS, MONITORING_PLAN_LIMITS, PLAN_AI_FEATURES, formatPlanLimit, getPlanAiMode, getPlanFeatureLabels, readPlanLimit } from "@/lib/plan-entitlement-display";
 import PlanFormDialog from "./PlanFormDialog";
 import PlanDeleteDialog from "./PlanDeleteDialog";
 
@@ -64,7 +65,7 @@ export default function PlansList() {
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Gói cước SaaS (Plans)"
-        description="Định nghĩa bậc gói, giá, chu kỳ, dùng thử, giới hạn sản phẩm/nhân viên/dung lượng/tên miền và quyền lợi cho cửa hàng. Không xóa gói đã dùng; hãy tắt hoạt động để giữ lịch sử."
+        description="Định nghĩa bậc gói, giá, chu kỳ, dùng thử, hạn mức sản phẩm/nhân viên/dung lượng media và quyền AI. Tên miền và database chỉ theo dõi. Không xóa gói đã dùng; hãy tắt hoạt động để giữ lịch sử."
         actions={
           <>
             {canManage ? (
@@ -146,41 +147,48 @@ export default function PlansList() {
                 <dl className="space-y-1.5 border-t border-[var(--sa-border)] pt-3 text-xs">
                   <div className="flex justify-between gap-2">
                     <dt className={SA_MUTED}>Dùng thử</dt>
-                    <dd className="font-semibold">{plan.trial_days ? `${plan.trial_days} ngày` : "Không có"}</dd>
+                    <dd className="font-semibold">{plan.trial_days ? `${plan.trial_days} ngày` : "Mặc định nền tảng"}</dd>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className={SA_MUTED}>Sản phẩm</dt>
-                    <dd className="font-semibold">{formatLimit(plan.limits?.max_products)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className={SA_MUTED}>Nhân viên</dt>
-                    <dd className="font-semibold">{formatLimit(plan.limits?.max_staff)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className={SA_MUTED}>Dung lượng</dt>
-                    <dd className="font-semibold">
-                      {plan.limits?.max_storage_mb !== undefined && plan.limits?.max_storage_mb !== null
-                        ? `${formatLimit(plan.limits.max_storage_mb)} MB`
-                        : "Không giới hạn"}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className={SA_MUTED}>Tên miền</dt>
-                    <dd className="font-semibold">{formatLimit(plan.limits?.max_domains)}</dd>
-                  </div>
+                  {COMMERCIAL_PLAN_LIMITS.map((field) => (
+                    <div key={field.key} className="flex justify-between gap-2">
+                      <dt className={SA_MUTED}>{field.label}</dt>
+                      <dd className="font-semibold">{formatPlanLimit(readPlanLimit(plan.limits, field.key), field.unit)}</dd>
+                    </div>
+                  ))}
+                  {MONITORING_PLAN_LIMITS.filter((field) => readPlanLimit(plan.limits, field.key) !== undefined).map((field) => (
+                    <div key={field.key} className="flex justify-between gap-2">
+                      <dt className={SA_MUTED}>{field.label} (chỉ theo dõi)</dt>
+                      <dd className="font-medium">{formatPlanLimit(readPlanLimit(plan.limits, field.key), field.unit)}</dd>
+                    </div>
+                  ))}
                 </dl>
 
-                {plan.features && plan.features.length > 0 ? (
+                <div className="space-y-1.5 border-t border-[var(--sa-border)] pt-3 text-xs">
+                  <span className={cn("block text-[11px] font-semibold uppercase tracking-wider", SA_MUTED)}>Quyền AI theo gói</span>
+                  <dl className="space-y-1.5">
+                    {PLAN_AI_FEATURES.map(({ key, label }) => {
+                      const mode = getPlanAiMode(plan.features, key);
+                      return (
+                        <div key={key} className="flex justify-between gap-2">
+                          <dt className={SA_MUTED}>{label}</dt>
+                          <dd className={cn("font-semibold text-right", mode === "disabled" && "text-[var(--sa-danger)]")}>
+                            {mode === "default" ? "Mặc định (bật)" : mode === "enabled" ? "Bật" : "Tắt"}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+                {getPlanFeatureLabels(plan.features).length > 0 ? (
                   <div className="space-y-1.5 border-t border-[var(--sa-border)] pt-3">
                     <span className={cn("block text-[11px] font-semibold uppercase tracking-wider", SA_MUTED)}>
-                      Quyền lợi
+                      Mô tả quyền lợi
                     </span>
-                    {plan.features.map((feature, index) => (
-                      <div key={`${feature}-${index}`} className="flex items-center gap-2 text-xs">
-                        <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sa-accent)]" aria-hidden="true" />
-                        <span>{feature}</span>
-                      </div>
-                    ))}
+                    <ul className="list-disc space-y-1.5 pl-4 text-xs">
+                      {getPlanFeatureLabels(plan.features).map((feature, index) => (
+                        <li key={feature + "-" + index} className="break-words">{feature}</li>
+                      ))}
+                    </ul>
                   </div>
                 ) : null}
               </div>

@@ -72,6 +72,9 @@ export function describeAiLayoutError(error: unknown): string {
   if (status === 503) {
     return "Trợ lý AI chưa được cấu hình hoặc tạm thời không khả dụng. Vui lòng thử lại sau.";
   }
+  if (status === 402) {
+    return readServerMessage(response?.data) || "AI thiết kế giao diện không thuộc gói cước hiện tại.";
+  }
   if (status === 403) {
     return "Bạn không có quyền sử dụng tính năng bố cục AI này hoặc tính năng đang tắt.";
   }

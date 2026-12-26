@@ -41,7 +41,7 @@ export function useSubscriptionConfirmation() {
       } else {
         await queryClient.refetchQueries({ queryKey: queryKeys.subscriptionState });
       }
-      toast.success("Đã bắt đầu dùng thử miễn phí 7 ngày!");
+      toast.success(nextState?.trial_days ? `Đã bắt đầu dùng thử miễn phí ${nextState.trial_days} ngày!` : "Đã bắt đầu dùng thử miễn phí!");
       router.replace("/auth/create-store");
     } catch (error: unknown) {
       const message =

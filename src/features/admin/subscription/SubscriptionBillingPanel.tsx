@@ -3,6 +3,8 @@
 import MerchantBillingPlanSection from "./MerchantBillingPlanSection";
 import MerchantInvoiceListSection from "./MerchantInvoiceListSection";
 import useMerchantBilling from "./useMerchantBilling";
+import MerchantEntitlementSummary from "./MerchantEntitlementSummary";
+import { useMerchantEntitlements } from "./useMerchantEntitlements";
 
 export default function SubscriptionBillingPanel({
   tenantId,
@@ -14,14 +16,15 @@ export default function SubscriptionBillingPanel({
   canRenewInvoice: boolean;
 }) {
   const billing = useMerchantBilling(tenantId);
+  const entitlements = useMerchantEntitlements();
 
   return (
     <div className="space-y-6">
       <MerchantBillingPlanSection
         tenantId={tenantId}
         tenantName={tenantName}
-        isRefreshing={billing.isRefreshing}
-        onRefreshAll={() => void billing.refreshAll()}
+        isRefreshing={billing.isRefreshing || entitlements.isFetching}
+        onRefreshAll={() => void Promise.all([billing.refreshAll(), entitlements.refresh()])}
         subscriptionPending={billing.subscriptionPending}
         subscriptionError={billing.subscriptionError}
         onRetrySubscription={() => void billing.refetchSubscription()}
@@ -40,6 +43,8 @@ export default function SubscriptionBillingPanel({
         onUpdateRenewalReminders={billing.updateRenewalReminders}
       />
 
+
+      <MerchantEntitlementSummary read={entitlements} />
 
       <MerchantInvoiceListSection
         tenantId={tenantId}

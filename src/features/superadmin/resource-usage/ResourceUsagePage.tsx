@@ -33,13 +33,18 @@ import {
   type ResourceColumn,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
+import { formatPlanLimit } from "@/lib/plan-entitlement-display";
 import {
   formatUsage,
+  formatMonitoringUsage,
+  limitSource,
   readLimit,
+  readRemaining,
   readUsage,
   RESOURCE_DEFINITIONS,
   resourceDateTime as dateTime,
   resourceRowStatus as rowStatus,
+  resourceReportActive,
   type ResourceRow,
   type ResourcesPayload,
 } from "./types";
@@ -77,9 +82,7 @@ export default function ResourceUsagePage() {
       const id = String(row.tenant?.id ?? "");
       const name = row.tenant?.name || "";
       if (needle && ![id, name].join(" ").toLowerCase().includes(needle) && !matchesDomain(byTenant.get(id), needle)) return false;
-      if (statusFilter === "over" && rowStatus(row).status !== "over") return false;
-      if (statusFilter === "near" && rowStatus(row).status !== "near") return false;
-      if (statusFilter === "ok" && rowStatus(row).status !== "ok") return false;
+      if (statusFilter && rowStatus(row).status !== statusFilter) return false;
       return true;
     });
   }, [tenantsData, search, statusFilter, byTenant]);
@@ -122,40 +125,53 @@ export default function ResourceUsagePage() {
         );
       },
     },
-    ...(canDomains
-      ? [
-          {
-            key: "domains",
-            header: "Tên miền",
-            render: (row: ResourceRow) =>
-              domains.isLoading ? (
-                "Đang tải..."
-              ) : domains.isError ? (
-                <button
-                  type="button"
-                  className={SA_FOCUS}
-                  onClick={() => void domains.refetch()}
-                >
-                  Thử lại
-                </button>
-              ) : (
-                <DomainCell
-                  items={byTenant.get(String(row.tenant?.id ?? "")) ?? []}
-                  canManage={access.can(PERMISSIONS.domainsManage)}
-                  refresh={() => void domains.refetch()}
-                />
-              ),
-          },
-        ]
-      : []),
+    {
+      key: "domains",
+      header: "Tên miền (chỉ theo dõi)",
+      render: (row) => (
+        <div className="min-w-0 space-y-1">
+          {canDomains ? (
+            domains.isLoading ? "Đang tải..." : domains.isError ? (
+              <button type="button" className={SA_FOCUS} onClick={() => void domains.refetch()}>Thử lại</button>
+            ) : (
+              <DomainCell
+                items={byTenant.get(String(row.tenant?.id ?? "")) ?? []}
+                canManage={access.can(PERMISSIONS.domainsManage)}
+                refresh={() => void domains.refetch()}
+              />
+            )
+          ) : null}
+          <p className={cn("text-xs", SA_MUTED)}>{formatMonitoringUsage(row, "domains")}</p>
+          {typeof readLimit(row, "domains") === "number" ? (
+            <p className={cn("text-xs", SA_MUTED)}>Ngưỡng cũ: {formatPlanLimit(readLimit(row, "domains"))} (không chặn tăng)</p>
+          ) : null}
+        </div>
+      ),
+    },
     ...RESOURCE_DEFINITIONS.filter((resource) => resource.key !== "domains").map((resource) => ({
       key: resource.key,
-      header: resource.label,
-      render: (row: ResourceRow) => (
-        <span className="tabular-nums text-xs">
-          {formatUsage(readUsage(row, resource.key), readLimit(row, resource.key), resource.unit)}
-        </span>
-      ),
+      header: resource.label + (resource.monitoring ? " (chỉ theo dõi)" : ""),
+      render: (row: ResourceRow) => {
+        const source = limitSource(row, resource.key);
+        const remaining = readRemaining(row, resource.key);
+        if (resource.monitoring) {
+          return (
+            <div className="space-y-1 text-xs tabular-nums">
+              <p>{formatMonitoringUsage(row, resource.key, resource.unit)}</p>
+              {typeof readLimit(row, resource.key) === "number" ? (
+                <p className={SA_MUTED}>Ngưỡng cũ: {formatPlanLimit(readLimit(row, resource.key), resource.unit)} (không chặn tăng)</p>
+              ) : null}
+              {row.report?.sources?.database_mb === "estimate" ? <p className={SA_MUTED}>Ước tính</p> : null}
+            </div>
+          );
+        }
+        return (
+          <div className="space-y-1 text-xs tabular-nums">
+            <p>{formatUsage(readUsage(row, resource.key), readLimit(row, resource.key), resource.unit, resourceReportActive(row))}</p>
+            {source ? <p className={SA_MUTED}>{source}{typeof remaining === "number" ? " · Còn " + formatPlanLimit(remaining, resource.unit) : ""}</p> : null}
+          </div>
+        );
+      },
     })),
     {
       key: "status",
@@ -164,7 +180,7 @@ export default function ResourceUsagePage() {
         const status = rowStatus(row);
         return (
           <StatusBadge
-            status={status.status === "ok" ? "active" : status.status === "near" ? "pending" : "failed"}
+            status={status.status === "ok" ? "active" : status.status === "near" || status.status === "unknown" ? "pending" : "failed"}
             label={status.label}
           />
         );
@@ -199,7 +215,7 @@ export default function ResourceUsagePage() {
       />
 
       <Notice tone="muted">
-        Hạn mức hiệu lực = gói của đăng ký hiện tại, ghi đè bởi ngoại lệ theo cửa hàng. Kiểm tra dưới ngưỡng, đúng ngưỡng và suất cuối được backend khóa giao dịch để tránh hai yêu cầu đồng thời cùng vượt.
+        Hạn mức sản phẩm, nhân viên và media lấy từ gói còn hiệu lực hoặc ngoại lệ rõ ràng theo cửa hàng. Gói hết hiệu lực không được cấp thêm tài nguyên; ngoại lệ không thay thế gói hợp lệ. Database và tên miền chỉ theo dõi, không chặn tăng tài nguyên.
       </Notice>
 
       {query.data?.generated_at ? (
@@ -229,8 +245,10 @@ export default function ResourceUsagePage() {
             >
               <option value="">Tất cả</option>
               <option value="over">Vượt hạn mức</option>
-              <option value="near">Gần ngưỡng (≥80%)</option>
+              <option value="near">Gần hoặc đã hết hạn mức (≥80%)</option>
               <option value="ok">Trong ngưỡng</option>
+              <option value="invalid">Gói không hiệu lực</option>
+              <option value="unknown">Chưa xác minh / thiếu dữ liệu</option>
             </select>
           </div>
         </div>

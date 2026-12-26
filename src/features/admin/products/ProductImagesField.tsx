@@ -54,7 +54,8 @@ export default function ProductImagesField({
         type="file"
         accept={PRODUCT_IMAGE_ACCEPT}
         multiple
-        onChange={onFilesChange}
+        disabled={busy || disabled}
+        onChange={(event) => { if (!busy && !disabled) onFilesChange(event); }}
         className="hidden"
       />
     </div>

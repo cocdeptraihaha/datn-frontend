@@ -4,6 +4,7 @@ import StaffInvitationsList from "@/features/admin/staff/StaffInvitationsList";
 import StaffInviteForm from "@/features/admin/staff/StaffInviteForm";
 import StaffMembersList from "@/features/admin/staff/StaffMembersList";
 import useStaff from "@/features/admin/staff/useStaff";
+import { QuotaNotice } from "@/features/admin/subscription/MerchantEntitlementSummary";
 
 export default function StaffPage() {
   const staff = useStaff();
@@ -39,11 +40,13 @@ export default function StaffPage() {
         </p>
       </header>
 
+      <QuotaNotice read={staff.entitlements} resource="staff" gate={staff.inviteGate} />
       <StaffInviteForm
         register={staff.registerInvite}
         errors={staff.inviteErrors}
         groups={staff.inviteGroups}
         submitting={staff.submitting}
+        inviteDisabled={staff.inviteGate.blocked}
         onToggleGroup={staff.onToggleInviteGroup}
         onSubmit={staff.onInviteSubmit}
       />

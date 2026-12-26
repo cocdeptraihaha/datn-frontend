@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import SubscriptionPage from "@/app/(app)/admin/subscription/page";
 
 const { accessState, tokenState, routerPush } = vi.hoisted(() => ({
@@ -94,6 +95,7 @@ const mockGets = (subscriptionOptions?: {
   planPrice?: string;
 }) => {
   vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
+    if (url === "/admin/subscription/entitlements") return entitlementResponse(String((config as {headers?: Record<string,string>} | undefined)?.headers?.["X-Tenant-Id"] ?? accessState.tenantId));
     const requestConfig = (config ?? {}) as {
       params?: Record<string, unknown>;
       headers?: Record<string, string>;
@@ -267,7 +269,7 @@ describe("Merchant SubscriptionPage", () => {
   it("hides the Gia hạn button when the plan is free or the subscription is not renewable", async () => {
     mockGets({ status: "active", planPrice: "0.00" });
     render(<SubscriptionPage />, { wrapper: QueryWrapper });
-    expect(await screen.findByText(/Đang hoạt động/)).toBeTruthy();
+    expect(await screen.findAllByText(/Đang hoạt động/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Gia hạn" })).toBeNull();
 
     cleanup();
@@ -354,6 +356,7 @@ describe("Merchant SubscriptionPage", () => {
   it("supports filtering cancelled invoices and displays the Vietnamese cancelled status", async () => {
     const cancelledInvoice = { ...invoice, status: "cancelled" };
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse(accessState.tenantId ?? "shop-a");
       if (url === "/admin/subscription") {
         return {
           data: {
@@ -416,6 +419,7 @@ describe("Merchant SubscriptionPage", () => {
   it("displays the Vietnamese expired status for expired invoices", async () => {
     const expiredInvoice = { ...invoice, status: "expired" };
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse(accessState.tenantId ?? "shop-a");
       if (url === "/admin/subscription") {
         return { data: { data: subscriptionPayload() } } as never;
       }
@@ -460,6 +464,7 @@ describe("Merchant SubscriptionPage", () => {
   });
   it("uses backend pagination meta with numbered pages, range totals, and prev/next", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
+    if (url === "/admin/subscription/entitlements") return entitlementResponse(String((config as {headers?: Record<string,string>} | undefined)?.headers?.["X-Tenant-Id"] ?? accessState.tenantId));
       const params = ((config ?? {}) as { params?: Record<string, unknown> }).params ?? {};
       if (url === "/admin/subscription") {
         return { data: { data: subscriptionPayload() } } as never;
@@ -503,6 +508,7 @@ describe("Merchant SubscriptionPage", () => {
     });
   });  it("returns to the last valid page when the result set shrinks", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
+    if (url === "/admin/subscription/entitlements") return entitlementResponse(String((config as {headers?: Record<string,string>} | undefined)?.headers?.["X-Tenant-Id"] ?? accessState.tenantId));
       const params = ((config ?? {}) as { params?: Record<string, unknown> }).params ?? {};
       if (url === "/admin/subscription") {
         return { data: { data: subscriptionPayload() } } as never;
@@ -544,6 +550,7 @@ describe("Merchant SubscriptionPage", () => {
     expect(await within(card).findByText("INV-S2")).toBeTruthy();
   });  it("resets to page 1 when the status filter changes and omits status for All", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
+    if (url === "/admin/subscription/entitlements") return entitlementResponse(String((config as {headers?: Record<string,string>} | undefined)?.headers?.["X-Tenant-Id"] ?? accessState.tenantId));
       const params = ((config ?? {}) as { params?: Record<string, unknown> }).params ?? {};
       if (url === "/admin/subscription") {
         return { data: { data: subscriptionPayload() } } as never;
@@ -604,6 +611,7 @@ describe("Merchant SubscriptionPage", () => {
 
   it("shows the empty state and zero total when no invoices match", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/subscription/entitlements") return entitlementResponse(accessState.tenantId ?? "shop-a");
       if (url === "/admin/subscription") {
         return { data: { data: subscriptionPayload() } } as never;
       }

@@ -18,6 +18,7 @@ import {
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import { useAdminInvalidate } from "@/features/admin/queries";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
+import { useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
 import { persistVariantImages } from "@/components/admin/VariantImageField";
 import type {
   ProductFormValues,
@@ -45,10 +46,14 @@ export default function useCreateProductSubmit({
   const mutateProduct = useAdminListMutation<AdminProductRow>("products", true);
   const invalidateAdmin = useAdminInvalidate();
   const { can, tenantId } = useAdminAccess();
+  const entitlements = useMerchantEntitlements();
+  const productGate = entitlements.gate("products", "products.create");
+  const mediaGate = entitlements.gate("storage_mb", "media.upload");
   const [submitting, setSubmitting] = useState(false);
 
   const onSubmit = async (values: ProductFormValues) => {
     if (submitting) return;
+    if (productGate.blocked) { toast.error(productGate.reason ?? "Không thể tạo sản phẩm."); return; }
     setSubmitting(true);
 
     try {
@@ -86,7 +91,8 @@ export default function useCreateProductSubmit({
       );
       const productId = saved?.id;
 
-      if (images.length > 0 && productId) {
+      if (images.length > 0 && mediaGate.blocked) toast.warning(mediaGate.reason ?? "Không thể lưu ảnh mới.");
+      if (images.length > 0 && productId && !mediaGate.blocked) {
         try {
           for (const [index, image] of images.entries()) {
             const upload = await compressImageForUpload(image.file);
@@ -135,7 +141,7 @@ export default function useCreateProductSubmit({
           !productId ||
           !tenantId ||
           !can("products.update") ||
-          !can("media.upload")
+          !can("media.upload") || mediaGate.blocked
         ) {
           toast.warning("Đã tạo sản phẩm nhưng chưa thể lưu ảnh biến thể.");
         } else {

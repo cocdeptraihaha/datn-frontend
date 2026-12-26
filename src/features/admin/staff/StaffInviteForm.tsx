@@ -12,6 +12,7 @@ export default function StaffInviteForm({
   errors,
   groups,
   submitting,
+  inviteDisabled = false,
   onToggleGroup,
   onSubmit,
 }: {
@@ -19,6 +20,7 @@ export default function StaffInviteForm({
   errors: FieldErrors<StaffInviteFormValues>;
   groups: StaffGroupKey[];
   submitting: boolean;
+  inviteDisabled?: boolean;
   onToggleGroup: (key: StaffGroupKey) => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
 }) {
@@ -74,7 +76,7 @@ export default function StaffInviteForm({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || inviteDisabled}
         className="rounded-md bg-[var(--app-primary)] px-4 py-2 text-sm font-medium text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)] disabled:opacity-50"
       >
         {submitting ? "Đang gửi..." : "Gửi lời mời"}

@@ -12,6 +12,7 @@ import useEditProductData from "@/features/admin/products/useEditProductData";
 import useProductGallery from "@/features/admin/products/useProductGallery";
 import useUpdateProductSubmit from "@/features/admin/products/useUpdateProductSubmit";
 import useProductAttributes from "@/features/admin/products/useProductAttributes";
+import { useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
 
 export default function AdminProductDetailPage() {
   const params = useParams();
@@ -19,6 +20,8 @@ export default function AdminProductDetailPage() {
 
   const { can, tenantId, accessLoading, attributes, attributesLoaded } =
     useProductAttributes();
+  const entitlements = useMerchantEntitlements();
+  const mediaGate = entitlements.gate("storage_mb", "media.upload");
 
   const productForm = useProductForm();
   const { form } = productForm;
@@ -91,8 +94,9 @@ export default function AdminProductDetailPage() {
           <ProductImagesField
             inputRef={imageInputRef}
             busy={imageBusy}
+            disabled={mediaGate.blocked}
             onFilesChange={(event) => handleUploadImages(event.target.files)}
-            hint="JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh. Di chuột lên ảnh để đặt ảnh chính hoặc xóa."
+            hint={`JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh. Di chuột lên ảnh để đặt ảnh chính hoặc xóa.${mediaGate.reason ? ` ${mediaGate.reason}` : ""}`}
           >
             {productImages
               .filter((image) => image.variant_id == null)
@@ -173,7 +177,7 @@ export default function AdminProductDetailPage() {
         variantImageDisabled={
           submitting || accessLoading || !can("products.update")
         }
-        variantImageCanUpload={can("media.upload")}
+        variantImageCanUpload={can("media.upload") && !mediaGate.blocked}
         submitting={submitting}
         submitLabel="Lưu thay đổi"
         idleIcon={<Save className="h-4 w-4" />}

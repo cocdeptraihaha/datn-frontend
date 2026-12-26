@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import AdminMediaPage from "@/app/(app)/admin/media/page";
 
 vi.mock("@/lib/api", async () =>
@@ -9,6 +10,7 @@ vi.mock("@/lib/api", async () =>
     tenantIdKey: true,
   }),
 );
+vi.mock("@/components/admin/AdminAccessProvider", async () => (await import("../../support/test-mocks")).createAdminAccessMockModule());
 vi.mock("sonner", async () =>
   (await import("../../support/test-mocks")).createSonnerMockModule(["error", "success"]),
 );
@@ -41,7 +43,7 @@ const openRename = async () => {
 describe("media rename form", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(api.get).mockResolvedValue({ data: { data: initialMedia } });
+    vi.mocked(api.get).mockImplementation(async (url) => url === "/admin/subscription/entitlements" ? entitlementResponse() : { data: { data: initialMedia } });
   });
 
   it("prefills the current alt text and puts a trimmed value", async () => {

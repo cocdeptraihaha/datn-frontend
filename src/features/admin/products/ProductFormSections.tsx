@@ -21,6 +21,7 @@ export default function ProductFormSections({
   variantImageCanUpload = true,
   getVariantImageUrl,
   submitting,
+  submitDisabled = false,
   submitLabel,
   idleIcon,
 }: {
@@ -37,6 +38,7 @@ export default function ProductFormSections({
     variant: ProductVariantFormValue,
   ) => string | undefined;
   submitting: boolean;
+  submitDisabled?: boolean;
   submitLabel: string;
   idleIcon?: ReactNode;
 }) {
@@ -101,7 +103,7 @@ export default function ProductFormSections({
         </Link>
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || submitDisabled}
           className="px-6 py-2.5 text-sm font-medium text-[var(--app-primary-foreground)] bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
         >
           {submitting ? (

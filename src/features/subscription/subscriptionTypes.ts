@@ -1,15 +1,18 @@
+import type { PlanFeatures } from "@/lib/plan-entitlement-display";
+
 export type Plan = {
   id: number;
   name: string;
   slug: string;
   price: string | number;
   interval: string;
-  features: string[] | null;
+  features: PlanFeatures;
 };
 
 export type SubscriptionState = {
   status: string;
   plan: Plan | null;
+  trial_plan?: Plan | null;
   is_trial: boolean;
   trial_ends_at: string | null;
   trial_days: number;

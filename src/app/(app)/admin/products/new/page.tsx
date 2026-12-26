@@ -15,10 +15,15 @@ import useProductForm from "@/features/admin/products/useProductForm";
 import useNewProductImages from "@/features/admin/products/useNewProductImages";
 import useCreateProductSubmit from "@/features/admin/products/useCreateProductSubmit";
 import useProductAttributes from "@/features/admin/products/useProductAttributes";
+import { useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
+import { QuotaNotice } from "@/features/admin/subscription/MerchantEntitlementSummary";
 import type { ProductCategory } from "@/features/admin/products/types";
 
 export default function AdminNewProductPage() {
   const { can, tenantId, attributesQuery, attributes } = useProductAttributes();
+  const entitlements = useMerchantEntitlements();
+  const productGate = entitlements.gate("products", "products.create");
+  const mediaGate = entitlements.gate("storage_mb", "media.upload");
   const categoriesQuery = useAdminListQuery("categories");
   const categories = adminRows<ProductCategory>(categoriesQuery.data);
 
@@ -43,8 +48,9 @@ export default function AdminNewProductPage() {
     <ProductFormLayout
       title="Thêm sản phẩm mới"
       description="Khai báo thông tin, thông số kỹ thuật và các biến thể SKU."
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={(event) => { if (productGate.blocked) { event.preventDefault(); return; } void handleSubmit(onSubmit)(event); }}
     >
+      <QuotaNotice read={entitlements} resource="products" gate={productGate} />
       <ProductGeneralInfoSection
         form={form}
         categories={categories}
@@ -53,8 +59,9 @@ export default function AdminNewProductPage() {
           <ProductImagesField
             inputRef={fileInputRef}
             canAdd={images.length < MAX_PRODUCT_IMAGES}
+            disabled={mediaGate.blocked}
             onFilesChange={handleImageChange}
-            hint={`JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh, tối đa ${MAX_PRODUCT_IMAGES} ảnh. Ảnh đầu tiên là ảnh chính.`}
+            hint={`JPEG/PNG/WebP, tối đa 10 MB mỗi ảnh, tối đa ${MAX_PRODUCT_IMAGES} ảnh. Ảnh đầu tiên là ảnh chính.${mediaGate.reason ? ` ${mediaGate.reason}` : ""}`}
           >
             {images.map((image, index) => (
               <div
@@ -96,7 +103,9 @@ export default function AdminNewProductPage() {
           Boolean(tenantId) && can("products.update") && can("media.upload")
         }
         variantImageDisabled={submitting}
+        variantImageCanUpload={!mediaGate.blocked}
         submitting={submitting}
+        submitDisabled={productGate.blocked}
         submitLabel="Lưu sản phẩm"
       />
     </ProductFormLayout>

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
 import AdminCategoriesPage from "@/app/(app)/admin/categories/page";
@@ -8,6 +9,9 @@ vi.mock("@/lib/api", async () =>
   (await import("../../support/test-mocks")).createApiMockModule(["get", "post", "put", "delete"], {
     tenantIdKey: true,
   }),
+);
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("../../support/test-mocks")).createAdminAccessMockModule(),
 );
 vi.mock("sonner", async () =>
   (await import("../../support/test-mocks")).createSonnerMockModule(["error", "success"]),
@@ -27,7 +31,7 @@ afterEach(cleanup);
 describe("optimistic category CRUD", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(api.get).mockResolvedValue({ data: { data: initialCategories } });
+    vi.mocked(api.get).mockImplementation(async (url) => url === "/admin/subscription/entitlements" ? entitlementResponse() : {data:{data:initialCategories}});
   });
 
   it("shows a temporary category immediately and replaces it with the server row", async () => {
@@ -141,7 +145,7 @@ describe("optimistic category CRUD", () => {
 describe("category form validation", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(api.get).mockResolvedValue({
+    vi.mocked(api.get).mockImplementation(async (url) => url === "/admin/subscription/entitlements" ? entitlementResponse() : {
       data: {
         data: [{ id: 1, name: "Áo", slug: "ao", parent_id: null }],
         meta: { current_page: 1, last_page: 1 },
@@ -255,6 +259,7 @@ describe("category form validation", () => {
         configurable: true,
         value: [original],
       });
+      await waitFor(() => expect(input.disabled).toBe(false));
       fireEvent.change(input);
       expect(screen.getByAltText("Ảnh danh mục").getAttribute("src")).toBe(
         "blob:ao-khoac",
@@ -318,6 +323,7 @@ describe("category form validation", () => {
         configurable: true,
         value: [new File(["image"], "ao-khoac.png", { type: "image/png" })],
       });
+      await waitFor(() => expect(input.disabled).toBe(false));
       fireEvent.change(input);
       expect(screen.getByAltText("Ảnh danh mục")).toBeTruthy();
 

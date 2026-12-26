@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryWrapper } from "../../support/test-utils";
+import { entitlementResponse } from "../../support/merchant-entitlements-fixture";
 import api from "@/lib/api";
 import { compressImageForUpload } from "@/lib/image-compression";
 import IconImageField from "@/page-builder/fields/iconImageField";
@@ -14,9 +16,14 @@ vi.mock("next/image", () => ({
   default: () => null,
 }));
 
-const selectFile = (file: File) => {
-  const { container } = render(<IconImageField value={null} onChange={vi.fn()} />);
+vi.mock("@/components/admin/AdminAccessProvider", async () =>
+  (await import("../../support/test-mocks")).createAdminAccessMockModule(),
+);
+
+const selectFile = async (file: File) => {
+  const { container } = render(<IconImageField value={null} onChange={vi.fn()} />, { wrapper: QueryWrapper });
   const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+  await waitFor(() => expect(input.disabled).toBe(false));
   fireEvent.change(input, { target: { files: [file] } });
 };
 
@@ -28,6 +35,7 @@ afterEach(cleanup);
 describe("Puck icon upload", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(api.get).mockResolvedValue(entitlementResponse());
   });
 
   it("compresses a large source icon before the 2 MiB check and upload", async () => {
@@ -38,7 +46,7 @@ describe("Puck icon upload", () => {
       data: { data: { id: 5, url: "https://cdn.example.com/large.webp", mime_type: "image/webp" } },
     });
 
-    selectFile(original);
+    await selectFile(original);
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(compressImageForUpload).toHaveBeenCalledWith(original);
@@ -52,7 +60,7 @@ describe("Puck icon upload", () => {
       makeFile("large.webp", "image/webp", 2 * 1024 * 1024 + 1),
     );
 
-    selectFile(original);
+    await selectFile(original);
 
     expect(await screen.findByText("Ảnh icon tối đa 2 MiB.")).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
@@ -61,7 +69,7 @@ describe("Puck icon upload", () => {
   it("still rejects unsupported source types before compression", async () => {
     const original = makeFile("icon.svg", "image/svg+xml", 10);
 
-    selectFile(original);
+    await selectFile(original);
 
     expect(await screen.findByText("Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP.")).toBeTruthy();
     expect(compressImageForUpload).not.toHaveBeenCalled();

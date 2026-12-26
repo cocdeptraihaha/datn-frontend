@@ -13,7 +13,7 @@ import {
   Settings2,
 } from "lucide-react";
 import api from "@/lib/api";
-import { buildAiMemberScope, getAiSettings } from "@/lib/aiAssistant";
+import { aiSettingAllowedByPlan, buildAiMemberScope, getAiSettings } from "@/lib/aiAssistant";
 import { queryKeys } from "@/lib/query-keys";
 import { useAccessToken } from "@/lib/useAccessToken";
 import { cn } from "@/lib/utils";
@@ -81,7 +81,7 @@ function AiSettingsPanelContent({
       eyebrow="Trợ lý AI"
       title="Cài đặt trợ lý AI"
       description="Bật tắt từng trợ lý và phạm vi chủ đề được phép trả lời theo từng cửa hàng."
-      actions={
+      actions={data?.plan_features?.ai_admin === false ? undefined : (
         <Link
           href="/admin?assistant=open"
           className="inline-flex items-center gap-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] px-4 py-2.5 text-sm font-semibold text-[var(--app-card-foreground)] transition-colors hover:border-[var(--app-focus)] hover:text-[var(--app-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]"
@@ -89,7 +89,7 @@ function AiSettingsPanelContent({
           <Bot className="h-4 w-4" aria-hidden="true" />
           Mở trợ lý AI
         </Link>
-      }
+      )}
     />
   );
 
@@ -164,7 +164,7 @@ function AiSettingsPanelContent({
   })).filter((group) => group.keys.length > 0);
 
   const toggleSetting = (key: AiSettingKey) => {
-    if (!isOwner || saving) return;
+    if (!isOwner || saving || !aiSettingAllowedByPlan(data.plan_features, key)) return;
     setDraftState((current) => {
       const base = current?.key === dataKey ? current.values : data.settings;
       const nextValue = !(base[key] === true);
@@ -198,6 +198,7 @@ function AiSettingsPanelContent({
       }
 
       queryClient.setQueryData(queryKeys.adminAiSettings(tenantId, memberScope), parsed);
+      void queryClient.invalidateQueries({ queryKey: ["admin-ai-settings", tenantId] });
       setDraftState(null);
       setSavedNotice("Đã lưu cài đặt trợ lý AI.");
     } catch (requestError) {
@@ -267,9 +268,11 @@ function AiSettingsPanelContent({
 
               <ul className="space-y-1.5">
                 {group.keys.map((key) => {
-                  const checked = currentSettings[key] === true;
+                  const storedChecked = currentSettings[key] === true;
+                  const blockedByPlan = !aiSettingAllowedByPlan(data.plan_features, key);
+                  const checked = storedChecked && !blockedByPlan;
                   const descriptionId = `ai-setting-${key}-description`;
-                  const disabled = !isOwner || saving;
+                  const disabled = !isOwner || saving || blockedByPlan;
 
                   return (
                     <li key={key}>
@@ -292,6 +295,7 @@ function AiSettingsPanelContent({
                             className="mt-0.5 block text-xs text-[var(--app-muted-foreground)]"
                           >
                             {AI_SETTING_DESCRIPTIONS[key]}
+                            {blockedByPlan ? <span className="mt-1 block font-medium text-[var(--app-warning)]">Gói hiện tại không hỗ trợ. {storedChecked ? "Tùy chọn đã lưu vẫn được giữ nguyên." : ""}</span> : null}
                           </span>
                         </span>
                         <span

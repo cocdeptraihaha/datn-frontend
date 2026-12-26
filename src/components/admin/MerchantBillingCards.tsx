@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlanFeatures } from "@/lib/plan-entitlement-display";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -9,7 +10,7 @@ export type MerchantPlan = {
   slug?: string | null;
   price?: string | number | null;
   interval?: string | null;
-  features?: string[] | null;
+  features?: PlanFeatures;
 };
 
 export type MerchantSubscriptionRecord = {

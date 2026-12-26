@@ -3,6 +3,8 @@
 import api from "@/lib/api";
 import { compressImageForUpload } from "@/lib/image-compression";
 import { unwrapEntity } from "@/lib/apiEnvelope";
+import { useMerchantEntitlements, useRefreshMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
+import { storageUploadReason } from "@/features/admin/subscription/merchant-entitlements";
 import {
   insertAdminRow,
   temporaryAdminId,
@@ -22,6 +24,9 @@ type SaveCategoryInput = {
 
 export default function useCategoryMutations(categories: Category[]) {
   const mutateCategory = useAdminListMutation<Category>("categories", true);
+  const entitlements = useMerchantEntitlements();
+  const refreshQuota = useRefreshMerchantEntitlements();
+  const mediaGate = entitlements.gate("storage_mb", "media.upload");
 
   const saveCategory = async ({
     editingId,
@@ -56,7 +61,10 @@ export default function useCategoryMutations(categories: Category[]) {
         let mediaId = parentId || imageRemoved ? null : existingMediaId;
 
         if (imageFile && !parentId) {
+          if (mediaGate.blocked) throw new Error(mediaGate.reason ?? "Không thể tải ảnh.");
           const upload = await compressImageForUpload(imageFile);
+          const reason = storageUploadReason(entitlements, upload.size);
+          if (reason) throw new Error(reason);
           const mediaData = new FormData();
           mediaData.append("file", upload);
           mediaData.append("alt_text", values.name || imageFile.name);
@@ -64,6 +72,7 @@ export default function useCategoryMutations(categories: Category[]) {
             headers: { "Content-Type": "multipart/form-data" },
           });
           mediaId = unwrapEntity<{ id: number }>(mediaRes.data)?.id ?? null;
+          void refreshQuota();
         }
 
         const payload = {

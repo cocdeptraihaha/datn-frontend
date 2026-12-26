@@ -8,6 +8,8 @@ import api from "@/lib/api";
 import { compressImageForUpload } from "@/lib/image-compression";
 import { useAdminListQuery } from "@/features/admin/queries";
 import { unwrapEntity } from "@/lib/apiEnvelope";
+import { useMerchantEntitlements } from "@/features/admin/subscription/useMerchantEntitlements";
+import { storageUploadReason } from "@/features/admin/subscription/merchant-entitlements";
 import {
   insertAdminRow,
   removeAdminRow,
@@ -24,6 +26,8 @@ import {
 import type { MediaItem } from "./types";
 
 export default function useMediaLibrary() {
+  const entitlements = useMerchantEntitlements();
+  const uploadGate = entitlements.gate("storage_mb", "media.upload");
   const [uploading, setUploading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [renameTarget, setRenameTarget] = useState<MediaItem | null>(null);
@@ -57,6 +61,7 @@ export default function useMediaLibrary() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (uploading || !files || files.length === 0) return;
+    if (uploadGate.blocked) { toast.error(uploadGate.reason ?? "Không thể tải lên."); if (fileInputRef.current) fileInputRef.current.value = ""; return; }
 
     setUploading(true);
     const file = files[0];
@@ -75,6 +80,8 @@ export default function useMediaLibrary() {
         insertAdminRow(draft),
         async () => {
           const upload = await compressImageForUpload(file);
+          const reason = storageUploadReason(entitlements, upload.size);
+          if (reason) throw new Error(reason);
           const formData = new FormData();
           formData.append("file", upload);
           formData.append("alt_text", file.name);
@@ -91,7 +98,7 @@ export default function useMediaLibrary() {
     } catch (err: unknown) {
       toast.error(
         (err as { response?: { data?: { message?: string } } }).response?.data
-          ?.message || "Lỗi tải lên tệp",
+          ?.message || (err instanceof Error ? err.message : "Lỗi tải lên tệp"),
       );
     } finally {
       setUploading(false);
@@ -189,6 +196,7 @@ export default function useMediaLibrary() {
   };
 
   return {
+    entitlements, uploadGate,
     uploading,
     copiedId,
     renameTarget,

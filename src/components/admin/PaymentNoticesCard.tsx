@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import OrderNumberLink from "@/components/admin/OrderNumberLink";
+import { TablePagination } from "@/components/admin/TablePagination";
 import { useQuery } from "@tanstack/react-query";
 import { Bell, RefreshCw } from "lucide-react";
 import { SectionCard } from "@/components/admin/AdminUI";
 import api from "@/lib/api";
-import { unwrapData, unwrapList } from "@/lib/apiEnvelope";
+import { unwrapData, unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
+import { adminPageInfo } from "@/lib/query-results";
 import { formatMoney } from "@/lib/format";
 
 export type AdminPaymentNotice = {
@@ -38,22 +41,33 @@ export function formatPaymentNoticeTime(value: string | null | undefined): strin
   return `${parts.hour}:${parts.minute}:${parts.second} ${parts.day}/${parts.month}/${parts.year}`;
 }
 
-export function useAdminPaymentNotices(tenantId: string | null, enabled: boolean) {
+const PER_PAGE = 15;
+
+export function useAdminPaymentNotices(tenantId: string | null, enabled: boolean, page = 1) {
   return useQuery({
-    queryKey: ["admin", "payment-notices", tenantId],
+    queryKey: ["admin", "payment-notices", tenantId, page, PER_PAGE],
     staleTime: 0,
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const response = await api.get("/admin/payment-notices", {
         signal,
+        params: { page, per_page: PER_PAGE },
         headers: tenantId ? { "X-Tenant-Id": tenantId } : undefined,
       });
       const listed = unwrapList<AdminPaymentNotice>(response.data);
       const nested = unwrapData<{ notices?: AdminPaymentNotice[] }>(response.data)?.notices;
-      const envelope = response.data as { meta?: { bank_hub_linked?: boolean } } | null;
+      const meta = unwrapMeta(response.data);
+      const pagination = adminPageInfo(response.data);
+      const validatedPagination = pagination
+        && Number.isSafeInteger(pagination.page) && pagination.page > 0
+        && Number.isSafeInteger(pagination.lastPage) && pagination.lastPage > 0
+        && Number.isSafeInteger(pagination.perPage) && pagination.perPage > 0
+        && Number.isSafeInteger(pagination.total) && pagination.total >= 0
+        ? pagination : null;
       return {
         notices: listed.length > 0 || !Array.isArray(nested) ? listed : nested,
-        bankHubLinked: envelope?.meta?.bank_hub_linked === true,
+        bankHubLinked: meta.bank_hub_linked === true,
+        pagination: validatedPagination,
       };
     },
     enabled: enabled && Boolean(tenantId),
@@ -70,13 +84,53 @@ export default function PaymentNoticesCard({
   enabled: boolean;
   requirePersistedLink?: boolean;
 }) {
-  const query = useAdminPaymentNotices(tenantId, enabled);
-  const notices = query.data?.notices ?? [];
+  // The owner mounts this only after live verification. Reset paging on
+  // tenant switches, disabling/unlinking, and owner/staff policy changes.
+  if (!enabled || !tenantId) return null;
+  return <PaymentNoticesContent key={`${tenantId}:${requirePersistedLink}`} tenantId={tenantId} requirePersistedLink={requirePersistedLink} />;
+}
 
-  if (!enabled) return null;
-  // Staff can read notices but not account/hosted-link data. The merchant
-  // notices endpoint exposes only the tenant's last verified link flag.
-  if (requirePersistedLink && (!query.isFetchedAfterMount || !query.isSuccess || query.isFetching || !query.data?.bankHubLinked)) return null;
+function PaymentNoticesContent({
+  tenantId,
+  requirePersistedLink,
+}: {
+  tenantId: string;
+  requirePersistedLink: boolean;
+}) {
+  const [page, setPage] = useState(1);
+  const query = useAdminPaymentNotices(tenantId, true, page);
+  const notices = query.data?.notices ?? [];
+  const pagination = query.data?.pagination;
+  const verified = query.isFetchedAfterMount && query.isSuccess && !query.isFetching;
+
+  // Correct an out-of-range page only from a settled, fresh response (e.g.
+  // old notices have been removed). Also discard staff paging after unlink.
+  if (verified && requirePersistedLink && !query.data?.bankHubLinked && page !== 1) {
+    setPage(1);
+    return null;
+  }
+  if (verified && pagination && page > pagination.lastPage) {
+    setPage(pagination.lastPage);
+    return null;
+  }
+
+  // Staff may view the notices only while this tenant's redacted, persisted
+  // link flag is confirmed. Never display cached rows before revalidation.
+  if (requirePersistedLink && (!verified || !query.data?.bankHubLinked)) {
+    // A navigated page can fail before its link check; allow recovering
+    // without exposing stale notices or account/hosted-link information.
+    if (page > 1 && query.isError) {
+      return <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--app-muted-foreground)]">
+        Không thể kiểm tra trang thông báo.
+        <button type="button" className="font-semibold underline" onClick={() => void query.refetch()}>Thử lại</button>
+        <button type="button" className="font-semibold underline" onClick={() => setPage(1)}>Về trang đầu</button>
+      </div>;
+    }
+    if (page > 1 && query.isFetching) {
+      return <p role="status" className="text-sm text-[var(--app-muted-foreground)]">Đang tải thông báo…</p>;
+    }
+    return null;
+  }
 
   return (
     <SectionCard
@@ -96,7 +150,7 @@ export default function PaymentNoticesCard({
         </button>
       }
     >
-      {query.isLoading ? (
+      {query.isFetching ? (
         <p role="status" className="text-sm text-[var(--app-muted-foreground)]">Đang tải thông báo…</p>
       ) : query.isError ? (
         <div role="alert" className="text-sm text-[var(--app-danger)]">
@@ -137,6 +191,18 @@ export default function PaymentNoticesCard({
             );
           })}
         </ul>
+      )}
+      {verified && pagination && (
+        <TablePagination
+          page={page}
+          lastPage={pagination.lastPage}
+          total={pagination.total}
+          perPage={pagination.perPage}
+          itemLabel="thông báo"
+          label="Phân trang thông báo chuyển khoản"
+          busy={query.isFetching}
+          onPageChange={(nextPage) => setPage(Math.min(pagination.lastPage, Math.max(1, nextPage)))}
+        />
       )}
     </SectionCard>
   );

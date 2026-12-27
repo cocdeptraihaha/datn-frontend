@@ -137,6 +137,133 @@ describe("AdminPaymentsPage", () => {
     expect(noticesCall?.[1]).toMatchObject({ headers: { "X-Tenant-Id": "shop-a" } });
   });
 
+  function pagedFixture(totalFor: (tenant: string) => number, linkedFor: (tenant: string) => boolean) {
+    const previous = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url !== "/admin/payment-notices") return previous(url, config);
+      const tenant = String(config?.headers?.["X-Tenant-Id"] ?? "");
+      const params = config?.params as { page?: number; per_page?: number } | undefined;
+      const page = Number(params?.page ?? 1);
+      const perPage = Number(params?.per_page ?? 15);
+      const total = totalFor(tenant);
+      const ids = Array.from({length: Math.max(0, Math.min(perPage, total - (page - 1) * perPage))},
+        (_, index) => total - ((page - 1) * perPage + index));
+      return { data: {
+        data: ids.map(id => ({ id, order_id: id, order_number: `${tenant}-ORD-${id}`, amount_dong: id * 1000,
+          payment_content: `Memo ${tenant} ${id}`, created_at: "2026-12-18T18:23:45Z" })),
+        meta: { current_page: page, last_page: Math.max(1, Math.ceil(total / perPage)), total, per_page: perPage, bank_hub_linked: linkedFor(tenant) },
+      } } as never;
+    });
+  }
+
+  const noticeParams = () => vi.mocked(api.get).mock.calls
+    .filter(([url]) => url === "/admin/payment-notices")
+    .map(([, config]) => ({ tenant: config?.headers?.["X-Tenant-Id"], ...(config?.params as { page?: number; per_page?: number } | undefined) }));
+
+  it("paginates 15 merchant notices per request with accurate total, boundaries and order links", async () => {
+    linkedFixture();
+    pagedFixture(() => 32, () => true);
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+
+    expect(await screen.findByText("Hiển thị 1–15 trong 32 thông báo")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(15);
+    expect(noticeParams().at(-1)).toEqual({ tenant: "shop-a", page: 1, per_page: 15 });
+    expect(screen.getByRole("button", {name: "Trang trước"})).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", {name: "Trang đầu"})).toHaveProperty("disabled", true);
+    expect(screen.getByRole("link", {name: "shop-a-ORD-32"}).getAttribute("href")).toBe("/admin/orders/32");
+    fireEvent.click(screen.getByRole("button", {name: "Trang sau"}));
+    expect(await screen.findByText("Hiển thị 16–30 trong 32 thông báo")).toBeTruthy();
+    expect(noticeParams().at(-1)).toEqual({ tenant: "shop-a", page: 2, per_page: 15 });
+    expect(screen.queryByText("Memo shop-a 32")).toBeNull();
+    expect(screen.getByText("Memo shop-a 17")).toBeTruthy();
+    expect(screen.getByRole("link", {name: "shop-a-ORD-17"}).getAttribute("href")).toBe("/admin/orders/17");
+    fireEvent.click(screen.getByRole("button", {name: "Trang cuối"}));
+    expect(await screen.findByText("Hiển thị 31–32 trong 32 thông báo")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("button", {name: "Trang sau"})).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", {name: "Trang cuối"})).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", {name: "Trang đầu"}));
+    expect(await screen.findByText("Hiển thị 1–15 trong 32 thông báo")).toBeTruthy();
+    expect(noticeParams().at(-1)).toEqual({ tenant: "shop-a", page: 1, per_page: 15 });
+  });
+
+  it("moves an emptied last page to the last valid page and starts over after owner unlink/relink", async () => {
+    linkedFixture();
+    let total = 31;
+    pagedFixture(() => total, () => true);
+    render(<PaymentsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Hiển thị 1–15 trong 31 thông báo");
+    fireEvent.click(screen.getByRole("button", {name: "Trang 3"}));
+    await screen.findByText("Hiển thị 31–31 trong 31 thông báo");
+
+    total = 17;
+    fireEvent.click(screen.getByRole("button", {name: "Làm mới"}));
+    expect(await screen.findByText("Hiển thị 16–17 trong 17 thông báo")).toBeTruthy();
+    expect(noticeParams().at(-1)).toEqual({ tenant: "shop-a", page: 2, per_page: 15 });
+    expect(screen.getByRole("button", {name: "Trang sau"})).toHaveProperty("disabled", true);
+    connection = { enabled: true, account: null };
+    fireEvent.click(screen.getByRole("button", {name: "Kiểm tra kết nối"}));
+    await screen.findByRole("button", {name: "Kết nối tài khoản ngân hàng"});
+    expect(screen.queryByRole("heading", {name: "Thông báo thanh toán"})).toBeNull();
+    const count = noticeParams().length;
+    connection = { enabled: true, account: sampleAccount };
+    fireEvent.click(screen.getByRole("button", {name: "Kiểm tra kết nối"}));
+    expect(await screen.findByText("Hiển thị 1–15 trong 17 thông báo")).toBeTruthy();
+    expect(noticeParams().slice(count).at(-1)).toEqual({ tenant: "shop-a", page: 1, per_page: 15 });
+  });
+
+  it("staff pagination revalidates link per page and never shows stale rows from an unlinked or different tenant", async () => {
+    accessState.role = "staff";
+    accessState.can = permission => permission === "orders.view";
+    let linkedA = true;
+    pagedFixture(tenant => tenant === "shop-a" ? 21 : 1, tenant => tenant === "shop-a" ? linkedA : true);
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    const {rerender} = render(<QueryClientProvider client={client}><PaymentsPage /></QueryClientProvider>);
+    await screen.findByText("Hiển thị 1–15 trong 21 thông báo");
+    fireEvent.click(screen.getByRole("button", {name:"Trang sau"}));
+    await screen.findByText("Hiển thị 16–21 trong 21 thông báo");
+
+    linkedA = false;
+    fireEvent.click(screen.getByRole("button", {name:"Làm mới"}));
+    await waitFor(() => expect(noticeParams().at(-1)).toEqual({tenant:"shop-a", page:1, per_page:15}));
+    expect(screen.queryByRole("heading",{name:"Thông báo thanh toán"})).toBeNull();
+    expect(screen.queryByText(/Memo shop-a/)).toBeNull();
+    linkedA = true;
+    await act(async () => { await client.invalidateQueries({queryKey:["admin","payment-notices","shop-a"]}); });
+    await screen.findByText("Hiển thị 1–15 trong 21 thông báo");
+    fireEvent.click(screen.getByRole("button",{name:"Trang sau"}));
+    await screen.findByText("Hiển thị 16–21 trong 21 thông báo");
+
+    const previous = vi.mocked(api.get).getMockImplementation()!;
+    let release: (() => void) | undefined;
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url === "/admin/payment-notices" && config?.headers?.["X-Tenant-Id"] === "shop-b") {
+        await new Promise<void>(resolve => {release = resolve;});
+      }
+      return previous(url,config);
+    });
+    accessState.tenantId = "shop-b";
+    rerender(<QueryClientProvider client={client}><PaymentsPage /></QueryClientProvider>);
+    await waitFor(() => expect(release).toBeDefined());
+    expect(screen.queryByText(/Memo shop-a/)).toBeNull();
+    await act(async () => release?.());
+    expect(await screen.findByText("Hiển thị 1–1 trong 1 thông báo")).toBeTruthy();
+    expect(screen.getByText("Memo shop-b 1")).toBeTruthy();
+    expect(noticeParams().at(-1)).toEqual({tenant:"shop-b", page:1, per_page:15});
+    expect(screen.queryByText(/Memo shop-a/)).toBeNull();
+    expect(bankStatusCalls()).toBe(0);
+  });
+
+  it("shows the empty list and no page navigation beyond the first page", async () => {
+    linkedFixture();
+    pagedFixture(() => 0, () => true);
+    render(<PaymentsPage />, {wrapper: QueryWrapper});
+    expect(await screen.findByText("Chưa có thông báo thanh toán nào.")).toBeTruthy();
+    expect(screen.queryByRole("navigation",{name:"Phân trang thông báo chuyển khoản"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Trang trước"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Trang sau"})).toBeNull();
+  });
+
   it("keeps staff on permitted pages without owner-only report or COD links", async () => {
     accessState.role = "staff";
     persistedLinked = true;
@@ -247,10 +374,10 @@ describe("AdminPaymentsPage", () => {
   it("revalidates a cached staff link flag without making an owner-only request", async () => {
     accessState.role = "staff";
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
-    client.setQueryData(["admin", "payment-notices", "shop-a"], { bankHubLinked: true, notices: [{ id: 1, order_number: "OLD" }] });
+    client.setQueryData(["admin", "payment-notices", "shop-a", 1, 15], { bankHubLinked: true, notices: [{ id: 1, order_number: "OLD" }] });
     render(<QueryClientProvider client={client}><PaymentsPage /></QueryClientProvider>);
     expect(screen.queryByRole("heading", { name: "Thông báo thanh toán" })).toBeNull();
-    await waitFor(() => expect(client.getQueryData(["admin", "payment-notices", "shop-a"])).toMatchObject({ bankHubLinked: false }));
+    await waitFor(() => expect(client.getQueryData(["admin", "payment-notices", "shop-a", 1, 15])).toMatchObject({ bankHubLinked: false }));
     expect(screen.queryByText("OLD")).toBeNull();
     expect(bankStatusCalls()).toBe(0);
   });

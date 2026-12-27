@@ -46,7 +46,7 @@ const renderPage = (access = createSuperAdminAccess()) =>
   );
 
 const currentSubscription = tenants[0].active_subscription;
-const renderDetail = (
+const renderDetail = async (
   subscriptions: Array<Record<string, unknown>>,
   access = createSuperAdminAccess(),
 ) => {
@@ -55,14 +55,17 @@ const renderDetail = (
     return { data: { data: { ...tenants[0], subscriptions }, meta: { subscriptions_history: subscriptions } } };
   });
   const params = Promise.resolve({ tenantId: "shop-a" });
-  return render(
-    <SuperAdminAccessProvider initialAccess={access}>
-      <Suspense fallback={<div>Loading</div>}>
-        <TenantDetailView params={params} />
-      </Suspense>
-    </SuperAdminAccessProvider>,
-    { wrapper: QueryWrapper },
-  );
+  await act(async () => {
+    render(
+      <SuperAdminAccessProvider initialAccess={access}>
+        <Suspense fallback={<div>Loading</div>}>
+          <TenantDetailView params={params} />
+        </Suspense>
+      </SuperAdminAccessProvider>,
+      { wrapper: QueryWrapper },
+    );
+    await params;
+  });
 };
 
 const openAssign = async (action: "Gán gói" | "Đổi gói") => {
@@ -80,7 +83,7 @@ describe("tenant subscription assignment", () => {
   });
 
   it("keeps the list detail link but no duplicate assignment action", async () => {
-    renderPage();
+    await act(async () => { renderPage(); });
     const details = await screen.findByRole("link", { name: "Chi tiết" });
     expect(details.getAttribute("href")).toBe("/superadmin/tenants/shop-a");
     expect(screen.queryByRole("button", { name: /Gán gói|Đổi gói/i })).toBeNull();
@@ -89,7 +92,7 @@ describe("tenant subscription assignment", () => {
 
   it("offers Đổi gói only in detail, excludes the effective plan and posts active assignment", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
-    renderDetail([currentSubscription]);
+    await renderDetail([currentSubscription]);
     const dialog = await openAssign("Đổi gói");
     expect(within(dialog).getByText("Starter")).toBeTruthy();
     const choices = within(dialog).getByLabelText("Chọn gói dịch vụ");
@@ -104,7 +107,7 @@ describe("tenant subscription assignment", () => {
 
   it("offers Gán gói when the latest subscription was canceled, rather than resurrecting an older active one", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
-    renderDetail([currentSubscription, { ...currentSubscription, id: 11, status: "cancelled" }]);
+    await renderDetail([currentSubscription, { ...currentSubscription, id: 11, status: "cancelled" }]);
     const dialog = await openAssign("Gán gói");
     expect(screen.queryByRole("button", { name: "Đổi gói" })).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Chọn gói dịch vụ"), { target: { value: "1" } });
@@ -120,7 +123,7 @@ describe("tenant subscription assignment", () => {
     vi.mocked(api.post).mockRejectedValue({
       response: { status: 422, data: { message: "Invalid", errors: { plan_id: ["Gói không tồn tại."] } } },
     });
-    renderDetail([]);
+    await renderDetail([]);
     const dialog = await openAssign("Gán gói");
     fireEvent.change(within(dialog).getByLabelText("Chọn gói dịch vụ"), { target: { value: "1" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận gán gói" }));
@@ -129,7 +132,7 @@ describe("tenant subscription assignment", () => {
   });
 
   it("does not show plan mutation to an operator who only manages tenants", async () => {
-    renderDetail([currentSubscription], createSuperAdminAccess({
+    await renderDetail([currentSubscription], createSuperAdminAccess({
       permissions: ["tenants.view", "tenants.manage", "subscriptions.view"],
     }));
     expect(await screen.findByText("Gói dịch vụ hiện tại")).toBeTruthy();
@@ -138,7 +141,7 @@ describe("tenant subscription assignment", () => {
   });
 
   it("allows the subscriptions manager without tenant management to open the action", async () => {
-    renderDetail([], createSuperAdminAccess({
+    await renderDetail([], createSuperAdminAccess({
       permissions: ["tenants.view", "subscriptions.view", "subscriptions.manage"],
     }));
     expect(await openAssign("Gán gói")).toBeTruthy();

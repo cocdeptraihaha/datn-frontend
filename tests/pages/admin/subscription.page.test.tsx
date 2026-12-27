@@ -488,12 +488,12 @@ describe("Merchant SubscriptionPage", () => {
       name: "Hóa đơn gói cước của cửa hàng",
     });
     expect(await within(card).findByText("INV-P1")).toBeTruthy();    expect(within(card).getByText("Hiển thị 1–10 trong 25 hóa đơn")).toBeTruthy();
-    expect(within(card).getByRole("button", { name: "1" }).getAttribute("aria-current")).toBe("page");
+    expect(within(card).getByRole("button", { name: "Trang 1" }).getAttribute("aria-current")).toBe("page");
 
-    fireEvent.click(within(card).getByRole("button", { name: "2" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Trang 2" }));
     expect(await within(card).findByText("INV-P2")).toBeTruthy();
     expect(within(card).getByText("Hiển thị 11–20 trong 25 hóa đơn")).toBeTruthy();
-    expect(within(card).getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe("page");
+    expect(within(card).getByRole("button", { name: "Trang 2" }).getAttribute("aria-current")).toBe("page");
 
     fireEvent.click(within(card).getByRole("button", { name: "Trang sau" }));
     expect(await within(card).findByText("INV-P3")).toBeTruthy();
@@ -541,7 +541,7 @@ describe("Merchant SubscriptionPage", () => {
     });
     expect(await within(card).findByText("INV-S1")).toBeTruthy();
 
-    fireEvent.click(within(card).getByRole("button", { name: "3" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Trang 3" }));
     await waitFor(() => {
       const lastCall = vi.mocked(api.get).mock.calls.filter(([url]) => url === "/subscription/invoices").at(-1);
       expect(lastCall?.[1]).toMatchObject({
@@ -576,7 +576,7 @@ describe("Merchant SubscriptionPage", () => {
     });
     expect(await within(card).findByText("INV-active-1")).toBeTruthy();
 
-    fireEvent.click(within(card).getByRole("button", { name: "2" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Trang 2" }));
     expect(await within(card).findByText("INV-active-2")).toBeTruthy();    fireEvent.change(screen.getByLabelText("Trạng thái"), {
       target: { value: "pending" },
     });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import ResourceLimitDialog from "@/features/superadmin/resource-usage/ResourceLimitDialog";
@@ -51,17 +51,23 @@ describe("superadmin resource entitlement override", () => {
 
   it("sends touched explicit null/zero and reset without materializing other limits", async () => {
     const onDone = renderDialog();
-    const products = screen.getByLabelText("Sản phẩm");
-    const staff = screen.getByLabelText("Nhân viên");
-    const storage = screen.getByLabelText("Dung lượng media (MB)");
-    expect((products as HTMLSelectElement).value).toBe("unlimited");
-    expect((staff as HTMLSelectElement).value).toBe("finite");
-    expect((storage as HTMLSelectElement).value).toBe("inherit");
-    fireEvent.change(products, { target: { value: "inherit" } });
-    fireEvent.change(staff, { target: { value: "unlimited" } });
-    fireEvent.change(storage, { target: { value: "finite" } });
-    fireEvent.change(screen.getByLabelText("Giá trị giới hạn"), { target: { value: "0" } });
-    fireEvent.change(screen.getByLabelText("Lý do ngoại lệ *"), { target: { value: "Kiểm tra ngoại lệ tài nguyên" } });
+    const products = within(screen.getByRole("group", { name: "Sản phẩm" }));
+    const staff = within(screen.getByRole("group", { name: "Nhân viên" }));
+    const storage = within(screen.getByRole("group", { name: "Dung lượng media" }));
+    expect((products.getByRole("checkbox", { name: "Không giới hạn" }) as HTMLInputElement).checked).toBe(true);
+    expect(products.queryByRole("spinbutton")).toBeNull();
+    expect((staff.getByRole("spinbutton", { name: "Giới hạn tối đa (người)" }) as HTMLInputElement).value).toBe("2");
+    expect((storage.getByRole("radio", { name: "Kế thừa gói" }) as HTMLInputElement).checked).toBe(true);
+    expect(storage.queryByRole("checkbox")).toBeNull();
+    expect(storage.queryByRole("spinbutton")).toBeNull();
+    expect(storage.getAllByText("100 MB")).toHaveLength(2);
+    expect(storage.getByText("50 MB")).toBeTruthy();
+
+    fireEvent.click(products.getByRole("radio", { name: "Kế thừa gói" }));
+    fireEvent.click(staff.getByRole("checkbox", { name: "Không giới hạn" }));
+    fireEvent.click(storage.getByRole("radio", { name: "Đặt ngoại lệ" }));
+    fireEvent.change(storage.getByRole("spinbutton", { name: "Giới hạn tối đa (MB)" }), { target: { value: "0" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Lý do điều chỉnh" }), { target: { value: "Kiểm tra ngoại lệ tài nguyên" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(api.put).toHaveBeenCalledWith("/superadmin/tenants/shop-a/limits", {
@@ -71,9 +77,24 @@ describe("superadmin resource entitlement override", () => {
     });
   });
 
+  it("requires a reason and restores the prior override selection when toggling inheritance", () => {
+    renderDialog();
+    const products = within(screen.getByRole("group", { name: "Sản phẩm" }));
+    fireEvent.click(products.getByRole("radio", { name: "Kế thừa gói" }));
+    expect(products.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(products.getByRole("radio", { name: "Đặt ngoại lệ" }));
+    expect((products.getByRole("checkbox", { name: "Không giới hạn" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(products.getByRole("checkbox", { name: "Không giới hạn" }));
+    expect(products.getByRole("spinbutton", { name: "Giới hạn tối đa (sản phẩm)" })).toBeTruthy();
+    fireEvent.change(products.getByRole("spinbutton"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức" }));
+    expect(screen.getByText("Vui lòng nhập lý do điều chỉnh ngoại lệ.")).toBeTruthy();
+    expect(api.put).not.toHaveBeenCalled();
+  });
+
   it("does not create overrides from the effective plan when nothing changed", () => {
     renderDialog();
-    fireEvent.change(screen.getByLabelText("Lý do ngoại lệ *"), { target: { value: "Kiểm tra" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Lý do điều chỉnh" }), { target: { value: "Kiểm tra" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức" }));
     expect(screen.getByText("Chưa thay đổi ngoại lệ hạn mức nào.")).toBeTruthy();
     expect(api.put).not.toHaveBeenCalled();
@@ -81,8 +102,8 @@ describe("superadmin resource entitlement override", () => {
 
   it("rejects a decimal quota and disables editing if provenance is missing", () => {
     renderDialog();
-    fireEvent.change(screen.getByLabelText("Giá trị giới hạn"), { target: { value: "1.5" } });
-    fireEvent.change(screen.getByLabelText("Lý do ngoại lệ *"), { target: { value: "Kiểm tra" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Giới hạn tối đa (người)" }), { target: { value: "1.5" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Lý do điều chỉnh" }), { target: { value: "Kiểm tra" } });
     fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức" }));
     expect(screen.getByText("Hạn mức phải là số nguyên không âm.")).toBeTruthy();
     expect(api.put).not.toHaveBeenCalled();
@@ -282,8 +303,9 @@ describe("superadmin resource usage server list", () => {
     renderUsage();
     await screen.findByRole("link", { name: "Shop A" });
     fireEvent.click(screen.getByRole("button", { name: "Hạn mức" }));
-    fireEvent.change(screen.getByLabelText("Sản phẩm"), { target: { value: "unlimited" } });
-    fireEvent.change(screen.getByLabelText("Lý do ngoại lệ *"), {
+    const products = within(screen.getByRole("group", { name: "Sản phẩm" }));
+    fireEvent.click(products.getByRole("checkbox", { name: "Không giới hạn" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Lý do điều chỉnh" }), {
       target: { value: "Điều chỉnh hạn mức" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Lưu hạn mức" }));

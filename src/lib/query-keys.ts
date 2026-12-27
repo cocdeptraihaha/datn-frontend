@@ -1,7 +1,7 @@
 export type ListParams = Record<string, unknown>;
 
 export const queryKeys = {
-  tenantInfo: ["tenant-info"] as const,
+  tenantInfo: (host: string) => ["tenant-info", host.toLowerCase()] as const,
   categories: (params?: ListParams) => ["categories", params ?? {}] as const,
   products: (params?: ListParams) => ["products", params ?? {}] as const,
   adminCategories: (params?: ListParams) => ["admin", "categories", params ?? {}] as const,

@@ -40,7 +40,7 @@ describe("catalog queries", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(getRequest).toHaveBeenCalledWith("/tenant-info");
-    expect(queryClient.getQueryData(queryKeys.tenantInfo)).toEqual({
+    expect(queryClient.getQueryData(queryKeys.tenantInfo(window.location.hostname))).toEqual({
       data: { status: "active" },
     });
   });

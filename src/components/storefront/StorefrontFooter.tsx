@@ -1,14 +1,15 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Store } from "lucide-react";
 
-export default function StorefrontFooter({ storeName }: { storeName: string }) {
+export default function StorefrontFooter({ storeName, logoUrl }: { storeName: string; logoUrl?: string | null }) {
   return (
     <footer className="mt-16 border-t border-tenant-foreground/10 bg-tenant-surface max-sm:mt-10">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 max-sm:py-8">
         <div className="flex flex-col items-center gap-5 text-center">
           <span className="flex max-w-full min-w-0 items-center gap-2 text-base font-bold tracking-tight text-tenant-foreground">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tenant-primary text-tenant-primary-foreground">
-              <Store className="h-4 w-4" />
+              {logoUrl ? <Image src={logoUrl} alt="" width={32} height={32} unoptimized className="size-8 rounded-lg bg-tenant-surface object-contain" /> : <Store className="h-4 w-4" />}
             </span>
             <span className="min-w-0 break-words">{storeName}</span>
           </span>

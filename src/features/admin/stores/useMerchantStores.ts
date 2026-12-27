@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { queryKeys } from "@/lib/query-keys";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
@@ -8,7 +9,7 @@ import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { writeRememberedTenant } from "@/lib/useStoreStatus";
 
-export type Store = { id: string; name: string; domain: string | null };
+export type Store = { id: string; name: string; domain: string | null; logo_media_id?: number | null; logo_url?: string | null };
 export type Membership = Store & { role: string };
 
 export default function useMerchantStores({
@@ -50,6 +51,7 @@ export default function useMerchantStores({
 
   const onRenamed = (updated: Store) => {
     setStores((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    if (updated.domain) void queryClient.invalidateQueries({ queryKey: queryKeys.tenantInfo(updated.domain) });
     if (updated.id === tenantId) void refresh();
   };
 

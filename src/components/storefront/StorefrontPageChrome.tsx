@@ -40,10 +40,11 @@ export default function StorefrontPageChrome({
     unwrapData<{
       name?: string;
       store_name?: string;
+      logo_url?: string | null;
       tenant?: string;
       tenant_id?: string;
     }>(infoQuery.data) ?? {};
-  const storeName: string = info.name || info.tenant || info.tenant_id || tenantName;
+  const storeName: string = info.name || info.store_name || info.tenant || info.tenant_id || tenantName;
 
   const categoriesQuery = useCategoriesQuery();
   const categories: Array<{ id: number; name: string; slug: string }> =
@@ -75,7 +76,7 @@ export default function StorefrontPageChrome({
         </div>
       ) : null}
 
-      <StorefrontFooter storeName={storeName} />
+      <StorefrontFooter storeName={storeName} logoUrl={info.logo_url} />
 
       <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
     </div>

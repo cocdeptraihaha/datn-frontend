@@ -6,7 +6,8 @@ import { queryKeys, type ListParams } from "@/lib/query-keys";
 
 export const useTenantInfoQuery = (enabled = true, refreshSalesStatus = false) =>
   useQuery({
-    queryKey: queryKeys.tenantInfo,
+    queryKey: queryKeys.tenantInfo(typeof window === "undefined" ? "" : window.location.hostname),
+    refetchOnWindowFocus: true,
     queryFn: async () => (await api.get("/tenant-info")).data,
     enabled,
     ...(refreshSalesStatus ? { staleTime: 30_000, refetchOnWindowFocus: true } : {}),

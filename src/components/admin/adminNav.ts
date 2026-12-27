@@ -170,7 +170,7 @@ export const adminNavGroups: AdminNavGroup[] = [
         icon: Store,
         permission: "dashboard.view",
         ownerOfAnyStore: true,
-        description: "Tạo, đổi tên và xóa cửa hàng bạn sở hữu",
+        description: "Đổi tên, logo và quản lý cửa hàng bạn sở hữu",
       },
       {
         name: "Cửa hàng trực tuyến",

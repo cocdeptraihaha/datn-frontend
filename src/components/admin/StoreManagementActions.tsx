@@ -6,7 +6,8 @@ import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
-type Store = { id: string; name: string; domain: string | null };
+import type { Store } from "@/features/admin/stores/useMerchantStores";
+import StoreLogoField, { type StoreLogo } from "@/features/admin/stores/StoreLogoField";
 const BTN = "min-h-11 rounded-md border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-[var(--app-focus)] focus-visible:ring-offset-2 disabled:opacity-50";
 const INPUT = "w-full rounded-md border border-[var(--app-input)] bg-[var(--app-card)] px-3 py-2 text-sm text-[var(--app-card-foreground)] placeholder:text-[var(--app-muted-foreground)] focus-visible:ring-2 focus-visible:ring-[var(--app-focus)]";
 
@@ -52,6 +53,8 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
 }) {
   const [mode, setMode] = useState<"rename" | "delete" | null>(null);
   const [name, setName] = useState(store.name);
+  const [logo, setLogo] = useState<StoreLogo | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -59,21 +62,24 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
   const dialogTrigger = useRef<HTMLButtonElement>(null);
 
   function open(next: "rename" | "delete" | null) {
+    setLogo(store.logo_media_id && store.logo_url ? { id: store.logo_media_id, url: store.logo_url } : null);
     setName(store.name); setConfirmation(""); setError(""); setMode(next);
   }
   function close() {
-    if (!pending) { setMode(null); setError(""); }
+    if (!pending && !uploading) { setMode(null); setError(""); }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || uploading) return;
     if (mode === "rename") {
       const value = name.trim();
       if (!value) return setError("Tên cửa hàng không được để trống.");
       setPending(true); setError("");
       try {
-        const res = await api.patch(`/auth/stores/${encodeURIComponent(store.id)}`, { name: value }, { timeout: 15000 });
+        const logoId = logo?.id ?? null;
+        const changes = logoId === (store.logo_media_id ?? null) ? { name: value } : { name: value, logo_media_id: logoId };
+        const res = await api.patch(`/auth/stores/${encodeURIComponent(store.id)}`, changes, { timeout: 15000 });
         const updated = unwrapData<Store>(res.data);
         setMode(null); onRenamed(updated);
       } catch (err) { setError(errorMessage(err)); } finally { setPending(false); }
@@ -100,14 +106,12 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
           {switchPending ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <ArrowRightLeft aria-hidden="true" className="size-4" />}
         </StoreIconButton>
       ) : null}
-      <StoreIconButton
-        label={`Đổi tên ${store.name}`}
-        title="Đổi tên"
-        className="border-[var(--app-border)] bg-[var(--app-card)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]"
+      <button
+        type="button"
+        className={BTN + " inline-flex items-center gap-2 hover:bg-[var(--app-muted)]"}
+        aria-label={`Sửa tên và logo ${store.name}`}
         onClick={(event) => { dialogTrigger.current = event.currentTarget; open("rename"); }}
-      >
-        <Pencil aria-hidden="true" className="size-4" />
-      </StoreIconButton>
+      ><Pencil aria-hidden="true" className="size-4" />Sửa tên và logo</button>
       <StoreIconButton
         label={`Xóa cửa hàng ${store.name}`}
         title="Xóa cửa hàng"
@@ -128,12 +132,13 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
         >
           {mode !== null && (
             <form onSubmit={submit} className="space-y-4">
-              <DialogTitle>{mode === "rename" ? "Đổi tên cửa hàng" : "Xóa cửa hàng"}</DialogTitle>
+              <DialogTitle>{mode === "rename" ? "Sửa tên và logo" : "Xóa cửa hàng"}</DialogTitle>
               {mode === "rename" ? (
                 <>
-                  <DialogDescription>Cập nhật tên hiển thị của cửa hàng.</DialogDescription>
+                  <DialogDescription className="sr-only">Cập nhật thông tin hiển thị của cửa hàng.</DialogDescription>
                   <label htmlFor={inputId} className="block text-sm font-medium text-[var(--app-card-foreground)]">Tên cửa hàng</label>
-                  <input id={inputId} type="text" maxLength={180} value={name} onChange={(e) => setName(e.target.value)} disabled={pending} className={INPUT} />
+                  <input id={inputId} type="text" maxLength={180} value={name} onChange={(e) => setName(e.target.value)} disabled={pending || uploading} className={INPUT} />
+                  <StoreLogoField storeId={store.id} value={logo} onChange={setLogo} busy={uploading || pending} onBusy={setUploading} />
                 </>
               ) : (
                 <>
@@ -142,13 +147,13 @@ export default function StoreManagementActions({ store, onRenamed, onDeleted, on
                     {store.domain ? ` (${store.domain})` : ""}. Ghi nhận gói cấp tài khoản vẫn được giữ.
                   </DialogDescription>
                   <label htmlFor={inputId} className="block text-sm font-medium text-[var(--app-card-foreground)]">Nhập chính xác tên cửa hàng để xác nhận</label>
-                  <input id={inputId} type="text" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} disabled={pending} className={INPUT} />
+                  <input id={inputId} type="text" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} disabled={pending || uploading} className={INPUT} />
                 </>
               )}
               {error && <p role="alert" className="text-sm text-[var(--app-danger)]">{error}</p>}
               <DialogFooter>
-                <button type="button" onClick={close} disabled={pending} className={`${BTN} border-[var(--app-border)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]`}>Hủy</button>
-                <button type="submit" disabled={pending || (mode === "delete" ? confirmation !== store.name : !name.trim())} className={`${BTN} ${mode === "rename" ? "border-[var(--app-primary)] bg-[var(--app-primary)] text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)]" : "border-[var(--app-danger)] bg-[var(--app-danger)] text-[var(--app-card)] hover:opacity-90"}`}>
+                <button type="button" onClick={close} disabled={pending || uploading} className={`${BTN} border-[var(--app-border)] text-[var(--app-card-foreground)] hover:bg-[var(--app-muted)]`}>Hủy</button>
+                <button type="submit" disabled={pending || uploading || (mode === "delete" ? confirmation !== store.name : !name.trim())} className={`${BTN} ${mode === "rename" ? "border-[var(--app-primary)] bg-[var(--app-primary)] text-[var(--app-primary-foreground)] hover:bg-[var(--app-primary-hover)]" : "border-[var(--app-danger)] bg-[var(--app-danger)] text-[var(--app-card)] hover:opacity-90"}`}>
                   {pending ? (mode === "rename" ? "Đang lưu..." : "Đang xóa...") : mode === "rename" ? "Lưu" : "Xóa cửa hàng"}
                 </button>
               </DialogFooter>

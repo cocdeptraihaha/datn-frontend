@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShoppingBag, Store, Menu, X, User } from "lucide-react";
@@ -51,10 +52,10 @@ export default function StoreHeader({
   };
 
   const infoQuery = useTenantInfoQuery();
-  const info = unwrapData<{ name?: string; store_name?: string }>(infoQuery.data);
+  const info = unwrapData<{ name?: string; store_name?: string; logo_url?: string | null }>(infoQuery.data);
   const resolvedName: string = info?.name || info?.store_name || "";
 
-  const storeName = tenantName || resolvedName || "Cửa hàng";
+  const storeName = resolvedName || tenantName || "Cửa hàng";
 
   return (
     <>
@@ -68,7 +69,7 @@ export default function StoreHeader({
             className="flex shrink-0 items-center gap-2.5 rounded-xl text-lg font-bold tracking-tight text-tenant-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary sm:text-xl max-sm:min-h-11 max-sm:min-w-0 max-sm:flex-1"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tenant-primary text-tenant-primary-foreground shadow-md shadow-tenant-primary/25">
-              <Store className="h-5 w-5" />
+              {info?.logo_url ? <Image src={info.logo_url} alt="" width={36} height={36} unoptimized className="size-9 rounded-xl bg-tenant-surface object-contain" /> : <Store className="h-5 w-5" />}
             </span>
             <span className="max-w-[130px] min-w-0 truncate sm:max-w-[220px] max-sm:max-w-full">{storeName}</span>
           </Link>

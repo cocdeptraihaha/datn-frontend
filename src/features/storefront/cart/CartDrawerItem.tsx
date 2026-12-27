@@ -76,12 +76,15 @@ export default function CartDrawerItem({
               onDecrement={onDecrement}
               onIncrement={onIncrement}
             />
-            {pending || saving ? (
+            {pending ? (
               <Loader2
                 className="h-3.5 w-3.5 animate-spin text-tenant-foreground/50"
                 aria-label="Đang đồng bộ"
               />
             ) : null}
+            <span aria-live="polite" className="sr-only">
+              {saving ? "Đang đồng bộ số lượng" : ""}
+            </span>
           </div>
 
           <button

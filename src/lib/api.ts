@@ -20,13 +20,16 @@ const logRequestError = (source: string, error: unknown) => {
     message?: string;
   };
   // Recipient endpoint may contain confidential bank details; never log its response body or error message.
+  const path = err.config?.url ?? "";
+  const sensitiveSettings = err.config?.method?.toLowerCase() !== "get" &&
+    /^\/superadmin\/settings(?:\/history\/[^/]+\/restore)?$/.test(path);
   const sensitiveRecipient = /^\/admin\/refunds\/\d+\/recipient$/.test(err.config?.url ?? "");
   console.error(
     `[${source}]`,
     String(err.config?.method ?? "?").toUpperCase(),
     `${err.config?.baseURL ?? ""}${err.config?.url ?? ""}`,
     err.response?.status ?? "NETWORK_ERROR",
-    sensitiveRecipient ? "REDACTED" : err.response?.data ?? err.message,
+    sensitiveRecipient || sensitiveSettings ? "REDACTED" : err.response?.data ?? err.message,
   );
 };
 

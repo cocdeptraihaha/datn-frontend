@@ -175,6 +175,19 @@ describe("API request errors", () => {
     expect(log).toHaveBeenCalledWith("[api]", "GET", expect.stringContaining("/admin/refunds/99/recipient"), 500, "REDACTED");
   });
 
+  it.each([
+    ["put", "/superadmin/settings"],
+    ["post", "/superadmin/settings/history/42/restore"],
+  ])("redacts authenticated setting changes from error logs: %s %s", async (method, url) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const adapter: AxiosAdapter = async (config) => {
+      const response = { status: 500, statusText: "Internal Server Error", data: { echoed: "private-fixture" }, headers: {}, config };
+      throw new AxiosError("Private failure", AxiosError.ERR_BAD_RESPONSE, config, undefined, response);
+    };
+    await expect(api.request({ method, url, adapter })).rejects.toMatchObject({ response: { status: 500 } });
+    expect(log).toHaveBeenCalledWith("[api]", method.toUpperCase(), expect.stringContaining(url), 500, "REDACTED");
+  });
+
   it("still logs a server error", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const adapter = vi.fn<AxiosAdapter>(async (config) => {

@@ -26,6 +26,7 @@ const CONSOLIDATED_SPECS = [
   /(?:^|[\\/])editor-publish\.real\.spec\.ts$/,
   /(?:^|[\\/])puck-page-scoped\.real\.spec\.ts$/,
   /(?:^|[\\/])platform-suspend\.real\.spec\.ts$/,
+  /(?:^|[\\/])platform-maintenance\.real\.spec\.ts$/,
 ];
 
 export default defineConfig({

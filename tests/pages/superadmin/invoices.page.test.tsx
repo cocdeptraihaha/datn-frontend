@@ -240,9 +240,10 @@ describe("superadmin invoices PDF action", () => {
     expect(screen.getByRole("button", { name: "Làm mới" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Chi tiết" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Hoàn phí/i })).toBeNull();
   });
-  it("does not expose merchant pay/instructions, and hides refunds without a balance", async () => {
+
+  it("does not expose merchant pay/instructions or refunds in any list row", async () => {
     const variants = [
       { id: 1, status: "paid", refunded_amount: "199000.00" },
       { id: 2, status: "paid", refunded_amount: "50000.00" },
@@ -255,8 +256,7 @@ describe("superadmin invoices PDF action", () => {
     });
     renderPage();
     await screen.findByText("REF-1");
-    expect(screen.getAllByRole("button", { name: "Hoàn phí" })).toHaveLength(1);
-    expect(within(screen.getByText("REF-2").closest("tr")!).getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
+    expect(within(screen.getByRole("table")).queryByRole("button", { name: /Hoàn phí/i })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Chi tiết" })).toHaveLength(variants.length);
     for (const name of ["Hủy hóa đơn", "Hướng dẫn thanh toán", "Thanh toán sandbox"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
@@ -266,6 +266,86 @@ describe("superadmin invoices PDF action", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/superadmin/invoices", {
       params: expect.objectContaining({ status: "expired", page: 1 }),
     }));
+  });
+
+  it("opens refund from fresh invoice detail, then refreshes detail and list after confirmation", async () => {
+    let listRequests = 0;
+    let detailRequests = 0;
+    let refundedAmount = "50000.00";
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/superadmin/invoices") {
+        listRequests += 1;
+        return { data: { data: [invoiceRow] } };
+      }
+      if (url === "/superadmin/invoices/10/reconcile") {
+        detailRequests += 1;
+        return {
+          data: { data: {
+            invoice: { ...invoiceRow, environment: "sandbox", refunded_amount: refundedAmount },
+            status: "matched",
+          } },
+        };
+      }
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    vi.mocked(api.post).mockImplementation(async () => {
+      refundedAmount = invoiceRow.amount;
+      return { data: { data: {} } };
+    });
+
+    renderPage();
+    await screen.findByText("INV-001");
+    fireEvent.click(screen.getByRole("button", { name: "Chi tiết" }));
+    const detail = screen.getByRole("dialog", { name: "Chi tiết hóa đơn INV-001" });
+    fireEvent.click(await within(detail).findByRole("button", { name: "Ghi nhận hoàn phí" }));
+    const refund = screen.getByRole("dialog", { name: "Ghi nhận hoàn phí hóa đơn INV-001" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(refund).getByText(/không chuyển tiền thật/)).toBeTruthy();
+    expect((within(refund).getByLabelText(/Số tiền hoàn/) as HTMLInputElement).value).toBe("149000");
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.change(within(refund).getByLabelText(/Lý do hoàn phí/), { target: { value: "Thanh toán trùng" } });
+    fireEvent.click(within(refund).getByRole("button", { name: "Xác nhận hoàn phí" }));
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith(
+      "/superadmin/invoices/10/refund",
+      { amount: 149000, reason: "Thanh toán trùng", idempotency_key: expect.stringMatching(/^refund-/) },
+    ));
+    await waitFor(() => {
+      expect(listRequests).toBe(2);
+      expect(detailRequests).toBe(2);
+      const updatedDetail = screen.getByRole("dialog", { name: "Chi tiết hóa đơn INV-001" });
+      expect(within(updatedDetail).getByText("Lịch sử giao dịch")).toBeTruthy();
+      expect(within(updatedDetail).queryByRole("button", { name: "Ghi nhận hoàn phí" })).toBeNull();
+    });
+  });
+
+  it.each([
+    ["a viewer", ["billing.view"], {}],
+    ["a fully refunded invoice", ["billing.view", "billing.manage"], { refunded_amount: "199000.00" }],
+    ["an unpaid invoice", ["billing.view", "billing.manage"], { status: "pending" }],
+    ["a non-sandbox invoice", ["billing.view", "billing.manage"], { environment: "live" }],
+    ["missing refund balance", ["billing.view", "billing.manage"], { refunded_amount: undefined }],
+    ["the wrong invoice", ["billing.view", "billing.manage"], { id: 99 }],
+  ] as const)("hides the detail refund action for %s", async (_, permissions, fields) => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/superadmin/invoices") return { data: { data: [invoiceRow] } };
+      if (url === "/superadmin/invoices/10/reconcile") {
+        return {
+          data: { data: {
+            invoice: { ...invoiceRow, environment: "sandbox", ...fields },
+            status: "matched",
+          } },
+        };
+      }
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    renderPage(createSuperAdminAccess({ permissions: [...permissions] }));
+    await screen.findByText("INV-001");
+    fireEvent.click(screen.getByRole("button", { name: "Chi tiết" }));
+    const detail = screen.getByRole("dialog", { name: "Chi tiết hóa đơn INV-001" });
+    await within(detail).findByText("Lịch sử giao dịch");
+    expect(within(detail).queryByRole("button", { name: "Ghi nhận hoàn phí" })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it("closes an open cancellation at the exact deadline without writing", async () => {

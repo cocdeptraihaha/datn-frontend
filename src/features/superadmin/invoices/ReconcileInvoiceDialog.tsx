@@ -14,6 +14,7 @@ import {
   ErrorBlock,
   LoadingBlock,
   Modal,
+  SA_BTN_SECONDARY,
   SA_FOCUS,
   SA_MUTED,
   StatusBadge,
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import TransactionDetailPanel from "@/features/superadmin/transactions/TransactionDetailPanel";
 import { formatAmount, formatDateTime } from "./format";
 import type { InvoiceRow, ReconcilePayload } from "./types";
+import RefundInvoiceDialog from "./RefundInvoiceDialog";
 
 const transactionTypeLabel = (type?: string | null): string => {
   if (type === "refund") return "Hoàn phí";
@@ -31,22 +33,28 @@ const transactionTypeLabel = (type?: string | null): string => {
 
 export default function ReconcileInvoiceDialog({
   invoice,
+  canManage,
+  onRefunded,
   onClose,
   initialTransactionId = null,
   initialReconciliationId = null,
 }: {
   invoice: InvoiceRow;
+  canManage: boolean;
+  onRefunded: () => void;
   onClose: () => void;
   initialTransactionId?: string | null;
   initialReconciliationId?: string | null;
 }) {
   const reconcileQuery = useQuery({
     queryKey: ["superadmin", "invoices", "reconcile", String(invoice.id)],
+    refetchOnMount: "always",
     queryFn: async () =>
       unwrapData<ReconcilePayload | null>(
         (await api.get(`${superadminEndpoint("invoices", invoice.id)}/reconcile`)).data,
       ) ?? null,
   });
+  const [refundOpen, setRefundOpen] = useState(false);
   const [selectedTransactionId, setSelectedTransactionId] = useState<string | null>(
     initialTransactionId?.trim() || null,
   );
@@ -75,6 +83,31 @@ export default function ReconcileInvoiceDialog({
     cases.some((row) => row.id != null && String(row.id) === selectedReconciliationId)
       ? selectedReconciliationId
       : null;
+
+  const detail = reconcileQuery.data?.invoice;
+  const amount = Number(detail?.amount);
+  const refunded = Number(detail?.refunded_amount);
+  const refundTarget: InvoiceRow | null =
+    canManage && !reconcileQuery.isError &&
+    detail?.id === invoice.id && detail.status === "paid" && detail.environment === "sandbox" &&
+    detail.amount != null && detail.refunded_amount != null &&
+    Number.isFinite(amount) && Number.isFinite(refunded) && refunded >= 0 && amount > refunded
+      ? { ...invoice, amount: detail.amount, refunded_amount: detail.refunded_amount }
+      : null;
+
+  if (refundOpen && refundTarget) {
+    return (
+      <RefundInvoiceDialog
+        invoice={refundTarget}
+        onClose={() => setRefundOpen(false)}
+        onDone={() => {
+          setRefundOpen(false);
+          void reconcileQuery.refetch();
+          onRefunded();
+        }}
+      />
+    );
+  }
 
   return (
     <Modal
@@ -105,6 +138,16 @@ export default function ReconcileInvoiceDialog({
               Đã trả: {formatAmount(reconcileQuery.data.invoice?.amount)} · Đã hoàn:{" "}
               {formatAmount(reconcileQuery.data.invoice?.refunded_amount)}
             </span>
+            {refundTarget ? (
+              <button
+                type="button"
+                onClick={() => setRefundOpen(true)}
+                disabled={reconcileQuery.isFetching}
+                className={cn(SA_BTN_SECONDARY, "sm:ml-auto", SA_FOCUS)}
+              >
+                Ghi nhận hoàn phí
+              </button>
+            ) : null}
           </div>
           <dl className="grid gap-2 sm:grid-cols-3">
             <div className="rounded-lg bg-[var(--sa-panel-raised)] px-3 py-2">

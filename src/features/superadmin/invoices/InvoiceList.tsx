@@ -34,7 +34,6 @@ import {
 import { cn } from "@/lib/utils";
 import { formatAmount, formatBillingPeriod, formatDateTime } from "./format";
 import type { InvoiceRow } from "./types";
-import RefundInvoiceDialog from "./RefundInvoiceDialog";
 import ReconcileInvoiceDialog from "./ReconcileInvoiceDialog";
 import CancelInvoiceDialog from "./CancelInvoiceDialog";
 
@@ -55,9 +54,6 @@ const isSandboxInvoice = (row: InvoiceRow) =>
 
 const canCancel = (row: InvoiceRow) =>
   row.status === "pending" && Boolean(row.expires_at && Number.isFinite(Date.parse(row.expires_at)));
-
-const canRefund = (row: InvoiceRow) =>
-  row.status === "paid" && row.refunded_amount != null && Number(row.amount) > Number(row.refunded_amount);
 
 export default function InvoiceList({
   tenantId,
@@ -80,7 +76,6 @@ export default function InvoiceList({
   const [page, setPage] = useState(1);
   const [pdfBusyId, setPdfBusyId] = useState<number | null>(null);
 
-  const [refundId, setRefundId] = useState<number | null>(null);
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [reconcileTarget, setReconcileTarget] = useState<InvoiceRow | null>(null);
   const [deepDismissed, setDeepDismissed] = useState(false);
@@ -95,7 +90,6 @@ export default function InvoiceList({
   const rows = status === "pending" ? timedRows.filter((row) => row.status !== "expired") : timedRows;
   const currentPageIsSandbox = rows.length > 0 && rows.every(isSandboxInvoice);
   const cancelTarget = rows.find((row) => row.id === cancelId && canCancel(row));
-  const refundTarget = rows.find((row) => row.id === refundId && canRefund(row));
   const isDeepLinkedTarget = (row: InvoiceRow) =>
     invoiceId === String(row.id) && (!tenantId || row.tenant?.id === tenantId);
   const deepLinkedTarget =
@@ -265,15 +259,6 @@ export default function InvoiceList({
               Hủy hóa đơn
             </button>
           ) : null}
-          {canManage && canRefund(row) ? (
-            <button
-              type="button"
-              onClick={() => setRefundId(row.id)}
-              className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
-            >
-              Hoàn phí
-            </button>
-          ) : null}
         </div>
       ),
     });
@@ -419,17 +404,7 @@ export default function InvoiceList({
         </div>
       ) : null}
 
-      {canManage && refundTarget ? (
-        <RefundInvoiceDialog
-          key={`refund-${refundTarget.id}`}
-          invoice={refundTarget}
-          onClose={() => setRefundId(null)}
-          onDone={() => {
-            setRefundId(null);
-            void list.refetch();
-          }}
-        />
-      ) : null}
+
 
       {canManage && cancelTarget ? (
         <CancelInvoiceDialog
@@ -451,6 +426,8 @@ export default function InvoiceList({
               : ""
           }`}
           invoice={activeDetailTarget}
+          canManage={canManage}
+          onRefunded={() => void list.refetch()}
           initialTransactionId={
             isDeepLinkedTarget(activeDetailTarget) ? initialTransactionId : null
           }

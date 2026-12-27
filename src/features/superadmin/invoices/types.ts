@@ -17,7 +17,14 @@ export type InvoiceRow = {
 };
 
 export type ReconcilePayload = {
-  invoice?: { invoice_number?: string | null; status?: string | null; amount?: string; refunded_amount?: string };
+  invoice?: {
+    id?: number;
+    invoice_number?: string | null;
+    status?: string | null;
+    amount?: string;
+    refunded_amount?: string;
+    environment?: string | null;
+  };
   totals?: { payments?: string; refunds?: string; net?: string };
   status?: string | null;
   transactions?: Array<{

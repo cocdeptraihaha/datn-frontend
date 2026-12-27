@@ -64,6 +64,12 @@ beforeEach(() => {
   })));
   vi.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === "/superadmin/invoices") return { data: { data: [paidInvoice, pendingInvoice] } };
+    if (url === "/superadmin/invoices/10/reconcile") {
+      return { data: { data: {
+        invoice: { ...paidInvoice, environment: "sandbox", refunded_amount: "0.00" },
+        status: "matched",
+      } } };
+    }
     if (url === "/superadmin/payment-monitoring") return { data: { data: { tenants: [paymentRow], partial: false } } };
     if (url === "/superadmin/payments/unmatched") return { data: { data: [unmatchedRow] } };
     if (url.startsWith("/superadmin/payment-monitoring/")) return { data: { data: paymentRow } };
@@ -101,9 +107,12 @@ describe("superadmin compact finance lists", () => {
     expect(within(pending).getByText("Chờ thanh toán")).toBeTruthy();
     const paidActions = expand(paid);
     expect(paidActions.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
-    expect(paidActions.getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
-    expect(paidActions.getByRole("button", { name: "Chi tiết" })).toBeTruthy();
+    expect(paidActions.queryByRole("button", { name: /Hoàn phí/i })).toBeNull();
     expect(paidActions.queryByRole("button", { name: "Hủy hóa đơn" })).toBeNull();
+    fireEvent.click(paidActions.getByRole("button", { name: "Chi tiết" }));
+    const invoiceDetail = screen.getByRole("dialog", { name: "Chi tiết hóa đơn INV-001" });
+    expect(await within(invoiceDetail).findByRole("button", { name: "Ghi nhận hoàn phí" })).toBeTruthy();
+    fireEvent.click(within(invoiceDetail).getByRole("button", { name: "Đóng" }));
     const pendingActions = expand(pending);
     expect(pendingActions.queryByRole("button", { name: "Hướng dẫn thanh toán" })).toBeNull();
     expect(pendingActions.queryByRole("button", { name: "Thanh toán sandbox" })).toBeNull();
@@ -118,7 +127,7 @@ describe("superadmin compact finance lists", () => {
     const paid = within(cards).getAllByRole("listitem")[0];
     const actions = expand(paid);
     expect(actions.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
-    expect(actions.queryByRole("button", { name: "Hoàn phí" })).toBeNull();
+    expect(actions.queryByRole("button", { name: /Hoàn phí/i })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tạo hóa đơn" })).toBeNull();
     setCompact(false);
     await waitFor(() => expect(screen.queryByTestId("mobile-resource-list")).toBeNull());

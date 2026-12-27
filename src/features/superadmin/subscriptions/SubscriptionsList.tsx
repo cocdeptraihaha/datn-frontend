@@ -191,7 +191,7 @@ export default function SubscriptionsList({
   ];
 
   return (
-    <section className="mx-auto w-full max-w-6xl space-y-5">
+    <section className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Đăng ký gói"
@@ -393,7 +393,7 @@ export default function SubscriptionsList({
 
 export function SubscriptionsFallback() {
   return (
-    <section className="space-y-4" aria-busy="true">
+    <section className="space-y-4 sm:space-y-6" aria-busy="true">
       <PageHeader title="Đăng ký gói" />
       <LoadingBlock label="Đang tải…" />
     </section>

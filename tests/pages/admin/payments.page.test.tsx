@@ -619,7 +619,7 @@ describe("AdminPaymentsPage", () => {
     expect(await screen.findByText("Đủ điều kiện thanh toán QR.")).toBeTruthy();
     connection = { enabled: true, account: { ...sampleAccount, qr_status: "bank_api_disconnected" } };
     fireEvent.click(screen.getByRole("button", { name: "Kiểm tra kết nối" }));
-    expect(await screen.findByText(/API ngân hàng chưa hoạt động/)).toBeTruthy();
+    expect(await screen.findByText("Tài khoản đã liên kết nhưng đang mất kết nối với ngân hàng. Chưa thể nhận thanh toán QR.")).toBeTruthy();
     expect(screen.getByText(/Đã liên kết MBBank/)).toBeTruthy();
     expect(screen.queryByText("Đủ điều kiện thanh toán QR.")).toBeNull();
   });

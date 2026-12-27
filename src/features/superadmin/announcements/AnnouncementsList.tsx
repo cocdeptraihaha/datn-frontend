@@ -7,7 +7,6 @@ import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {
   AccessDeniedBlock,
-  Notice,
   PageHeader,
   Panel,
   ResourceTable,
@@ -60,7 +59,7 @@ export default function AnnouncementsList() {
     return (
       <div className="space-y-4">
         <PageHeader eyebrow="Hỗ trợ khách hàng" title="Thông báo" />
-        <AccessDeniedBlock message="Bạn không có quyền xem thông báo (announcements.view)." />
+        <AccessDeniedBlock message="Bạn không có quyền xem thông báo." />
       </div>
     );
   }
@@ -156,7 +155,7 @@ export default function AnnouncementsList() {
       <PageHeader
         eyebrow="Hỗ trợ khách hàng"
         title="Thông báo đến cửa hàng"
-        description="Soạn thông báo theo tất cả cửa hàng, nhóm cửa hàng hoặc gói dịch vụ; lên lịch phát và thu hồi. Gửi idempotent theo cặp (thông báo, cửa hàng) để không gửi trùng; kênh hiện dùng in_app/email_simulated."
+        description="Soạn, lên lịch và gửi thông báo đến cửa hàng."
         actions={
           <>
             {canManage ? (
@@ -170,10 +169,6 @@ export default function AnnouncementsList() {
           </>
         }
       />
-
-      <Notice tone="muted">
-        Phát thông báo đã phát/lặp sẽ bỏ qua các cặp đã giao (trả số delivered/skipped). Thu hồi giữ lại bản ghi delivery nhưng ngừng hiển thị với merchant. Merchant đọc thông báo đã phát qua `/api/admin/announcements`.
-      </Notice>
 
       <Panel title="Bộ lọc thông báo">
         <div className="grid gap-3 sm:grid-cols-3">

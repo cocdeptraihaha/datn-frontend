@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { isApiUnavailable } from "@/lib/superadmin/api";
@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
     return (
       <div className="space-y-4">
         <PageHeader eyebrow="Tổng quan" title="Phân tích" />
-        <AccessDeniedBlock message="Bạn không có quyền xem phân tích (platform.view)." />
+        <AccessDeniedBlock message="Bạn không có quyền xem phân tích." />
       </div>
     );
   }
@@ -117,14 +117,14 @@ export default function AnalyticsPage() {
       <PageHeader
         eyebrow="Tổng quan"
         title="Phân tích & báo cáo"
-        description="Tăng trưởng, doanh thu SaaS, churn/retention, trial-to-paid, commerce và hỗ trợ theo khoảng thời gian. GMV không phải doanh thu Tenantify; mẫu số 0 báo chưa xác định."
+        description="Chỉ số tăng trưởng và vận hành theo kỳ."
         actions={
           <>
             <button
               type="button"
               onClick={() => void exportTenants()}
               disabled={!canExport || exportBusy}
-              title={!canExport ? "Bạn không có quyền xuất danh sách tenant (tenants.view)" : undefined}
+              title={!canExport ? "Bạn không có quyền xuất danh sách cửa hàng" : undefined}
               className={cn(SA_BTN, SA_FOCUS)}
             >
               <Download className="h-4 w-4" aria-hidden="true" />
@@ -192,8 +192,8 @@ export default function AnalyticsPage() {
         </div>
         {partialSources.length > 0 ? (
           <div className="mt-3">
-            <Notice tone="warning" title="Nguồn dữ liệu một phần">
-              {partialSources.join(", ")}. Các chỉ số liên quan có thể chưa đầy đủ hoặc chưa xác định.
+            <Notice tone="warning" title="Dữ liệu chưa đầy đủ">
+              Một số chỉ số trong kỳ chưa đủ dữ liệu.
             </Notice>
           </div>
         ) : null}
@@ -238,17 +238,15 @@ export default function AnalyticsPage() {
               <KpiCard label="ARR" value={moneyText(subscriptions?.arr)} unavailable={subscriptions?.arr === null || subscriptions?.arr === undefined} />
               <KpiCard label="ARPU / shop trả phí" value={moneyText(subscriptions?.arpu_per_paid_shop)} unavailable={subscriptions?.arpu_per_paid_shop === null || subscriptions?.arpu_per_paid_shop === undefined} />
               <KpiCard label="Phí SaaS thu ròng (mô phỏng)" value={moneyText(saasRevenue?.collected_net_in_period)} unavailable={saasRevenue?.collected_net_in_period === null || saasRevenue?.collected_net_in_period === undefined} hint="Sandbox; đã trừ hoàn phí, không phải tiền thật" />
-              <KpiCard label="Churn rate" value={percentText(retention?.churn_rate)} unavailable={retention?.churn_rate === null || retention?.churn_rate === undefined} hint={retention?.churn_rate == null ? "Chưa xác định (mẫu số 0 / thiếu nhóm)" : "Cùng nhóm shop trả phí đầu kỳ"} />
-              <KpiCard label="Retention rate" value={percentText(retention?.retention_rate)} unavailable={retention?.retention_rate === null || retention?.retention_rate === undefined} hint={retention?.retention_rate == null ? "Chưa xác định (mẫu số 0 / thiếu nhóm)" : `${retention?.retained_shops ?? 0}/${retention?.paid_shops_at_period_start ?? 0} shop còn lại`} />
-              <KpiCard label="Trial-to-paid" value={percentText(trialToPaid?.rate)} unavailable={trialToPaid?.rate === null || trialToPaid?.rate === undefined} hint={trialToPaid?.rate == null ? "Chưa xác định (chưa đủ thời gian quan sát)" : `${trialToPaid?.converted ?? 0}/${trialToPaid?.cohort ?? 0} chuyển đổi`} />
+              <KpiCard label="Churn rate" value={percentText(retention?.churn_rate)} unavailable={retention?.churn_rate === null || retention?.churn_rate === undefined} hint={retention?.churn_rate == null ? "Chưa đủ dữ liệu" : "Cùng nhóm shop trả phí đầu kỳ"} />
+              <KpiCard label="Retention rate" value={percentText(retention?.retention_rate)} unavailable={retention?.retention_rate === null || retention?.retention_rate === undefined} hint={retention?.retention_rate == null ? "Chưa đủ dữ liệu" : `${retention?.retained_shops ?? 0}/${retention?.paid_shops_at_period_start ?? 0} shop còn lại`} />
+              <KpiCard label="Trial-to-paid" value={percentText(trialToPaid?.rate)} unavailable={trialToPaid?.rate === null || trialToPaid?.rate === undefined} hint={trialToPaid?.rate == null ? "Chưa đủ thời gian quan sát" : `${trialToPaid?.converted ?? 0}/${trialToPaid?.cohort ?? 0} chuyển đổi`} />
               <KpiCard label="Hóa đơn đã trả trong kỳ" value={numberText(saasRevenue?.paid_invoices)} unavailable={saasRevenue?.paid_invoices === null || saasRevenue?.paid_invoices === undefined} hint={saasRevenue?.environment ? `Môi trường: ${saasRevenue.environment}` : undefined} />
             </div>
-            {subscriptions?.note ? <p className={cn("text-xs", SA_MUTED)}>{subscriptions.note}</p> : null}
-            {saasRevenue?.note ? <p className={cn("text-xs", SA_MUTED)}>{saasRevenue.note}</p> : null}
           </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Phân bố gói hiệu lực" description="Số cửa hàng theo gói đang hiệu lực">
+            <Panel title="Phân bố gói hiệu lực">
               {planDistribution.length === 0 ? (
                 <EmptyBlock>Chưa có dữ liệu phân bố gói.</EmptyBlock>
               ) : (
@@ -268,7 +266,7 @@ export default function AnalyticsPage() {
               )}
             </Panel>
 
-            <Panel title="Trạng thái đăng ký theo shop" description="Tách biệt trạng thái cửa hàng (active/suspended)">
+            <Panel title="Trạng thái đăng ký theo shop">
               {subscriptions?.states && Object.keys(subscriptions.states).length > 0 ? (
                 <dl className="grid gap-2 sm:grid-cols-2">
                   {Object.entries(subscriptions.states).map(([state, count]) => (
@@ -285,7 +283,7 @@ export default function AnalyticsPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Thương mại điện tử (GMV)" description="Đơn đã chốt confirmed/completed; GMV không phải doanh thu Tenantify">
+            <Panel title="Thương mại điện tử (GMV)" description="Giá trị đơn đã chốt, không phải doanh thu Tenantify.">
               {commerce?.available ? (
                 <>
                   <dl className="grid gap-2 sm:grid-cols-3">
@@ -305,18 +303,17 @@ export default function AnalyticsPage() {
                   {commerce.partial ? (
                     <div className="mt-3">
                       <Notice tone="warning">
-                        Chỉ lấy được một phần dữ liệu: {commerce.tenants_measured ?? 0} shop đo được, {commerce.tenants_unavailable ?? 0} shop không đọc được.
+                        Có số liệu từ {commerce.tenants_measured ?? 0} cửa hàng; thiếu {commerce.tenants_unavailable ?? 0}.
                       </Notice>
                     </div>
                   ) : null}
-                  {commerce.note ? <p className={cn("mt-3 text-xs", SA_MUTED)}>{commerce.note}</p> : null}
                 </>
               ) : (
-                <Notice tone="muted">{commerce?.note || "Chưa có nguồn dữ liệu đơn hàng từ các shop."}</Notice>
+                <Notice tone="muted">Chưa có dữ liệu đơn hàng trong kỳ.</Notice>
               )}
             </Panel>
 
-            <Panel title="Hỗ trợ khách hàng" description="Ticket đang mở và thời gian xử lý">
+            <Panel title="Hỗ trợ khách hàng">
               <dl className="grid gap-2 sm:grid-cols-3">
                 <div className="rounded-lg bg-[var(--sa-panel-raised)] px-3 py-2">
                   <dt className={cn("text-xs", SA_MUTED)}>Đang mở</dt>
@@ -327,7 +324,7 @@ export default function AnalyticsPage() {
                   <dd className="mt-0.5 text-lg font-semibold tabular-nums">{numberText(support?.resolved_in_period) ?? "Chưa có dữ liệu"}</dd>
                 </div>
                 <div className="rounded-lg bg-[var(--sa-panel-raised)] px-3 py-2">
-                  <dt className={cn("text-xs", SA_MUTED)}>Thời gian xử lý TB</dt>
+                  <dt className={cn("text-xs", SA_MUTED)}>Thời gian xử lý TB trong kỳ</dt>
                   <dd className="mt-0.5 text-lg font-semibold tabular-nums">
                     {support?.avg_resolution_hours === null || support?.avg_resolution_hours === undefined
                       ? "Chưa có dữ liệu"
@@ -335,20 +332,9 @@ export default function AnalyticsPage() {
                   </dd>
                 </div>
               </dl>
-              <p className={cn("mt-3 text-xs", SA_MUTED)}>
-                Thời gian xử lý chỉ tính ticket đã giải quyết trong kỳ; chưa có ticket thì báo chưa có dữ liệu.
-              </p>
             </Panel>
           </div>
 
-          {retention?.note || trialToPaid?.note ? (
-            <Panel title="Ghi chú đo lường" actions={<BarChart3 className="h-4 w-4 text-[var(--sa-accent)]" aria-hidden="true" />}>
-              <ul className={cn("list-disc space-y-1 pl-4 text-xs", SA_MUTED)}>
-                {retention?.note ? <li>Retention/Churn: {retention.note}</li> : null}
-                {trialToPaid?.note ? <li>Trial-to-paid: {trialToPaid.note}</li> : null}
-              </ul>
-            </Panel>
-          ) : null}
         </>
       )}
     </div>

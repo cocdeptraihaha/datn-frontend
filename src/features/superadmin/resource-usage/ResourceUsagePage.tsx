@@ -19,7 +19,6 @@ import {
   ApiUnavailableBlock,
   ErrorBlock,
   LoadingBlock,
-  Notice,
   PageHeader,
   Panel,
   ResourceTable,
@@ -228,10 +227,6 @@ export default function ResourceUsagePage() {
           </button>
         }
       />
-
-      <Notice tone="muted">
-        Hạn mức sản phẩm, nhân viên và media lấy từ gói còn hiệu lực hoặc ngoại lệ rõ ràng theo cửa hàng. Gói hết hiệu lực không được cấp thêm tài nguyên; ngoại lệ không thay thế gói hợp lệ. Database và tên miền chỉ theo dõi, không chặn tăng tài nguyên.
-      </Notice>
 
       {query.data?.generated_at ? (
         <p className={cn("text-xs", SA_MUTED)}>Dữ liệu cập nhật: {dateTime(query.data.generated_at)}</p>

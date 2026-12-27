@@ -128,8 +128,8 @@ export default function AnnouncementCreateDialog({
           <div>
             <label htmlFor="announcement-channel" className={SA_LABEL}>Kênh gửi</label>
             <select id="announcement-channel" value={form.channel} onChange={(event) => update("channel", event.target.value)} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}>
-              <option value="in_app">Trong ứng dụng (in_app)</option>
-              <option value="email_simulated">Email mô phỏng (email_simulated)</option>
+              <option value="in_app">Trong ứng dụng</option>
+              <option value="email_simulated">Email mô phỏng</option>
             </select>
             <FieldError id="announcement-channel-error" message={errors.channel} />
           </div>

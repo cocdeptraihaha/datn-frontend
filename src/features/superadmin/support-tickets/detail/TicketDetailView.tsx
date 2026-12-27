@@ -133,7 +133,7 @@ export default function TicketDetailView({ params }: { params: Promise<{ ticketI
         <div className="space-y-3">
           {isApiUnavailable(query.error) ? (
             <Notice tone="warning" title="Không tải được ticket" role="alert">
-              Không tìm thấy ticket hoặc API chi tiết ticket chưa sẵn sàng ({superadminEndpoint("support-tickets", ticketId)}).
+              Không tìm thấy yêu cầu hỗ trợ hoặc chưa tải được dữ liệu.
             </Notice>
           ) : (
             <ErrorBlock error={query.error} title="Không tải được ticket" onRetry={() => void query.refetch()} retrying={query.isFetching} />

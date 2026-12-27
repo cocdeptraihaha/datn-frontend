@@ -340,7 +340,6 @@ export function ErrorBlock({
 }
 
 export function ApiUnavailableBlock({
-  endpoint,
   onRetry,
   retrying,
 }: {
@@ -351,11 +350,11 @@ export function ApiUnavailableBlock({
   return (
     <Notice
       tone="warning"
-      title="API chưa sẵn sàng"
+      title="Tạm thời không tải được dữ liệu"
       role="status"
       actions={onRetry ? <RetryButton onClick={onRetry} busy={retrying} /> : undefined}
     >
-      Backend chưa triển khai endpoint này{endpoint ? ` (${endpoint})` : ""}. Giao diện không hiển thị dữ liệu giả; vui lòng báo lại hợp đồng còn thiếu cho composer.
+      Vui lòng thử lại sau.
     </Notice>
   );
 }

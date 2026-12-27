@@ -7,12 +7,12 @@ import { Notice, Panel, SA_FOCUS, SA_LINK, SA_MUTED } from "@/components/superad
 import { cn } from "@/lib/utils";
 import { compactFee, monthLabel, type PlanFeeMonth } from "./types";
 
-export default function PlanFeesPanel({ months, endpoint, canView = true }: { months: PlanFeeMonth[]; endpoint: string; canView?: boolean }) {
+export default function PlanFeesPanel({ months, canView = true }: { months: PlanFeeMonth[]; canView?: boolean }) {
   const current = months.at(-1);
   if (months.length === 0 || !current) {
     return (
       <Panel title="Phí gói ghi nhận theo tháng (mô phỏng)">
-        <Notice tone="muted">Chưa có dữ liệu phí gói từ API ({endpoint}).</Notice>
+        <Notice tone="muted">Chưa có dữ liệu phí gói.</Notice>
       </Panel>
     );
   }

@@ -48,4 +48,4 @@ export const audienceSummary = (row: AnnouncementRow): string => {
 };
 
 export const announcementChannelLabel = (channel?: string | null): string =>
-  channel === "email_simulated" ? "Email (mô phỏng)" : "Trong ứng dụng (in_app)";
+  channel === "email_simulated" ? "Email (mô phỏng)" : "Trong ứng dụng";

@@ -56,7 +56,7 @@ function TenantPaymentDetailBody({ row }: { row: TenantPaymentRow }) {
             <dd>{paymentDateTime(connection.balances_checked_at)}</dd>
           </div>
         </dl>
-        <p className={cn("mt-2 text-xs", SA_MUTED)}>Không hiển thị secret đầy đủ hay số tài khoản đầy đủ; backend chỉ trả 4 số cuối.</p>
+        <p className={cn("mt-2 text-xs", SA_MUTED)}>Thông tin nhạy cảm được ẩn. Số tài khoản chỉ hiện 4 chữ số cuối.</p>
       </Panel>
 
       <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -144,7 +144,7 @@ export default function TenantPaymentDetailDialog({
   return (
     <Modal
       title={`Thanh toán cửa hàng: ${row.tenant?.name || row.tenant?.id || "—"}`}
-      description="Chi tiết kết nối, số liệu giao dịch và đối soát (payload đã che dữ liệu nhạy cảm)."
+      description="Chi tiết kết nối, giao dịch và đối soát."
       onClose={onClose}
       wide
     >

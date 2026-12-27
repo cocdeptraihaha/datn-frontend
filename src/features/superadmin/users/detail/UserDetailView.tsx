@@ -21,7 +21,7 @@ import {
   useSuperAdminDetail,
   useSuperAdminList,
 } from "@/lib/superadmin/api";
-import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import UserAccountModal from "@/components/superadmin/UserAccountModal";
 import {
@@ -141,7 +141,7 @@ export default function UserDetailView({ params }: { params: Promise<{ userId: s
         <div className="space-y-3">
           {isApiUnavailable(detailQuery.error) || isNotFound(detailQuery.error) ? (
             <Notice tone="warning" title="Không tải được chi tiết tài khoản" role="alert">
-              Không tìm thấy tài khoản hoặc API chi tiết người dùng chưa sẵn sàng ({superadminEndpoint("users", userId)}).
+              Không tìm thấy tài khoản hoặc chưa tải được dữ liệu.
             </Notice>
           ) : (
             <ErrorBlock

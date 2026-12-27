@@ -273,7 +273,7 @@ export default function DashboardPage() {
         </div>
         {preset === "custom" && !customFrom && !customTo ? (
           <p className={cn("mt-2 text-xs", SA_MUTED)}>
-            Chọn ít nhất một mốc ngày để lọc; nếu để trống API sẽ trả theo mặc định.
+            Để trống ngày nếu muốn xem khoảng thời gian mặc định.
           </p>
         ) : null}
       </Panel>
@@ -375,7 +375,7 @@ export default function DashboardPage() {
             <RecentTenantsPanel recent={recent} canView={access.can(PERMISSIONS.tenantsView)} />
             <PlanBreakdownPanel plans={plans} canView={access.can(PERMISSIONS.plansView)} />
           </section>
-          <PlanFeesPanel months={months} endpoint="GET /superadmin/dashboard" canView={access.can(PERMISSIONS.invoicesView)} />
+          <PlanFeesPanel months={months} canView={access.can(PERMISSIONS.invoicesView)} />
           {totalPlans !== null ? <p className={cn("text-xs", SA_MUTED)}>Số gói cước đã tạo: {numberFmt.format(totalPlans)}</p> : null}
         </>
       )}

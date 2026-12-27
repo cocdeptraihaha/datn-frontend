@@ -230,7 +230,7 @@ export default function BillingOperationsSection({
     <>
       <Panel
         title="Đối soát & sự kiện thanh toán sandbox"
-        description="Nguồn: GET /superadmin/billing/reconciliation và POST /superadmin/billing/sepay-sandbox/events. Sự kiện trùng/sai thứ tự được backend chống ghi tiền hai lần."
+        description="Theo dõi các giao dịch mô phỏng cần đối soát."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canManage ? (
@@ -335,7 +335,7 @@ export default function BillingOperationsSection({
       {eventOpen ? (
         <Modal
           title="Gửi sự kiện thanh toán sandbox"
-          description="Mô phỏng webhook SePay SaaS trong môi trường sandbox; mọi payload ghi rõ environment=sandbox và được backend xác thực/chống trùng."
+          description="Thử luồng thanh toán SePay, không dùng tiền thật."
           onClose={() => setEventOpen(false)}
           wide
         >
@@ -343,7 +343,7 @@ export default function BillingOperationsSection({
             <div className="grid gap-3 sm:grid-cols-2">
               <SaField
                 htmlFor="sandbox-event-id"
-                label="Mã sự kiện (event_id) *"
+                label="Mã sự kiện *"
                 error={fieldErrors.eventId}
               >
                 <input
@@ -374,7 +374,7 @@ export default function BillingOperationsSection({
               </SaField>
               <SaField
                 htmlFor="sandbox-event-invoice"
-                label="Mã hóa đơn (invoice_id)"
+                label="Mã hóa đơn"
                 error={fieldErrors.invoiceId}
               >
                 <input

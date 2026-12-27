@@ -32,19 +32,8 @@ export default function AnnouncementActionDialog({
     setBusy(true);
     setError(null);
     try {
-      const response = await api.post(`${superadminEndpoint("announcements", row.id)}/${kind}`);
-      if (kind === "publish") {
-        const data = response.data as { data?: { delivered?: number; skipped?: number } } | undefined;
-        const delivered = data?.data?.delivered;
-        const skipped = data?.data?.skipped;
-        toast.success(
-          delivered !== undefined
-            ? `Đã phát thông báo (${delivered} giao, bỏ qua ${skipped ?? 0} trùng).`
-            : "Đã phát thông báo (chống gửi trùng).",
-        );
-      } else {
-        toast.success("Đã thu hồi thông báo.");
-      }
+      await api.post(`${superadminEndpoint("announcements", row.id)}/${kind}`);
+      toast.success(kind === "publish" ? "Đã phát thông báo." : "Đã thu hồi thông báo.");
       onDone();
     } catch (caught: unknown) {
       const fieldErrors = getApiFieldErrors(caught);
@@ -71,8 +60,8 @@ export default function AnnouncementActionDialog({
     >
       <p className={cn("text-sm", SA_MUTED)}>
         {kind === "publish"
-          ? "Thông báo gửi đúng nhóm đối tượng; lượt đã giao trước đó được bỏ qua (không gửi trùng)."
-          : "Thông báo đã phát/lên lịch sẽ bị thu hồi; merchant không còn thấy nội dung này."}
+          ? "Thông báo sẽ được gửi đến nhóm đã chọn."
+          : "Thông báo sẽ không còn hiển thị hoặc được gửi theo lịch."}
       </p>
     </ConfirmDialog>
   );

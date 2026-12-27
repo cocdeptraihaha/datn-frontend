@@ -259,7 +259,7 @@ export default function PaymentsPage() {
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Giám sát VietQR/SePay của cửa hàng"
-        description="Theo dõi kết nối Bank Hub không lộ secret, số liệu giao dịch sandbox/thật, lỗi webhook và đối soát mở. Không trả secret, không sửa tài khoản nhận tiền, không cộng tiền đơn vào phí SaaS."
+        description="Theo dõi kết nối ngân hàng, giao dịch và các khoản cần đối soát."
         actions={
           <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", query.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
@@ -268,12 +268,12 @@ export default function PaymentsPage() {
       />
 
       <Notice tone="muted">
-        Nền tảng không giữ tiền đơn hàng: khách chuyển khoản vào tài khoản ngân hàng của cửa hàng. Payload thanh toán/webhook được backend che thông tin nhạy cảm; cổng Super Admin chỉ xem.
+        Tiền đơn hàng vào tài khoản của cửa hàng. Trang này chỉ để xem.
       </Notice>
 
       {query.data?.partial ? (
         <Notice tone="warning" title="Một số cửa hàng không đọc được dữ liệu">
-          Một phần cửa hàng không trả được số liệu thanh toán; các dòng đó hiển thị lỗi riêng và không bị bịa số.
+          Chưa tải được số liệu thanh toán ở một số cửa hàng.
         </Notice>
       ) : null}
 

@@ -40,7 +40,7 @@ export default function CouponDeleteDialog({
   return (
     <ConfirmDialog
       title={`Xóa mã ${coupon.code || coupon.id}`}
-      description="Mã đã được sử dụng có thể bị backend chặn xóa; hãy tắt mã thay vì xóa."
+      description="Nếu mã đã được sử dụng, hãy tắt mã thay vì xóa."
       confirmLabel="Xóa mã"
       tone="danger"
       busy={busy}

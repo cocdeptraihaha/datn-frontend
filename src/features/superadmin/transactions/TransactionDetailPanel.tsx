@@ -36,7 +36,7 @@ export default function TransactionDetailPanel({ transaction }: { transaction: T
       <h5 id={headingId} className="text-sm font-semibold text-[var(--sa-text)]">
         Chi tiết giao dịch {transaction.external_id || `#${transaction.id}`}
       </h5>
-      <p className={cn("mt-1 text-xs", SA_MUTED)}>Payload đã được backend che thông tin nhạy cảm.</p>
+      <p className={cn("mt-1 text-xs", SA_MUTED)}>Thông tin nhạy cảm được ẩn.</p>
       <div className="mt-3">
         {detailQuery.isLoading ? (
           <LoadingBlock label="Đang tải chi tiết giao dịch…" />

@@ -170,6 +170,20 @@ describe("Merchant SubscriptionPage", () => {
     });
   });
 
+  it("only presents enforced resource limits in the merchant subscription summary", async () => {
+    mockGets();
+    render(<SubscriptionPage />, { wrapper: QueryWrapper });
+
+    const summary = within(screen.getByRole("region", { name: "Quyền và hạn mức hiệu lực" }));
+    for (const name of ["Sản phẩm", "Nhân viên", "Dung lượng media"]) {
+      expect(await summary.findByRole("heading", { name })).toBeTruthy();
+    }
+    expect(summary.getAllByRole("article")).toHaveLength(3);
+    expect(summary.queryByText("Tên miền riêng (theo dõi)")).toBeNull();
+    expect(summary.queryByText("Cơ sở dữ liệu (theo dõi)")).toBeNull();
+    expect(summary.getByRole("heading", { name: "Tính năng AI trong gói" })).toBeTruthy();
+  });
+
   it.each([200, 201])(
     "renews the current paid plan on %i and navigates to the invoice payment page",
     async (status) => {

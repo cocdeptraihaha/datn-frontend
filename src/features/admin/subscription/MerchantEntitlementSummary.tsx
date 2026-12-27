@@ -64,9 +64,6 @@ export default function MerchantEntitlementSummary({ read }: { read: Read }) {
           {ENTITLEMENT_RESOURCES.slice(0, 3).map(resource => <Metric key={resource} data={data} resource={resource} />)}
         </div>
         <p className="text-xs text-[var(--app-muted-foreground)]">Nhân viên bao gồm thành viên và lời mời còn hiệu lực, không tính chủ cửa hàng. Xem, sửa và xóa dữ liệu hiện có vẫn khả dụng khi chạm hạn mức.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {ENTITLEMENT_RESOURCES.slice(3).map(resource => <Metric key={resource} data={data} resource={resource} />)}
-        </div>
         <div>
           <h3 className="mb-2 text-sm font-semibold">Tính năng AI trong gói</h3>
           <ul className="grid gap-2 sm:grid-cols-3">

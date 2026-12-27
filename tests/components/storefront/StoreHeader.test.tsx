@@ -63,6 +63,69 @@ describe("StoreHeader", () => {
     expect(onSelectCategory.mock.calls).toEqual([["quan-short"], [""]]);
     rerender(<StoreHeader {...props} selectedCategory="all" />);
     expect(rail.getByRole("button", { current: "page" }).textContent).toBe("Tất cả");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mở menu" }));
+    expect(screen.getAllByRole("button", { current: "page" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Tất cả" }).every(
+      (button) => button.classList.contains("bg-tenant-primary"),
+    )).toBe(true);
+    // Home and product views have no selected collection slug.
+    rerender(<StoreHeader {...props} selectedCategory="" />);
+    expect(screen.queryAllByRole("button", { current: "page" })).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: "Tất cả" }).every(
+      (button) => !button.classList.contains("bg-tenant-primary"),
+    )).toBe(true);
+    rerender(<StoreHeader {...props} selectedCategory="quan-short" />);
+    expect(screen.getAllByRole("button", { current: "page" }).map((button) => button.textContent)).toEqual(["Quần Short", "Quần Short"]);
+  });
+
+  it("drags the category rail without activating the dragged chip", () => {
+    const onSelectCategory = vi.fn();
+    render(<StoreHeader
+      categories={[{ id: 1, name: "Áo thun", slug: "ao-thun" }]}
+      onSelectCategory={onSelectCategory}
+    />);
+    const rail = screen.getByRole("navigation", { name: "Danh mục sản phẩm" });
+    const chip = within(rail).getByRole("button", { name: "Áo thun" });
+    Object.defineProperties(rail, {
+      scrollWidth: { value: 500 },
+      clientWidth: { value: 200 },
+      clientHeight: { value: 40 },
+      setPointerCapture: { value: vi.fn() },
+      hasPointerCapture: { value: vi.fn(() => true) },
+      releasePointerCapture: { value: vi.fn() },
+    });
+    const pointer = (target: HTMLElement, type: string, x: number, buttons: number) => {
+      const event = new MouseEvent(type, { bubbles: true, button: 0, buttons, clientX: x, clientY: 10 });
+      Object.defineProperties(event, {
+        pointerId: { value: 1 }, pointerType: { value: "mouse" }, isPrimary: { value: true },
+      });
+      fireEvent(target, event);
+    };
+    pointer(chip, "pointerdown", 120, 1);
+    pointer(chip, "pointermove", 117, 1);
+    expect(rail.scrollLeft).toBe(0);
+    pointer(chip, "pointermove", 40, 1);
+    expect(rail.scrollLeft).toBe(80);
+    expect(rail.getAttribute("data-dragging")).toBe("true");
+    pointer(rail, "pointerup", 40, 0);
+    expect(rail.getAttribute("data-dragging")).toBeNull();
+    expect(rail.releasePointerCapture).toHaveBeenCalledWith(1);
+    fireEvent.click(chip, { detail: 1 });
+    expect(onSelectCategory).not.toHaveBeenCalled();
+
+    pointer(chip, "pointerdown", 100, 1);
+    pointer(chip, "pointerup", 100, 0);
+    fireEvent.click(chip, { detail: 1 });
+    expect(onSelectCategory).toHaveBeenCalledWith("ao-thun");
+
+    // Pointer cancellation also ends the gesture without preventing keyboard use.
+    pointer(chip, "pointerdown", 120, 1);
+    pointer(chip, "pointermove", 40, 1);
+    pointer(rail, "pointercancel", 40, 0);
+    expect(rail.getAttribute("data-dragging")).toBeNull();
+    fireEvent.click(chip, { detail: 0 });
+    expect(onSelectCategory).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the customer login action for signed-out shoppers", () => {

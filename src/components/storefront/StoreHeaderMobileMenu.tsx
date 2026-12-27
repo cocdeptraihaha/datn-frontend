@@ -27,12 +27,13 @@ export default function StoreHeaderMobileMenu({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          aria-current={selectedCategory === "all" ? "page" : undefined}
           onClick={() => {
             onSelectCategory?.("");
             onClose();
           }}
           className={`inline-flex min-h-11 max-w-full cursor-pointer items-center whitespace-normal break-words rounded-full px-4 text-left text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-            selectedCategory === ""
+            selectedCategory === "all"
               ? "bg-tenant-primary text-tenant-primary-foreground"
               : "bg-tenant-background text-tenant-foreground/70"
           }`}
@@ -43,6 +44,7 @@ export default function StoreHeaderMobileMenu({
           <button
             key={cat.id}
             type="button"
+            aria-current={selectedCategory === cat.slug ? "page" : undefined}
             onClick={() => {
               onSelectCategory?.(cat.slug);
               onClose();

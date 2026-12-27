@@ -284,12 +284,12 @@ body {
 
 /* Keep the storefront category rail draggable when more pills extend off screen. */
 .sf-category-scroll {
-  --sf-rail-thumb: color-mix(in srgb, var(--tenant-foreground) 60%, var(--tenant-surface));
-  --sf-rail-track: color-mix(in srgb, var(--tenant-foreground) 10%, var(--tenant-surface));
+  --sf-rail-thumb: color-mix(in srgb, var(--tenant-foreground) 55%, var(--tenant-surface));
+  --sf-rail-track: color-mix(in srgb, var(--tenant-foreground) 7%, var(--tenant-surface));
 }
 
 .sf-category-scroll::-webkit-scrollbar {
-  height: 8px;
+  height: 4px;
 }
 .sf-category-scroll::-webkit-scrollbar-track {
   border-radius: 999px;
@@ -300,8 +300,14 @@ body {
   background: var(--sf-rail-thumb);
 }
 
+.sf-category-scroll[data-dragging="true"],
+.sf-category-scroll[data-dragging="true"] button {
+  cursor: grabbing;
+}
+
 @supports not selector(::-webkit-scrollbar) {
   .sf-category-scroll {
+    scrollbar-width: thin;
     scrollbar-color: var(--sf-rail-thumb) var(--sf-rail-track);
   }
 }

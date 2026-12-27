@@ -1,3 +1,4 @@
+import { QueryWrapper } from "../../support/test-utils";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CartItemData } from "@/components/storefront/CartDrawer";
@@ -89,7 +90,7 @@ afterEach(cleanup);
 describe("storefront cart page", () => {
   it("blocks checkout when the shop is suspended", () => {
     suspension.value = { openForSales: false, suspended: true };
-    const { container } = render(<CartPage />);
+    const { container } = render(<CartPage />, { wrapper: QueryWrapper });
 
     expect(screen.getByRole("status")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Tiến hành thanh toán/ })).toBeNull();
@@ -98,7 +99,7 @@ describe("storefront cart page", () => {
 
   it("blocks new checkout and growth but permits reduction and removal if the plan is expired", async () => {
     suspension.value = { openForSales: false, suspended: false };
-    render(<CartPage />);
+    render(<CartPage />, { wrapper: QueryWrapper });
     expect((screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("link", { name: /Tiến hành thanh toán/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Giảm số lượng" }));
@@ -109,7 +110,7 @@ describe("storefront cart page", () => {
   });
 
   it("updates quantity and removes items through the shared line controls", async () => {
-    render(<CartPage />);
+    render(<CartPage />, { wrapper: QueryWrapper });
 
     fireEvent.click(screen.getByRole("button", { name: "Tăng số lượng" }));
     await waitFor(() =>
@@ -139,7 +140,7 @@ describe("storefront cart page", () => {
     const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      render(<CartPage />);
+      render(<CartPage />, { wrapper: QueryWrapper });
 
       mutations.update.mockRejectedValueOnce({
         response: { data: { message: "Hết hàng" } },
@@ -182,7 +183,7 @@ describe("storefront cart page", () => {
 
   it("prevents exceeding stock, recovers stale overstock and permits removing sold-out rows", async () => {
     cartState.value.data.data.items = [{ ...item, quantity: 8, variant: { ...item.variant, stock_quantity: 3 } }];
-    const view = render(<CartPage />);
+    const view = render(<CartPage />, { wrapper: QueryWrapper });
     const increment = screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement;
     expect(increment.disabled).toBe(true);
     fireEvent.click(increment);

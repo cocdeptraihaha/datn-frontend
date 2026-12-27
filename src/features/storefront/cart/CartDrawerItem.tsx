@@ -10,6 +10,7 @@ import CartQuantityControl from "./CartQuantityControl";
 interface CartDrawerItemProps {
   item: CartItemData;
   pending: boolean;
+  saving: boolean;
   cartBlocked: boolean;
   growthBlocked?: boolean;
   onDecrement: () => void;
@@ -20,6 +21,7 @@ interface CartDrawerItemProps {
 export default function CartDrawerItem({
   item,
   pending,
+  saving,
   cartBlocked,
   growthBlocked = false,
   onDecrement,
@@ -74,7 +76,7 @@ export default function CartDrawerItem({
               onDecrement={onDecrement}
               onIncrement={onIncrement}
             />
-            {pending ? (
+            {pending || saving ? (
               <Loader2
                 className="h-3.5 w-3.5 animate-spin text-tenant-foreground/50"
                 aria-label="Đang đồng bộ"
@@ -84,7 +86,7 @@ export default function CartDrawerItem({
 
           <button
             onClick={onRemove}
-            disabled={pending || cartBlocked}
+            disabled={pending || saving || cartBlocked}
             className="cursor-pointer rounded-lg p-1.5 text-tenant-foreground/50 transition-colors hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 max-sm:inline-flex max-sm:min-h-11 max-sm:min-w-11 max-sm:items-center max-sm:justify-center max-sm:gap-1.5 max-sm:px-2 max-sm:py-0 max-sm:text-sm max-sm:font-medium"
             title="Xóa khỏi giỏ"
             aria-label={`Xóa ${item.variant?.product?.name || "sản phẩm"} khỏi giỏ`}

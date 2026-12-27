@@ -13,7 +13,7 @@ import {
   formatCartPrice,
 } from "@/features/storefront/cart/cart-math";
 import { useCartLineActions } from "@/features/storefront/cart/use-cart-line-actions";
-import { cartDecrementQuantity, readCartErrorMessage } from "@/features/storefront/cart/cart-item";
+import { readCartErrorMessage } from "@/features/storefront/cart/cart-item";
 import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import CartPageItem from "@/features/storefront/cart/CartPageItem";
 
@@ -22,7 +22,7 @@ export default function CartPage() {
   const { openForSales, suspended, notice } = useStorefrontSuspension();
   const cartBlocked = !openForSales || suspended;
   const [expandedSkus, setExpandedSkus] = useState<Record<number, boolean>>({});
-  const { isUpdating, updateQuantity, removeItem } = useCartLineActions({
+  const { isUpdating, isSaving, changeQuantity, removeItem } = useCartLineActions({
     blocked: suspended,
     growthBlocked: cartBlocked,
     onBlocked: () => alert(notice?.message || "Cửa hàng đang tạm dừng nhận đơn."),
@@ -97,13 +97,14 @@ export default function CartPage() {
                   <CartPageItem
                     key={item.id}
                     item={item}
-                    updating={isUpdating(item.id)}
+                    updating={isUpdating(item.id) || item.id < 0}
+                    saving={isSaving(item.id)}
                     cartBlocked={suspended}
                     growthBlocked={cartBlocked}
                     skuExpanded={Boolean(expandedSkus[item.id])}
                     onToggleSku={() => toggleSku(item.id)}
-                    onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity), item.quantity)}
-                    onIncrement={() => updateQuantity(item.id, item.quantity + 1, item.quantity)}
+                    onDecrement={() => changeQuantity(item, -1)}
+                    onIncrement={() => changeQuantity(item, 1)}
                     onRemove={() => removeItem(item.id)}
                   />
                 ))}
@@ -138,12 +139,12 @@ export default function CartPage() {
                 </p>
               ) : null}
 
-              {cartBlocked ? (
+              {cartBlocked || cartQuery.syncingQuantity ? (
                 <span
                   aria-disabled="true"
                   className="w-full py-4 bg-tenant-foreground/10 text-tenant-foreground/50 font-bold rounded-2xl flex items-center justify-center gap-2 cursor-not-allowed max-sm:min-h-14"
                 >
-                  Tạm dừng nhận đơn
+                  {cartBlocked ? "Tạm dừng nhận đơn" : "Đang cập nhật giỏ…"}
                 </span>
               ) : (
                 <Link

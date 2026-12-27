@@ -8,7 +8,7 @@ import { useCartQuery } from "@/features/cart/queries";
 import { useStorefrontSuspension } from "./useStorefrontSuspension";
 import { cartItemCount, cartSubtotal, formatCartPrice } from "@/features/storefront/cart/cart-math";
 import { useCartLineActions } from "@/features/storefront/cart/use-cart-line-actions";
-import { cartDecrementQuantity, readCartErrorMessage } from "@/features/storefront/cart/cart-item";
+import { readCartErrorMessage } from "@/features/storefront/cart/cart-item";
 import type { CartItemData } from "@/features/storefront/cart/cart-types";
 import CartDrawerItem from "@/features/storefront/cart/CartDrawerItem";
 
@@ -23,7 +23,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const cartQuery = useCartQuery(isOpen);
   const { openForSales, suspended, notice } = useStorefrontSuspension();
   const cartBlocked = !openForSales || suspended;
-  const { isUpdating, updateQuantity, removeItem } = useCartLineActions({
+  const { isUpdating, isSaving, changeQuantity, removeItem } = useCartLineActions({
     blocked: suspended,
     growthBlocked: cartBlocked,
     onBlocked: () => toast.error(notice?.message || "Cửa hàng đang tạm dừng nhận đơn."),
@@ -91,10 +91,11 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                   key={item.id}
                   item={item}
                   pending={isUpdating(item.id) || item.id < 0}
+                  saving={isSaving(item.id)}
                   cartBlocked={suspended}
                   growthBlocked={cartBlocked}
-                  onDecrement={() => updateQuantity(item.id, cartDecrementQuantity(item.quantity, item.variant?.stock_quantity), item.quantity)}
-                  onIncrement={() => updateQuantity(item.id, item.quantity + 1, item.quantity)}
+                  onDecrement={() => changeQuantity(item, -1)}
+                  onIncrement={() => changeQuantity(item, 1)}
                   onRemove={() => removeItem(item.id)}
                 />
               ))
@@ -126,12 +127,12 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 >
                   Xem giỏ hàng
                 </Link>
-                {cartBlocked ? (
+                {cartBlocked || cartQuery.syncingQuantity ? (
                   <span
                     aria-disabled="true"
                     className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-tenant-foreground/10 py-3 text-center text-sm font-semibold text-tenant-foreground/50 max-sm:min-h-12 max-sm:px-2 max-sm:text-base"
                   >
-                    Thanh toán
+                    {cartQuery.syncingQuantity && !cartBlocked ? "Đang cập nhật giỏ…" : "Thanh toán"}
                     <ArrowRight className="h-4 w-4" />
                   </span>
                 ) : (

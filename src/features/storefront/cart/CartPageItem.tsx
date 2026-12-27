@@ -11,6 +11,7 @@ import CartQuantityControl from "./CartQuantityControl";
 interface CartPageItemProps {
   item: CartItemData;
   updating: boolean;
+  saving: boolean;
   cartBlocked: boolean;
   growthBlocked?: boolean;
   skuExpanded: boolean;
@@ -23,6 +24,7 @@ interface CartPageItemProps {
 export default function CartPageItem({
   item,
   updating,
+  saving,
   cartBlocked,
   growthBlocked = false,
   skuExpanded,
@@ -108,7 +110,7 @@ export default function CartPageItem({
 
         <button
           onClick={onRemove}
-          disabled={updating || cartBlocked}
+          disabled={updating || saving || cartBlocked}
           aria-label={`Xóa ${item.variant?.product?.name || "sản phẩm"} khỏi giỏ`}
           className="text-xs font-medium text-tenant-foreground/60 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50 flex items-center gap-1 transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary max-sm:min-h-11 max-sm:min-w-11 max-sm:justify-center max-sm:gap-1.5 max-sm:px-2 max-sm:text-sm"
         >

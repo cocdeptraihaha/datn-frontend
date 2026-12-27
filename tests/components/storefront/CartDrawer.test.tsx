@@ -1,3 +1,4 @@
+import { QueryWrapper } from "../../support/test-utils";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -92,7 +93,7 @@ afterEach(cleanup);
 describe("storefront cart drawer", () => {
   it("disables checkout and all item actions when suspended", () => {
     suspension.value = { openForSales: false, suspended: true };
-    render(<CartDrawer isOpen onClose={vi.fn()} />);
+    render(<CartDrawer isOpen onClose={vi.fn()} />, { wrapper: QueryWrapper });
 
     expect(screen.getByRole("status")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Thanh toán/ })).toBeNull();
@@ -104,7 +105,7 @@ describe("storefront cart drawer", () => {
 
   it("allows cart reduction and removal after a subscription closure but no new checkout or growth", async () => {
     suspension.value = { openForSales: false, suspended: false };
-    render(<CartDrawer isOpen onClose={vi.fn()} />);
+    render(<CartDrawer isOpen onClose={vi.fn()} />, { wrapper: QueryWrapper });
     expect((screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("link", { name: /Thanh toán/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Giảm số lượng" }));
@@ -119,7 +120,7 @@ describe("storefront cart drawer", () => {
     const errorToast = toast.error as unknown as ReturnType<typeof vi.fn>;
     errorToast.mockReset();
     try {
-      render(<CartDrawer isOpen onClose={vi.fn()} />);
+      render(<CartDrawer isOpen onClose={vi.fn()} />, { wrapper: QueryWrapper });
 
       mutations.update.mockRejectedValueOnce({
         response: { data: { message: "Hết hàng" } },
@@ -144,7 +145,7 @@ describe("storefront cart drawer", () => {
 
   it("prevents exceeding stock, recovers stale overstock and permits removing sold-out rows", async () => {
     cartState.value.data.data.items = [{ ...item, quantity: 8, variant: { ...item.variant, stock_quantity: 3 } }];
-    const view = render(<CartDrawer isOpen onClose={vi.fn()} />);
+    const view = render(<CartDrawer isOpen onClose={vi.fn()} />, { wrapper: QueryWrapper });
     const increment = screen.getByRole("button", { name: "Tăng số lượng" }) as HTMLButtonElement;
     expect(increment.disabled).toBe(true);
     fireEvent.click(increment);

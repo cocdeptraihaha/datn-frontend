@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
+import { quantityEditsFor, useQuantityEdits } from "./quantity-edits";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { cartSessionKey, queryKeys } from "@/lib/query-keys";
 
@@ -88,6 +89,7 @@ const getCartMutationState = (queryClient: QueryClient): CartMutationState => {
 
 export const resetCartCache = (queryClient: QueryClient) => {
   const state = getCartMutationState(queryClient);
+  quantityEditsFor(queryClient).reset();
   state.epoch += 1;
   state.outstanding = 0;
   state.initialHadCart = undefined;
@@ -305,8 +307,9 @@ const settleRowMutation = (
 
 export const optimisticCartItemId = () => -Date.now();
 
-export const useCartQuery = (enabled = true, cartSession?: string) =>
-  useQuery({
+export const useCartQuery = (enabled = true, cartSession?: string) => {
+  const edits = useQuantityEdits();
+  const result = useQuery({
     queryKey: cartSession ? cartSessionKey(cartSession) : queryKeys.cart,
     queryFn: async () =>
       (
@@ -318,6 +321,15 @@ export const useCartQuery = (enabled = true, cartSession?: string) =>
     enabled,
     ...(cartSession ? { staleTime: Number.POSITIVE_INFINITY } : {}),
   });
+
+  const syncingQuantity = !cartSession && edits.pending;
+  const data = syncingQuantity && result.data
+    ? withCartItems(result.data, cartItems(result.data).map(item => ({
+        ...item, quantity: edits.get(item.id) ?? item.quantity,
+      })))
+    : result.data;
+  return { ...result, data, syncingQuantity };
+};
 
 export const useAddCartItemMutation = () => {
   const queryClient = useQueryClient();
@@ -459,8 +471,10 @@ export const useBuyNowCheckout = () => {
 export const useUpdateCartItemMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { itemId: number; quantity: number }) =>
-      (await api.put(`/cart/items/${payload.itemId}`, { quantity: payload.quantity })).data,
+    mutationFn: async (payload: { itemId: number; quantity: number; cartSession?: string }) =>
+      (await (payload.cartSession
+        ? api.put(`/cart/items/${payload.itemId}`, { quantity: payload.quantity }, { headers: { "X-Cart-Session": payload.cartSession } })
+        : api.put(`/cart/items/${payload.itemId}`, { quantity: payload.quantity }))).data,
     onMutate: async ({ itemId, quantity }): Promise<CartMutationContext> => {
       const state = getCartMutationState(queryClient);
       const epoch = state.epoch;

@@ -47,7 +47,7 @@ export default function CheckoutView() {
   const items: CartItemData[] =
     unwrapData<{ items?: CartItemData[] }>(cartQuery.data)?.items ?? [];
   const loading = cartQuery.isLoading;
-  const syncing = items.some((item) => item.id < 0);
+  const syncing = Boolean(cartQuery.syncingQuantity) || items.some((item) => item.id < 0);
 
   const { account, customer } = useCustomerAuth();
   const signedIn = Boolean(customer);

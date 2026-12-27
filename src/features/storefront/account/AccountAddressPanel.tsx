@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import AddressFields from "@/components/address/AddressFields";
@@ -16,7 +16,6 @@ import {
   type CustomerAddressBookFormValues,
 } from "@/lib/auth-storefront-schema";
 import {
-  addressToStored,
   addressToValue,
   buildAddressesPutPayload,
   buildAddressFromInput,
@@ -101,30 +100,85 @@ export default function AccountAddressPanel({
     mode: "onTouched",
   });
 
-  const address = useWatch({ control: addressForm.control, name: "address" });
   const errors = addressForm.formState.errors;
+  const { getValues, setValue } = addressForm;
+  const addressTouched = useRef(false);
+  const editRevision = useRef(0);
+  // Key parsed results by the persisted address text, never by input state.
+  // A pending promise is shared across rerenders/StrictMode effect replays.
+  const parseCache = useMemo(
+    () => ({ customerId: customer.id, entries: new Map<string, Promise<AddressValue | null>>() }),
+    [customer.id],
+  );
+  const storedTarget =
+    formMode?.type === "edit"
+      ? addresses.find((item) => item.id === formMode.id)
+      : null;
+  const storedText = storedTarget
+    ? [storedTarget.street, storedTarget.ward, storedTarget.city]
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  const storedProvinceCode = storedTarget?.province_code ?? null;
+  const storedWardCode = storedTarget?.ward_code ?? null;
+  const storedWardName = storedTarget?.ward ?? "";
+  const needsParse = Boolean(
+    storedTarget && (!storedTarget.province_code || !storedTarget.ward_code),
+  );
+
   useEffect(() => {
-    if (!formMode || formMode.type !== "edit") return;
-    const target = addresses.find((item) => item.id === formMode.id);
-    if (!target) return;
-    if (target.province_code && target.ward_code) return;
-    if (address.provinceCode && address.wardCode) return;
+    if (!formMode || formMode.type !== "edit" || !needsParse || !storedText) return;
+    if (addressTouched.current) return;
+    const revision = editRevision.current;
     let cancelled = false;
-    void parseStoredAddress(addressToStored(target)).then((parsed) => {
-      if (cancelled) return;
-      addressForm.setValue("address", {
-        street: parsed.street || address.street,
-        provinceCode: parsed.provinceCode,
-        provinceName: parsed.provinceName,
-        wardCode: parsed.wardCode,
-        wardName: parsed.wardName,
-      });
+    let pending = parseCache.entries.get(storedText);
+    if (!pending) {
+      pending = parseStoredAddress({ address: storedText }).catch(() => null);
+      parseCache.entries.set(storedText, pending);
+    }
+
+    void pending.then((parsed) => {
+      if (cancelled || revision !== editRevision.current || addressTouched.current) return;
+      // A failed/unmatched parse must leave the raw address available to edit.
+      if (!parsed?.provinceCode) return;
+      const current = getValues("address");
+      // Do not replace existing structured codes with a conflicting guess.
+      if (storedProvinceCode && storedProvinceCode !== parsed.provinceCode) return;
+      if (storedWardCode && parsed.wardCode && storedWardCode !== parsed.wardCode) return;
+      const next = {
+        street: parsed.street || current.street,
+        provinceCode: storedProvinceCode ?? parsed.provinceCode,
+        provinceName: parsed.provinceName || current.provinceName,
+        wardCode: storedWardCode ?? parsed.wardCode,
+        wardName: storedWardCode ? storedWardName : parsed.wardName,
+      };
+      if (
+        next.street !== current.street ||
+        next.provinceCode !== current.provinceCode ||
+        next.provinceName !== current.provinceName ||
+        next.wardCode !== current.wardCode ||
+        next.wardName !== current.wardName
+      ) {
+        setValue("address", next);
+      }
     });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formMode, addresses, address.provinceCode, address.wardCode]);
+  }, [
+    formMode,
+    needsParse,
+    storedText,
+    storedProvinceCode,
+    storedWardCode,
+    storedWardName,
+    parseCache,
+    getValues,
+    setValue,
+  ]);
+
+  const closeForm = () => setFormMode(null);
 
   const persistAddresses = async (
     next: SavedCustomerAddress[],
@@ -145,7 +199,7 @@ export default function AccountAddressPanel({
         : normalized;
       queryClient.setQueryData(queryKey, finalList);
       void queryClient.invalidateQueries({ queryKey, refetchType: "none" });
-      setFormMode(null);
+      closeForm();
       setMessage(successMessage);
       await onRefresh();
     } catch (err: unknown) {
@@ -166,6 +220,8 @@ export default function AccountAddressPanel({
     }
   };
   const openAdd = () => {
+    editRevision.current++;
+    addressTouched.current = false;
     setError("");
     setMessage("");
     setFormMode({ type: "add" });
@@ -178,6 +234,8 @@ export default function AccountAddressPanel({
   };
 
   const openEdit = (item: SavedCustomerAddress) => {
+    editRevision.current++;
+    addressTouched.current = false;
     setError("");
     setMessage("");
     setFormMode({ type: "edit", id: item.id });
@@ -220,7 +278,7 @@ export default function AccountAddressPanel({
   };
 
   const handleDelete = (id: string) => {
-    if (formMode?.type === "edit" && formMode.id === id) setFormMode(null);
+    if (formMode?.type === "edit" && formMode.id === id) closeForm();
     void persistAddresses(
       addresses.filter((item) => item.id !== id),
       "Đã xóa địa chỉ",
@@ -347,7 +405,10 @@ export default function AccountAddressPanel({
             render={({ field }) => (
               <AddressFields
                 value={field.value}
-                onChange={field.onChange}
+                onChange={(next) => {
+                  addressTouched.current = true;
+                  field.onChange(next);
+                }}
                 required
                 storefront
                 idPrefix="account-address"
@@ -379,7 +440,7 @@ export default function AccountAddressPanel({
             </button>
             <button
               type="button"
-              onClick={() => setFormMode(null)}
+              onClick={closeForm}
               disabled={saving}
               className="rounded-md border border-tenant-foreground/10 px-4 py-2 text-sm font-medium text-tenant-foreground hover:bg-tenant-background disabled:opacity-50"
             >

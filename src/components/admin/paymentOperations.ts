@@ -99,6 +99,8 @@ export type OrderRefundRow = {
   return_id?: number | null;
   after_sale_request_id?: number | null;
   is_cancellation_refund?: boolean;
+  recipient_required?: boolean;
+  recipient_submitted?: boolean;
   reference?: string | null;
   proof_note?: string | null;
   rejection_reason?: string | null;
@@ -106,6 +108,10 @@ export type OrderRefundRow = {
   created_at?: string | null;
   updated_at?: string | null;
 };
+
+export const refundRecipientMissing = (
+  row: Pick<OrderRefundRow, "recipient_required" | "recipient_submitted">,
+): boolean => row.recipient_required === true && row.recipient_submitted !== true;
 
 export const isAfterSaleLinkedRefund = (
   row: Pick<OrderRefundRow, "after_sale_request_id">,

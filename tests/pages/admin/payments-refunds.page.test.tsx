@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../support/test-utils";
@@ -454,4 +454,105 @@ describe("admin refunds page", () => {
     expect(screen.queryByRole("button", { name: "Từ chối" })).toBeNull();
     expect(screen.getByRole("button", { name: status === "pending" ? "Duyệt" : "Xác nhận đã hoàn" })).toBeTruthy();
   });
+  const recipientRefund = {
+    id: 99, order_id: 42, order_number: "ORD-CANCEL", amount_dong: 120000,
+    status: "pending", is_cancellation_refund: true,
+    recipient_required: true, recipient_submitted: true,
+  };
+
+  const fakeRecipient = {
+    bank_name: "Test Bank",
+    bank_account_number: "0000000000012345",
+    bank_account_holder: "TEST RECIPIENT",
+    submitted_at: "2026-12-01T11:00:00Z",
+  };
+
+  function mockRecipientDetail(submitted = true, status = "pending") {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/refunds") return { data: { data: [{
+        ...recipientRefund, recipient_submitted: submitted, status,
+      }] } } as never;
+      if (url === "/admin/refunds/99/recipient") return { data: { data: fakeRecipient } } as never;
+      throw new Error(`Unexpected GET ${url}`);
+    });
+  }
+
+  it.each(["pending", "approved"])("blocks actions until the required recipient is supplied (%s)", async status => {
+    mockRecipientDetail(false, status);
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    const row = await screen.findByTestId("refund-row-99");
+    expect(within(row).getByText("Chờ khách cung cấp thông tin nhận tiền")).toBeTruthy();
+    const action = within(row).getByRole("button", { name: status === "pending" ? "Duyệt" : "Xác nhận đã hoàn" }) as HTMLButtonElement;
+    expect(action.disabled).toBe(true);
+    fireEvent.click(action);
+    expect(api.post).not.toHaveBeenCalled();
+    expect(within(row).getByRole("link", { name: "Xem hồ sơ hoàn tiền" }).getAttribute("href")).toBe("/admin/payments/refunds?refund_id=99&tenant=shop-a");
+    expect(screen.queryByRole("button", { name: "Xem thông tin nhận tiền" })).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => url.endsWith("/recipient"))).toBe(false);
+  });
+
+  it("shows full recipient only in the exact detail after an explicit owner request and clears on hiding", async () => {
+    mockRecipientDetail();
+    const view = render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("Đã có thông tin nhận tiền");
+    expect(screen.queryByText(fakeRecipient.bank_account_number)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xem thông tin nhận tiền" })).toBeNull();
+
+    navigation.search = "refund_id=99&tenant=shop-a";
+    view.rerender(<AdminRefundsPage />);
+    const reveal = await screen.findByRole("button", { name: "Xem thông tin nhận tiền" });
+    expect(vi.mocked(api.get).mock.calls.some(([url]) => url.endsWith("/recipient"))).toBe(false);
+    fireEvent.click(reveal);
+    expect(await screen.findByText(fakeRecipient.bank_account_number)).toBeTruthy();
+    expect(screen.getByText(fakeRecipient.bank_account_holder)).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith("/admin/refunds/99/recipient", expect.objectContaining({
+      headers: { "X-Tenant-Id": "shop-a" }, signal: expect.any(AbortSignal),
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Ẩn thông tin nhận tiền" }));
+    expect(screen.queryByText(fakeRecipient.bank_account_number)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Xem thông tin nhận tiền" }));
+    await screen.findByText(fakeRecipient.bank_account_number);
+    expect(vi.mocked(api.get).mock.calls.filter(([url]) => url.endsWith("/recipient"))).toHaveLength(2);
+
+    accessState.role = "staff";
+    view.rerender(<AdminRefundsPage />);
+    expect(screen.queryByText(fakeRecipient.bank_account_number)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xem thông tin nhận tiền" })).toBeNull();
+  });
+
+  it("clears a pending recipient view on approval and requires a fresh reveal", async () => {
+    navigation.search = "refund_id=99&tenant=shop-a";
+    mockRecipientDetail();
+    vi.mocked(api.post).mockImplementation(async () => {
+      mockRecipientDetail(true, "approved");
+      return { data: { message: "Đã duyệt" } } as never;
+    });
+    render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Xem thông tin nhận tiền" }));
+    await screen.findByText(fakeRecipient.bank_account_number);
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    await screen.findByRole("button", { name: "Xem thông tin nhận tiền" });
+    expect(screen.queryByText(fakeRecipient.bank_account_number)).toBeNull();
+    expect(vi.mocked(api.get).mock.calls.filter(([url]) => url.endsWith("/recipient"))).toHaveLength(1);
+  });
+
+  it("drops in-flight recipient responses when the merchant changes store", async () => {
+    navigation.search = "refund_id=99&tenant=shop-a";
+    mockRecipientDetail();
+    let resolveRecipient: (value: unknown) => void = () => {};
+    let signal: AbortSignal | undefined;
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url === "/admin/refunds") return { data: { data: [recipientRefund] } } as never;
+      signal = config?.signal as AbortSignal;
+      return new Promise(resolve => { resolveRecipient = resolve; }) as never;
+    });
+    const view = render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Xem thông tin nhận tiền" }));
+    accessState.tenantId = "shop-b";
+    view.rerender(<AdminRefundsPage />);
+    expect(signal?.aborted).toBe(true);
+    await act(async () => resolveRecipient({ data: { data: fakeRecipient } }));
+    expect(screen.queryByText(fakeRecipient.bank_account_number)).toBeNull();
+  });
+
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { Loader2, LogIn } from "lucide-react";
 import { useCustomerAuth } from "@/components/storefront/CustomerAuthProvider";
 import { useCustomerLogin } from "@/components/storefront/CustomerLoginProvider";
@@ -7,6 +9,14 @@ import AccountContent from "@/features/storefront/account/AccountContent";
 import StoreHomeLink from "@/features/storefront/account/StoreHomeLink";
 
 export default function AccountPage() {
+  return <Suspense fallback={<p role="status">Đang tải tài khoản…</p>}><AccountPageContent /></Suspense>;
+}
+
+function AccountPageContent() {
+  const params = useSearchParams();
+  const values = params.getAll("order");
+  const orderNumber = values.length === 1 && /^[a-z0-9-]{1,80}$/i.test(values[0])
+    ? values[0].toUpperCase() : null;
   const { account, customer, loading, logout, refresh } = useCustomerAuth();
   const { openLogin } = useCustomerLogin();
 
@@ -28,7 +38,9 @@ export default function AccountPage() {
           </span>
           <h1 className="text-xl font-bold text-tenant-foreground">Đăng nhập để xem tài khoản</h1>
           <p className="mt-2 text-sm text-tenant-foreground/70">
+            {orderNumber ? "Hãy đăng nhập bằng email đã dùng để đặt đơn. Bạn không cần gửi thông tin tài khoản ngân hàng qua email." : <>
             Theo dõi đơn hàng, lưu địa chỉ giao hàng và quản lý hồ sơ của bạn.
+            </>}
           </p>
           <button
             type="button"
@@ -44,6 +56,8 @@ export default function AccountPage() {
 
   return (
     <AccountContent
+      key={JSON.stringify([customer.id, account?.id, orderNumber])}
+      initialOrderNumber={orderNumber}
       account={account}
       customer={customer}
       onLogout={async () => {

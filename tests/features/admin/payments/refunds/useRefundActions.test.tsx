@@ -102,4 +102,14 @@ describe("useRefundActions", () => {
     expect(refetchList).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("Đã duyệt yêu cầu hoàn tiền.");
   });
+  it("does not approve a refund missing required recipient details", async () => {
+    const refetchList = vi.fn();
+    const { result } = renderHook(() => useRefundActions({ refetchList }));
+    await act(async () => result.current.approve({
+      id: 3, recipient_required: true, recipient_submitted: false,
+    }));
+    expect(postRequest).not.toHaveBeenCalled();
+    expect(refetchList).not.toHaveBeenCalled();
+  });
+
 });

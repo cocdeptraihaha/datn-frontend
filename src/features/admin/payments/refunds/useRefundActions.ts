@@ -7,6 +7,7 @@ import { unwrapMessage } from "@/lib/apiEnvelope";
 import {
   getApiErrorMessage,
   isAfterSaleLinkedRefund,
+  refundRecipientMissing,
   type OrderRefundRow,
 } from "@/components/admin/paymentOperations";
 import type { RefundActionKind } from "@/components/admin/RefundActionDialog";
@@ -27,6 +28,7 @@ export function useRefundActions({
     if (
       typeof row.id !== "number" ||
       isAfterSaleLinkedRefund(row) ||
+      refundRecipientMissing(row) ||
       busyId !== null ||
       approveInFlightRef.current
     ) {

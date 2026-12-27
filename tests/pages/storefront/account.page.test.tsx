@@ -37,12 +37,16 @@ const { authMock, ordersMock, routerMock, loginMock, historyMock } = vi.hoisted(
 
 vi.mock("next/navigation", () => ({
   useRouter: () => routerMock,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/components/storefront/CustomerAuthProvider", () => ({
   useCustomerAuth: () => authMock,
 }));
 vi.mock("@/components/storefront/CustomerLoginProvider", () => ({
   useCustomerLogin: () => ({ openLogin: loginMock }),
+}));
+vi.mock("@/components/storefront/useStorefrontSuspension", () => ({
+  useStorefrontSuspension: () => ({ openForSales: true, suspended: false, notice: null }),
 }));
 vi.mock("@/lib/customerApi", () => ({
   default: { put: vi.fn(), get: vi.fn(), post: vi.fn() },
@@ -514,6 +518,31 @@ describe("account page", () => {
       expect(loginMock).toHaveBeenCalledTimes(1);
     } finally {
       auth.customer = originalCustomer;
+    }
+  });
+
+  it("preserves the emailed order through login and looks it up directly, independently of pagination", async () => {
+    const auth = authMock as unknown as { customer: unknown };
+    const original = auth.customer;
+    const oldUrl = window.location.href;
+    try {
+      window.history.replaceState(null, "", "/account?order=ORD-OLD");
+      auth.customer = null;
+      const guest = renderAccount();
+      expect(screen.getByText(/email đã dùng để đặt đơn/)).toBeTruthy();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(get).not.toHaveBeenCalled();
+      guest.unmount();
+      auth.customer = original;
+      ordersMock.orders = [{ id: 42, order_number: "ORD-OLD", payment_method: "banking", status: "cancelled", financial_status: "paid", grand_total: 50000, created_at: "2026-12-17T10:00:00Z", items: [] }];
+      get.mockResolvedValue({ data: {data: null} });
+      renderAccount();
+      expect(historyMock.calls.at(-1)?.slice(0, 3)).toEqual([1, true, "ORD-OLD"]);
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+      await waitFor(() => expect(get).toHaveBeenCalledWith("/customer/orders/ORD-OLD/cancellation-refund", {signal: expect.anything()}));
+    } finally {
+      auth.customer = original;
+      window.history.replaceState(null, "", oldUrl);
     }
   });
 

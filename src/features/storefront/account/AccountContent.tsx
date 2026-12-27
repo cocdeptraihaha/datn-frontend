@@ -14,6 +14,7 @@ import AccountSidebar, { type AccountTab } from "./AccountSidebar";
 import StoreHomeLink from "./StoreHomeLink";
 
 interface AccountContentProps {
+  initialOrderNumber: string | null;
   account: CustomerAccount | null;
   customer: TenantCustomer;
   onLogout: () => Promise<void>;
@@ -21,6 +22,7 @@ interface AccountContentProps {
 }
 
 export default function AccountContent({
+  initialOrderNumber,
   account,
   customer,
   onLogout,
@@ -55,7 +57,7 @@ export default function AccountContent({
           {message && <p className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{message}</p>}
           {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-          <AccountOrdersPanel active={activeTab === "orders"} />
+          <AccountOrdersPanel active={activeTab === "orders"} initialOrderNumber={initialOrderNumber} />
 
           <AccountAddressPanel
             active={activeTab === "address"}

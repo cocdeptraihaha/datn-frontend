@@ -1,13 +1,14 @@
 "use client";
 
 import OrderNumberLink from "@/components/admin/OrderNumberLink";
-import { RefundRecordLink } from "@/components/admin/RefundRecordLinks";
+import { RefundRecordLink, adminRefundHref } from "@/components/admin/RefundRecordLinks";
 import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import {
   afterSaleOrderHref,
   isAfterSaleLinkedRefund,
   refundAmountDong,
+  refundRecipientMissing,
   refundStatusLabel,
   type OrderRefundRow,
 } from "@/components/admin/paymentOperations";
@@ -41,6 +42,8 @@ type RefundRequestRowProps = {
   row: OrderRefundRow;
   isOwner: boolean;
   embedded?: boolean;
+  tenantId?: string;
+  isDetail?: boolean;
   busyId: number | null;
   onApprove: (row: OrderRefundRow) => void;
   onAction: (kind: RefundActionKind, row: OrderRefundRow) => void;
@@ -50,6 +53,8 @@ export default function RefundRequestRow({
   row,
   isOwner,
   embedded = false,
+  tenantId,
+  isDetail = false,
   busyId,
   onApprove,
   onAction,
@@ -60,6 +65,11 @@ export default function RefundRequestRow({
   const busy = busyId === row.id;
   const linkedAfterSale = isAfterSaleLinkedRefund(row);
   const cancellationRefund = row.is_cancellation_refund === true;
+  const recipientMissing = refundRecipientMissing(row);
+  const showRecipientStatus = cancellationRefund && row.recipient_required === true;
+  const detailHref = !isDetail && tenantId && showRecipientStatus
+    ? adminRefundHref(row.id, tenantId)
+    : null;
 
   return (
     <article
@@ -77,6 +87,11 @@ export default function RefundRequestRow({
             {refundStatusLabel(row.status)}
           </span>
           {cancellationRefund && <span className="inline-flex rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--app-warning)]">Nghĩa vụ hoàn tiền do hủy đơn</span>}
+          {showRecipientStatus && (
+            <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${recipientMissing ? statusTone("pending") : statusTone("confirmed")}`}>
+              {recipientMissing ? "Chờ khách cung cấp thông tin nhận tiền" : "Đã có thông tin nhận tiền"}
+            </span>
+          )}
           {linkedAfterSale ? (
             <span className="inline-flex rounded-full border border-[var(--app-info-border)] bg-[var(--app-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--app-info)]">
               Từ đổi trả / hoàn tiền
@@ -89,6 +104,11 @@ export default function RefundRequestRow({
           {row.created_at ? ` · ${formatDateTime(row.created_at)}` : ""}
         </p>
         {embedded && <RefundRecordLink refundId={row.id} label={row.id ? `Mở hồ sơ hoàn tiền #${row.id}` : undefined} className="text-xs" />}
+        {detailHref && (
+          <Link href={detailHref} prefetch={false} className="text-xs font-semibold text-[var(--app-primary)] underline">
+            Xem hồ sơ hoàn tiền
+          </Link>
+        )}
         {row.reason ? (
           <p className="text-sm text-[var(--app-card-foreground)]">
             {row.reason}
@@ -128,7 +148,7 @@ export default function RefundRequestRow({
               <button
                 type="button"
                 onClick={() => onApprove(row)}
-                disabled={busyId !== null}
+                disabled={busyId !== null || recipientMissing}
                 className={primaryButtonClass}
               >
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
@@ -150,7 +170,7 @@ export default function RefundRequestRow({
               <button
                 type="button"
                 onClick={() => onAction("confirm", row)}
-                disabled={busyId !== null}
+                disabled={busyId !== null || recipientMissing}
                 className={actionButtonClass}
               >
                 Xác nhận đã hoàn

@@ -8,6 +8,7 @@ import { TablePagination } from "@/components/admin/TablePagination";
 import { useRefundList } from "./useRefundList";
 import { useRefundActions } from "./useRefundActions";
 import RefundRequestRow from "./RefundRequestRow";
+import RefundRecipientDetails from "./RefundRecipientDetails";
 
 export default function RefundWorkspace({
   tenantId,
@@ -96,9 +97,11 @@ export default function RefundWorkspace({
         ) : (
           <div className="divide-y divide-[var(--app-border)]">
             {rows.map((row, index) => (
+              <div key={row.id ?? `refund-${index}`}>
               <RefundRequestRow
-                key={row.id ?? `refund-${index}`}
                 row={row}
+                tenantId={tenantId}
+                isDetail={refundId !== null}
                 isOwner={isOwner}
                 busyId={actions.busyId}
                 onApprove={(target) => void actions.approve(target)}
@@ -106,6 +109,13 @@ export default function RefundWorkspace({
                   actions.setActionTarget({ kind, row: target })
                 }
               />
+              {isOwner && refundId !== null && row.id === refundId &&
+                row.is_cancellation_refund === true &&
+                row.recipient_required === true && row.recipient_submitted === true &&
+                ["pending", "requested", "approved"].includes(String(row.status).toLowerCase()) && (
+                  <RefundRecipientDetails key={`${tenantId}:${refundId}:${row.status}`} tenantId={tenantId} refundId={refundId} status={row.status ?? ""} />
+                )}
+              </div>
             ))}
           </div>
         )}

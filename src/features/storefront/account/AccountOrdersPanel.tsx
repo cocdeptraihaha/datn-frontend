@@ -28,12 +28,12 @@ import { getStorefrontThemeStyle } from "@/lib/storefront-theme";
 
 const NO_ORDER_FILTERS: CustomerOrderHistoryFilters = {};
 
-export default function AccountOrdersPanel({ active }: { active: boolean }) {
+export default function AccountOrdersPanel({ active, initialOrderNumber }: { active: boolean; initialOrderNumber: string | null }) {
   const { theme } = useStorefrontTheme();
   const [ordersPage, setOrdersPage] = useState(1);
-  const [openOrderNumber, setOpenOrderNumber] = useState<string | null>(null);
-  const [orderSearchDraft, setOrderSearchDraft] = useState("");
-  const [appliedOrderNumber, setAppliedOrderNumber] = useState<string | null>(null);
+  const [openOrderNumber, setOpenOrderNumber] = useState(initialOrderNumber);
+  const [orderSearchDraft, setOrderSearchDraft] = useState(initialOrderNumber ?? "");
+  const [appliedOrderNumber, setAppliedOrderNumber] = useState(initialOrderNumber);
   const ordersQuery = useCustomerOrderHistoryQuery(
     ordersPage,
     active,

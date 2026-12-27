@@ -36,6 +36,7 @@ import AccountOrderActions, {
 } from "./AccountOrderActions";
 import AccountOrderBuyAgain from "./AccountOrderBuyAgain";
 import AccountOrderAfterSales from "../after-sales/AccountOrderAfterSales";
+import CancellationRefundPanel from "./CancellationRefundPanel";
 
 const SHIPMENT_STEPS = ["unfulfilled", "fulfilled", "delivered"];
 
@@ -415,6 +416,8 @@ export default function AccountOrderDetail({
       ) : (
         <div className="space-y-3 sm:space-y-4">
           <ShipmentProgress order={detail} />
+          {detail.status === "cancelled" && detail.payment_method === "banking" &&
+            <CancellationRefundPanel key={detail.order_number} orderNumber={detail.order_number} />}
           <section className="rounded-xl border border-tenant-foreground/10 bg-tenant-background p-3 sm:p-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-tenant-foreground">
               <Package aria-hidden="true" className="h-4 w-4 text-tenant-primary" />

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import StoreHeader from "@/components/storefront/StoreHeader";
 
@@ -42,6 +42,27 @@ describe("StoreHeader", () => {
     expect(screen.queryByRole("link", { name: /Quản trị Shop/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Quản trị/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Nếp Nhà/ }).getAttribute("href")).toBe("/");
+  });
+
+  it("keeps the selected category accessible and every chip usable in the scroll rail", () => {
+    const onSelectCategory = vi.fn();
+    const props = {
+      tenantName: "Nếp Nhà",
+      categories: [
+        { id: 1, name: "Quần & Chân Váy", slug: "quan-chan-vay" },
+        { id: 2, name: "Quần Short", slug: "quan-short" },
+      ],
+      onSelectCategory,
+    };
+    const { rerender } = render(<StoreHeader {...props} selectedCategory="quan-chan-vay" />);
+    const rail = within(screen.getByRole("navigation", { name: "Danh mục sản phẩm" }));
+
+    expect(rail.getByRole("button", { current: "page" }).textContent).toBe("Quần & Chân Váy");
+    fireEvent.click(rail.getByRole("button", { name: "Quần Short" }));
+    fireEvent.click(rail.getByRole("button", { name: "Tất cả" }));
+    expect(onSelectCategory.mock.calls).toEqual([["quan-short"], [""]]);
+    rerender(<StoreHeader {...props} selectedCategory="all" />);
+    expect(rail.getByRole("button", { current: "page" }).textContent).toBe("Tất cả");
   });
 
   it("keeps the customer login action for signed-out shoppers", () => {
@@ -103,7 +124,7 @@ describe("StoreHeader", () => {
 
     const chip = screen
       .getAllByRole("button", { name: "Tất cả" })
-      .find((button) => button.className.includes("min-h-11"));
+      .find((button) => button.classList.contains("min-h-11"));
     expect(chip).toBeTruthy();
     expect(chip?.className).toContain("text-sm");
     expect(chip?.className).toContain("break-words");

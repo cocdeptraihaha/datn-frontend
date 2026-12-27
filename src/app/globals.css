@@ -282,6 +282,30 @@ body {
   display: none;
 }
 
+/* Keep the storefront category rail draggable when more pills extend off screen. */
+.sf-category-scroll {
+  --sf-rail-thumb: color-mix(in srgb, var(--tenant-foreground) 60%, var(--tenant-surface));
+  --sf-rail-track: color-mix(in srgb, var(--tenant-foreground) 10%, var(--tenant-surface));
+}
+
+.sf-category-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.sf-category-scroll::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: var(--sf-rail-track);
+}
+.sf-category-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--sf-rail-thumb);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .sf-category-scroll {
+    scrollbar-color: var(--sf-rail-thumb) var(--sf-rail-track);
+  }
+}
+
 .admin-shell {
   background-color: var(--app-canvas);
   color: var(--app-card-foreground);

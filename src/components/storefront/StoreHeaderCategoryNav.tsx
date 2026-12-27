@@ -15,16 +15,19 @@ export default function StoreHeaderCategoryNav({
     return null;
   }
 
+  const allSelected = !selectedCategory || selectedCategory === "all";
+
   return (
     <nav
       aria-label="Danh mục sản phẩm"
-      className="no-scrollbar hidden items-center gap-2 overflow-x-auto pb-2.5 sm:flex"
+      className="sf-category-scroll flex min-w-0 max-w-full items-center gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap px-0.5 pt-0.5 pb-1.5"
     >
       <button
         type="button"
+        aria-current={allSelected ? "page" : undefined}
         onClick={() => onSelectCategory?.("")}
-        className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
-          selectedCategory === ""
+        className={`shrink-0 max-sm:min-h-11 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
+          allSelected
             ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
             : "bg-tenant-background text-tenant-foreground/70 hover:bg-tenant-primary hover:text-tenant-primary-foreground"
         }`}
@@ -35,8 +38,9 @@ export default function StoreHeaderCategoryNav({
         <button
           key={cat.id}
           type="button"
+          aria-current={selectedCategory === cat.slug ? "page" : undefined}
           onClick={() => onSelectCategory?.(cat.slug)}
-          className={`shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
+          className={`shrink-0 max-sm:min-h-11 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary ${
             selectedCategory === cat.slug
               ? "bg-tenant-primary text-tenant-primary-foreground shadow-sm shadow-tenant-primary/25"
               : "bg-tenant-background text-tenant-foreground/70 hover:bg-tenant-primary hover:text-tenant-primary-foreground"

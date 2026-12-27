@@ -1,8 +1,8 @@
 export const SETTINGS_KEY_SUPPORT_EMAIL = "platform.support_email";
 export const SETTINGS_KEY_MAINTENANCE = "platform.maintenance";
 export const MAINTENANCE_SCOPES = [
-  { value: "storefront", label: "Storefront (khách)" },
-  { value: "merchant_admin", label: "Merchant Admin" },
+  { value: "storefront", label: "Cửa hàng trực tuyến" },
+  { value: "merchant_admin", label: "Trang quản trị cửa hàng" },
 ] as const;
 
 export type SettingEntry = {
@@ -40,7 +40,6 @@ export type SettingsFormState = {
   maintenanceEnabled: boolean;
   maintenanceScopes: string[];
   maintenanceMessage: string;
-  reason: string;
 };
 
 export const settingValueText = (value: unknown): string => {
@@ -59,11 +58,10 @@ export const settingsToForm = (payload: SettingsPayload): SettingsFormState => {
   return {
     supportEmail: settingValueText(settings[SETTINGS_KEY_SUPPORT_EMAIL]?.value),
     maintenanceEnabled: Boolean(maintenanceValue.enabled),
-    maintenanceScopes: Array.isArray(maintenanceValue.scopes) && maintenanceValue.scopes.length > 0
+    maintenanceScopes: Array.isArray(maintenanceValue.scopes)
       ? maintenanceValue.scopes
       : ["storefront", "merchant_admin"],
     maintenanceMessage: maintenanceValue.message || "Hệ thống đang bảo trì.",
-    reason: "",
   };
 };
 

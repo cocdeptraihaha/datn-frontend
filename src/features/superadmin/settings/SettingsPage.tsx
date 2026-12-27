@@ -119,7 +119,6 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Cài đặt nền tảng"
-        description="Quản lý email hỗ trợ, thông báo bảo trì, lịch sử thay đổi và khôi phục cài đặt."
         actions={
           <button
             type="button"
@@ -151,7 +150,6 @@ export default function SettingsPage() {
         <EmptyBlock>API chưa trả dữ liệu cấu hình.</EmptyBlock>
       ) : (
         <SettingsEditor
-          key={JSON.stringify(settingsQuery.data)}
           initial={settingsQuery.data}
           canManage={canManage}
           onSaved={() => {

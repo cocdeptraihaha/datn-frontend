@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import api from "@/lib/api";
 import { unwrapData } from "@/lib/apiEnvelope";
 import { toast } from "sonner";
@@ -9,7 +10,8 @@ import {
   describeMutationError,
   firstFieldError,
   getApiFieldErrors,
-  isApiUnavailable,
+  isForbidden,
+  useSuperAdminList,
 } from "@/lib/superadmin/api";
 import { superadminEndpoint } from "@/lib/superadmin/contract";
 import {
@@ -26,6 +28,10 @@ import {
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
 import { describeTransferImpact, type TransferPreview } from "./types";
+
+type TransferRecipient = { id: string | number; name?: string | null; email?: string | null };
+
+const RECIPIENT_LIMIT = 10;
 
 const STALE_PREVIEW_MESSAGE =
   "Thông tin tài khoản owner hiện tại đã thay đổi. Vui lòng xem trước lại tác động trước khi chuyển quyền quản trị.";
@@ -75,30 +81,57 @@ const previewMatchesTarget = (
 export default function TransferOwnerDialog({
   tenantId,
   displayName,
+  currentOwnerId,
+  canSearchRecipients,
   onClose,
   onDone,
 }: {
   tenantId: string | number;
   displayName: string | null;
+  currentOwnerId: string | number | null;
+  canSearchRecipients: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const [userId, setUserId] = useState("");
+  const [recipientSearch, setRecipientSearch] = useState("");
+  const [recipient, setRecipient] = useState<TransferRecipient | null>(null);
+  const searchTerm = recipientSearch.trim();
+  const debouncedSearch = useDebouncedValue(searchTerm, 250);
+  const searching = canSearchRecipients && !recipient && searchTerm.length >= 2;
+  const recipientsQuery = useSuperAdminList<TransferRecipient>(
+    "users",
+    { search: debouncedSearch, locked: false, per_page: RECIPIENT_LIMIT },
+    searching && searchTerm === debouncedSearch,
+  );
+  const currentId = parsePositiveInt(currentOwnerId);
+  const recipients = recipientsQuery.rows.filter((account) => {
+    const accountId = parsePositiveInt(account.id);
+    return accountId !== null && accountId !== currentId && Boolean(account.email?.trim());
+  });
   const [email, setEmail] = useState("");
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<TransferPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [previewUnavailable, setPreviewUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const previewRequestRef = useRef(0);
 
+  const changeRecipient = (account: TransferRecipient | null) => {
+    previewRequestRef.current += 1;
+    setRecipient(account);
+    setEmail("");
+    setPreview(null);
+    setPreviewBusy(false);
+    setPreviewError(null);
+    setError(null);
+  };
+
   const loadPreview = async () => {
-    const targetId = parsePositiveInt(userId);
+    const targetId = parsePositiveInt(recipient?.id);
     if (targetId === null) {
       previewRequestRef.current += 1;
-      setPreviewError("Vui lòng nhập ID tài khoản nhận quyền owner (số nguyên dương).");
+      setPreviewError("Vui lòng chọn tài khoản nhận quyền quản trị.");
       setPreview(null);
       setPreviewBusy(false);
       return;
@@ -107,7 +140,6 @@ export default function TransferOwnerDialog({
     previewRequestRef.current = requestId;
     setPreviewBusy(true);
     setPreviewError(null);
-    setPreviewUnavailable(false);
     setPreview(null);
     setError(null);
     try {
@@ -118,7 +150,7 @@ export default function TransferOwnerDialog({
       if (requestId !== previewRequestRef.current) return;
       const loaded = unwrapData<TransferPreview | null>(response.data) ?? null;
       if (!loaded) {
-        setPreviewError("API không trả dữ liệu tác động.");
+        setPreviewError("Không lấy được thông tin xem trước. Vui lòng thử lại.");
         return;
       }
       if (!previewMatchesTarget(loaded, tenantId, targetId)) {
@@ -132,16 +164,14 @@ export default function TransferOwnerDialog({
       if (expectedEmail) setEmail(expectedEmail);
     } catch (caught: unknown) {
       if (requestId !== previewRequestRef.current) return;
-      if (isApiUnavailable(caught)) {
-        setPreviewUnavailable(true);
-        setPreviewError("API xem trước tác động chuyển quyền quản trị chưa sẵn sàng.");
-      } else {
-        const fieldErrors = getApiFieldErrors(caught);
-        const targetError = firstFieldError(fieldErrors, "target_user_id");
-        setPreviewError(
-          targetError || describeMutationError(caught, "Không lấy được tác động chuyển quyền quản trị."),
-        );
-      }
+      const fieldErrors = getApiFieldErrors(caught);
+      const targetError = firstFieldError(fieldErrors, "target_user_id");
+      setPreviewError(
+        targetError ||
+          (isForbidden(caught)
+            ? "Bạn không có quyền xem trước thao tác này."
+            : "Không lấy được thông tin xem trước. Vui lòng thử lại."),
+      );
     } finally {
       if (requestId === previewRequestRef.current) setPreviewBusy(false);
     }
@@ -153,7 +183,7 @@ export default function TransferOwnerDialog({
       setError("Cần xem trước tác động trước khi chuyển quyền quản trị.");
       return;
     }
-    const targetId = parsePositiveInt(userId);
+    const targetId = parsePositiveInt(recipient?.id);
     const expectedOwnerId = parsePositiveInt(preview.current_owner?.id);
     const ownershipRevision = previewOwnershipRevision(preview);
     if (
@@ -218,7 +248,7 @@ export default function TransferOwnerDialog({
     }
   };
 
-  const previewTargetId = parsePositiveInt(userId);
+  const previewTargetId = parsePositiveInt(recipient?.id);
   const previewIsCurrent =
     preview !== null &&
     previewTargetId !== null &&
@@ -236,47 +266,106 @@ export default function TransferOwnerDialog({
           Thao tác chỉ thay đổi vai trò owner/admin và liên kết gói dịch vụ trong Tenantify. Không chuyển quyền sở hữu pháp lý của doanh nghiệp hoặc tài khoản ngân hàng. Xác minh danh tính/KYC và giấy tờ pháp lý nằm ngoài phạm vi prototype.
         </Notice>
         <div>
-          <label htmlFor="transfer-user-id" className={SA_LABEL}>ID tài khoản nhận quyền owner *</label>
+          <label htmlFor="transfer-recipient-search" className={SA_LABEL}>
+            Tài khoản nhận quyền quản trị *
+          </label>
           <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-            <input
-              id="transfer-user-id"
-              type="text"
-              inputMode="numeric"
-              value={userId}
-              onChange={(event) => {
-                previewRequestRef.current += 1;
-                setUserId(event.target.value);
-                setEmail("");
-                setPreview(null);
-                setPreviewBusy(false);
-                setPreviewError(null);
-              }}
-              placeholder="Ví dụ: 25"
-              className={cn(SA_INPUT, SA_FOCUS)}
-            />
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sa-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                id="transfer-recipient-search"
+                type="search"
+                value={recipientSearch}
+                onChange={(event) => {
+                  changeRecipient(null);
+                  setRecipientSearch(event.target.value);
+                }}
+                disabled={busy || !canSearchRecipients}
+                placeholder="Tìm theo tên hoặc email"
+                maxLength={255}
+                className={cn(SA_INPUT, "w-full pl-9", SA_FOCUS)}
+              />
+            </div>
             <button
               type="button"
               onClick={() => void loadPreview()}
-              disabled={previewBusy}
+              disabled={busy || previewBusy || !recipient}
               className={cn(SA_BTN_SECONDARY, "shrink-0", SA_FOCUS)}
             >
               {previewBusy ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : null}
               Xem trước tác động
             </button>
           </div>
+          {!canSearchRecipients ? (
+            <p className={cn("mt-2 text-sm", SA_MUTED)}>Bạn không có quyền tìm tài khoản.</p>
+          ) : recipient ? (
+            <p className={cn("mt-2 break-all text-sm", SA_MUTED)}>
+              Đã chọn: {recipient.name?.trim() ? `${recipient.name.trim()} · ` : ""}{recipient.email}
+            </p>
+          ) : searching ? (
+            debouncedSearch !== searchTerm || recipientsQuery.isFetching ? (
+              <p role="status" className={cn("mt-2 text-sm", SA_MUTED)}>Đang tìm tài khoản…</p>
+            ) : recipientsQuery.isError ? (
+              <div className="mt-2">
+                <FieldError
+                  id="transfer-recipient-error"
+                  message={isForbidden(recipientsQuery.error)
+                    ? "Bạn không có quyền tìm tài khoản."
+                    : "Không tìm được tài khoản. Vui lòng thử lại."}
+                />
+                {!isForbidden(recipientsQuery.error) ? (
+                  <button
+                    type="button"
+                    onClick={() => void recipientsQuery.refetch()}
+                    className={cn(SA_BTN_SECONDARY, "mt-2", SA_FOCUS)}
+                  >
+                    Thử lại
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                {recipients.length > 0 ? (
+                  <ul aria-label="Kết quả tìm tài khoản" className="mt-2 max-h-56 overflow-auto rounded-lg border border-[var(--sa-border)]">
+                    {recipients.map((account) => (
+                      <li key={String(account.id)} className="border-b border-[var(--sa-border)] last:border-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            changeRecipient(account);
+                            setRecipientSearch(account.email?.trim() ?? "");
+                          }}
+                          className={cn(
+                            "block w-full break-all px-3 py-2 text-left text-sm hover:bg-[var(--sa-panel-raised)]",
+                            SA_FOCUS,
+                          )}
+                        >
+                          {account.name?.trim() ? (
+                            <span className="block font-medium">{account.name.trim()}</span>
+                          ) : null}
+                          <span className={SA_MUTED}>{account.email}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p role="status" className={cn("mt-2 text-sm", SA_MUTED)}>Không có tài khoản phù hợp.</p>
+                )}
+                {(recipientsQuery.pageInfo?.total ?? 0) > RECIPIENT_LIMIT ? (
+                  <p className={cn("mt-1 text-xs", SA_MUTED)}>Nhập thêm tên hoặc email để thu hẹp kết quả.</p>
+                ) : null}
+              </>
+            )
+          ) : null}
           {previewError ? (
             <div className="mt-2">
               <FieldError id="transfer-preview-error" message={previewError} />
             </div>
           ) : null}
         </div>
-
-        {previewUnavailable ? (
-          <Notice tone="warning" title="API xem trước chưa sẵn sàng">
-            Không thể xác nhận chuyển quyền quản trị khi chưa xem được tác động. Endpoint dự kiến:{" "}
-            <code className="break-all">{superadminEndpoint("tenants", String(tenantId))}/transfer-owner/preview</code>
-          </Notice>
-        ) : null}
 
         {preview ? (
           <Panel title="Tác động dự kiến" className="bg-[var(--sa-panel-raised)]">

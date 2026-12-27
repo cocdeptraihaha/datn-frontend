@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -12,6 +13,19 @@ vi.mock("sonner", () => ({
 }));
 
 const TENANT_ID = "shop-a";
+
+const previewGet = vi.fn<typeof api.get>();
+const searchUsers = vi.fn<typeof api.get>();
+
+const searchResponse = (id: number) => ({
+  data: {
+    data: [
+      { id: 7, name: "Chủ cũ", email: "old@example.com" },
+      { id, name: `Người nhận ${id}`, email: `owner${id}@example.com` },
+      { id: "9007199254740993", name: "ID không an toàn", email: "unsafe@example.com" },
+    ],
+  },
+});
 
 const previewResponse = (
   targetId: number,
@@ -67,24 +81,30 @@ const deferred = <T,>() => {
   return { promise, resolve };
 };
 
-const renderDialog = () => {
+const renderDialog = (canSearchRecipients = true) => {
   const onClose = vi.fn();
   const onDone = vi.fn();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <TransferOwnerDialog
-      tenantId={TENANT_ID}
-      displayName="Shop A"
-      onClose={onClose}
-      onDone={onDone}
-    />,
+    <QueryClientProvider client={queryClient}>
+      <TransferOwnerDialog
+        tenantId={TENANT_ID}
+        displayName="Shop A"
+        currentOwnerId={7}
+        canSearchRecipients={canSearchRecipients}
+        onClose={onClose}
+        onDone={onDone}
+      />
+    </QueryClientProvider>,
   );
   return { onClose, onDone };
 };
 
-const setTarget = (value: string) => {
-  fireEvent.change(screen.getByLabelText(/ID tài khoản nhận quyền owner/), {
-    target: { value },
-  });
+const recipientInput = () => screen.getByRole("searchbox", { name: /Tài khoản nhận quyền quản trị/ });
+const typeRecipient = (value: string) => fireEvent.change(recipientInput(), { target: { value } });
+const setTarget = async (value: string) => {
+  typeRecipient(`owner${value}@example.com`);
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`owner${value}@example.com`) }));
 };
 
 const previewButton = () =>
@@ -94,7 +114,7 @@ const confirmButton = () =>
   screen.getByRole("button", { name: "Xác nhận chuyển quyền" }) as HTMLButtonElement;
 
 const loadPreviewFor = async (targetId: number) => {
-  setTarget(String(targetId));
+  await setTarget(String(targetId));
   fireEvent.click(previewButton());
   await screen.findByText("Tác động dự kiến");
 };
@@ -107,6 +127,13 @@ const setReason = (value: string) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  searchUsers.mockImplementation(async (_url, config) => {
+    const params = config?.params as { search?: string } | undefined;
+    const match = /^owner(\d+)@example\.com$/.exec(params?.search ?? "");
+    return match ? searchResponse(Number(match[1])) : { data: { data: [] } };
+  });
+  vi.mocked(api.get).mockImplementation((url, config) =>
+    url === "/superadmin/users" ? searchUsers(url, config) : previewGet(url, config));
 });
 
 afterEach(() => {
@@ -116,7 +143,7 @@ afterEach(() => {
 
 describe("TransferOwnerDialog", () => {
   it("submits expected_owner_id from the matching preview and keeps existing validations", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25));
+    previewGet.mockResolvedValue(previewResponse(25));
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
 
     const { onDone } = renderDialog();
@@ -150,7 +177,7 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("keeps the older backend contract working when the preview does not advertise ownership revision", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25, { legacy: true }));
+    previewGet.mockResolvedValue(previewResponse(25, { legacy: true }));
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
     const { onDone } = renderDialog();
     await loadPreviewFor(25);
@@ -169,9 +196,9 @@ describe("TransferOwnerDialog", () => {
     { ownershipRevision: "0\n" },
     { ownershipRevision: "123456789012345678901" },
   ])("rejects an advertised missing or invalid revision before confirmation (%j)", async (options) => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25, options));
+    previewGet.mockResolvedValue(previewResponse(25, options));
     renderDialog();
-    setTarget("25");
+    await setTarget("25");
     fireEvent.click(previewButton());
     expect(await screen.findByText(/Dữ liệu xem trước không khớp/)).toBeTruthy();
     expect(confirmButton().disabled).toBe(true);
@@ -179,7 +206,7 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("invalidates a stale transfer revision and sends the exact fresh revision after re-preview", async () => {
-    vi.mocked(api.get)
+    previewGet
       .mockResolvedValueOnce(previewResponse(25, { ownershipRevision: "3" }))
       .mockResolvedValueOnce(previewResponse(25, { ownershipRevision: "9007199254740993" }));
     vi.mocked(api.post)
@@ -202,7 +229,7 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("invalidates the preview and prompts for a new preview when expected_owner_id is stale", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25));
+    previewGet.mockResolvedValue(previewResponse(25));
     vi.mocked(api.post)
       .mockRejectedValueOnce({
         response: {
@@ -242,7 +269,7 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("clears the preview and displays the server error when tenant validation reports a concurrent change", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25));
+    previewGet.mockResolvedValue(previewResponse(25));
     vi.mocked(api.post)
       .mockRejectedValueOnce({
         response: {
@@ -281,7 +308,7 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("clears the preview and displays the server error when target_user_id validation fails", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25));
+    previewGet.mockResolvedValue(previewResponse(25));
     vi.mocked(api.post).mockRejectedValueOnce({
       response: {
         status: 422,
@@ -304,26 +331,40 @@ describe("TransferOwnerDialog", () => {
     expect(api.post).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects an unsafe target user ID before requesting a preview", async () => {
+  it("searches authorized unlocked accounts by email and never exposes current owner or unsafe IDs", async () => {
     renderDialog();
-    setTarget("9007199254740993");
-
-    fireEvent.click(previewButton());
-
-    expect(
-      await screen.findByText("Vui lòng nhập ID tài khoản nhận quyền owner (số nguyên dương)."),
-    ).toBeTruthy();
     expect(api.get).not.toHaveBeenCalled();
+    expect(previewButton().disabled).toBe(true);
+
+    typeRecipient("owner25@example.com");
+    const result = await screen.findByRole("button", { name: /Người nhận 25 owner25@example.com/ });
+    expect(searchUsers).toHaveBeenCalledWith("/superadmin/users", {
+      params: { search: "owner25@example.com", locked: false, per_page: 10 },
+    });
+    expect(screen.queryByRole("button", { name: /old@example.com|unsafe@example.com/ })).toBeNull();
+    expect(previewButton().disabled).toBe(true);
+    fireEvent.click(result);
+    expect(previewButton().disabled).toBe(false);
     expect(confirmButton().disabled).toBe(true);
+    expect(previewGet).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("does not reveal candidate accounts without users.view", () => {
+    renderDialog(false);
+    expect(screen.getByText("Bạn không có quyền tìm tài khoản.")).toBeTruthy();
+    expect((recipientInput() as HTMLInputElement).disabled).toBe(true);
+    expect(previewButton().disabled).toBe(true);
+    expect(api.get).not.toHaveBeenCalled();
   });
 
   it("rejects a preview whose current owner ID is not a safe integer", async () => {
-    vi.mocked(api.get).mockResolvedValue(
+    previewGet.mockResolvedValue(
       previewResponse(25, { currentOwnerId: Number.MAX_SAFE_INTEGER + 1 }),
     );
 
     renderDialog();
-    setTarget("25");
+    await setTarget("25");
     fireEvent.click(previewButton());
 
     expect(await screen.findByText(/Dữ liệu xem trước không khớp/)).toBeTruthy();
@@ -333,7 +374,7 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("clears the preview and requires a new preview after the target changes", async () => {
-    vi.mocked(api.get).mockImplementation(async (_url: string, config?: unknown) => {
+    previewGet.mockImplementation(async (_url: string, config?: unknown) => {
       const targetId = Number(
         (config as { params?: { target_user_id?: number } } | undefined)?.params?.target_user_id,
       );
@@ -347,13 +388,14 @@ describe("TransferOwnerDialog", () => {
       "owner25@example.com",
     );
 
-    setTarget("26");
+    typeRecipient("owner26@example.com");
     expect((screen.getByLabelText(/Email xác nhận/) as HTMLInputElement).value).toBe("");
     expect(screen.queryByText("Tác động dự kiến")).toBeNull();
     expect(confirmButton().disabled).toBe(true);
     fireEvent.click(confirmButton());
     expect(api.post).not.toHaveBeenCalled();
 
+    fireEvent.click(await screen.findByRole("button", { name: /owner26@example.com/ }));
     fireEvent.click(previewButton());
     await screen.findByText("Tác động dự kiến");
     expect((screen.getByLabelText(/Email xác nhận/) as HTMLInputElement).value).toBe(
@@ -372,16 +414,16 @@ describe("TransferOwnerDialog", () => {
   it("ignores out-of-order preview responses from an earlier target", async () => {
     const first = deferred<ReturnType<typeof previewResponse>>();
     const second = deferred<ReturnType<typeof previewResponse>>();
-    vi.mocked(api.get)
+    previewGet
       .mockImplementationOnce(() => first.promise as never)
       .mockImplementationOnce(() => second.promise as never);
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
 
     renderDialog();
-    setTarget("25");
+    await setTarget("25");
     fireEvent.click(previewButton());
 
-    setTarget("26");
+    await setTarget("26");
     fireEvent.click(previewButton());
 
     await act(async () => {
@@ -410,10 +452,10 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("rejects a preview that belongs to another tenant", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(25, { tenantId: "other-shop" }));
+    previewGet.mockResolvedValue(previewResponse(25, { tenantId: "other-shop" }));
 
     renderDialog();
-    setTarget("25");
+    await setTarget("25");
     fireEvent.click(previewButton());
 
     expect(await screen.findByText(/Dữ liệu xem trước không khớp/)).toBeTruthy();
@@ -423,10 +465,10 @@ describe("TransferOwnerDialog", () => {
   });
 
   it("rejects a preview for a different target", async () => {
-    vi.mocked(api.get).mockResolvedValue(previewResponse(99));
+    previewGet.mockResolvedValue(previewResponse(99));
 
     renderDialog();
-    setTarget("25");
+    await setTarget("25");
     fireEvent.click(previewButton());
 
     expect(await screen.findByText(/Dữ liệu xem trước không khớp/)).toBeTruthy();

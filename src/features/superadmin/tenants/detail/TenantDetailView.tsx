@@ -450,6 +450,8 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
           key={`transfer-${tenant.id}`}
           tenantId={tenant.id}
           displayName={displayName}
+          currentOwnerId={owners[0]?.id ?? null}
+          canSearchRecipients={access.can(PERMISSIONS.usersView)}
           onClose={() => setTransferOpen(false)}
           onDone={() => {
             setTransferOpen(false);

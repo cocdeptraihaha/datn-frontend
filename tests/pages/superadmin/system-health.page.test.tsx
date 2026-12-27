@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
@@ -101,7 +101,8 @@ describe("read-only system health", () => {
   it("does not fall back to a collecting endpoint if the feed is unavailable", async () => {
     vi.mocked(api.get).mockRejectedValue({ response: { status: 404 } });
     show();
-    await waitFor(() => expect(screen.getByText(/API chưa sẵn sàng/)).toBeTruthy());
+    await screen.findByText("Tạm thời không tải được dữ liệu");
+    expect(screen.queryByText(/GET \/superadmin\/system-health/)).toBeNull();
     expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).toEqual([endpoint]);
     expect(api.post).not.toHaveBeenCalled();
   });

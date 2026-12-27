@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper, createSuperAdminAccess } from "../../support/test-utils";
@@ -20,6 +20,7 @@ const invoiceRow = {
   id: 10,
   invoice_number: "INV-001",
   amount: "199000",
+  refunded_amount: "0.00",
   status: "paid",
   billing_start: "2026-12-01",
   billing_end: "2026-12-31",
@@ -146,7 +147,7 @@ describe("superadmin invoices PDF action", () => {
   });
 
   it("cancels a pending invoice from a confirmation showing its number and refreshes the list", async () => {
-    const pendingRow = { ...invoiceRow, status: "pending" };
+    const pendingRow = { ...invoiceRow, status: "pending", expires_at: new Date(Date.now() + 15 * 60_000).toISOString() };
     let listRequests = 0;
     vi.mocked(api.get).mockImplementation((url: string) => {
       if (url === "/superadmin/invoices") {
@@ -180,8 +181,10 @@ describe("superadmin invoices PDF action", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const table = screen.getByRole("table");
     expect(within(table).getByText("Đã hủy")).toBeTruthy();
-  });  it("hides cancel for non-pending invoices and users without billing.manage", async () => {
-    const pendingRow = { ...invoiceRow, status: "pending" };
+  });
+
+  it("hides cancel for non-pending invoices and users without billing.manage", async () => {
+    const pendingRow = { ...invoiceRow, status: "pending", expires_at: new Date(Date.now() + 15 * 60_000).toISOString() };
     vi.mocked(api.get).mockImplementation((url: string) => {
       if (url === "/superadmin/invoices") {
         return Promise.resolve({ data: { data: [pendingRow] } });
@@ -209,5 +212,52 @@ describe("superadmin invoices PDF action", () => {
     expect(screen.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Chi tiết" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
+  });
+  it("does not expose merchant pay/instructions, and hides refunds without a balance", async () => {
+    const variants = [
+      { id: 1, status: "paid", refunded_amount: "199000.00" },
+      { id: 2, status: "paid", refunded_amount: "50000.00" },
+      { id: 3, status: "expired", refunded_amount: "0.00" },
+      { id: 4, status: "pending", expires_at: null, refunded_amount: "0.00" },
+      { id: 5, status: "pending", expires_at: "2000-01-01T00:00:00Z", refunded_amount: "0.00" },
+    ];
+    vi.mocked(api.get).mockResolvedValue({
+      data: { data: variants.map(row => ({ ...invoiceRow, ...row, invoice_number: "REF-" + row.id })) },
+    });
+    renderPage();
+    await screen.findByText("REF-1");
+    expect(screen.getAllByRole("button", { name: "Hoàn phí" })).toHaveLength(1);
+    expect(within(screen.getByText("REF-2").closest("tr")!).getByRole("button", { name: "Hoàn phí" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Chi tiết" })).toHaveLength(variants.length);
+    for (const name of ["Hủy hóa đơn", "Hướng dẫn thanh toán", "Thanh toán sandbox"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(within(screen.getByText("REF-5").closest("tr")!).getByText("Hết hạn")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Trạng thái"), { target: { value: "expired" } });
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/superadmin/invoices", {
+      params: expect.objectContaining({ status: "expired", page: 1 }),
+    }));
+  });
+
+  it("closes an open cancellation at the exact deadline without writing", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-27T09:00:00Z"));
+      const pending = { ...invoiceRow, status: "pending", expires_at: "2026-12-27T09:15:00Z" };
+      vi.mocked(api.get).mockResolvedValue({ data: { data: [pending] } });
+      renderPage();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(899_998); });
+      fireEvent.click(screen.getByRole("button", { name: "Hủy hóa đơn" }));
+      expect(screen.getByRole("dialog")).toBeTruthy();
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Hủy hóa đơn" })).toBeNull();
+      expect(within(screen.getByRole("table")).getByText("Hết hạn")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Tải PDF hóa đơn INV-001" })).toBeTruthy();
+      expect(api.post).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -5,6 +5,7 @@ export type InvoiceRow = {
   refunded_amount?: string | number | null;
   discount_amount?: string | number | null;
   status: string;
+  expires_at?: string | null;
   environment?: string | null;
   is_sandbox?: boolean | null;
   billing_start: string | null;
@@ -43,21 +44,4 @@ export type ReconcilePayload = {
     created_at?: string | null;
     resolved_at?: string | null;
   }>;
-};
-
-export type PaymentInstructionPayload = {
-  environment?: string | null;
-  amount?: string | null;
-  currency?: string | null;
-  reference?: string | null;
-  expires_at?: string | null;
-  qr_url?: string | null;
-  transfer_content?: string | null;
-  note?: string | null;
-  bank?: {
-    bank_bin?: string | null;
-    bank_name?: string | null;
-    account_number?: string | null;
-    account_holder?: string | null;
-  } | null;
 };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { Download, Loader2, RefreshCw, Search, Store, X } from "lucide-react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useInvoiceExpiry } from "@/hooks/use-invoice-expiry";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import {
@@ -34,9 +35,7 @@ import { cn } from "@/lib/utils";
 import { formatAmount, formatBillingPeriod, formatDateTime } from "./format";
 import type { InvoiceRow } from "./types";
 import RefundInvoiceDialog from "./RefundInvoiceDialog";
-import PayInvoiceDialog from "./PayInvoiceDialog";
 import ReconcileInvoiceDialog from "./ReconcileInvoiceDialog";
-import PaymentInstructionDialog from "./PaymentInstructionDialog";
 import CancelInvoiceDialog from "./CancelInvoiceDialog";
 
 const PAGE_SIZE = 10;
@@ -46,9 +45,16 @@ const STATUS_OPTIONS = [
   { value: "", label: "Tất cả trạng thái" },
   { value: "paid", label: "Đã thanh toán" },
   { value: "pending", label: "Chờ thanh toán" },
+  { value: "expired", label: "Hết hạn" },
   { value: "failed", label: "Thất bại" },
   { value: "cancelled", label: "Đã hủy" },
 ] as const;
+
+const canCancel = (row: InvoiceRow) =>
+  row.status === "pending" && Boolean(row.expires_at && Number.isFinite(Date.parse(row.expires_at)));
+
+const canRefund = (row: InvoiceRow) =>
+  row.status === "paid" && row.refunded_amount != null && Number(row.amount) > Number(row.refunded_amount);
 
 export default function InvoiceList({
   tenantId,
@@ -71,20 +77,21 @@ export default function InvoiceList({
   const [page, setPage] = useState(1);
   const [pdfBusyId, setPdfBusyId] = useState<number | null>(null);
 
-  const [refundTarget, setRefundTarget] = useState<InvoiceRow | null>(null);
-  const [payTarget, setPayTarget] = useState<InvoiceRow | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<InvoiceRow | null>(null);
+  const [refundId, setRefundId] = useState<number | null>(null);
+  const [cancelId, setCancelId] = useState<number | null>(null);
   const [reconcileTarget, setReconcileTarget] = useState<InvoiceRow | null>(null);
   const [deepDismissed, setDeepDismissed] = useState(false);
   const [operationsOpen, setOperationsOpen] = useState(false);
-  const [instructionTarget, setInstructionTarget] = useState<InvoiceRow | null>(null);
 
   const list = useSuperAdminList<InvoiceRow>(
     "invoices",
     { page, per_page: PAGE_SIZE, ...(debouncedSearch ? { search: debouncedSearch } : {}), ...(status ? { status } : {}), ...(tenantId ? { tenant_id: tenantId } : {}), ...(invoiceId ? { invoice_id: invoiceId } : {}) },
     canView,
   );
-  const rows = list.rows;
+  const timedRows = useInvoiceExpiry(list.rows, status ? list.refetch : undefined);
+  const rows = status === "pending" ? timedRows.filter((row) => row.status !== "expired") : timedRows;
+  const cancelTarget = rows.find((row) => row.id === cancelId && canCancel(row));
+  const refundTarget = rows.find((row) => row.id === refundId && canRefund(row));
   const isDeepLinkedTarget = (row: InvoiceRow) =>
     invoiceId === String(row.id) && (!tenantId || row.tenant?.id === tenantId);
   const deepLinkedTarget =
@@ -182,6 +189,9 @@ export default function InvoiceList({
         render: (row) => (
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge status={row.status} />
+            {row.expires_at && (row.status === "pending" || row.status === "expired") ? (
+              <span className={cn("text-xs", SA_MUTED)}>Hạn: {formatDateTime(row.expires_at)}</span>
+            ) : null}
             {row.is_sandbox === true || (row.environment || "").toLowerCase().includes("sandbox") ? (
               <span className="inline-flex items-center rounded-full border border-[color:var(--sa-warning)] px-2 py-0.5 text-[11px] font-medium text-[var(--sa-warning)]">
                 Mô phỏng
@@ -240,37 +250,19 @@ export default function InvoiceList({
           >
             Chi tiết
           </button>
-          {row.status === "pending" ? (
+          {canManage && canCancel(row) ? (
             <button
               type="button"
-              onClick={() => setInstructionTarget(row)}
-              className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
-            >
-              Hướng dẫn thanh toán
-            </button>
-          ) : null}
-          {canManage && row.status === "pending" ? (
-            <button
-              type="button"
-              onClick={() => setPayTarget(row)}
-              className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
-            >
-              Thanh toán sandbox
-            </button>
-          ) : null}
-          {canManage && row.status === "pending" ? (
-            <button
-              type="button"
-              onClick={() => setCancelTarget(row)}
+              onClick={() => setCancelId(row.id)}
               className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
             >
               Hủy hóa đơn
             </button>
           ) : null}
-          {canManage && row.status === "paid" && Number(row.amount || 0) > Number(row.refunded_amount || 0) ? (
+          {canManage && canRefund(row) ? (
             <button
               type="button"
-              onClick={() => setRefundTarget(row)}
+              onClick={() => setRefundId(row.id)}
               className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
             >
               Hoàn phí
@@ -296,7 +288,7 @@ export default function InvoiceList({
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Hóa đơn nền tảng"
-        description="Hóa đơn, thanh toán sandbox, hoàn phí và đối soát từng hóa đơn. Mọi giao dịch đều mang nhãn mô phỏng (sandbox); không gọi cổng thanh toán thật."
+        description="Theo dõi hạn thanh toán, hoàn phí và đối soát hóa đơn gói cước. Chủ cửa hàng thanh toán tại trang gói cước của cửa hàng."
         actions={
           <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
@@ -421,37 +413,25 @@ export default function InvoiceList({
         Bản ghi thanh toán mô phỏng cũng có thể mang trạng thái “Đã thanh toán”. Hoàn phí không vượt số tiền thực đã trả; sự kiện lặp không ghi nhận tiền hai lần.
       </p>
 
-      {refundTarget ? (
+      {canManage && refundTarget ? (
         <RefundInvoiceDialog
           key={`refund-${refundTarget.id}`}
           invoice={refundTarget}
-          onClose={() => setRefundTarget(null)}
+          onClose={() => setRefundId(null)}
           onDone={() => {
-            setRefundTarget(null);
+            setRefundId(null);
             void list.refetch();
           }}
         />
       ) : null}
 
-      {payTarget ? (
-        <PayInvoiceDialog
-          key={`pay-${payTarget.id}`}
-          invoice={payTarget}
-          onClose={() => setPayTarget(null)}
-          onDone={() => {
-            setPayTarget(null);
-            void list.refetch();
-          }}
-        />
-      ) : null}
-
-      {cancelTarget ? (
+      {canManage && cancelTarget ? (
         <CancelInvoiceDialog
           key={`cancel-${cancelTarget.id}`}
           invoice={cancelTarget}
-          onClose={() => setCancelTarget(null)}
+          onClose={() => setCancelId(null)}
           onDone={() => {
-            setCancelTarget(null);
+            setCancelId(null);
             void list.refetch();
           }}
         />
@@ -475,14 +455,6 @@ export default function InvoiceList({
             setDeepDismissed(true);
             setReconcileTarget(null);
           }}
-        />
-      ) : null}
-
-      {instructionTarget ? (
-        <PaymentInstructionDialog
-          key={`instruction-${instructionTarget.id}`}
-          invoice={instructionTarget}
-          onClose={() => setInstructionTarget(null)}
         />
       ) : null}
 

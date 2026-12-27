@@ -24,7 +24,6 @@ type ScopedMessage = { scope: string; message: string };
 type PayingState = { scope: string; planId: number };
 
 const INVOICE_ONBOARDING_QUERY = "onboarding=1";
-const PENDING_INVOICE_PAGE_SIZE = 100;
 const IDEMPOTENCY_KEY_MAX_LENGTH = 120;
 
 export const storeInvoiceOnboardingPath = (invoiceId: string | number): string =>
@@ -82,7 +81,7 @@ const hasInvoiceId = (
 
 const isStaleInvoice = (invoice: MerchantInvoice): boolean => {
   const status = (invoice.status || "").toLowerCase();
-  if (status === "failed" || status === "expired") return true;
+  if (status === "failed" || status === "expired" || status === "cancelled") return true;
   return status === "pending" && isExpiredPendingInvoice(invoice);
 };
 
@@ -93,13 +92,14 @@ const matchesInvoiceScope = (
 ): boolean =>
   invoice.tenant_id === tenantId && Number(invoice.plan_id) === planId;
 
-const fetchPendingInvoices = async (tenantId: string): Promise<MerchantInvoice[]> => {
+const fetchRecentInvoices = async (tenantId: string, planId: number, onlyPending: boolean): Promise<MerchantInvoice[]> => {
   const response = await api.get("/subscription/invoices", {
     params: {
       tenant_id: tenantId,
-      status: "pending",
+      plan_id: planId,
+      ...(onlyPending ? { status: "pending" } : {}),
       page: 1,
-      per_page: PENDING_INVOICE_PAGE_SIZE,
+      per_page: 1,
     },
     headers: { "X-Tenant-Id": tenantId },
   });
@@ -128,7 +128,7 @@ const ensureOnboardingInvoice = async (
   tenantId: string,
   planId: number,
 ): Promise<MerchantInvoice> => {
-  const pendingInvoices = await fetchPendingInvoices(tenantId);
+  const pendingInvoices = await fetchRecentInvoices(tenantId, planId, true);
   const existing = pendingInvoices.find((invoice) =>
     matchesPendingInvoice(invoice, tenantId, planId),
   );
@@ -146,10 +146,19 @@ const ensureOnboardingInvoice = async (
     throw invoiceError(MISMATCH_INVOICE_MESSAGE);
   }
   if (isStaleInvoice(invoice)) {
+    // The original idempotency key always replays the first invoice. After
+    // multiple expiries, derive the next key from the latest scoped attempt.
+    const [latest] = await fetchRecentInvoices(tenantId, planId, false);
+    if (latest && (!hasInvoiceId(latest) || !matchesInvoiceScope(latest, tenantId, planId))) {
+      throw invoiceError(MISMATCH_INVOICE_MESSAGE);
+    }
+    if (latest && (matchesPendingInvoice(latest, tenantId, planId) || latest.status === "paid")) {
+      return latest;
+    }
     const retry = await createSubscriptionInvoice(
       tenantId,
       planId,
-      onboardingRetryKey(tenantId, planId, invoice.id),
+      onboardingRetryKey(tenantId, planId, latest?.id ?? invoice.id),
     );
     if (!hasInvoiceId(retry)) {
       throw invoiceError(MISSING_INVOICE_MESSAGE);

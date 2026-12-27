@@ -80,12 +80,14 @@ const mockStepGets = ({
   subscription = trialingPayload,
   plans = planList,
   pendingInvoices = [],
+  history = [],
 }: {
   subscription?: unknown;
   plans?: unknown;
   pendingInvoices?: unknown[];
+  history?: unknown[];
 } = {}) => {
-  get.mockImplementation(async (url: string) => {
+  get.mockImplementation(async (url: string, config?: { params?: { status?: string } }) => {
     if (url === "/admin/subscription") {
       return { data: { data: subscription } } as never;
     }
@@ -95,7 +97,7 @@ const mockStepGets = ({
     if (url === "/subscription/invoices") {
       return {
         data: {
-          data: pendingInvoices,
+          data: config?.params?.status === "pending" ? pendingInvoices : history,
           meta: {
             current_page: 1,
             last_page: 1,
@@ -208,7 +210,8 @@ describe("StorePlanStep", () => {
         tenant_id: "shop-new",
         status: "pending",
         page: 1,
-        per_page: 100,
+        per_page: 1,
+        plan_id: 2,
       },
       headers: { "X-Tenant-Id": "shop-new" },
     });
@@ -357,6 +360,24 @@ describe("StorePlanStep", () => {
       },
       { headers: { "X-Tenant-Id": "shop-new" } },
     ]);
+  });
+
+  it("starts a fresh attempt after two previous invoices expired without reusing either payment code", async () => {
+    const expired = { tenant_id: "shop-new", plan_id: 1, status: "expired" };
+    mockStepGets({ history: [{ ...expired, id: 22 }] });
+    post.mockResolvedValueOnce({ data: { data: { ...expired, id: 15 } } })
+      .mockResolvedValueOnce({ data: { data: { ...expired, id: 23, status: "pending" } } });
+    renderStep();
+    await screen.findByRole("radio", { name: /^Starter/ });
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua SePay" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/subscription/invoices/23?onboarding=1"));
+    expect(get).toHaveBeenCalledWith("/subscription/invoices", {
+      params: { tenant_id: "shop-new", plan_id: 1, page: 1, per_page: 1 },
+      headers: { "X-Tenant-Id": "shop-new" },
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post.mock.calls[1][1].idempotency_key).toBe("store-onboarding-retry:22:shop-new:1");
   });
 
   it("does not open a stale retry invoice", async () => {

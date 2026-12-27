@@ -25,6 +25,10 @@ export default function CancelInvoiceDialog({
 
   const confirm = async () => {
     if (busy || busyRef.current) return;
+    if (invoice.status !== "pending" || !(Date.parse(invoice.expires_at ?? "") > Date.now())) {
+      setError("Hóa đơn không còn trong hạn hủy.");
+      return;
+    }
     busyRef.current = true;
     setBusy(true);
     setError(null);

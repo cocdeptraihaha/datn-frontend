@@ -22,7 +22,7 @@ const paidInvoice = {
   created_at: "2026-12-01T09:00:00Z", paid_at: "2026-12-01T10:00:00Z",
   refunded_amount: 0, tenant, plan, is_sandbox: true,
 };
-const pendingInvoice = { ...paidInvoice, id: 11, invoice_number: "INV-002", status: "pending", paid_at: null };
+const pendingInvoice = { ...paidInvoice, id: 11, invoice_number: "INV-002", status: "pending", expires_at: new Date(Date.now() + 15 * 60_000).toISOString(), paid_at: null };
 const paymentRow = {
   tenant, available: true, connection: { connected: true, bank_name: "MB", account_last_four: "1234" },
   stats: { bank_payments_total: 5, bank_payments_paid: 3, bank_payments_amount_dong: 450000, webhook_failures: 1 },
@@ -105,8 +105,8 @@ describe("superadmin compact finance lists", () => {
     expect(paidActions.getByRole("button", { name: "Chi tiết" })).toBeTruthy();
     expect(paidActions.queryByRole("button", { name: "Hủy hóa đơn" })).toBeNull();
     const pendingActions = expand(pending);
-    expect(pendingActions.getByRole("button", { name: "Hướng dẫn thanh toán" })).toBeTruthy();
-    expect(pendingActions.getByRole("button", { name: "Thanh toán sandbox" })).toBeTruthy();
+    expect(pendingActions.queryByRole("button", { name: "Hướng dẫn thanh toán" })).toBeNull();
+    expect(pendingActions.queryByRole("button", { name: "Thanh toán sandbox" })).toBeNull();
     fireEvent.click(pendingActions.getByRole("button", { name: "Hủy hóa đơn" }));
     expect(within(screen.getByRole("dialog")).getByText("Hủy hóa đơn INV-002")).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();

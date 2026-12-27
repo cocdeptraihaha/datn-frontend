@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import RefundInvoiceDialog from "@/features/superadmin/invoices/RefundInvoiceDialog";
-import PayInvoiceDialog from "@/features/superadmin/invoices/PayInvoiceDialog";
 import CancelInvoiceDialog from "@/features/superadmin/invoices/CancelInvoiceDialog";
 import type { InvoiceRow } from "@/features/superadmin/invoices/types";
 
@@ -31,6 +30,7 @@ const invoice: InvoiceRow = {
 const pendingInvoice: InvoiceRow = {
   ...invoice,
   status: "pending",
+  expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
 };
 
 describe("superadmin invoice dialogs", () => {
@@ -85,26 +85,6 @@ describe("superadmin invoice dialogs", () => {
     expect(await screen.findByText("Vượt số tiền đã trả")).toBeTruthy();
     expect((screen.getByLabelText(/Số tiền hoàn/) as HTMLInputElement).value).toBe("199000");
     expect((screen.getByLabelText(/Lý do hoàn phí/) as HTMLTextAreaElement).value).toBe("Lý do giữ lại");
-  });
-
-  it("closes payment dialog without creating a request and posts with an idempotency key on confirm", async () => {
-    const onClose = vi.fn();
-    const { unmount } = render(<PayInvoiceDialog invoice={invoice} onClose={onClose} onDone={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Hủy" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(api.post).not.toHaveBeenCalled();
-    unmount();
-
-    const onDone = vi.fn();
-    render(<PayInvoiceDialog invoice={invoice} onClose={vi.fn()} onDone={onDone} />);
-    fireEvent.click(screen.getByRole("button", { name: "Thanh toán sandbox" }));
-
-    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
-    expect(api.post).toHaveBeenCalledWith(
-      "/superadmin/invoices/10/pay",
-      expect.objectContaining({ idempotency_key: expect.stringMatching(/^pay-/) }),
-    );
-    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("cancels a pending invoice with an empty body and prevents duplicate submits", async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useInvoiceExpiry } from "@/hooks/use-invoice-expiry";
 import { RefreshCw } from "lucide-react";
 import {
   MERCHANT_INVOICE_STATUS,
@@ -25,7 +26,7 @@ export default function MerchantInvoiceListSection({
   invoicesError,
   invoicesErrorMessage,
   invoicesFetching,
-  invoices,
+  invoices: fetchedInvoices,
   pageInfo,
   statusFilter,
   onStatusChange,
@@ -45,6 +46,9 @@ export default function MerchantInvoiceListSection({
   onPageChange: (page: number) => void;
   onRefetchInvoices: () => void;
 }) {
+  const timedInvoices = useInvoiceExpiry(fetchedInvoices, statusFilter ? onRefetchInvoices : undefined);
+  const invoices = (statusFilter === "pending" || statusFilter === "active") ? timedInvoices.filter((row) => row.status !== "expired") : timedInvoices;
+
   return (
     <section
       aria-labelledby="merchant-invoices-heading"

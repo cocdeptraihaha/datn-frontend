@@ -435,6 +435,11 @@ describe("Merchant SubscriptionPage", () => {
     });
 
     render(<SubscriptionPage />, { wrapper: QueryWrapper });
+    await screen.findByLabelText("Trạng thái");
+    fireEvent.change(screen.getByLabelText("Trạng thái"), {
+      target: { value: "expired" },
+    });
+
     expect(await screen.findByText("INV-A-5")).toBeTruthy();
 
     const table = screen.getByRole("table");
@@ -443,10 +448,6 @@ describe("Merchant SubscriptionPage", () => {
       "/admin/subscription/invoices/5",
     );
     expect(screen.queryByRole("link", { name: "Thanh toán / chi tiết" })).toBeNull();
-
-    fireEvent.change(screen.getByLabelText("Trạng thái"), {
-      target: { value: "expired" },
-    });
 
     await waitFor(() => {
       const lastInvoicesCall = vi

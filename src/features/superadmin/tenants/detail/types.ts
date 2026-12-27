@@ -37,8 +37,28 @@ export type TenantSubscription = {
   starts_at?: string | null;
   ends_at?: string | null;
   trial_ends_at?: string | null;
-  plan?: { name?: string | null; price?: number | null } | null;
+  plan_id?: number | string | null;
+  plan?: { id?: number | string | null; name?: string | null; price?: number | null } | null;
 };
+
+export function effectiveTenantSubscription(
+  subscriptions: TenantSubscription[],
+  tenantStatus?: string | null,
+  now = Date.now(),
+): TenantSubscription | null {
+  if (tenantStatus && !["active", "suspended"].includes(tenantStatus)) return null;
+  // Only the latest assignment can be effective; cancelled or expired assignments
+  // cannot resurrect an older active subscription.
+  const latest = subscriptions.reduce<TenantSubscription | null>(
+    (current, item) => !current || Number(item.id) > Number(current.id) ? item : current,
+    null,
+  );
+  if (!latest || !latest.plan || !["active", "trialing"].includes(latest.status ?? "")) return null;
+  const end = latest.status === "trialing" ? latest.trial_ends_at ?? latest.ends_at : latest.ends_at;
+  if (latest.starts_at && Date.parse(latest.starts_at) > now) return null;
+  if (end ? Date.parse(end) <= now : latest.status === "trialing") return null;
+  return latest;
+}
 
 export type OwnershipTransfer = {
   id?: string | number;

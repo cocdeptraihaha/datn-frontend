@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -5,6 +6,7 @@ import api from "@/lib/api";
 import { QueryWrapper, createSuperAdminAccess } from "../../support/test-utils";
 import { SuperAdminAccessProvider } from "@/components/superadmin/SuperAdminAccess";
 import SuperAdminTenantsPage from "@/app/(app)/superadmin/tenants/page";
+import TenantDetailView from "@/features/superadmin/tenants/detail/TenantDetailView";
 
 vi.mock("@/lib/api", () => ({
   TENANT_ID_KEY: "tenant_id",
@@ -43,9 +45,28 @@ const renderPage = (access = createSuperAdminAccess()) =>
     { wrapper: QueryWrapper },
   );
 
-const openAssign = async () => {
-  await screen.findByRole("button", { name: "Gán Gói" });
-  fireEvent.click(screen.getByRole("button", { name: "Gán Gói" }));
+const currentSubscription = tenants[0].active_subscription;
+const renderDetail = (
+  subscriptions: Array<Record<string, unknown>>,
+  access = createSuperAdminAccess(),
+) => {
+  vi.mocked(api.get).mockImplementation(async (url: string) => {
+    if (url.includes("/plans")) return { data: { data: plans } };
+    return { data: { data: { ...tenants[0], subscriptions }, meta: { subscriptions_history: subscriptions } } };
+  });
+  const params = Promise.resolve({ tenantId: "shop-a" });
+  return render(
+    <SuperAdminAccessProvider initialAccess={access}>
+      <Suspense fallback={<div>Loading</div>}>
+        <TenantDetailView params={params} />
+      </Suspense>
+    </SuperAdminAccessProvider>,
+    { wrapper: QueryWrapper },
+  );
+};
+
+const openAssign = async (action: "Gán gói" | "Đổi gói") => {
+  fireEvent.click(await screen.findByRole("button", { name: action }));
   return screen.findByRole("dialog");
 };
 
@@ -58,24 +79,40 @@ describe("tenant subscription assignment", () => {
     });
   });
 
-  it("prefills the current plan and posts { plan_id, status: 'active' }", async () => {
-    vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
-
+  it("keeps the list detail link but no duplicate assignment action", async () => {
     renderPage();
-    const dialog = await openAssign();
+    const details = await screen.findByRole("link", { name: "Chi tiết" });
+    expect(details.getAttribute("href")).toBe("/superadmin/tenants/shop-a");
+    expect(screen.queryByRole("button", { name: /Gán gói|Đổi gói/i })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
 
-    expect((within(dialog).getByLabelText("Chọn Gói Dịch Vụ") as HTMLSelectElement).value).toBe("1");
-
-    fireEvent.change(within(dialog).getByLabelText("Chọn Gói Dịch Vụ"), {
-      target: { value: "2" },
-    });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận gán gói" }));
-
+  it("offers Đổi gói only in detail, excludes the effective plan and posts active assignment", async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
+    renderDetail([currentSubscription]);
+    const dialog = await openAssign("Đổi gói");
+    expect(within(dialog).getByText("Starter")).toBeTruthy();
+    const choices = within(dialog).getByLabelText("Chọn gói dịch vụ");
+    expect(within(choices).queryByRole("option", { name: /Starter/ })).toBeNull();
+    fireEvent.change(choices, { target: { value: "2" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận đổi gói" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledWith("/superadmin/tenants/shop-a/subscription", {
-      plan_id: 2,
-      status: "active",
-      idempotency_key: expect.any(String),
+      plan_id: 2, status: "active", idempotency_key: expect.any(String),
+    });
+  });
+
+  it("offers Gán gói when the latest subscription was canceled, rather than resurrecting an older active one", async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
+    renderDetail([currentSubscription, { ...currentSubscription, id: 11, status: "cancelled" }]);
+    const dialog = await openAssign("Gán gói");
+    expect(screen.queryByRole("button", { name: "Đổi gói" })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText("Chọn gói dịch vụ"), { target: { value: "1" } });
+    fireEvent.change(within(dialog).getByLabelText("Trạng thái đăng ký"), { target: { value: "trialing" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận gán gói" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith("/superadmin/tenants/shop-a/subscription", {
+      plan_id: 1, status: "trialing", idempotency_key: expect.any(String),
     });
   });
 
@@ -83,14 +120,29 @@ describe("tenant subscription assignment", () => {
     vi.mocked(api.post).mockRejectedValue({
       response: { status: 422, data: { message: "Invalid", errors: { plan_id: ["Gói không tồn tại."] } } },
     });
-
-    renderPage();
-    const dialog = await openAssign();
-
+    renderDetail([]);
+    const dialog = await openAssign("Gán gói");
+    fireEvent.change(within(dialog).getByLabelText("Chọn gói dịch vụ"), { target: { value: "1" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận gán gói" }));
-
     expect(await screen.findByText("Gói không tồn tại.")).toBeTruthy();
     expect(screen.getByRole("dialog")).toBe(dialog);
+  });
+
+  it("does not show plan mutation to an operator who only manages tenants", async () => {
+    renderDetail([currentSubscription], createSuperAdminAccess({
+      permissions: ["tenants.view", "tenants.manage", "subscriptions.view"],
+    }));
+    expect(await screen.findByText("Gói dịch vụ hiện tại")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Gán gói|Đổi gói/i })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("allows the subscriptions manager without tenant management to open the action", async () => {
+    renderDetail([], createSuperAdminAccess({
+      permissions: ["tenants.view", "subscriptions.view", "subscriptions.manage"],
+    }));
+    expect(await openAssign("Gán gói")).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
   });
 
   it("hides write actions for a read-only operator but keeps detail links", async () => {

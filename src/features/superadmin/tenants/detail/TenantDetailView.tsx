@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import {
   asArray,
   fetchTenantDetail,
+  effectiveTenantSubscription,
   formatTenantCount as formatCount,
   formatTenantDate as formatDate,
   type TenantMeta,
@@ -58,6 +59,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.tenantsView);
   const canManage = access.can(PERMISSIONS.tenantsManage);
+  const canManageSubscription = access.can(PERMISSIONS.subscriptionsManage);
   const canTransfer = access.can(PERMISSIONS.tenantsTransfer);
 
   const query = useQuery({
@@ -66,7 +68,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
     enabled: canView && Boolean(tenantId),
   });
 
-  const plansQuery = useSuperAdminList<{ id: number; name: string; price: number }>("plans", undefined, canView);
+  const plansQuery = useSuperAdminList<{ id: number; name: string; price: number; is_active?: boolean }>("plans", undefined, canView && canManageSubscription && access.can(PERMISSIONS.subscriptionsView));
   const plans = plansQuery.rows;
 
   const [statusOpen, setStatusOpen] = useState(false);
@@ -90,10 +92,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
   const owners = asArray(tenant?.users).filter((user) => (user.pivot?.role ?? "owner") === "owner");
   const metaSubscriptions = asArray(meta.subscriptions_history);
   const subscriptions = metaSubscriptions.length > 0 ? metaSubscriptions : asArray(tenant?.subscriptions);
-  const activeSubscription =
-    subscriptions.find((item) => (item.status ?? "").toLowerCase() === "active") ??
-    subscriptions.find((item) => (item.status ?? "").toLowerCase() === "trialing") ??
-    null;
+  const activeSubscription = effectiveTenantSubscription(subscriptions, tenant?.status);
   const statusHistory = asArray(meta.status_history);
   const transfers = asArray(tenant?.ownership_transfers);
   const history = meta.history ?? [];
@@ -107,7 +106,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
 
   const refresh = () => {
     void query.refetch();
-    void plansQuery.refetch();
+    if (canManageSubscription && access.can(PERMISSIONS.subscriptionsView)) void plansQuery.refetch();
   };
 
   return (
@@ -273,10 +272,10 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
             title="Gói dịch vụ hiện tại"
             id="tenant-subscription"
             actions={
-              canManage ? (
-                <button type="button" onClick={() => setAssignOpen(true)} className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}>
+              canManageSubscription && access.can(PERMISSIONS.subscriptionsView) ? (
+                <button type="button" onClick={() => setAssignOpen(true)} disabled={plansQuery.isLoading || plansQuery.isError} className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}>
                   <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                  Gán / đổi gói
+                  {activeSubscription ? "Đổi gói" : "Gán gói"}
                 </button>
               ) : null
             }
@@ -430,7 +429,7 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
         />
       ) : null}
 
-      {tenant && assignOpen ? (
+      {tenant && assignOpen && canManageSubscription && access.can(PERMISSIONS.subscriptionsView) ? (
         <TenantAssignDialog
           key={`assign-${tenant.id}`}
           tenantId={tenant.id}

@@ -42,7 +42,6 @@ import {
   type PlanItem,
   type TenantItem,
 } from "./types";
-import AssignSubscriptionDialog from "./AssignSubscriptionDialog";
 import TenantStatusDialog from "./TenantStatusDialog";
 import CreateTenantDialog from "./CreateTenantDialog";
 import { useTenantList } from "./tenant-status";
@@ -67,7 +66,6 @@ export default function TenantsList({
   const [subscriptionFilter, setSubscriptionFilter] = useState(initialSubscription);
   const [page, setPage] = useState(1);
 
-  const [assignTenant, setAssignTenant] = useState<TenantItem | null>(null);
   const [statusTarget, setStatusTarget] = useState<{ tenant: TenantItem; nextStatus: "active" | "suspended" } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -299,13 +297,6 @@ export default function TenantsList({
                             <>
                               <button
                                 type="button"
-                                onClick={() => setAssignTenant(tenant)}
-                                className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", FOCUS)}
-                              >
-                                Gán Gói
-                              </button>
-                              <button
-                                type="button"
                                 onClick={() =>
                                   setStatusTarget({
                                     tenant,
@@ -349,19 +340,6 @@ export default function TenantsList({
           ) : null}
         </div>
       )}
-
-      {assignTenant ? (
-        <AssignSubscriptionDialog
-          key={`assign-${assignTenant.id}`}
-          tenant={assignTenant}
-          plans={plans}
-          onClose={() => setAssignTenant(null)}
-          onDone={() => {
-            setAssignTenant(null);
-            void tenantsQuery.refetch();
-          }}
-        />
-      ) : null}
 
       {statusTarget ? (
         <TenantStatusDialog

@@ -40,14 +40,15 @@ export default function TenantAssignDialog({
 }: {
   tenantId: string | number;
   displayName: string | null;
-  plans: Array<{ id: number; name: string; price: number }>;
+  plans: Array<{ id: number; name: string; price: number; is_active?: boolean }>;
   activeSubscription: TenantSubscription | null;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const currentPlanId = activeSubscription?.plan?.name
-    ? plans.find((plan) => plan.name === activeSubscription.plan?.name)?.id
-    : plans[0]?.id;
+  const currentPlanId = activeSubscription?.plan_id ?? activeSubscription?.plan?.id;
+  const availablePlans = plans.filter((plan) => plan.is_active !== false &&
+    (!activeSubscription || String(plan.id) !== String(currentPlanId)));
+  const action = activeSubscription ? "Đổi gói" : "Gán gói";
   const [assignStatus, setAssignStatus] = useState<"active" | "trialing">(
     (activeSubscription?.status ?? "").toLowerCase() === "trialing" ? "trialing" : "active",
   );
@@ -61,12 +62,16 @@ export default function TenantAssignDialog({
     formState: { errors },
   } = useForm<SubscriptionAssignFormValues>({
     resolver: zodResolver(subscriptionAssignSchema),
-    defaultValues: { planId: currentPlanId ? String(currentPlanId) : "" },
+    defaultValues: { planId: "" },
     mode: "onTouched",
   });
 
   const handleAssign = async (values: SubscriptionAssignFormValues) => {
     if (busy) return;
+    if (!availablePlans.some((plan) => String(plan.id) === values.planId)) {
+      setError("planId", { type: "validate", message: "Vui lòng chọn gói khác đang mở đăng ký." });
+      return;
+    }
     setBusy(true);
     try {
       await api.post(superadminEndpoint("tenants", String(tenantId)) + "/subscription", {
@@ -87,8 +92,11 @@ export default function TenantAssignDialog({
   };
 
   return (
-    <Modal title="Gán / đổi gói dịch vụ" description={`Cửa hàng: ${displayName}`} onClose={onClose}>
+    <Modal title={`${action} dịch vụ`} description={`Cửa hàng: ${displayName}`} onClose={onClose}>
       <form onSubmit={handleSubmit(handleAssign)} noValidate className="space-y-4">
+        {activeSubscription ? (
+          <p className="text-sm">Gói hiện tại: <strong>{activeSubscription.plan?.name?.trim() || "Chưa rõ tên gói"}</strong></p>
+        ) : null}
         <div>
           <label htmlFor="detail-assign-plan" className={SA_LABEL}>
             Chọn gói dịch vụ
@@ -100,7 +108,7 @@ export default function TenantAssignDialog({
             className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}
           >
             <option value="">-- Chọn gói --</option>
-            {plans.map((plan) => (
+            {availablePlans.map((plan) => (
               <option key={plan.id} value={plan.id}>
                 {plan.name} ({Number(plan.price).toLocaleString("vi-VN")} đ)
               </option>
@@ -120,15 +128,18 @@ export default function TenantAssignDialog({
             <option value="trialing">Dùng thử</option>
           </select>
         </div>
-        <p className={cn("text-xs", SA_MUTED)}>
-          Gói active hiện tại sẽ được thay bằng bản mới. Lịch sử gói cũ vẫn được giữ. Gửi lại cùng yêu cầu không tạo hai gói hiệu lực.
-        </p>
+        {activeSubscription ? (
+          <p className={cn("text-xs", SA_MUTED)}>Gói mới thay thế gói hiện tại. Lịch sử gói cũ vẫn được giữ.</p>
+        ) : null}
+        {availablePlans.length === 0 ? (
+          <p className={cn("text-xs", SA_MUTED)}>Không có gói khác đang mở đăng ký.</p>
+        ) : null}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             Hủy
           </button>
-          <button type="submit" disabled={busy} className={cn(SA_BTN, SA_FOCUS)}>
-            {busy ? "Đang lưu…" : "Xác nhận gán gói"}
+          <button type="submit" disabled={busy || availablePlans.length === 0} className={cn(SA_BTN, SA_FOCUS)}>
+            {busy ? "Đang lưu…" : `Xác nhận ${action.toLowerCase()}`}
           </button>
         </div>
       </form>

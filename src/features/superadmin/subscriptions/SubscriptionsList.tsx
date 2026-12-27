@@ -36,7 +36,6 @@ import {
   type FilterValue,
   type SubscriptionRow,
 } from "./types";
-import ChangePlanDialog from "./ChangePlanDialog";
 import SubscriptionActionDialog, { type SubscriptionActionType } from "./SubscriptionActionDialog";
 import SubscriptionHistoryDialog from "./SubscriptionHistoryDialog";
 
@@ -65,7 +64,6 @@ export default function SubscriptionsList({
 
   const plansQuery = useSuperAdminList<{ id: number; name: string }>("plans", { extended: 1 }, canView);
 
-  const [changeTarget, setChangeTarget] = useState<SubscriptionRow | null>(null);
   const [pendingAction, setPendingAction] = useState<{
     type: SubscriptionActionType;
     subscription: SubscriptionRow;
@@ -156,13 +154,6 @@ export default function SubscriptionsList({
 
   const renderActions = (row: SubscriptionRow) => (
     <div className="flex flex-wrap justify-end gap-1.5">
-      <button
-        type="button"
-        onClick={() => setChangeTarget(row)}
-        className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5 text-xs", SA_FOCUS)}
-      >
-        Đổi gói
-      </button>
       <button
         type="button"
         onClick={() => setPendingAction({ type: "renew", subscription: row })}
@@ -375,19 +366,6 @@ export default function SubscriptionsList({
           ) : null}
         </div>
       )}
-
-      {changeTarget ? (
-        <ChangePlanDialog
-          key={`change-${changeTarget.id}`}
-          subscription={changeTarget}
-          plans={plansQuery.rows}
-          onClose={() => setChangeTarget(null)}
-          onDone={() => {
-            setChangeTarget(null);
-            void list.refetch();
-          }}
-        />
-      ) : null}
 
       {pendingAction ? (
         <SubscriptionActionDialog

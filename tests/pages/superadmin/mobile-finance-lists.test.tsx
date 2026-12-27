@@ -74,6 +74,7 @@ beforeEach(() => {
     if (url === "/superadmin/payments/unmatched") return { data: { data: [unmatchedRow] } };
     if (url.startsWith("/superadmin/payment-monitoring/")) return { data: { data: paymentRow } };
     if (url === "/superadmin/subscriptions") return { data: { data: [subscription] } };
+    if (url === "/superadmin/tenants/shop-a/subscriptions") return { data: { data: [subscription] } };
     if (url === "/superadmin/plans") return { data: { data: [plan] } };
     throw new Error("Unexpected GET " + url);
   });
@@ -165,10 +166,12 @@ describe("superadmin compact finance lists", () => {
     expect(within(card).getByText("01/01/2027")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Hóa đơn cửa hàng" }).getAttribute("href")).toContain("tenant_id=shop-a");
     const details = expand(card);
-    for (const action of ["Đổi gói", "Gia hạn", "Hủy", "Lịch sử đăng ký 55"]) {
+    expect(within(card).getByRole("link", { name: "Shop A" }).getAttribute("href")).toBe("/superadmin/tenants/shop-a");
+    expect(details.queryByRole("button", { name: "Đổi gói" })).toBeNull();
+    for (const action of ["Gia hạn", "Hủy", "Lịch sử đăng ký 55"]) {
       expect(details.getByRole("button", { name: action })).toBeTruthy();
     }
-    fireEvent.click(details.getByRole("button", { name: "Đổi gói" }));
+    fireEvent.click(details.getByRole("button", { name: "Lịch sử đăng ký 55" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(api.post).not.toHaveBeenCalled();
   });

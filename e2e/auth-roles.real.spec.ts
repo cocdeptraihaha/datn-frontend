@@ -422,12 +422,13 @@ test("superadmin nullable plan limits and merchant quota guards use real entitle
     await expect(tenantRow).toBeVisible({ timeout: 120_000 });
     await tenantRow.getByRole("button", { name: "Hạn mức", exact: true }).click();
     const limitDialog = page.getByRole("dialog");
-    for (const key of keys) await expect(limitDialog.locator("#limit-" + key + "-mode")).toHaveValue("inherit");
     for (const key of keys) {
-      await limitDialog.locator("#limit-" + key + "-mode").selectOption("finite");
-      await limitDialog.locator("#limit-" + key).fill("0");
+      const field = limitDialog.getByRole("group", { name: labels[key], exact: true });
+      await expect(field.getByRole("radio", { name: "Kế thừa gói" })).toBeChecked();
+      await field.getByRole("radio", { name: "Đặt ngoại lệ" }).check();
+      await field.getByRole("spinbutton", { name: /Giới hạn tối đa/ }).fill("0");
     }
-    await limitDialog.getByLabel("Lý do ngoại lệ *").fill("E2E isolated: verify blocked additions at zero quota");
+    await limitDialog.getByRole("textbox", { name: /Lý do điều chỉnh/ }).fill("E2E isolated: verify blocked additions at zero quota");
     const setLimits = page.waitForResponse((response) => response.request().method() === "PUT" &&
       new URL(response.url()).pathname.endsWith("/superadmin/tenants/bep-nha/limits"));
     await limitDialog.getByRole("button", { name: "Lưu hạn mức" }).click();
@@ -462,8 +463,11 @@ test("superadmin nullable plan limits and merchant quota guards use real entitle
       await expect(tenantRow).toBeVisible({ timeout: 120_000 });
       await tenantRow.getByRole("button", { name: "Hạn mức", exact: true }).click();
       const reset = page.getByRole("dialog");
-      for (const key of keys) await reset.locator("#limit-" + key + "-mode").selectOption("inherit");
-      await reset.getByLabel("Lý do ngoại lệ *").fill("E2E isolated: restore initial plan quota inheritance");
+      for (const key of keys) {
+        await reset.getByRole("group", { name: labels[key], exact: true })
+          .getByRole("radio", { name: "Kế thừa gói" }).check();
+      }
+      await reset.getByRole("textbox", { name: /Lý do điều chỉnh/ }).fill("E2E isolated: restore initial plan quota inheritance");
       const restored = page.waitForResponse((response) => response.request().method() === "PUT" &&
         new URL(response.url()).pathname.endsWith("/superadmin/tenants/bep-nha/limits"));
       await reset.getByRole("button", { name: "Lưu hạn mức" }).click();

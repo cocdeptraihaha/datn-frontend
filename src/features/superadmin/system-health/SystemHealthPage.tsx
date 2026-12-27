@@ -1,22 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Cpu,
   Database,
   HardDrive,
   Layers,
-  RefreshCw,
   Server,
-  ShieldCheck,
   Timer,
   Wifi,
 } from "lucide-react";
-import api from "@/lib/api";
-import { unwrapData } from "@/lib/apiEnvelope";
-import { toast } from "sonner";
 import {
   ApiUnavailableBlock,
   EmptyBlock,
@@ -25,16 +18,12 @@ import {
   Notice,
   PageHeader,
   Panel,
-  RetryButton,
-  SA_BTN,
-  SA_BTN_SECONDARY,
-  SA_FOCUS,
   SA_MUTED,
   StatusBadge,
 } from "@/components/superadmin/ui";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
-import { describeMutationError, isApiUnavailable } from "@/lib/superadmin/api";
+import { getApiStatus, isApiUnavailable } from "@/lib/superadmin/api";
 import { cn } from "@/lib/utils";
 import {
   formatHealthBytes as formatBytes,
@@ -43,20 +32,15 @@ import {
   healthDateTime as dateTime,
   metricHint,
   metricUnavailable,
-  type HealthPayload,
 } from "./types";
+import { useHealthSnapshots } from "./useHealthSnapshots";
+import { HealthTrends } from "./HealthTrends";
 
 export default function SystemHealthPage() {
   const access = useSuperAdminAccess();
   const canView = access.can(PERMISSIONS.systemHealthView);
 
-  const query = useQuery({
-    queryKey: ["superadmin", "system-health"],
-    queryFn: async () => unwrapData<HealthPayload | null>((await api.get("/superadmin/system-health")).data) ?? null,
-    enabled: canView,
-  });
-  const [checkBusy, setCheckBusy] = useState(false);
-  const [checkError, setCheckError] = useState<string | null>(null);
+  const query = useHealthSnapshots(canView);
 
   if (!canView) {
     return (
@@ -69,7 +53,12 @@ export default function SystemHealthPage() {
     );
   }
 
-  const data = query.data ?? null;
+  const feed = query.data;
+  const data = feed?.latest;
+  const stale = Boolean(feed && data?.collected_at &&
+    Date.parse(feed.server_time) - Date.parse(data.collected_at) >= 3 * feed.collected_every_seconds * 1000);
+  const errorStatus = getApiStatus(query.error);
+  const showLastKnown = query.isError && !!data && (errorStatus == null || errorStatus >= 500);
   const metrics = data?.metrics ?? {};
   const cpu = metrics.cpu;
   const memory = metrics.memory;
@@ -82,72 +71,39 @@ export default function SystemHealthPage() {
   const resolvedAlerts = data?.resolved_alerts ?? [];
   const missingSources = data?.missing_sources ?? [];
 
-  const runCheck = async () => {
-    if (checkBusy) return;
-    setCheckBusy(true);
-    setCheckError(null);
-    try {
-      await api.post("/superadmin/system-health/check");
-      toast.success("Đã thu thập lại số đo sức khỏe hệ thống.");
-      void query.refetch();
-    } catch (error: unknown) {
-      const message = describeMutationError(error, "Kiểm tra sức khỏe thất bại.");
-      setCheckError(message);
-      toast.error(message);
-    } finally {
-      setCheckBusy(false);
-    }
-  };
-
   const queueValue =
-    queue?.status === "missing" || (queue?.pending === null && queue?.failed === null)
+    !queue || queue.status === "missing" || (queue.pending == null && queue.failed == null)
       ? undefined
-      : `${queue?.pending ?? 0} chờ · ${queue?.failed ?? 0} lỗi`;
+      : `${queue.pending ?? "—"} chờ · ${queue.failed ?? "—"} lỗi`;
 
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Sức khỏe hệ thống"
-        description="CPU, RAM, đĩa, database, queue, uptime, lỗi API và độ trễ; nguồn đo thiếu báo `missing`, không bịa số. Cảnh báo mở/hết theo ngưỡng và lưu lịch sử."
-        actions={
-          <>
-            <button type="button" onClick={() => void runCheck()} disabled={checkBusy} className={cn(SA_BTN, SA_FOCUS)}>
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              {checkBusy ? "Đang kiểm tra…" : "Kiểm tra ngay"}
-            </button>
-            <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
-              <RefreshCw className={cn("h-4 w-4", query.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
-            </button>
-          </>
-        }
+        description="Số đo từ VPS backend. Máy chủ tự lấy mẫu mỗi phút; trang này chỉ đọc kết quả đã lưu."
       />
 
-      {checkError ? (
-        <Notice tone="danger" role="alert" title="Không kiểm tra được">
-          {checkError}
-        </Notice>
-      ) : null}
-
-      {query.isLoading ? (
+      {query.isPending ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
           {[0, 1, 2, 3].map((item) => (
             <div key={item} className="h-28 animate-pulse rounded-xl border border-[var(--sa-border)] bg-[var(--sa-panel)] motion-reduce:animate-none" />
           ))}
         </div>
-      ) : query.isError ? (
+      ) : query.isError && !showLastKnown ? (
         <div className="space-y-3">
           {isApiUnavailable(query.error) ? (
-            <ApiUnavailableBlock endpoint="GET /superadmin/system-health" onRetry={() => void query.refetch()} retrying={query.isFetching} />
+            <ApiUnavailableBlock endpoint="GET /superadmin/system-health/snapshots" />
           ) : (
-            <ErrorBlock error={query.error} title="Không tải được sức khỏe hệ thống" onRetry={() => void query.refetch()} retrying={query.isFetching} />
+            <ErrorBlock error={query.error} title="Không tải được sức khỏe hệ thống" />
           )}
-          <RetryButton onClick={() => void query.refetch()} busy={query.isFetching} />
         </div>
-      ) : !data ? (
-        <EmptyBlock>Chưa có dữ liệu sức khỏe hệ thống.</EmptyBlock>
+      ) : !feed || !data ? (
+        <EmptyBlock>Chưa có mẫu. Số đo sẽ xuất hiện sau lần thu thập đầu tiên của máy chủ.</EmptyBlock>
       ) : (
         <>
+          {showLastKnown && <Notice tone="warning" title="Không cập nhật được số đo">Đang hiển thị bản đã tải trước đó. Trạng thái hiện tại chưa được xác nhận.</Notice>}
+          {stale && <Notice tone="warning" title="Dữ liệu chưa cập nhật">Đã qua ít nhất 3 chu kỳ lấy mẫu. Các chỉ số bên dưới thuộc lần đo gần nhất, không phải trạng thái hiện tại.</Notice>}
           <Panel title="Trạng thái tổng hợp" description={`Thu thập lúc: ${dateTime(data.collected_at)}`}>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge
@@ -167,10 +123,10 @@ export default function SystemHealthPage() {
 
           <section aria-label="Chỉ số hạ tầng" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <KpiCard
-              label="CPU"
+              label="Tải hệ thống"
               value={formatPercent(cpu?.value)}
               unavailable={metricUnavailable(cpu?.status, cpu?.value)}
-              hint={metricHint(cpu?.status, "Đơn vị: phần trăm")}
+              hint={metricHint(cpu?.status, "Tải trung bình 1 phút trên mỗi lõi (tối đa 100%)")}
               icon={Cpu}
             />
             <KpiCard
@@ -181,7 +137,7 @@ export default function SystemHealthPage() {
               icon={Server}
             />
             <KpiCard
-              label="Dung lượng đĩa"
+              label="Dung lượng đĩa ứng dụng"
               value={formatPercent(disk?.value)}
               unavailable={metricUnavailable(disk?.status, disk?.value)}
               hint={
@@ -189,7 +145,7 @@ export default function SystemHealthPage() {
                   disk?.status,
                   disk?.free_bytes !== null && disk?.free_bytes !== undefined
                     ? `Còn trống: ${formatBytes(disk.free_bytes)} / ${formatBytes(disk.total_bytes)}`
-                    : "Dung lượng đã dùng",
+                    : "Dung lượng đã dùng trên phân vùng ứng dụng backend",
                 )
               }
               icon={HardDrive}
@@ -230,7 +186,7 @@ export default function SystemHealthPage() {
               icon={Timer}
             />
             <KpiCard
-              label="Độ trễ API"
+              label="Độ trễ API trung bình"
               value={
                 apiMetrics?.latency_ms === null || apiMetrics?.latency_ms === undefined
                   ? undefined
@@ -252,6 +208,8 @@ export default function SystemHealthPage() {
               icon={AlertTriangle}
             />
           </section>
+
+          <HealthTrends feed={feed} />
 
           <Panel title="Cảnh báo đang mở" description="Xuất hiện khi vượt ngưỡng và tự hết khi phục hồi">
             {alerts.length === 0 ? (

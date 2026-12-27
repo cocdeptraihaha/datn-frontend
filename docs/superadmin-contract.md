@@ -36,7 +36,7 @@ Merchant Admin gửi `X-Tenant-Id` theo cửa hàng đang chọn). Response đ�
 | `/superadmin/support-tickets*` | `GET/POST /support-tickets*` | `tickets.view`, `tickets.manage` | ticket + messages, assign, close/reopen | build/typecheck |
 | `/superadmin/announcements` | `GET/POST /announcements`, publish/revoke | `announcements.view`, `announcements.manage` | `audience_type`, `audience_ids`, `channel`, `scheduled_at` | build/typecheck |
 | `/superadmin/resource-usage` | `GET /resources*`, `PUT /tenants/{id}/limits` | `operations.view`, `operations.manage` | usage/limits/exceeded | build/typecheck |
-| `/superadmin/system-health` | `GET /system-health`, `POST /system-health/check` | `system.health.view` | metric `ok|missing|error`, alerts, `missing_sources` | build/typecheck |
+| `/superadmin/system-health` | `GET /system-health/snapshots` | `system.health.view` | latest + lịch sử 30 phút, chỉ đọc; tab đang mở đồng bộ mỗi phút; dữ liệu thiếu không được thay bằng 0 | test trang/system-health |
 | `/superadmin/security` | `GET /security/login-attempts` | `users.view` | attempts; sessions theo từng user | per-user sessions |
 | `/superadmin/settings` | `GET/PUT /settings`, history/restore | `settings.view`, `settings.manage` | support_email, maintenance scopes | build/typecheck |
 

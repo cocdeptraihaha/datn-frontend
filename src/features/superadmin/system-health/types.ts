@@ -30,6 +30,7 @@ export type HealthPayload = {
     uptime?: { seconds?: number | null; status?: string | null; updated_at?: string | null };
     api?: {
       latency_ms?: number | null;
+      latency_p95_ms?: number | null;
       error_rate_percent?: number | null;
       sample_count?: number | null;
       status?: string | null;
@@ -82,4 +83,20 @@ export const metricHint = (status?: string | null, fallback?: string): string | 
   if (normalized === "missing") return "Nguồn đo không có dữ liệu (missing).";
   if (normalized === "error") return "Nguồn đo lỗi (error).";
   return fallback;
+};
+
+export type HealthTrendPoint = {
+  collected_at: string;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  api_p95_ms: number | null;
+  api_sample_count: number | null;
+};
+
+export type HealthSnapshotFeed = {
+  latest: HealthPayload | null;
+  history: HealthTrendPoint[];
+  window_minutes: number;
+  collected_every_seconds: number;
+  server_time: string;
 };

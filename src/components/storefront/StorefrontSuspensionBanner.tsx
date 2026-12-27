@@ -1,5 +1,6 @@
 "use client";
 
+import { supportContactAddress, supportMailto } from "@/lib/support-contact";
 import { AlertTriangle, Mail } from "lucide-react";
 import { useStorefrontSuspension } from "./useStorefrontSuspension";
 
@@ -23,7 +24,7 @@ export default function StorefrontSuspensionBanner() {
 
   const message = notice?.message || "Cửa hàng tạm dừng nhận đơn mới. Vui lòng quay lại sau.";
   const reason = suspended ? notice?.reason?.trim() : null;
-  const supportEmail = notice?.support_email?.trim();
+  const supportEmail = supportContactAddress(notice?.support_email);
   const reopenAt = suspended ? formatDateTime(notice?.suspension_until) : null;
 
   return (
@@ -52,7 +53,7 @@ export default function StorefrontSuspensionBanner() {
               <>
                 {" "}Liên hệ hỗ trợ:{" "}
                 <a
-                  href={`mailto:${supportEmail}`}
+                  href={supportMailto(supportEmail)}
                   className="inline-flex items-center gap-1 font-semibold underline"
                 >
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />

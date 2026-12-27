@@ -24,6 +24,7 @@ vi.mock("next/link", () => ({
 }));
 
 vi.mock("@/lib/api", () => ({
+  getApiBaseUrl: () => "http://api.test/api",
   default: { get: vi.fn(), post: vi.fn() },
 }));
 
@@ -285,6 +286,7 @@ describe("SubscriptionPage", () => {
   });
 
   it("disables the trial action and explains recovery when trial is unavailable", async () => {
+    const supportFetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ support_email: "help@example.com" })));
     mockState({
       ...noSubscription,
       status: "expired",
@@ -306,8 +308,9 @@ describe("SubscriptionPage", () => {
         .getAttribute("href"),
     ).toBe("/admin/subscription");
     expect(
-      screen.getByRole("link", { name: "support@tenantify.vn" }).getAttribute("href"),
-    ).toBe("mailto:support@tenantify.vn");
+      (await screen.findByRole("link", { name: "help@example.com" })).getAttribute("href"),
+    ).toBe("mailto:help@example.com");
+    supportFetch.mockRestore();
     expect(
       screen.queryByRole("button", { name: /Đăng ký ngay|Thanh toán/ }),
     ).toBeNull();

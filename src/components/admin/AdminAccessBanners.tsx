@@ -1,5 +1,6 @@
 "use client";
 
+import { supportContactAddress, supportMailto } from "@/lib/support-contact";
 import { Lock, Mail, ShieldAlert } from "lucide-react";
 import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 
@@ -19,6 +20,7 @@ const dateTime = (value?: string | null): string => {
 
 export default function AdminAccessBanners() {
   const access = useAdminAccess();
+  const supportEmail = supportContactAddress(access.supportEmail);
   const suspended = access.tenantStatus === "suspended";
 
   if (!suspended) return null;
@@ -42,13 +44,13 @@ export default function AdminAccessBanners() {
           <p className="flex flex-wrap items-center gap-2 text-xs text-[var(--app-danger)]">
             <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
             Dữ liệu và lịch sử vẫn được giữ nguyên. Vui lòng liên hệ hỗ trợ nền tảng:
-            {access.supportEmail ? (
+            {supportEmail ? (
               <a
-                href={`mailto:${access.supportEmail}`}
+                href={supportMailto(supportEmail)}
                 className="inline-flex items-center gap-1 font-semibold underline"
               >
                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                {access.supportEmail}
+                {supportEmail}
               </a>
             ) : (
               <span>không có email hỗ trợ trong cấu hình.</span>

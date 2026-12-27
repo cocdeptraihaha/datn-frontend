@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SupportEmailLink from "@/components/SupportEmailLink";
 import { ArrowRight, BadgeCheck } from "lucide-react";
 import {
   formatDate,
@@ -95,14 +96,8 @@ export default function ActiveSubscription({
       </div>
 
       <p className="mt-6 text-center text-[13px] leading-[1.5] text-ml-stone">
-        Cần thay đổi gói? Liên hệ{" "}
-        <a
-          href="mailto:support@tenantify.vn"
-          className="text-ml-ink underline decoration-ml-hairline underline-offset-4 hover:decoration-ml-ink"
-        >
-          support@tenantify.vn
-        </a>
-        .
+        Cần thay đổi gói? Liên hệ hỗ trợ:{" "}
+        <SupportEmailLink className="text-ml-ink underline decoration-ml-hairline underline-offset-4 hover:decoration-ml-ink" />
       </p>
     </div>
   );

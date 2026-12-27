@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import SupportEmailLink from "@/components/SupportEmailLink";
 import { ArrowLeft, ShoppingBag } from "lucide-react";
 import s from "./privacy.module.css";
 
@@ -89,7 +90,7 @@ export default function PrivacyPage() {
 
           <section id="ho-tro" className={s.section} aria-labelledby="support-heading">
             <h2 id="support-heading">6. Hỗ trợ và phạm vi của chính sách</h2>
-            <p>Với thông tin liên quan đến một đơn hàng, bạn có thể sử dụng chức năng hỗ trợ của gian hàng hoặc liên hệ với chủ cửa hàng qua kênh được cung cấp. Chủ cửa hàng có thể gửi yêu cầu hỗ trợ trong khu quản lý hoặc sử dụng địa chỉ hỗ trợ đang được hiển thị trên trang đăng nhập: <a href="mailto:support@tenantify.vn">support@tenantify.vn</a>.</p>
+            <p>Với thông tin liên quan đến một đơn hàng, bạn có thể sử dụng chức năng hỗ trợ của gian hàng hoặc liên hệ với chủ cửa hàng qua kênh được cung cấp. Chủ cửa hàng có thể gửi yêu cầu hỗ trợ trong khu quản lý hoặc sử dụng địa chỉ hỗ trợ của Tenantify: <SupportEmailLink /></p>
             <p>Gian hàng demo nhằm minh họa hoạt động của hệ thống; không nên sử dụng thông tin cá nhân hoặc thông tin thanh toán thật khi trải nghiệm. Nội dung này mô tả cách phiên bản hiện tại xử lý dữ liệu; không phải chứng nhận tuân thủ pháp lý. Khi phạm vi vận hành thay đổi, nội dung chính sách và quy trình xem xét yêu cầu về dữ liệu cần được rà soát.</p>
           </section>
           <div className={s.end}>

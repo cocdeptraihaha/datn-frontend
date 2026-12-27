@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SupportEmailLink from "@/components/SupportEmailLink";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { Store, Loader2 } from "lucide-react";
 
@@ -31,12 +32,10 @@ export function AuthShell({
       <footer className="mx-auto w-full max-w-[560px] pb-8 text-center">
         <p className="text-[13px] leading-[1.5] text-ml-slate">
           Bạn cần trợ giúp?{" "}
-          <a
-            href="mailto:support@tenantify.vn"
+          <SupportEmailLink
+            label="Liên hệ hỗ trợ"
             className="text-ml-ink underline decoration-ml-hairline underline-offset-4 transition-colors duration-150 hover:decoration-ml-ink"
-          >
-            Liên hệ hỗ trợ
-          </a>
+          />
         </p>
         <p className="mt-3 text-[12px] leading-[1.6] text-ml-slate">
           Tìm hiểu cách Tenantify xử lý thông tin tại{" "}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SupportEmailLink from "@/components/SupportEmailLink";
 import {
   ArrowLeft,
   CalendarClock,
@@ -81,15 +82,8 @@ export default function SubscriptionPage() {
                     >
                       mở trang gói cước cửa hàng
                     </Link>{" "}
-                    để mua hoặc gia hạn qua hoá đơn. Nếu chưa tạo được cửa hàng, hãy
-                    liên hệ{" "}
-                    <a
-                      href="mailto:support@tenantify.vn"
-                      className="font-semibold underline decoration-amber-400 underline-offset-4 hover:decoration-amber-900"
-                    >
-                      support@tenantify.vn
-                    </a>{" "}
-                    để được hỗ trợ.
+                    để mua hoặc gia hạn qua hoá đơn. Nếu chưa tạo được cửa hàng, liên hệ hỗ trợ:{" "}
+                    <SupportEmailLink className="font-semibold underline decoration-amber-400 underline-offset-4 hover:decoration-amber-900" />
                   </p>
                 </div>
               </div>

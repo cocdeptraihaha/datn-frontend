@@ -21,7 +21,7 @@ import {
   isNotFound,
   useSuperAdminList,
 } from "@/lib/superadmin/api";
-import { PERMISSIONS, superadminEndpoint } from "@/lib/superadmin/contract";
+import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import StorefrontLink from "@/components/superadmin/StorefrontLink";
 import {
@@ -154,8 +154,8 @@ export default function TenantDetailView({ params }: { params: Promise<{ tenantI
         ) : (
           <div className="space-y-3">
             {isApiUnavailable(query.error) ? (
-              <Notice tone="warning" title="API chưa sẵn sàng" role="status">
-                Không gọi được {superadminEndpoint("tenants", tenantId)}.
+              <Notice tone="warning" title="Không tải được thông tin cửa hàng" role="status">
+                Vui lòng thử lại sau.
               </Notice>
             ) : (
               <Notice tone="danger" title="Không tải được thông tin cửa hàng" role="alert">

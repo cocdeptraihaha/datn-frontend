@@ -18,7 +18,6 @@ import {
   SA_BTN_SECONDARY,
   SA_FOCUS,
   SA_INPUT,
-  SA_MUTED,
   SaField,
 } from "@/components/superadmin/ui";
 import { cn } from "@/lib/utils";
@@ -211,9 +210,6 @@ export default function UserAccountModal({
             {apiError}
           </Notice>
         ) : null}
-        <p className={cn("text-xs", SA_MUTED)}>
-          POST /users và PUT /users/&#123;id&#125; yêu cầu quyền users.manage và vai trò Super Admin.
-        </p>
         <div className="flex justify-end gap-2">
           <button
             type="button"

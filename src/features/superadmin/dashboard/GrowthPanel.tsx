@@ -13,7 +13,7 @@ export default function GrowthPanel({
 }) {
   if (!growth || growth.length === 0) {
     return (
-      <Panel title="Tăng trưởng cửa hàng" description="Số phát sinh trong kỳ theo nguồn API">
+      <Panel title="Tăng trưởng cửa hàng">
         <Notice tone="muted">
           {growth?.length === 0 ? "Không có cửa hàng mới trong kỳ." : "Chưa có dữ liệu tăng trưởng."}
         </Notice>

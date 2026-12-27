@@ -60,7 +60,7 @@ describe("BillingOperationsSection", () => {
     renderSection(false);
     await screen.findByText("underpaid");
 
-    expect(screen.queryByRole("button", { name: /Gửi sự kiện sandbox/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Gửi sự kiện thử nghiệm/ })).toBeNull();
   });
 
   it("submits a sandbox event and shows the backend outcome", async () => {
@@ -71,7 +71,7 @@ describe("BillingOperationsSection", () => {
     renderSection(true);
     await screen.findByText("underpaid");
 
-    fireEvent.click(screen.getByRole("button", { name: "Gửi sự kiện sandbox" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gửi sự kiện thử nghiệm" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(dialog.querySelector("#sandbox-event-invoice") as HTMLInputElement, {
       target: { value: "5" },
@@ -82,7 +82,7 @@ describe("BillingOperationsSection", () => {
     fireEvent.change(dialog.querySelector("#sandbox-event-amount") as HTMLInputElement, {
       target: { value: "250000" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi sự kiện sandbox" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi sự kiện thử nghiệm" }));
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledWith("/superadmin/billing/sepay-sandbox/events", {
@@ -95,16 +95,16 @@ describe("BillingOperationsSection", () => {
         reference: "INV-5",
       },
     });
-    expect(await screen.findByText(/Kết quả backend: processed/)).toBeTruthy();
+    expect(await within(dialog).findByText("Đã xử lý thành công")).toBeTruthy();
   });
 
   it("validates amount and invoice reference before posting", async () => {
     renderSection(true);
     await screen.findByText("underpaid");
 
-    fireEvent.click(screen.getByRole("button", { name: "Gửi sự kiện sandbox" }));
+    fireEvent.click(screen.getByRole("button", { name: "Gửi sự kiện thử nghiệm" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi sự kiện sandbox" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi sự kiện thử nghiệm" }));
 
     expect(await within(dialog).findByText("Cần nhập mã hóa đơn hoặc mã tham chiếu.")).toBeTruthy();
     expect(within(dialog).getByText("Số tiền phải là số lớn hơn 0.")).toBeTruthy();

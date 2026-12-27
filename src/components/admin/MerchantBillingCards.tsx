@@ -229,7 +229,7 @@ export function PaymentInstructionsCard({
             Hướng dẫn thanh toán
           </h3>
           <p className="mt-1 text-xs text-[var(--app-muted-foreground)]">
-            Chuyển khoản đúng số tiền và nội dung; hóa đơn chỉ được ghi nhận khi nhận đủ tiền qua webhook sandbox đã xác thực.
+            Chuyển đúng số tiền và nội dung để ghi nhận thanh toán.
           </p>
         </div>
         <span className="inline-flex items-center rounded-full border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--app-warning)]">

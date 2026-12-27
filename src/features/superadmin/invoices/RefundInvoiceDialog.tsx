@@ -62,7 +62,7 @@ export default function RefundInvoiceDialog({
         reason: reason.trim(),
         idempotency_key: idempotencyKey || undefined,
       });
-      toast.success("Đã ghi nhận hoàn phí (sandbox).");
+      toast.success("Đã ghi nhận hoàn phí thử nghiệm.");
       onDone();
     } catch (caught: unknown) {
       const apiFieldErrors = getApiFieldErrors(caught);

@@ -1054,9 +1054,7 @@ function SubscriptionInvoicePaymentContent({ invoiceId }: { invoiceId: string })
                         role="status"
                         className="rounded-xl border border-[var(--app-warning-border)] bg-[var(--app-warning-bg)] px-4 py-3 text-sm text-[var(--app-warning)]"
                       >
-                        Backend chưa cấu hình tài khoản ngân hàng sandbox cho
-                        VietQR nên chưa có hướng dẫn thanh toán. Hệ thống không
-                        hiển thị mã giả.
+                        Chưa cấu hình tài khoản ngân hàng sandbox cho VietQR.
                       </p>
                     ) : (
                       <p

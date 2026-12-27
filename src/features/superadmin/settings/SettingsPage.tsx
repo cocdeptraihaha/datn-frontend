@@ -147,7 +147,7 @@ export default function SettingsPage() {
           <RetryButton onClick={() => void settingsQuery.refetch()} busy={settingsQuery.isFetching} />
         </div>
       ) : !settingsQuery.data ? (
-        <EmptyBlock>API chưa trả dữ liệu cấu hình.</EmptyBlock>
+        <EmptyBlock>Chưa tải được cấu hình.</EmptyBlock>
       ) : (
         <SettingsEditor
           initial={settingsQuery.data}

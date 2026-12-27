@@ -392,20 +392,20 @@ describe("invoice-only billing navigation", () => {
     renderPage(["billing.view"]);
     await screen.findByText("INV-001");
     expect(api.get).not.toHaveBeenCalledWith("/superadmin/billing/reconciliation", expect.anything());
-    const toggle = screen.getByRole("button", { name: "Đối soát & sự kiện thanh toán sandbox" });
+    const toggle = screen.getByRole("button", { name: "Đối soát và thử giao dịch" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("heading", { name: "Đối soát & sự kiện thanh toán sandbox" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Đối soát và thử giao dịch" })).toBeNull();
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(await screen.findByRole("heading", { name: "Đối soát & sự kiện thanh toán sandbox" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Gửi sự kiện sandbox" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Đối soát và thử giao dịch" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Gửi sự kiện thử nghiệm" })).toBeNull();
     await waitFor(() =>
       expect(api.get).toHaveBeenCalledWith("/superadmin/billing/reconciliation", {
         params: { tenant_id: "shop-a", platform_invoice_id: "10" },
       }),
     );
     fireEvent.click(toggle);
-    expect(screen.queryByRole("heading", { name: "Đối soát & sự kiện thanh toán sandbox" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Đối soát và thử giao dịch" })).toBeNull();
   });
   it("refetches invoices after billing operations processes a sandbox event", async () => {
     state.search = "tenant_id=shop-a&invoice_id=10";
@@ -415,13 +415,13 @@ describe("invoice-only billing navigation", () => {
     const invoiceCalls = () =>
       vi.mocked(api.get).mock.calls.filter(([url]) => url === "/superadmin/invoices").length;
     const before = invoiceCalls();
-    fireEvent.click(screen.getByRole("button", { name: "Đối soát & sự kiện thanh toán sandbox" }));
-    await screen.findByRole("heading", { name: "Đối soát & sự kiện thanh toán sandbox" });
-    fireEvent.click(screen.getByRole("button", { name: "Gửi sự kiện sandbox" }));
+    fireEvent.click(screen.getByRole("button", { name: "Đối soát và thử giao dịch" }));
+    await screen.findByRole("heading", { name: "Đối soát và thử giao dịch" });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi sự kiện thử nghiệm" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(dialog.querySelector("#sandbox-event-invoice") as HTMLInputElement, { target: { value: "10" } });
     fireEvent.change(dialog.querySelector("#sandbox-event-amount") as HTMLInputElement, { target: { value: "199000" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi sự kiện sandbox" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Gửi sự kiện thử nghiệm" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(invoiceCalls()).toBeGreaterThan(before));
   });

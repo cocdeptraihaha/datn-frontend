@@ -76,7 +76,7 @@ export default function CreateTenantDialog({
   return (
     <Modal
       title="Tạo cửa hàng thủ công"
-      description="Cấp shop cho chủ đã chọn qua luồng cấp shop chung. Backend tự ưu tiên tenant dự phòng trong pool và fallback tạo mới khi pool rỗng."
+      description="Tạo cửa hàng cho chủ sở hữu đã chọn."
       onClose={onClose}
       wide
     >

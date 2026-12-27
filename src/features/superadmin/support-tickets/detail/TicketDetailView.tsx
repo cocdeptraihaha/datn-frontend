@@ -59,7 +59,7 @@ export default function TicketDetailView({ params }: { params: Promise<{ ticketI
     return (
       <div className="space-y-4">
         <PageHeader title="Chi tiết yêu cầu hỗ trợ" />
-        <AccessDeniedBlock message="Bạn không có quyền xem ticket (tickets.view)." />
+        <AccessDeniedBlock message="Bạn không có quyền xem yêu cầu hỗ trợ." />
       </div>
     );
   }
@@ -144,7 +144,7 @@ export default function TicketDetailView({ params }: { params: Promise<{ ticketI
         <EmptyBlock>Không có dữ liệu ticket.</EmptyBlock>
       ) : (
         <>
-          <Panel title="Thông tin ticket" description="Ticket được cô lập theo cửa hàng; cửa hàng khác không thấy ticket này.">
+          <Panel title="Thông tin ticket">
             <dl className="grid gap-3 sm:grid-cols-2">
               <div>
                 <dt className={cn("text-xs", SA_MUTED)}>Cửa hàng</dt>

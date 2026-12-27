@@ -97,7 +97,7 @@ export default function RolesPage() {
           <ErrorBlock error={payload.error} title="Không tải được vai trò nền tảng" onRetry={() => void payload.refetch()} retrying={payload.isFetching} />
         )
       ) : roles.length === 0 ? (
-        <EmptyBlock>API chưa trả danh sách vai trò.</EmptyBlock>
+        <EmptyBlock>Chưa có dữ liệu vai trò.</EmptyBlock>
       ) : (
         <>
           <section aria-label="Danh sách vai trò nền tảng" className="grid gap-4 lg:grid-cols-2">
@@ -140,7 +140,7 @@ export default function RolesPage() {
             })}
           </section>
 
-          <Panel title="Danh mục quyền nền tảng" description={`${knownPermissionKeys.length} quyền từ cấu hình RBAC`}>
+          <Panel title="Danh mục quyền nền tảng" description={`${knownPermissionKeys.length} quyền`}>
             <div className="space-y-5">
               {[...grouped.entries()].map(([group, keys]) => (
                 <section key={group} aria-label={group}>

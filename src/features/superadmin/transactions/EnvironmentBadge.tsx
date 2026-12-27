@@ -15,7 +15,7 @@ export default function EnvironmentBadge({ environment }: { environment?: string
       )}
     >
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-      {isSandbox ? "Mô phỏng (sandbox)" : "Thật (live)"}
+      {isSandbox ? "Dữ liệu thử nghiệm" : "Giao dịch thật"}
     </span>
   );
 }

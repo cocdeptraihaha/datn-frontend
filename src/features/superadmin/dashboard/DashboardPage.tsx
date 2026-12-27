@@ -305,7 +305,7 @@ export default function DashboardPage() {
               <KpiCard label="GMV trong kỳ" value={gmv === null ? undefined : formatMoney(gmv)} unavailable={gmv === null}
                 hint="Giá trị đơn, không phải doanh thu Tenantify" />
               <KpiCard label="Phí SaaS thu ròng (mô phỏng)" value={sandboxRevenue === null ? undefined : formatMoney(sandboxRevenue)}
-                unavailable={sandboxRevenue === null} hint="Sandbox, đã trừ hoàn phí; không phải tiền thật"
+                unavailable={sandboxRevenue === null} hint="Đã trừ hoàn phí; không phải tiền thật"
                 href={allowedHref(PERMISSIONS.invoicesView, "/superadmin/invoices")} icon={Receipt} />
             </div>
             {partialSources.length > 0 ? (

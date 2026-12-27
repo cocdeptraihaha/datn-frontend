@@ -109,7 +109,7 @@ export default function TenantsList({
       <PageHeader
         eyebrow="Quản lý nền tảng"
         title="Cửa hàng (Tenants)"
-        description="Danh sách cửa hàng đã cấp cho chủ sở hữu, tên miền, gói dịch vụ và trạng thái vận hành. Tenant dự phòng trong pool không xuất hiện tại đây."
+        description="Theo dõi các cửa hàng, tên miền, gói dịch vụ và trạng thái vận hành."
         actions={
           <>
             {canCreate ? (

@@ -80,7 +80,7 @@ export default function DomainActionDialog({
       {kind === "verify" ? (
         <div className="space-y-2 text-sm">
           <p className={cn(SA_MUTED)}>
-            Backend tra bản ghi TXT của tên miền; chỉ khi khớp token mới thêm vào bảng định tuyến.
+            Thêm bản ghi TXT bên dưới trước khi xác minh tên miền.
           </p>
           <p className="break-all rounded-lg bg-[var(--sa-panel-raised)] p-3 font-mono text-xs">
             {expectedName} = {domain.verification_token || "—"}

@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 import {
   connectionState,
   paymentDateTime,
+  paymentEventTotal,
   UNMATCHED_ISSUE_LABEL,
   UNMATCHED_STATUS_LABEL,
   type PaymentOverview,
@@ -63,6 +64,8 @@ export default function PaymentsPage() {
     });
   }, [tenantsData, search, statusFilter]);
 
+  const showTestConnectionLabel =
+    rows.length > 0 && rows.every((row) => row.connection?.environment === "sandbox");
   const [detailTarget, setDetailTarget] = useState<TenantPaymentRow | null>(null);
 
   const [unmatchedStatus, setUnmatchedStatus] = useState("open");
@@ -210,12 +213,12 @@ export default function PaymentsPage() {
     },
     {
       key: "events",
-      header: "Sự kiện / Webhook",
+      header: "Số sự kiện thanh toán",
       render: (row) => {
         const stats = row.stats ?? {};
         return (
           <div className="text-xs">
-            <p>Sandbox: {stats.sandbox_payment_events ?? 0} · Thật: {stats.real_payment_events ?? 0}</p>
+            <p className="tabular-nums">{paymentEventTotal(stats)?.toLocaleString("vi-VN") ?? "—"}</p>
             <p className={cn("mt-0.5", (stats.webhook_failures ?? 0) > 0 ? "text-[var(--sa-danger)]" : SA_MUTED)}>
               Webhook lỗi: {stats.webhook_failures ?? 0}
             </p>
@@ -259,17 +262,17 @@ export default function PaymentsPage() {
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Giám sát VietQR/SePay của cửa hàng"
-        description="Theo dõi kết nối ngân hàng, giao dịch và các khoản cần đối soát."
+        description={
+          showTestConnectionLabel
+            ? "Kết nối thử nghiệm. Tiền đơn hàng chuyển trực tiếp về cửa hàng."
+            : "Tiền đơn hàng chuyển trực tiếp về cửa hàng."
+        }
         actions={
           <button type="button" onClick={() => void query.refetch()} disabled={query.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", query.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
           </button>
         }
       />
-
-      <Notice tone="muted">
-        Tiền đơn hàng vào tài khoản của cửa hàng. Trang này chỉ để xem.
-      </Notice>
 
       {query.data?.partial ? (
         <Notice tone="warning" title="Một số cửa hàng không đọc được dữ liệu">
@@ -342,7 +345,7 @@ export default function PaymentsPage() {
 
       <Panel
         title="Giao dịch chưa khớp (toàn nền tảng)"
-        description="Hàng đợi giao dịch chưa gắn cửa hàng, chỉ người có quyền vận hành xem. Dữ liệu đã che thông tin tài khoản nhạy cảm."
+        description="Giao dịch chưa xác định được cửa hàng."
         className="bg-[var(--sa-panel-raised)]"
       >
         <div className="mb-3 grid gap-3 sm:grid-cols-2">

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
 import { QueryWrapper, createSuperAdminAccess } from "../../support/test-utils";
@@ -29,10 +29,19 @@ const unmatchedRow = {
   created_at: "2026-12-18T10:00:00Z",
 };
 
-const mockGets = () => {
+const testShop = {
+  tenant: { id: "test-shop", name: "Shop thử nghiệm" },
+  connection: { connected: true, environment: "sandbox" },
+  stats: { sandbox_payment_events: 2, real_payment_events: 616, webhook_failures: 4 },
+};
+
+const mockGets = (shop?: typeof testShop) => {
   vi.mocked(api.get).mockImplementation(async (url: string) => {
     if (url === "/superadmin/payment-monitoring") {
-      return { data: { data: { generated_at: "2026-12-18T10:00:00Z", partial: false, tenants: [] } } } as never;
+      return { data: { data: { generated_at: "2026-12-18T10:00:00Z", partial: false, tenants: shop ? [shop] : [] } } } as never;
+    }
+    if (shop && url === "/superadmin/payment-monitoring/test-shop") {
+      return { data: { data: shop } } as never;
     }
     if (url === "/superadmin/payments/unmatched") {
       return {
@@ -82,6 +91,27 @@ describe("SuperAdminPaymentsPage unmatched queue", () => {
         params: { status: "open", page: 1, issue: "duplicate" },
       });
     });
+  });
+
+  it("shows the combined payment-event count in the list and detail without individual environment tallies", async () => {
+    mockGets(testShop);
+    render(
+      <SuperAdminAccessProvider initialAccess={createSuperAdminAccess()}>
+        <SuperAdminPaymentsPage />
+      </SuperAdminAccessProvider>,
+      { wrapper: QueryWrapper },
+    );
+
+    expect(await screen.findByText("618", { exact: true })).toBeTruthy();
+    expect(screen.getByText("Kết nối thử nghiệm. Tiền đơn hàng chuyển trực tiếp về cửa hàng.")).toBeTruthy();
+    expect(screen.getByText("Webhook lỗi: 4")).toBeTruthy();
+    expect(screen.queryByText(/Sandbox:|Thật:/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Chi tiết", exact: true }));
+
+    const detail = await screen.findByRole("dialog");
+    expect(await within(detail).findByText("618", { exact: true })).toBeTruthy();
+    expect(within(detail).getByText("Webhook lỗi")).toBeTruthy();
+    expect(within(detail).queryByText(/Sandbox:|Thật:/)).toBeNull();
   });
 
   it("denies access without operations.view", async () => {

@@ -50,6 +50,9 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Đã hủy" },
 ] as const;
 
+const isSandboxInvoice = (row: InvoiceRow) =>
+  row.is_sandbox === true || row.environment?.trim().toLowerCase() === "sandbox";
+
 const canCancel = (row: InvoiceRow) =>
   row.status === "pending" && Boolean(row.expires_at && Number.isFinite(Date.parse(row.expires_at)));
 
@@ -90,6 +93,7 @@ export default function InvoiceList({
   );
   const timedRows = useInvoiceExpiry(list.rows, status ? list.refetch : undefined);
   const rows = status === "pending" ? timedRows.filter((row) => row.status !== "expired") : timedRows;
+  const currentPageIsSandbox = rows.length > 0 && rows.every(isSandboxInvoice);
   const cancelTarget = rows.find((row) => row.id === cancelId && canCancel(row));
   const refundTarget = rows.find((row) => row.id === refundId && canRefund(row));
   const isDeepLinkedTarget = (row: InvoiceRow) =>
@@ -192,10 +196,12 @@ export default function InvoiceList({
             {row.expires_at && (row.status === "pending" || row.status === "expired") ? (
               <span className={cn("text-xs", SA_MUTED)}>Hạn: {formatDateTime(row.expires_at)}</span>
             ) : null}
-            {row.is_sandbox === true || (row.environment || "").toLowerCase().includes("sandbox") ? (
-              <span className="inline-flex items-center rounded-full border border-[color:var(--sa-warning)] px-2 py-0.5 text-[11px] font-medium text-[var(--sa-warning)]">
-                Mô phỏng
-              </span>
+            {isSandboxInvoice(row) ? (
+              !currentPageIsSandbox && (
+                <span className="inline-flex items-center rounded-full border border-[color:var(--sa-warning)] px-2 py-0.5 text-[11px] font-medium text-[var(--sa-warning)]">
+                  Thử nghiệm
+                </span>
+              )
             ) : row.environment ? (
               <span className="inline-flex items-center rounded-full border border-[color:var(--sa-accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--sa-accent)]">
                 Thật
@@ -272,7 +278,7 @@ export default function InvoiceList({
       ),
     });
     return base;
-  }, [canManage, downloadInvoicePdf, pdfBusyId]);
+  }, [canManage, currentPageIsSandbox, downloadInvoicePdf, pdfBusyId]);
 
   if (!canView) {
     return (
@@ -288,7 +294,11 @@ export default function InvoiceList({
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Hóa đơn nền tảng"
-        description="Theo dõi hạn thanh toán, hoàn phí và đối soát hóa đơn gói cước. Chủ cửa hàng thanh toán tại trang gói cước của cửa hàng."
+        description={
+          currentPageIsSandbox
+            ? "Dữ liệu thử nghiệm trên trang này. Không phát sinh tiền thật."
+            : "Chủ cửa hàng thanh toán tại trang gói cước của cửa hàng."
+        }
         actions={
           <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
@@ -394,7 +404,7 @@ export default function InvoiceList({
           aria-controls="invoice-billing-operations"
           className={cn(SA_BTN_SECONDARY, SA_FOCUS)}
         >
-          Đối soát & sự kiện thanh toán sandbox
+          Đối soát và thử giao dịch
         </button>
       </div>
 
@@ -408,10 +418,6 @@ export default function InvoiceList({
           />
         </div>
       ) : null}
-
-      <p className={cn("text-xs", SA_MUTED)}>
-        Bản ghi thanh toán mô phỏng cũng có thể mang trạng thái “Đã thanh toán”. Hoàn phí không vượt số tiền thực đã trả; sự kiện lặp không ghi nhận tiền hai lần.
-      </p>
 
       {canManage && refundTarget ? (
         <RefundInvoiceDialog

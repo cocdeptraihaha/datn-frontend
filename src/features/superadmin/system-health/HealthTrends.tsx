@@ -82,7 +82,7 @@ export function HealthTrends({ feed }: { feed: HealthSnapshotFeed }) {
       </div>
       {rows.length > 0 && <details className="rounded-xl border border-[var(--sa-border)] p-3 text-sm">
         <summary className="cursor-pointer font-medium">Xem {rows.length} lần lấy mẫu</summary>
-        <p className={`my-2 text-xs ${SA_MUTED}`}>Khoảng trống là lúc không có số đo. Mỗi dòng là một lần backend lấy mẫu.</p>
+        <p className={`my-2 text-xs ${SA_MUTED}`}>Khoảng trống là lúc không có số đo.</p>
         <div className="overflow-x-auto"><table className="w-full text-left text-xs tabular-nums">
           <caption className="sr-only">Số đo thực tế theo thời gian</caption>
           <thead><tr>{["Giờ", "Tải hệ thống (%)", "RAM (%)", "p95 (ms)", "Mẫu p95"].map(s => <th key={s} scope="col" className="px-2 py-2">{s}</th>)}</tr></thead>

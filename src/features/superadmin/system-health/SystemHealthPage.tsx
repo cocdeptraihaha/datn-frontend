@@ -81,7 +81,7 @@ export default function SystemHealthPage() {
       <PageHeader
         eyebrow="Quản trị hệ thống"
         title="Sức khỏe hệ thống"
-        description="Số đo từ VPS backend. Máy chủ tự lấy mẫu mỗi phút; trang này chỉ đọc kết quả đã lưu."
+        description="Máy chủ backend · Cập nhật mỗi phút."
       />
 
       {query.isPending ? (

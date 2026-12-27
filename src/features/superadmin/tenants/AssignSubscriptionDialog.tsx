@@ -105,7 +105,7 @@ export default function AssignSubscriptionDialog({
         </div>
         {plans.length === 0 ? (
           <p className={cn("text-xs", SA_MUTED)}>
-            Chưa có gói dịch vụ nào trong API. Tạo gói trước khi gán.
+            Chưa có gói dịch vụ. Hãy tạo gói trước.
           </p>
         ) : null}
         <div className="flex justify-end gap-2 pt-2">

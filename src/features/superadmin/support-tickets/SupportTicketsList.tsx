@@ -2,14 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { LifeBuoy, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {
   AccessDeniedBlock,
   LoadingBlock,
-  Notice,
   PageHeader,
   Panel,
   ResourceTable,
@@ -61,7 +60,7 @@ export default function SupportTicketsList({ initialStatus }: { initialStatus: s
     return (
       <div className="space-y-4">
         <PageHeader eyebrow="Hỗ trợ khách hàng" title="Yêu cầu hỗ trợ" />
-        <AccessDeniedBlock message="Bạn không có quyền xem ticket (tickets.view)." />
+        <AccessDeniedBlock message="Bạn không có quyền xem yêu cầu hỗ trợ." />
       </div>
     );
   }
@@ -142,7 +141,7 @@ export default function SupportTicketsList({ initialStatus }: { initialStatus: s
       <PageHeader
         eyebrow="Hỗ trợ khách hàng"
         title="Yêu cầu hỗ trợ từ merchant"
-        description="Tiếp nhận, phân công, phản hồi và đóng/mở lại ticket. Ticket được cô lập theo cửa hàng: cửa hàng A không thấy ticket của B; merchant vẫn gửi được ticket khi shop bị tạm khóa."
+        description="Tiếp nhận và xử lý yêu cầu hỗ trợ. Cửa hàng tạm khóa vẫn có thể gửi yêu cầu."
         actions={
           <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
             <RefreshCw className={cn("h-4 w-4", list.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Làm mới
@@ -207,15 +206,6 @@ export default function SupportTicketsList({ initialStatus }: { initialStatus: s
         emptyMessage="Chưa có yêu cầu hỗ trợ nào."
         minWidth={1040}
       />
-
-      <Notice tone="muted">
-        Số ticket đang mở trên dashboard dùng cùng nguồn dữ liệu với danh sách này (trạng thái open/pending).
-      </Notice>
-
-      <p className={cn("flex items-center gap-2 text-xs", SA_MUTED)}>
-        <LifeBuoy className="h-3.5 w-3.5" aria-hidden="true" />
-        Ticket mới do merchant tạo qua `/api/admin/support-tickets`; Super Admin phân công cho nhân sự nền tảng.
-      </p>
     </div>
   );
 }

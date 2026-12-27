@@ -24,7 +24,7 @@ function qrStatusLabel(account: LinkedAccount) {
     case "virtual_account_required":
       return "Ngân hàng hoặc loại tài khoản này yêu cầu tài khoản ảo (VA). Tenantify chưa hỗ trợ thanh toán QR qua VA. Hãy hủy liên kết và chọn tài khoản hỗ trợ QR trực tiếp.";
     case "bank_api_disconnected":
-      return "Đã có liên kết nhưng API ngân hàng chưa hoạt động. Chưa thể nhận thanh toán QR.";
+      return "Tài khoản đã liên kết nhưng đang mất kết nối với ngân hàng. Chưa thể nhận thanh toán QR.";
     default:
       return "Chưa xác minh được khả năng nhận thanh toán QR của tài khoản này.";
   }

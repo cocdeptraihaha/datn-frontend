@@ -18,7 +18,7 @@ import {
 } from "@/components/superadmin/ui";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { connectionState, paymentDateTime, type TenantPaymentRow } from "./types";
+import { connectionState, paymentDateTime, paymentEventTotal, type TenantPaymentRow } from "./types";
 
 function TenantPaymentDetailBody({ row }: { row: TenantPaymentRow }) {
   const stats = row.stats ?? {};
@@ -29,7 +29,7 @@ function TenantPaymentDetailBody({ row }: { row: TenantPaymentRow }) {
     <div className="space-y-4">
       {row.available === false ? (
         <Notice tone="danger" title="Không đọc được dữ liệu cửa hàng">
-          {row.error || "Schema cửa hàng chưa sẵn sàng hoặc lỗi truy vấn."}
+          {row.error || "Chưa tải được dữ liệu thanh toán của cửa hàng."}
         </Notice>
       ) : null}
 
@@ -49,7 +49,7 @@ function TenantPaymentDetailBody({ row }: { row: TenantPaymentRow }) {
           </div>
           <div className="flex justify-between gap-2">
             <dt className={SA_MUTED}>Môi trường</dt>
-            <dd>{connection.environment || "sandbox"}</dd>
+            <dd>{connection.environment === "sandbox" ? "Thử nghiệm" : connection.environment || "—"}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className={SA_MUTED}>Kiểm tra số dư gần nhất</dt>
@@ -71,10 +71,8 @@ function TenantPaymentDetailBody({ row }: { row: TenantPaymentRow }) {
           <dd className="mt-0.5 font-semibold tabular-nums">{formatMoney(stats.bank_payments_amount_dong ?? 0)}</dd>
         </div>
         <div className="rounded-lg bg-[var(--sa-panel-raised)] px-3 py-2">
-          <dt className={cn("text-xs", SA_MUTED)}>Sự kiện thanh toán</dt>
-          <dd className="mt-0.5 text-xs">
-            Sandbox: {stats.sandbox_payment_events ?? 0} · Thật: {stats.real_payment_events ?? 0}
-          </dd>
+          <dt className={cn("text-xs", SA_MUTED)}>Số sự kiện thanh toán</dt>
+          <dd className="mt-0.5 font-semibold tabular-nums">{paymentEventTotal(stats)?.toLocaleString("vi-VN") ?? "—"}</dd>
         </div>
         <div className="rounded-lg bg-[var(--sa-panel-raised)] px-3 py-2">
           <dt className={cn("text-xs", SA_MUTED)}>Webhook lỗi</dt>

@@ -191,11 +191,9 @@ export default function AnalyticsPage() {
           ) : null}
         </div>
         {partialSources.length > 0 ? (
-          <div className="mt-3">
-            <Notice tone="warning" title="Dữ liệu chưa đầy đủ">
-              Một số chỉ số trong kỳ chưa đủ dữ liệu.
-            </Notice>
-          </div>
+          <p role="status" className="mt-3 text-xs text-[var(--sa-warning)]">
+            Một số chỉ số chưa đủ dữ liệu.
+          </p>
         ) : null}
       </Panel>
 
@@ -237,11 +235,11 @@ export default function AnalyticsPage() {
               <KpiCard label="MRR" value={moneyText(subscriptions?.mrr)} unavailable={subscriptions?.mrr === null || subscriptions?.mrr === undefined} />
               <KpiCard label="ARR" value={moneyText(subscriptions?.arr)} unavailable={subscriptions?.arr === null || subscriptions?.arr === undefined} />
               <KpiCard label="ARPU / shop trả phí" value={moneyText(subscriptions?.arpu_per_paid_shop)} unavailable={subscriptions?.arpu_per_paid_shop === null || subscriptions?.arpu_per_paid_shop === undefined} />
-              <KpiCard label="Phí SaaS thu ròng (mô phỏng)" value={moneyText(saasRevenue?.collected_net_in_period)} unavailable={saasRevenue?.collected_net_in_period === null || saasRevenue?.collected_net_in_period === undefined} hint="Sandbox; đã trừ hoàn phí, không phải tiền thật" />
+              <KpiCard label="Phí SaaS thu ròng (mô phỏng)" value={moneyText(saasRevenue?.collected_net_in_period)} unavailable={saasRevenue?.collected_net_in_period === null || saasRevenue?.collected_net_in_period === undefined} hint="Đã trừ hoàn phí; không phải tiền thật" />
               <KpiCard label="Churn rate" value={percentText(retention?.churn_rate)} unavailable={retention?.churn_rate === null || retention?.churn_rate === undefined} hint={retention?.churn_rate == null ? "Chưa đủ dữ liệu" : "Cùng nhóm shop trả phí đầu kỳ"} />
               <KpiCard label="Retention rate" value={percentText(retention?.retention_rate)} unavailable={retention?.retention_rate === null || retention?.retention_rate === undefined} hint={retention?.retention_rate == null ? "Chưa đủ dữ liệu" : `${retention?.retained_shops ?? 0}/${retention?.paid_shops_at_period_start ?? 0} shop còn lại`} />
               <KpiCard label="Trial-to-paid" value={percentText(trialToPaid?.rate)} unavailable={trialToPaid?.rate === null || trialToPaid?.rate === undefined} hint={trialToPaid?.rate == null ? "Chưa đủ thời gian quan sát" : `${trialToPaid?.converted ?? 0}/${trialToPaid?.cohort ?? 0} chuyển đổi`} />
-              <KpiCard label="Hóa đơn đã trả trong kỳ" value={numberText(saasRevenue?.paid_invoices)} unavailable={saasRevenue?.paid_invoices === null || saasRevenue?.paid_invoices === undefined} hint={saasRevenue?.environment ? `Môi trường: ${saasRevenue.environment}` : undefined} />
+              <KpiCard label="Hóa đơn đã trả trong kỳ" value={numberText(saasRevenue?.paid_invoices)} unavailable={saasRevenue?.paid_invoices === null || saasRevenue?.paid_invoices === undefined} hint={saasRevenue?.environment === "sandbox" ? "Dữ liệu thử nghiệm" : undefined} />
             </div>
           </section>
 

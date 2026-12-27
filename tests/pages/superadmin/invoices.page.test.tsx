@@ -126,6 +126,35 @@ describe("superadmin invoices PDF action", () => {
     expect(screen.queryByRole("button", { name: /Tải PDF hóa đơn/ })).toBeNull();
     expect(api.get).not.toHaveBeenCalled();
   });
+  it("labels an all-sandbox page once and preserves payment status and demo invoice numbers", async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: { data: [{ ...invoiceRow, invoice_number: "DEMO-SIM-001", environment: "sandbox" }] },
+    });
+    renderPage();
+    await screen.findByText("DEMO-SIM-001");
+
+    expect(screen.getByText("Dữ liệu thử nghiệm trên trang này. Không phát sinh tiền thật.")).toBeTruthy();
+    expect(screen.queryByText("Thử nghiệm", { exact: true })).toBeNull();
+    expect(screen.getByRole("cell", { name: "Đã thanh toán", exact: true })).toBeTruthy();
+  });
+
+  it("distinguishes sandbox and real invoices when a page contains both", async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({
+      data: {
+        data: [
+          { ...invoiceRow, invoice_number: "DEMO-SIM-001", environment: "sandbox" },
+          { ...invoiceRow, id: 11, invoice_number: "INV-002", environment: "production" },
+        ],
+      },
+    });
+    renderPage();
+    await screen.findByText("INV-002");
+
+    expect(screen.queryByText("Dữ liệu thử nghiệm trên trang này. Không phát sinh tiền thật.")).toBeNull();
+    expect(screen.getByText("Thử nghiệm", { exact: true })).toBeTruthy();
+    expect(screen.getByText("Thật", { exact: true })).toBeTruthy();
+  });
+
   it("filters invoices by cancelled status", async () => {
     renderPage();
     await screen.findByText("INV-001");

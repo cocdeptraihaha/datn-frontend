@@ -81,7 +81,7 @@ const OUTCOME_LABELS: Record<string, string> = {
   expired: "Hóa đơn đã hết hạn",
   expiry_missing: "Hóa đơn thiếu thời hạn",
   environment_invalid: "Môi trường không hợp lệ",
-  environment_unconfigured: "Chưa cấu hình môi trường sandbox",
+  environment_unconfigured: "Chưa cấu hình chế độ thử nghiệm",
   state_invalid: "Trạng thái hóa đơn không hợp lệ",
   subscription_cancelled: "Gói đăng ký đã hủy",
   plan_superseded: "Gói đã bị thay thế",
@@ -207,7 +207,7 @@ export default function BillingOperationsSection({
       const data = unwrapData<{ outcome?: string | null } | null>(response.data);
       const outcome = data?.outcome?.trim() || "processed";
       setLastOutcome(outcome);
-      toast.success(`Đã gửi sự kiện sandbox: ${OUTCOME_LABELS[outcome] ?? outcome}`);
+      toast.success(`Đã gửi sự kiện thử nghiệm: ${OUTCOME_LABELS[outcome] ?? outcome}`);
       void reconciliationQuery.refetch();
       onProcessed?.();
     } catch (error: unknown) {
@@ -218,7 +218,7 @@ export default function BillingOperationsSection({
         invoiceId: firstFieldError(apiFields, "payload"),
         amount: firstFieldError(apiFields, "payload"),
       });
-      const message = describeMutationError(error, "Không thể gửi sự kiện thanh toán sandbox.");
+      const message = describeMutationError(error, "Không thể gửi sự kiện thử nghiệm.");
       setApiError(message);
       toast.error(message);
     } finally {
@@ -229,8 +229,8 @@ export default function BillingOperationsSection({
   return (
     <>
       <Panel
-        title="Đối soát & sự kiện thanh toán sandbox"
-        description="Theo dõi các giao dịch mô phỏng cần đối soát."
+        title="Đối soát và thử giao dịch"
+        description="Dữ liệu thử nghiệm. Không phát sinh tiền thật."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {canManage ? (
@@ -239,7 +239,7 @@ export default function BillingOperationsSection({
                 onClick={openEventModal}
                 className={cn(SA_BTN, "min-h-9 px-3 text-xs", SA_FOCUS)}
               >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" /> Gửi sự kiện sandbox
+                <Send className="h-3.5 w-3.5" aria-hidden="true" /> Gửi sự kiện thử nghiệm
               </button>
             ) : null}
             <button
@@ -334,7 +334,7 @@ export default function BillingOperationsSection({
 
       {eventOpen ? (
         <Modal
-          title="Gửi sự kiện thanh toán sandbox"
+          title="Gửi sự kiện thử nghiệm"
           description="Thử luồng thanh toán SePay, không dùng tiền thật."
           onClose={() => setEventOpen(false)}
           wide
@@ -420,7 +420,7 @@ export default function BillingOperationsSection({
               <SaField htmlFor="sandbox-event-environment" label="Môi trường">
                 <input
                   id="sandbox-event-environment"
-                  value="sandbox"
+                  value="Thử nghiệm"
                   readOnly
                   disabled
                   className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
@@ -439,7 +439,7 @@ export default function BillingOperationsSection({
             {lastOutcome ? (
               <Notice
                 tone={lastOutcome === "processed" ? "success" : "warning"}
-                title={`Kết quả backend: ${lastOutcome}`}
+                title="Kết quả mô phỏng"
                 role="status"
               >
                 {OUTCOME_LABELS[lastOutcome] ?? lastOutcome}
@@ -465,7 +465,7 @@ export default function BillingOperationsSection({
                 disabled={saving}
                 className={cn(SA_BTN, SA_FOCUS)}
               >
-                {saving ? "Đang gửi sự kiện…" : "Gửi sự kiện sandbox"}
+                {saving ? "Đang gửi sự kiện…" : "Gửi sự kiện thử nghiệm"}
               </button>
             </div>
           </div>

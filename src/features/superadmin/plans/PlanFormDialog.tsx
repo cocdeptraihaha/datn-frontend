@@ -33,6 +33,10 @@ import { cn } from "@/lib/utils";
 import { COMMERCIAL_PLAN_LIMITS, MONITORING_PLAN_LIMITS, PLAN_AI_FEATURES, formatPlanLimit, readPlanLimit } from "@/lib/plan-entitlement-display";
 import type { PlanItem } from "./types";
 
+const FORM_SECTION = "min-w-0 space-y-3 rounded-xl border border-[var(--sa-border)] p-3 sm:p-4";
+const SECTION_TITLE = "px-1 text-sm font-semibold text-[var(--sa-text)]";
+const GRID_LABEL = cn(SA_LABEL, "sm:flex sm:min-h-8 sm:items-end");
+
 export default function PlanFormDialog({
   plan,
   onClose,
@@ -91,79 +95,85 @@ export default function PlanFormDialog({
   return (
     <Modal
       title={plan ? "Chỉnh Sửa Gói Cước" : "Tạo Gói Cước SaaS Mới"}
-      description="Cấu hình giá, thời hạn, hạn mức tài nguyên được thực thi và quyền AI của gói. Mô tả quyền lợi chỉ dùng để hiển thị."
       onClose={onClose}
       wide
     >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="plan-name" className={SA_LABEL}>Tên gói cước *</label>
-            <input
-              id="plan-name"
-              type="text"
-              aria-invalid={errors.name ? true : undefined}
-              aria-describedby={errors.name ? "plan-name-error" : undefined}
-              {...register("name")}
-              placeholder="VD: Pro Merchant"
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-            />
-            <FormFieldError id="plan-name-error" message={errors.name?.message} />
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4">
+        <fieldset className={FORM_SECTION}>
+          <legend className={SECTION_TITLE}>Thông tin gói</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="plan-name" className={SA_LABEL}>Tên gói cước *</label>
+              <input
+                id="plan-name"
+                type="text"
+                aria-invalid={errors.name ? true : undefined}
+                aria-describedby={errors.name ? "plan-name-error" : undefined}
+                {...register("name")}
+                placeholder="VD: Pro Merchant"
+                className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              />
+              <FormFieldError id="plan-name-error" message={errors.name?.message} />
+            </div>
+            <div>
+              <label htmlFor="plan-slug" className={SA_LABEL}>Slug định danh</label>
+              <input
+                id="plan-slug"
+                type="text"
+                aria-invalid={errors.slug ? true : undefined}
+                aria-describedby={errors.slug ? "plan-slug-error" : undefined}
+                {...register("slug")}
+                placeholder="pro-merchant"
+                className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              />
+              <FormFieldError id="plan-slug-error" message={errors.slug?.message} />
+            </div>
           </div>
-          <div>
-            <label htmlFor="plan-slug" className={SA_LABEL}>Slug định danh</label>
-            <input
-              id="plan-slug"
-              type="text"
-              aria-invalid={errors.slug ? true : undefined}
-              aria-describedby={errors.slug ? "plan-slug-error" : undefined}
-              {...register("slug")}
-              placeholder="pro-merchant"
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-            />
-            <FormFieldError id="plan-slug-error" message={errors.slug?.message} />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor="plan-price" className={GRID_LABEL}>Giá (VNĐ) *</label>
+              <input
+                id="plan-price"
+                type="number"
+                min="0"
+                aria-invalid={errors.price ? true : undefined}
+                aria-describedby={errors.price ? "plan-price-error" : undefined}
+                {...register("price")}
+                className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              />
+              <FormFieldError id="plan-price-error" message={errors.price?.message} />
+            </div>
+            <div>
+              <label htmlFor="plan-interval" className={GRID_LABEL}>Chu kỳ thanh toán</label>
+              <select id="plan-interval" {...register("interval")} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}>
+                <option value="month">Hàng tháng (Month)</option>
+                <option value="year">Hàng năm (Year)</option>
+              </select>
+              <FormFieldError id="plan-interval-error" message={errors.interval?.message} />
+            </div>
+            <div>
+              <label htmlFor="plan-trial-days" className={GRID_LABEL}>Thời gian dùng thử (ngày)</label>
+              <input
+                id="plan-trial-days"
+                type="number"
+                min="0"
+                max="365"
+                step="1"
+                aria-invalid={errors.trialDays ? true : undefined}
+                aria-describedby={errors.trialDays ? "plan-trial-days-error plan-trial-help" : "plan-trial-help"}
+                {...register("trialDays")}
+                className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
+              />
+              <FormFieldError id="plan-trial-days-error" message={errors.trialDays?.message} />
+              <p className="mt-1 text-xs text-[var(--sa-muted)]" id="plan-trial-help">0: dùng mặc định.</p>
+            </div>
           </div>
-          <div>
-            <label htmlFor="plan-price" className={SA_LABEL}>Giá (VNĐ) *</label>
-            <input
-              id="plan-price"
-              type="number"
-              min="0"
-              aria-invalid={errors.price ? true : undefined}
-              aria-describedby={errors.price ? "plan-price-error" : undefined}
-              {...register("price")}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-            />
-            <FormFieldError id="plan-price-error" message={errors.price?.message} />
-          </div>
-          <div>
-            <label htmlFor="plan-interval" className={SA_LABEL}>Chu kỳ thanh toán</label>
-            <select id="plan-interval" {...register("interval")} className={cn(SA_SELECT, "mt-1.5", SA_FOCUS)}>
-              <option value="month">Hàng tháng (Month)</option>
-              <option value="year">Hàng năm (Year)</option>
-            </select>
-            <FormFieldError id="plan-interval-error" message={errors.interval?.message} />
-          </div>
-          <div>
-            <label htmlFor="plan-trial-days" className={SA_LABEL}>Thời gian dùng thử (ngày)</label>
-            <input
-              id="plan-trial-days"
-              type="number"
-              min="0"
-              max="365"
-              step="1"
-              {...register("trialDays")}
-              className={cn(SA_INPUT, "mt-1.5", SA_FOCUS)}
-            />
-            <FormFieldError id="plan-trial-days-error" message={errors.trialDays?.message} />
-              <p className="mt-1 text-xs text-[var(--sa-muted)]">0 = thời gian dùng thử mặc định của nền tảng.</p>
-          </div>
-        </div>
+        </fieldset>
 
-        <fieldset className="space-y-2 rounded-xl border border-[var(--sa-border)] p-3">
-          <legend className={cn(SA_LABEL, "px-1")}>Hạn mức được thực thi</legend>
-          <p className="text-xs text-[var(--sa-muted)]">
-            Để trống = không giới hạn. Nhập 0 = không cấp thêm tài nguyên. Chỉ nhập số nguyên không âm.
+        <fieldset className={FORM_SECTION} aria-describedby="plan-limits-help">
+          <legend className={SECTION_TITLE}>Hạn mức</legend>
+          <p id="plan-limits-help" className="text-xs text-[var(--sa-muted)]">
+            Trống: không giới hạn · 0: không cấp thêm
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             {COMMERCIAL_PLAN_LIMITS.map((field) => {
@@ -171,7 +181,7 @@ export default function PlanFormDialog({
               const error = errors[field.formKey];
               return (
                 <div key={field.key} className="min-w-0">
-                  <label htmlFor={id} className={SA_LABEL}>{field.label} tối đa{field.unit ? " (MB)" : ""}</label>
+                  <label htmlFor={id} className={GRID_LABEL}>{field.label} tối đa{field.unit ? " (MB)" : ""}</label>
                   <input
                     id={id}
                     type="number"
@@ -190,9 +200,6 @@ export default function PlanFormDialog({
               );
             })}
           </div>
-          <p className="text-xs text-[var(--sa-muted)]">
-            Tên miền và database chỉ theo dõi; không dùng để chặn tăng tài nguyên.
-          </p>
           {plan ? (
             <dl className="grid gap-2 text-xs sm:grid-cols-2">
               {MONITORING_PLAN_LIMITS.filter((field) => readPlanLimit(plan.limits, field.key) !== undefined).map((field) => (
@@ -205,12 +212,12 @@ export default function PlanFormDialog({
           ) : null}
         </fieldset>
 
-        <fieldset className="space-y-2 rounded-xl border border-[var(--sa-border)] p-3">
-          <legend className={cn(SA_LABEL, "px-1")}>Quyền sử dụng AI</legend>
+        <fieldset className={FORM_SECTION}>
+          <legend className={SECTION_TITLE}>Quyền sử dụng AI</legend>
           <div className="grid gap-3 sm:grid-cols-3">
             {PLAN_AI_FEATURES.map(({ key, label }) => (
               <div key={key}>
-                <label htmlFor={"plan-" + key} className={SA_LABEL}>{label}</label>
+                <label htmlFor={"plan-" + key} className={GRID_LABEL}>{label}</label>
                 <select
                   id={"plan-" + key}
                   {...register(key)}
@@ -227,37 +234,39 @@ export default function PlanFormDialog({
             ))}
           </div>
           <p className="text-xs text-[var(--sa-muted)]">
-            Mặc định duy trì tương thích với gói cũ còn hiệu lực. Quyền của gói không thay thế quyền của người dùng hoặc cài đặt AI của cửa hàng.
+            Còn phụ thuộc quyền người dùng và cài đặt AI của cửa hàng.
           </p>
         </fieldset>
 
-        <div>
-          <label htmlFor="plan-features" className={SA_LABEL}>Mô tả quyền lợi (mỗi dòng một mục)</label>
-          <textarea
-            id="plan-features"
-            rows={3}
-            {...register("features")}
-            placeholder="Ví dụ: Hỗ trợ kỹ thuật qua email"
-            className={cn(SA_INPUT, "mt-1.5 resize-y py-2", SA_FOCUS)}
-          />
-          <p className="mt-1 text-xs text-[var(--sa-muted)]">Nội dung này chỉ hiển thị, không cấp quyền kỹ thuật.</p>
-          <FormFieldError id="plan-features-error" message={errors.features?.message} />
-        </div>
-
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" {...register("isActive")} className="h-4 w-4" />
-          Kích hoạt gói dịch vụ (cho phép cửa hàng đăng ký)
-        </label>
+        <fieldset className={FORM_SECTION}>
+          <legend className={SECTION_TITLE}>Hiển thị và đăng ký</legend>
+          <div>
+            <label htmlFor="plan-features" className={SA_LABEL}>Mô tả quyền lợi (mỗi dòng một mục)</label>
+            <textarea
+              id="plan-features"
+              rows={3}
+              {...register("features")}
+              placeholder="Ví dụ: Hỗ trợ kỹ thuật qua email"
+              className={cn(SA_INPUT, "mt-1.5 resize-y py-2", SA_FOCUS)}
+            />
+            <p className="mt-1 text-xs text-[var(--sa-muted)]">Mô tả hiển thị.</p>
+            <FormFieldError id="plan-features-error" message={errors.features?.message} />
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...register("isActive")} className="h-4 w-4 shrink-0" />
+            Cho phép đăng ký gói
+          </label>
+        </fieldset>
 
         {Object.keys(errors).length > 0 ? (
           <FieldError id="plan-form-summary" message="Vui lòng kiểm tra lại các trường được đánh dấu." />
         ) : null}
 
-        <div className="flex justify-end gap-2 border-t border-[var(--sa-border)] pt-4">
-          <button type="button" onClick={onClose} className={cn(SA_BTN_SECONDARY, SA_FOCUS)}>
+        <div className="grid grid-cols-2 gap-2 border-t border-[var(--sa-border)] pt-3 sm:flex sm:justify-end">
+          <button type="button" onClick={onClose} className={cn(SA_BTN_SECONDARY, "justify-center", SA_FOCUS)}>
             Hủy
           </button>
-          <button type="submit" disabled={isSubmitting} className={cn(SA_BTN, SA_FOCUS)}>
+          <button type="submit" disabled={isSubmitting} className={cn(SA_BTN, "justify-center", SA_FOCUS)}>
             {isSubmitting ? "Đang lưu…" : plan ? "Cập nhật gói" : "Tạo gói cước"}
           </button>
         </div>

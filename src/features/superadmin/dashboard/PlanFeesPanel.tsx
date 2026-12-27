@@ -69,7 +69,7 @@ export default function PlanFeesPanel({ months, canView = true }: { months: Plan
         </ul>
       </figure>
       <p className={cn("mt-3 text-xs leading-5", SA_MUTED)}>
-        Số tiền hóa đơn sandbox đã ghi nhận trước khi trừ hoàn phí; không phải doanh thu thật.
+        Dữ liệu thử nghiệm trước khi trừ hoàn phí; không phải doanh thu thật.
       </p>
     </Panel>
   );

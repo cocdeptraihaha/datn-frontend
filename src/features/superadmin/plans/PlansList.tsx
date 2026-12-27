@@ -65,7 +65,7 @@ export default function PlansList() {
       <PageHeader
         eyebrow="Gói cước & thanh toán"
         title="Gói cước SaaS (Plans)"
-        description="Định nghĩa bậc gói, giá, chu kỳ, dùng thử, hạn mức sản phẩm/nhân viên/dung lượng media và quyền AI. Tên miền và database chỉ theo dõi. Không xóa gói đã dùng; hãy tắt hoạt động để giữ lịch sử."
+        description="Quản lý gói cước và quyền lợi. Tắt gói đã dùng để giữ lịch sử."
         actions={
           <>
             {canManage ? (

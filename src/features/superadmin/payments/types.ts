@@ -35,6 +35,12 @@ export type PaymentStats = {
   webhook_failure_samples?: WebhookFailureSample[] | null;
 };
 
+export function paymentEventTotal(stats?: PaymentStats | null): number | null {
+  const sandbox = stats?.sandbox_payment_events;
+  const real = stats?.real_payment_events;
+  return sandbox == null && real == null ? null : (sandbox ?? 0) + (real ?? 0);
+}
+
 export type TenantPaymentRow = {
   tenant?: { id?: string; name?: string | null; status?: string | null } | null;
   available?: boolean;

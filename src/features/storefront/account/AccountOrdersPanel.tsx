@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Loader2, Package, X } from "lucide-react";
+import { PaginationControls } from "@/components/ui/PaginationControls";
 import { OrderHistoryTable } from "@/components/storefront/OrderHistoryTable";
 import { OrderReceiptActions } from "@/components/storefront/OrderReceiptActions";
 import {
@@ -208,29 +209,15 @@ export default function AccountOrdersPanel({ active, initialOrderNumber }: { act
             }}
           />
           {pageInfo && pageInfo.lastPage > 1 && (
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setOrdersPage((page) => Math.max(1, page - 1))}
-                disabled={pageInfo.page <= 1}
-                className="rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Trước
-              </button>
-              <span className="text-sm text-tenant-foreground/70">
-                Trang {pageInfo.page}/{pageInfo.lastPage}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setOrdersPage((page) => Math.min(pageInfo.lastPage, page + 1))
-                }
-                disabled={pageInfo.page >= pageInfo.lastPage}
-                className="rounded-md border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-sm font-medium text-tenant-foreground hover:bg-tenant-background disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Sau
-              </button>
-            </div>
+            <PaginationControls
+              page={pageInfo.page}
+              lastPage={pageInfo.lastPage}
+              onPageChange={setOrdersPage}
+              busy={ordersQuery.isFetching}
+              label="Phân trang đơn hàng"
+              variant="storefront"
+              className="justify-center pt-2"
+            />
           )}
         </div>
       )}

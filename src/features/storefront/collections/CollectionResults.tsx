@@ -1,6 +1,7 @@
 "use client";
 
 import { ShoppingBag } from "lucide-react";
+import { PaginationControls } from "@/components/ui/PaginationControls";
 import ProductCard, { type ProductData } from "@/components/storefront/ProductCard";
 
 interface CollectionResultsProps {
@@ -82,27 +83,15 @@ export default function CollectionResults({
       )}
 
       {lastPage > 1 ? (
-        <div className="mt-8 flex items-center justify-center gap-3 text-sm">
-          <button
-            type="button"
-            onClick={() => onPageChange(Math.max(1, page - 1))}
-            disabled={page <= 1 || loading}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-xs font-medium text-tenant-foreground disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
-          >
-            Trang trước
-          </button>
-          <span className="text-xs sf-muted">
-            Trang {page} / {lastPage}
-          </span>
-          <button
-            type="button"
-            onClick={() => onPageChange(Math.min(lastPage, page + 1))}
-            disabled={page >= lastPage || loading}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-xs font-medium text-tenant-foreground disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
-          >
-            Trang sau
-          </button>
-        </div>
+        <PaginationControls
+          page={page}
+          lastPage={lastPage}
+          onPageChange={onPageChange}
+          busy={loading}
+          label="Phân trang sản phẩm"
+          variant="storefront"
+          className="mt-8 justify-center"
+        />
       ) : null}
     </>
   );

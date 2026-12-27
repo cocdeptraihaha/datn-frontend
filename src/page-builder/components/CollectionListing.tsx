@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
+import { PaginationControls } from "@/components/ui/PaginationControls";
 import api from "@/lib/api";
 import { unwrapList, unwrapMeta } from "@/lib/apiEnvelope";
 import type { CategoryTreeSource } from "@/lib/category-tree";
@@ -285,27 +286,15 @@ export default function CollectionListing({
           )}
 
           {(showPagination || hasSearch) && lastPage > 1 ? (
-            <div className="mt-8 flex items-center justify-center gap-3 text-sm">
-              <button
-                type="button"
-                onClick={() => changePage(Math.max(1, page - 1))}
-                disabled={page <= 1 || loading}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-xs font-medium text-tenant-foreground disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
-              >
-                Trang trước
-              </button>
-              <span className="text-xs sf-muted">
-                Trang {page} / {lastPage}
-              </span>
-              <button
-                type="button"
-                onClick={() => changePage(Math.min(lastPage, page + 1))}
-                disabled={page >= lastPage || loading}
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-tenant-foreground/10 bg-tenant-surface px-3 py-1.5 text-xs font-medium text-tenant-foreground disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-tenant-primary"
-              >
-                Trang sau
-              </button>
-            </div>
+            <PaginationControls
+              page={page}
+              lastPage={lastPage}
+              onPageChange={changePage}
+              busy={loading}
+              label="Phân trang sản phẩm"
+              variant="storefront"
+              className="mt-8 justify-center"
+            />
           ) : null}
         </div>
       </div>

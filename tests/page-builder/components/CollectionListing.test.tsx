@@ -157,6 +157,15 @@ describe("CollectionListing", () => {
     expect(pushMock).toHaveBeenLastCalledWith(
       "/lshop/collections/all?search=chao&sort=price_asc&page=3",
     );
+    expect(screen.getByRole("button", { name: "Trang 2" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("button", { name: "Trang 1" }));
+    expect(pushMock).toHaveBeenLastCalledWith(
+      "/lshop/collections/all?search=chao&sort=price_asc",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Trang cuối" }));
+    expect(pushMock).toHaveBeenLastCalledWith(
+      "/lshop/collections/all?search=chao&sort=price_asc&page=3",
+    );
   });
 
   it("defaults storefront search sorting to relevance and pushes price sort to the URL", async () => {

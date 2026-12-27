@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
+import { PaginationControls } from "@/components/ui/PaginationControls";
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { MobileResourceCards, useCompactResource, type MobileResourceLayout } from "./MobileResourceCards";
 import { cn } from "@/lib/utils";
@@ -416,27 +417,10 @@ export function SaPagination({
         Hiển thị {first}–{last} trong {total.toLocaleString("vi-VN")} {itemLabel}
         {busy ? <span className="ml-2">đang cập nhật…</span> : null}
       </p>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => onPageChange(page - 1)}
-          disabled={page <= 1 || busy}
-          className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5", SA_FOCUS)}
-        >
-          Trang trước
-        </button>
-        <span className="text-xs tabular-nums text-[var(--sa-muted)]">
-          {page} / {lastPage}
-        </span>
-        <button
-          type="button"
-          onClick={() => onPageChange(page + 1)}
-          disabled={page >= lastPage || busy}
-          className={cn(SA_BTN_SECONDARY, "min-h-9 px-2.5", SA_FOCUS)}
-        >
-          Trang sau
-        </button>
-      </div>
+      <PaginationControls
+        page={page} lastPage={lastPage} onPageChange={onPageChange} busy={busy}
+        variant="superadmin" label={`Phân trang ${itemLabel}`} className="w-full sm:w-[28rem]"
+      />
     </div>
   );
 }

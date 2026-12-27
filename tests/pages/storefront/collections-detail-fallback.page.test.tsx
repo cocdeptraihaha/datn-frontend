@@ -155,8 +155,16 @@ describe("CollectionFallbackPage", () => {
     const allLink = screen.getByRole("link", { name: "Tất cả sản phẩm" });
     expect(allLink.getAttribute("href")).toBe("/collections/all?search=chao&sort=price_asc");
 
-    expect(screen.getByText("Trang 2 / 3")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Trang 2" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
+    expect(navigation.pushMock).toHaveBeenLastCalledWith(
+      "/lshop/collections/all?search=chao&sort=price_asc&page=3",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Trang 1" }));
+    expect(navigation.pushMock).toHaveBeenLastCalledWith(
+      "/lshop/collections/all?search=chao&sort=price_asc",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Trang cuối" }));
     expect(navigation.pushMock).toHaveBeenLastCalledWith(
       "/lshop/collections/all?search=chao&sort=price_asc&page=3",
     );

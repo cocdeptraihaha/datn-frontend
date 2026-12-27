@@ -384,23 +384,35 @@ describe("account page", () => {
     expect(screen.queryByRole("button", { name: "Xóa tìm kiếm" })).toBeNull();
   });
 
-  it("paginates all orders with default empty filters", async () => {
+  it("paginates all orders with icons and numbered page jumps, preserving filters", async () => {
     ordersMock.orders = [
       { id: 1, order_number: "ORD-1", status: "open", grand_total: 1000, created_at: "2026-12-18T10:00:00Z" },
     ];
-    ordersMock.pageInfo = { page: 1, lastPage: 2, perPage: 1, total: 2 };
+    ordersMock.pageInfo = { page: 1, lastPage: 5, perPage: 1, total: 5 };
     renderAccount();
-    expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 4)).toEqual([1, true, null, {}]);
+    const lastCall = () => historyMock.calls[historyMock.calls.length - 1];
+    const pageButton = (name: string) =>
+      within(screen.getByRole("navigation", { name: "Phân trang đơn hàng" })).getByRole("button", { name }) as HTMLButtonElement;
 
-    expect(screen.getByText("Trang 1/2")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Trước" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Sau" }));
-    await waitFor(() => expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 4)).toEqual([2, true, null, {}]));
-    expect(screen.getByText("Trang 2/2")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Sau" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Trước" }));
-    await waitFor(() => expect(historyMock.calls[historyMock.calls.length - 1]?.slice(0, 4)).toEqual([1, true, null, {}]));
-    expect(screen.getByText("Trang 1/2")).toBeTruthy();
+    expect(lastCall()?.slice(0, 4)).toEqual([1, true, null, {}]);
+    expect(pageButton("Trang 1").getAttribute("aria-current")).toBe("page");
+    expect(pageButton("Trang đầu").disabled).toBe(true);
+    expect(pageButton("Trang trước").disabled).toBe(true);
+    fireEvent.click(pageButton("Trang 2"));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([2, true, null, {}]));
+    expect(pageButton("Trang 2").getAttribute("aria-current")).toBe("page");
+    fireEvent.click(pageButton("Trang sau"));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([3, true, null, {}]));
+    fireEvent.click(pageButton("Trang cuối"));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([5, true, null, {}]));
+    expect(pageButton("Trang 5").getAttribute("aria-current")).toBe("page");
+    expect(pageButton("Trang cuối").disabled).toBe(true);
+    expect(pageButton("Trang sau").disabled).toBe(true);
+    fireEvent.click(pageButton("Trang trước"));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([4, true, null, {}]));
+    fireEvent.click(pageButton("Trang đầu"));
+    await waitFor(() => expect(lastCall()?.slice(0, 4)).toEqual([1, true, null, {}]));
+    expect(pageButton("Trang 1").getAttribute("aria-current")).toBe("page");
   });
 
   it("opens details before showing resume and paid-only receipt actions for matching orders", async () => {

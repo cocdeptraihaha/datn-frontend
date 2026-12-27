@@ -106,7 +106,7 @@ describe("SuperAdminPaymentsPage unmatched queue", () => {
     expect(screen.getByText("Kết nối thử nghiệm. Tiền đơn hàng chuyển trực tiếp về cửa hàng.")).toBeTruthy();
     expect(screen.getByText("Webhook lỗi: 4")).toBeTruthy();
     expect(screen.queryByText(/Sandbox:|Thật:/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Chi tiết", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Chi tiết$/ }));
 
     const detail = await screen.findByRole("dialog");
     expect(await within(detail).findByText("618", { exact: true })).toBeTruthy();

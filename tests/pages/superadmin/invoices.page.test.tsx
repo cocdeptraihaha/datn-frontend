@@ -135,7 +135,7 @@ describe("superadmin invoices PDF action", () => {
 
     expect(screen.getByText("Dữ liệu thử nghiệm trên trang này. Không phát sinh tiền thật.")).toBeTruthy();
     expect(screen.queryByText("Thử nghiệm", { exact: true })).toBeNull();
-    expect(screen.getByRole("cell", { name: "Đã thanh toán", exact: true })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: /^Đã thanh toán$/ })).toBeTruthy();
   });
 
   it("distinguishes sandbox and real invoices when a page contains both", async () => {

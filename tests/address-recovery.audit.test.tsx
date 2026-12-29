@@ -9,6 +9,7 @@ import { customerAddressesQueryKey, parseCustomerAddressesResponse } from "@/lib
 import CheckoutView from "@/features/checkout/CheckoutView";
 import AccountAddressPanel from "@/features/storefront/account/AccountAddressPanel";
 import LocationsPage from "@/app/(app)/admin/locations/page";
+import { AdminAccessProvider } from "@/components/admin/AdminAccessProvider";
 import type { TenantCustomer } from "@/components/storefront/CustomerAuthProvider";
 
 const { auth, push, apiMock, customerMock } = vi.hoisted(() => ({
@@ -77,6 +78,7 @@ beforeEach(() => {
     if (url === "/cart") return Promise.resolve({data:{data:{items:[{id:11,quantity:1,variant:{price:"100000.00",product:{name:"Test product"}}}]}}});
     if (url === "/checkout/sepay-bank-hub") return Promise.resolve({data:{data:{available:false}}});
     if (url === "/tenant-info") return Promise.resolve({data:{data:{status:"active",open_for_sales:true}}});
+    if (url === "/admin/access-context") return Promise.resolve({data:{data:{tenant:"warehouse-test",role:"owner",permissions:["*"],stores:[{id:"warehouse-test",name:"Warehouse test",domain:null,role:"owner"}]}}});
     return Promise.resolve({data:{data:[]}});
   });
   apiMock.post.mockImplementation((url: string) => Promise.resolve({data:{data:url==="/checkout/quote"?quote:{id:3,code:"WH01",name:"Test warehouse",is_active:true}}}));
@@ -225,8 +227,8 @@ describe("real address picker integration (no live requests)", () => {
   });
   it("warehouse create: after 422 address rejection, can change province/ward and retry with corrected composed address",async()=>{
     const c=makeClient(); apiMock.post.mockRejectedValueOnce({response:{status:422,data:{errors:{province_id:["Test invalid province"]}}}});
-    render(wrapper(c,<LocationsPage/>));
-    fireEvent.click(screen.getByRole("button",{name:"Thêm kho"}));
+    render(wrapper(c,<AdminAccessProvider><LocationsPage/></AdminAccessProvider>));
+    fireEvent.click(await screen.findByRole("button",{name:"Thêm kho"}));
     fireEvent.change(byId("location-code"),{target:{value:"WH01"}});
     fireEvent.change(byId("location-name"),{target:{value:"Test warehouse"}});
     fireEvent.change(byId("location-address-street"),{target:{value:"12 Old"}});

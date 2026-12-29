@@ -122,7 +122,7 @@ describe("OrderRefundPanel", () => {
     const row = screen.getByTestId("refund-row-4");
     fireEvent.click(within(row).getByRole("button", { name: "Duyệt" }));
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("/admin/refunds/4/approve"),
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/4/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(onChanged).toHaveBeenCalled();
   });
@@ -165,7 +165,7 @@ describe("OrderRefundPanel", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/admin/refunds/5/reject", {
         reason: "Thiếu chứng từ",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(onChanged).toHaveBeenCalled();
   });

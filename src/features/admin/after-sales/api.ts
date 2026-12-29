@@ -11,6 +11,11 @@ import type {
   AfterSalesRefundReconcileSucceededInput,
 } from "./types";
 
+const tenantConfig = (tenantId: string) => {
+  if (!tenantId) throw new Error("Missing tenant context");
+  return { headers: { "X-Tenant-Id": tenantId } };
+};
+
 const enc = (value: string | number) => encodeURIComponent(String(value));
 
 export const afterSalesAdminEndpoints = {
@@ -44,14 +49,14 @@ export const afterSalesAdminEndpoints = {
 
 export const uploadAfterSalesEvidence = async (
   file: File,
-  tenantId?: string | null,
+  tenantId: string,
 ): Promise<number> => {
   const form = new FormData();
   form.append("file", file);
   const response = await api.post(afterSalesAdminEndpoints.evidence, form, {
     headers: {
       "Content-Type": "multipart/form-data",
-      ...(tenantId ? { "X-Tenant-Id": tenantId } : {}),
+      ...tenantConfig(tenantId).headers,
     },
   });
   const id = unwrapEntity<{ id?: number }>(response.data)?.id;
@@ -83,31 +88,34 @@ export const fetchAfterSalesEvidenceBlob = async (
 export const decideAfterSalesRequest = async (
   id: string | number,
   decision: "accept" | "reject",
+  tenantId: string,
   note?: string,
 ) => {
   const response = await api.post(afterSalesAdminEndpoints.decision(id), {
     decision,
     ...(note !== undefined ? { note } : {}),
-  });
+  }, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
-export const markAfterSalesReceived = async (id: string | number) => {
-  const response = await api.post(afterSalesAdminEndpoints.markReceived(id));
+export const markAfterSalesReceived = async (id: string | number, tenantId: string) => {
+  const response = await api.post(afterSalesAdminEndpoints.markReceived(id), undefined, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const inspectAfterSalesRequest = async (
   id: string | number,
+  tenantId: string,
   input: AfterSalesInspectInput,
 ) => {
-  const response = await api.post(afterSalesAdminEndpoints.inspect(id), input);
+  const response = await api.post(afterSalesAdminEndpoints.inspect(id), input, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const proposeAfterSalesConversion = async (
   id: string | number,
   refundAmountDong: number,
+  tenantId: string,
   note?: string,
 ) => {
   const response = await api.post(
@@ -116,62 +124,68 @@ export const proposeAfterSalesConversion = async (
       refund_amount_dong: refundAmountDong,
       ...(note !== undefined ? { note } : {}),
     },
+    tenantConfig(tenantId),
   );
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const shipAfterSalesExchange = async (
   id: string | number,
+  tenantId: string,
   input: AfterSalesReplacementInput,
 ) => {
-  const response = await api.post(afterSalesAdminEndpoints.shipExchange(id), input);
+  const response = await api.post(afterSalesAdminEndpoints.shipExchange(id), input, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
-export const confirmExchangeDelivered = async (id: string | number) => {
+export const confirmExchangeDelivered = async (id: string | number, tenantId: string) => {
   const response = await api.post(
-    afterSalesAdminEndpoints.confirmExchangeDelivered(id),
+    afterSalesAdminEndpoints.confirmExchangeDelivered(id), undefined, tenantConfig(tenantId),
   );
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
-export const startAfterSalesRefund = async (id: string | number) => {
-  const response = await api.post(afterSalesAdminEndpoints.startRefund(id));
+export const startAfterSalesRefund = async (id: string | number, tenantId: string) => {
+  const response = await api.post(afterSalesAdminEndpoints.startRefund(id), undefined, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const confirmAfterSalesRefund = async (
   id: string | number,
+  tenantId: string,
   input: AfterSalesRefundConfirmInput,
 ) => {
   const response = await api.post(
     afterSalesAdminEndpoints.confirmRefund(id),
-    input,
+    input, tenantConfig(tenantId),
   );
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const reportAfterSalesRefundFailure = async (
   id: string | number,
+  tenantId: string,
   input: AfterSalesRefundFailureInput,
 ) => {
-  const response = await api.post(afterSalesAdminEndpoints.failRefund(id), input);
+  const response = await api.post(afterSalesAdminEndpoints.failRefund(id), input, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const reconcileAfterSalesRefundFailed = async (
   id: string | number,
+  tenantId: string,
   input: AfterSalesRefundReconcileFailedInput,
 ) => {
-  const response = await api.post(afterSalesAdminEndpoints.reconcileRefund(id), input);
+  const response = await api.post(afterSalesAdminEndpoints.reconcileRefund(id), input, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 
 export const reconcileAfterSalesRefundSucceeded = async (
   id: string | number,
+  tenantId: string,
   input: AfterSalesRefundReconcileSucceededInput,
 ) => {
-  const response = await api.post(afterSalesAdminEndpoints.reconcileRefund(id), input);
+  const response = await api.post(afterSalesAdminEndpoints.reconcileRefund(id), input, tenantConfig(tenantId));
   return unwrapEntity<AfterSalesRequestRow>(response.data);
 };
 

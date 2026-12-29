@@ -933,6 +933,7 @@ export default function AfterSalesForm({
           <h5 className="text-sm font-medium text-tenant-foreground">
             Tài khoản nhận tiền
           </h5>
+          <p className="text-xs text-tenant-foreground/70">Có thể để trống cả ba trường. Khi khoản hoàn cần xử lý, cửa hàng sẽ gửi liên kết bảo mật để bạn cung cấp thông tin qua email đã dùng đặt hàng. Không gửi thông tin ngân hàng qua email.</p>
           <div className="space-y-1">
             <label
               htmlFor={`${idPrefix}-bank`}

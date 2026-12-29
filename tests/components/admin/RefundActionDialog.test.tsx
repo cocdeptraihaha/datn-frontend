@@ -35,6 +35,7 @@ describe("RefundActionDialog", () => {
 
     render(
       <RefundActionDialog
+        tenantId="shop-a"
         kind="reject"
         refund={refund}
         onClose={onClose}
@@ -64,6 +65,7 @@ describe("RefundActionDialog", () => {
 
     render(
       <RefundActionDialog
+        tenantId="shop-a"
         kind="confirm"
         refund={refund}
         onClose={onClose}
@@ -86,7 +88,7 @@ describe("RefundActionDialog", () => {
     expect(api.post).toHaveBeenCalledWith("/admin/refunds/3/confirm", {
       reference: "BANK-1",
       proof_note: "Đã hoàn tiền",
-    });
+    }, { headers: { "X-Tenant-Id": "shop-a" } });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.keyDown(window, { key: "Escape" });
@@ -113,6 +115,7 @@ describe("RefundActionDialog", () => {
 
     render(
       <RefundActionDialog
+        tenantId="shop-a"
         kind="reject"
         refund={refund}
         onClose={onClose}

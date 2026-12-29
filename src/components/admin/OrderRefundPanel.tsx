@@ -17,15 +17,19 @@ export default function OrderRefundPanel({
   order: RefundOrderLike;
   onChanged?: () => void | Promise<void>;
 }) {
+  const access = useOptionalAdminAccess();
+  if (!access?.tenantId || access.loading || access.switchingStoreId) return null;
   return (
-    <OrderRefundPanelContent key={order.id} order={order} onChanged={onChanged} />
+    <OrderRefundPanelContent key={`${access.tenantId}:${order.id}`} tenantId={access.tenantId} order={order} onChanged={onChanged} />
   );
 }
 
 function OrderRefundPanelContent({
+  tenantId,
   order,
   onChanged,
 }: {
+  tenantId: string;
   order: RefundOrderLike;
   onChanged?: () => void | Promise<void>;
 }) {
@@ -39,6 +43,7 @@ function OrderRefundPanelContent({
     (row) => !isAfterSaleLinkedRefund(row),
   );
   const actions = useRefundActions({
+    tenantId,
     refetchList: async () => {
       await onChanged?.();
     },
@@ -78,6 +83,8 @@ function OrderRefundPanelContent({
             isOwner={isOwner}
             embedded
             busyId={actions.busyId}
+            resendingId={actions.resendingId}
+            onResend={(target) => void actions.resendRecipientLink(target)}
             onApprove={(target) => void actions.approve(target)}
             onAction={(kind, target) =>
               actions.setActionTarget({ kind, row: target })
@@ -88,6 +95,7 @@ function OrderRefundPanelContent({
 
       {actions.actionTarget ? (
         <RefundActionDialog
+          tenantId={tenantId}
           kind={actions.actionTarget.kind}
           refund={actions.actionTarget.row}
           onClose={actions.closeAction}

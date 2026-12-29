@@ -107,7 +107,7 @@ export default function AfterSalesInspectDialog({
     setBusy(true);
     setFormError(null);
     try {
-      await inspectAfterSalesRequest(row.id, {
+      await inspectAfterSalesRequest(row.id, tenantId, {
         lines: items.map((item) => {
           const key = String(item.order_item_id);
           const quantity = Number(received[key] ?? 0);

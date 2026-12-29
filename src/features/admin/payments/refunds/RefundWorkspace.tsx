@@ -20,7 +20,7 @@ export default function RefundWorkspace({
   refundId?: number | null;
 }) {
   const list = useRefundList(tenantId, refundId);
-  const actions = useRefundActions({ refetchList: list.query.refetch });
+  const actions = useRefundActions({ refetchList: list.query.refetch, tenantId });
   const { query, rows, pageInfo, meta, setPage } = list;
 
   return (
@@ -104,6 +104,8 @@ export default function RefundWorkspace({
                 isDetail={refundId !== null}
                 isOwner={isOwner}
                 busyId={actions.busyId}
+                resendingId={actions.resendingId}
+                onResend={(target) => void actions.resendRecipientLink(target)}
                 onApprove={(target) => void actions.approve(target)}
                 onAction={(kind, target) =>
                   actions.setActionTarget({ kind, row: target })
@@ -135,6 +137,7 @@ export default function RefundWorkspace({
 
       {actions.actionTarget ? (
         <RefundActionDialog
+          tenantId={tenantId}
           kind={actions.actionTarget.kind}
           refund={actions.actionTarget.row}
           onClose={actions.closeAction}

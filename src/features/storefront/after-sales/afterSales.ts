@@ -514,9 +514,11 @@ export const buildAfterSalesPayload = (input: {
         Number(input.customAmountDong ?? 0),
       );
     }
-    payload.bank_name = input.bankName;
-    payload.bank_account_number = input.bankAccountNumber.trim();
-    payload.bank_account_holder = input.bankAccountHolder.trim();
+    if (input.bankName.trim() && input.bankAccountNumber.trim() && input.bankAccountHolder.trim()) {
+      payload.bank_name = input.bankName.trim();
+      payload.bank_account_number = input.bankAccountNumber.trim();
+      payload.bank_account_holder = input.bankAccountHolder.trim();
+    }
   }
   if (input.type === "exchange" && input.shippingAddress) {
     payload.shipping_address = input.shippingAddress;
@@ -612,13 +614,14 @@ export const validateAfterSales = (
     } else if (input.selectedValueDong > max) {
       errors.amount = "Giá trị sản phẩm đã chọn vượt quá mức hoàn tối đa.";
     }
-    if (input.bankName.trim() === "") errors.bankName = "Vui lòng chọn ngân hàng.";
-    if (input.bankAccountNumber.trim() === "") {
+    const hasBankDetails = Boolean(input.bankName.trim() || input.bankAccountNumber.trim() || input.bankAccountHolder.trim());
+    if (hasBankDetails && input.bankName.trim() === "") errors.bankName = "Vui lòng chọn ngân hàng.";
+    if (hasBankDetails && input.bankAccountNumber.trim() === "") {
       errors.bankAccountNumber = "Vui lòng nhập số tài khoản.";
-    } else if (!/^\d{4,34}$/.test(input.bankAccountNumber.trim())) {
+    } else if (hasBankDetails && !/^\d{4,34}$/.test(input.bankAccountNumber.trim())) {
       errors.bankAccountNumber = "Số tài khoản gồm 4 đến 34 chữ số.";
     }
-    if (input.bankAccountHolder.trim() === "") {
+    if (hasBankDetails && input.bankAccountHolder.trim() === "") {
       errors.bankAccountHolder = "Vui lòng nhập tên chủ tài khoản.";
     }
   }

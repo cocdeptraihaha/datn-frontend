@@ -32,6 +32,7 @@ import {
   afterSalesSecondaryButtonClass,
 } from "./AfterSalesShared";
 import { useAfterSalesDetail } from "./useAfterSalesDetail";
+import AfterSalesRefundRecordActions from "./AfterSalesRefundRecordActions";
 import type { AfterSalesRequestRow } from "./types";
 
 export default function AfterSalesReviewDialog({
@@ -85,6 +86,7 @@ export default function AfterSalesReviewDialog({
       await decideAfterSalesRequest(
         row.id,
         decision,
+        tenantId,
         decision === "reject" ? rejectReason.trim() : undefined,
       );
       await refresh();
@@ -283,6 +285,14 @@ export default function AfterSalesReviewDialog({
                     ? "Đã từ chối"
                     : "Chờ duyệt"}
             </p>
+            <AfterSalesRefundRecordActions row={row} tenantId={tenantId}
+              authoritative={detailQuery.data === row && !detailQuery.isFetching && !detailQuery.isError}
+              busy={busy !== null} onChanged={refresh} />
+            {row.conversion?.status === "accepted" ? (
+              <p className="mt-2 text-[var(--app-muted-foreground)]">
+                Số tiền hoàn đã được chốt khi khách đồng ý chuyển hình thức.
+              </p>
+            ) : null}
             {row.refund.reference ? (
               <p className="mt-1 text-[var(--app-muted-foreground)]">
                 Mã giao dịch: {row.refund.reference}

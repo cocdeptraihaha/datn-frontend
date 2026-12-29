@@ -1,14 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import AdminFormDialog from "@/components/admin/AdminFormDialog";
-import { getApiErrorMessage } from "@/components/admin/paymentOperations";
+import { getApiErrorMessage, getFieldError } from "@/components/admin/paymentOperations";
 import { formatMoney, parseVndAmount } from "@/lib/format";
 import {
-  approvedAmountDong,
   hasAllowedAction,
   requestCode,
 } from "./after-sales-utils";
@@ -65,13 +64,8 @@ export default function AfterSalesReplacementDialog({
   const [busy, setBusy] = useState<"ship" | "convert" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [convertOpen, setConvertOpen] = useState(false);
-  const [convertAmount, setConvertAmount] = useState(
-    String(
-      approvedAmountDong(row) ||
-        Number(row.selected_paid_total_dong ?? 0) ||
-        "",
-    ),
-  );
+  const [editedConvertAmount, setEditedConvertAmount] = useState<string | null>(null);
+  const proposalInFlight = useRef(false);
   const [convertNote, setConvertNote] = useState("");
 
   const carrier =
@@ -80,10 +74,17 @@ export default function AfterSalesReplacementDialog({
   const hasActionList = Array.isArray(row.allowed_actions);
   const canShip =
     !hasActionList || hasAllowedAction(row, "ship_replacement");
-  const canPropose =
-    isOwner &&
-    !conversionPending &&
-    (hasAllowedAction(row, "propose_conversion") || !hasActionList);
+  const canPropose = isOwner && !conversionPending && hasAllowedAction(row, "propose_conversion");
+  // The server computes the cap from inspected goods and remaining refundable
+  // payment; a missing/invalid cap never falls back to selected or original value.
+  const rawCap = detailQuery.isFetching || detailQuery.isError ? null : detailQuery.data?.conversion_max_refund_dong;
+  const conversionMax = typeof rawCap === "number" && Number.isSafeInteger(rawCap) && rawCap >= 0 ? rawCap : null;
+  const convertAmount = editedConvertAmount ?? (conversionMax !== null && conversionMax > 0 ? String(conversionMax) : "");
+  const parsedConversionAmount = parseVndAmount(convertAmount);
+  const canSubmitConversion = canPropose && conversionMax !== null && conversionMax > 0 &&
+    parsedConversionAmount !== null && parsedConversionAmount >= 1 && parsedConversionAmount <= conversionMax;
+  const invalidConversionAmount = conversionMax !== null && conversionMax > 0 &&
+    (parsedConversionAmount === null || parsedConversionAmount < 1 || parsedConversionAmount > conversionMax);
 
   const refresh = async () => {
     await Promise.all([
@@ -95,7 +96,7 @@ export default function AfterSalesReplacementDialog({
   };
 
   const submit = async () => {
-    if (busy) return;
+    if (busy || conversionPending || !canShip) return;
     if (carrier === "") {
       setFormError("Vui lòng chọn đơn vị vận chuyển.");
       return;
@@ -107,7 +108,7 @@ export default function AfterSalesReplacementDialog({
     setBusy("ship");
     setFormError(null);
     try {
-      await shipAfterSalesExchange(row.id, {
+      await shipAfterSalesExchange(row.id, tenantId, {
         carrier,
         tracking_number: tracking.trim(),
       });
@@ -128,32 +129,33 @@ export default function AfterSalesReplacementDialog({
   };
 
   const submitConversion = async () => {
-    if (busy) return;
-    const amount = parseVndAmount(convertAmount);
-    if (amount === null || amount <= 0) {
-      setFormError("Số tiền hoàn phải lớn hơn 0.");
-      return;
-    }
+    if (busy || proposalInFlight.current || !canSubmitConversion || parsedConversionAmount === null) return;
+    proposalInFlight.current = true;
+    // Preserve the attempted amount if the server returns a lower cap; never silently reduce it.
+    setEditedConvertAmount(String(parsedConversionAmount));
     setBusy("convert");
     setFormError(null);
     try {
       await proposeAfterSalesConversion(
         row.id,
-        amount,
+        parsedConversionAmount,
+        tenantId,
         convertNote.trim() === "" ? undefined : convertNote.trim(),
       );
       await refresh();
       toast.success("Đã gửi đề nghị chuyển sang trả hàng và hoàn tiền.");
       onClose();
     } catch (error: unknown) {
-      console.error("[admin-after-sales] propose conversion failed", error);
-      const message = getApiErrorMessage(
+      const message = getFieldError(error, "refund_amount_dong") ?? getApiErrorMessage(
         error,
         "Không thể gửi đề nghị chuyển hình thức.",
       );
       setFormError(message);
       toast.error(message);
+      // The cap may have changed since this dialog was opened.
+      await detailQuery.refetch();
     } finally {
+      proposalInFlight.current = false;
       setBusy(null);
     }
   };
@@ -298,14 +300,25 @@ export default function AfterSalesReplacementDialog({
                 type="button"
                 onClick={() => {
                   setConvertOpen((current) => !current);
+                  setEditedConvertAmount(null);
                   setFormError(null);
                 }}
-                disabled={busy !== null}
+                disabled={busy !== null || conversionMax === null || conversionMax === 0}
                 className={afterSalesDangerButtonClass}
               >
                 Đề nghị trả hàng và hoàn tiền
               </button>
             </div>
+            {conversionMax === null ? (
+              <p role="status" className="mt-2 text-xs text-[var(--app-muted-foreground)]">
+                {detailQuery.isFetching ? "Đang xác định mức hoàn tối đa…" : "Chưa xác định được mức hoàn tối đa. Vui lòng mở lại yêu cầu để kiểm tra."}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-[var(--app-muted-foreground)]">
+                Mức hoàn tối đa: <strong>{formatMoney(conversionMax)}</strong>
+                {conversionMax === 0 ? ". Không có khoản tiền đủ điều kiện để đề nghị hoàn." : ". Tính theo hàng đã nhận và phần thanh toán còn được hoàn."}
+              </p>
+            )}
             {convertOpen ? (
               <div className="space-y-2 rounded-lg border border-[var(--app-border)] p-3">
                 <div>
@@ -321,12 +334,17 @@ export default function AfterSalesReplacementDialog({
                     inputMode="numeric"
                     value={convertAmount}
                     onChange={(event) => {
-                      setConvertAmount(event.target.value);
+                      setEditedConvertAmount(event.target.value);
                       setFormError(null);
                     }}
-                    disabled={busy !== null}
+                    disabled={busy !== null || conversionMax === null || conversionMax === 0}
+                    aria-invalid={invalidConversionAmount}
+                    aria-describedby={invalidConversionAmount ? "conversion-amount-error" : undefined}
                     className={afterSalesInputClass}
                   />
+                  {invalidConversionAmount ? (
+                    <p id="conversion-amount-error" role="alert" className="mt-1 text-xs text-[var(--app-danger)]">Nhập số tiền từ 1 đ đến {formatMoney(conversionMax)}.</p>
+                  ) : null}
                 </div>
                 <div>
                   <label
@@ -340,7 +358,7 @@ export default function AfterSalesReplacementDialog({
                     value={convertNote}
                     onChange={(event) => setConvertNote(event.target.value)}
                     rows={2}
-                    disabled={busy !== null}
+                    disabled={busy !== null || conversionMax === null || conversionMax === 0}
                     className={afterSalesInputClass}
                   />
                 </div>
@@ -348,7 +366,7 @@ export default function AfterSalesReplacementDialog({
                   <button
                     type="button"
                     onClick={() => void submitConversion()}
-                    disabled={busy !== null}
+                    disabled={busy !== null || !canSubmitConversion}
                     className={afterSalesPrimaryButtonClass}
                   >
                     {busy === "convert" ? (

@@ -58,7 +58,7 @@ export type OrderDecisionInput = {
 
 export const useDecideAdminOrderRequestMutation = (
   orderId: number | string,
-  tenantId?: string | null,
+  tenantId: string,
 ) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -71,6 +71,7 @@ export const useDecideAdminOrderRequestMutation = (
         await api.post(
           `/admin/orders/${orderId}/requests/${requestId}/decision`,
           { status, decision_note },
+          { headers: { "X-Tenant-Id": tenantId } },
         )
       ).data,
     onSuccess: async () => {

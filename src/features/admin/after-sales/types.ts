@@ -71,6 +71,7 @@ export type AfterSalesRefundInfo = {
   status: "approved" | "confirmed" | "rejected" | "pending" | string;
   amount_dong: number | string;
   is_sandbox?: boolean;
+  can_resend_recipient_link?: boolean;
   reference?: string | null;
   proof_note?: string | null;
   confirmed_at?: string | null;
@@ -142,6 +143,7 @@ export type AfterSalesRequestRow = {
   refund?: AfterSalesRefundInfo | null;
   exchange_order?: AfterSalesExchangeOrder | null;
   conversion?: AfterSalesConversion | null;
+  conversion_max_refund_dong?: number | null;
   reconciliation_required?: boolean;
   reconciliation_note?: string | null;
   transfer_instructions?: AfterSalesTransferInstructions | null;

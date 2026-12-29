@@ -133,6 +133,7 @@ export function AfterSalesEvidenceGallery({
 
 const ACTOR_LABELS: Record<string, string> = {
   customer: "Khách hàng",
+  customer_email_link: "Khách hàng (qua email)",
   user: "Nhân viên",
   system: "Hệ thống",
 };

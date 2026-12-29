@@ -601,7 +601,7 @@ describe("customer order detail", () => {
     );
   });
 
-  it("responds to a merchant conversion proposal", async () => {
+  it.each([true, false])("responds to a merchant conversion proposal (accept=%s)", async accept => {
     mockQueries({
       requests: [
         {
@@ -630,12 +630,12 @@ describe("customer order detail", () => {
       screen.getByText("Shop đề nghị chuyển sang trả hàng và hoàn tiền"),
     ).toBeTruthy();
     expect(screen.getByText(/Sản phẩm thay thế đã hết/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Đồng ý" }));
+    fireEvent.click(screen.getByRole("button", { name: accept ? "Đồng ý" : "Từ chối" }));
 
     await waitFor(() =>
       expect(customerPost).toHaveBeenCalledWith(
         "/customer/after-sales/12/conversion/respond",
-        { accept: true },
+        { accept },
       ),
     );
   });

@@ -123,7 +123,7 @@ export default function OrderAfterSalesSection({
 }) {
   const access = useOptionalAdminAccess();
   const orderId = order.id;
-  if (!access || !access.tenantId) return null;
+  if (!access || !access.tenantId || access.loading || access.switchingStoreId) return null;
   if (!access.can("returns.view") && !access.can("orders.view")) return null;
   if (orderId === null || orderId === undefined || orderId === "") return null;
 
@@ -240,7 +240,7 @@ function OrderAfterSalesSectionContent({
     }
     setBusyRowId(row.id);
     try {
-      await confirmExchangeDelivered(row.id);
+      await confirmExchangeDelivered(row.id, tenantId);
       toast.success("Đã hoàn tất yêu cầu đổi hàng.");
       await refreshAll();
     } catch (error: unknown) {

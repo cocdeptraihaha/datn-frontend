@@ -34,13 +34,15 @@ function AfterSalesWithSearch({
 }
 
 export default function AfterSalesPage() {
-  const { tenantId, can, loading, role } = useAdminAccess();
+  const { tenantId, can, loading, role, switchingStoreId } = useAdminAccess();
   const canView = can("returns.view");
   const canProcess = can("returns.process");
   const canRestock = can("returns.restock");
   const isOwner = role === "owner";
 
-  if (!loading && !canView) {
+  if (loading || switchingStoreId) return <p role="status">Đang tải quyền truy cập.</p>;
+
+  if (!canView) {
     return (
       <div className="space-y-5">
         <PageHeader

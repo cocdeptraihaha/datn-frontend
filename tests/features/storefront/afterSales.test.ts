@@ -297,6 +297,17 @@ describe("after-sales rules", () => {
     });
   });
 
+  it.each(["return_refund", "refund_only"] as const)("permits all-empty bank details for %s without sending any bank fields", type => {
+    const input = { ...baseValidation, type, bankName: "", bankAccountNumber: "", bankAccountHolder: "" };
+    expect(validateAfterSales(input).valid).toBe(true);
+    const payload = buildAfterSalesPayload(input);
+    expect(payload).not.toHaveProperty("bank_name");
+    expect(payload).not.toHaveProperty("bank_account_number");
+    expect(payload).not.toHaveProperty("bank_account_holder");
+    expect(payload.amount_mode).toBe("computed");
+    expect(validateAfterSales({ ...input, bankName: "Demo Bank" }).valid).toBe(false);
+  });
+
   it("builds refund payloads with amount mode, note and bank fields", () => {
     const computedPayload = buildAfterSalesPayload({
       type: "refund_only",

@@ -27,11 +27,13 @@ type FieldErrors = {
 
 export default function RefundActionDialog({
   kind,
+  tenantId,
   refund,
   onClose,
   onSuccess,
 }: {
   kind: RefundActionKind;
+  tenantId: string;
   refund: OrderRefundRow;
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
@@ -47,7 +49,7 @@ export default function RefundActionDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting || typeof refund.id !== "number") return;
+    if (!tenantId || submitting || typeof refund.id !== "number") return;
 
     const nextErrors: FieldErrors = {};
     if (isReject) {
@@ -72,7 +74,7 @@ export default function RefundActionDialog({
         ? { reason: reason.trim() }
         : { reference: reference.trim(), proof_note: proofNote.trim() };
 
-      const response = await api.post(url, payload);
+      const response = await api.post(url, payload, { headers: { "X-Tenant-Id": tenantId } });
       toast.success(
         unwrapMessage(response.data) ||
           (isReject ? "Đã từ chối yêu cầu hoàn tiền." : "Đã xác nhận hoàn tiền."),

@@ -105,14 +105,14 @@ describe("admin after-sales refund dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Bắt đầu hoàn tiền" }));
 
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("/admin/after-sales/1/refund/start"),
+      expect(api.post).toHaveBeenCalledWith("/admin/after-sales/1/refund/start", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(await within(dialog).findByText("HOANTIEN YC00001")).toBeTruthy();
     expect(within(dialog).getByText("0123456789")).toBeTruthy();
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("uploads a refund receipt and confirms with the contract payload", async () => {
+  it("keeps the original shop during a pending receipt upload and confirms with the contract payload", async () => {
     const row = baseRequest({
       status: "transferring",
       allowed_actions: ["confirm_refund", "report_refund_failure"],
@@ -120,6 +120,7 @@ describe("admin after-sales refund dialog", () => {
     mockDetail(row);
     vi.mocked(api.post).mockImplementation(async (url: string) => {
       if (url === "/admin/after-sales/evidence") {
+        localStorage.setItem("tenant_id", "shop-b");
         return { data: { data: { id: 9, kind: "refund_receipt" } } } as never;
       }
       return { data: { data: { ...row, status: "completed" } } } as never;
@@ -175,6 +176,7 @@ describe("admin after-sales refund dialog", () => {
         expect.objectContaining({
           headers: expect.objectContaining({
             "Content-Type": "multipart/form-data",
+            "X-Tenant-Id": "shop-a",
           }),
         }),
       ),
@@ -185,9 +187,10 @@ describe("admin after-sales refund dialog", () => {
         transfer_receipt_evidence_id: 9,
         note: "Đã chuyển",
         confirmed: true,
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(onClose).toHaveBeenCalled();
+    localStorage.removeItem("tenant_id");
   });
 
   it("reports a failed transfer and an unknown outcome with the right payloads", async () => {
@@ -243,7 +246,7 @@ describe("admin after-sales refund dialog", () => {
         outcome: "failed",
         reason: "Sai số tài khoản",
         confirmed: true,
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     unmount();
 
@@ -280,8 +283,7 @@ describe("admin after-sales refund dialog", () => {
           outcome: "unknown",
           reason: "Chưa thấy tiền về",
           confirmed: true,
-        },
-      ),
+        }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -337,7 +339,7 @@ describe("admin after-sales refund dialog", () => {
         bank_transaction_code: "TX-9",
         transfer_receipt_evidence_id: 12,
         confirmed: true,
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 });

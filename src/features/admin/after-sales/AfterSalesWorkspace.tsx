@@ -62,7 +62,7 @@ export default function AfterSalesWorkspace({
     }
     setBusyRowId(row.id);
     try {
-      await confirmExchangeDelivered(row.id);
+      await confirmExchangeDelivered(row.id, tenantId);
       toast.success("Đã hoàn tất yêu cầu đổi hàng.");
       await query.refetch();
     } catch (error: unknown) {

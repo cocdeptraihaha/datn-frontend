@@ -46,6 +46,8 @@ type RefundRequestRowProps = {
   isDetail?: boolean;
   busyId: number | null;
   onApprove: (row: OrderRefundRow) => void;
+  onResend?: (row: OrderRefundRow) => void;
+  resendingId?: number | null;
   onAction: (kind: RefundActionKind, row: OrderRefundRow) => void;
 };
 
@@ -57,12 +59,14 @@ export default function RefundRequestRow({
   isDetail = false,
   busyId,
   onApprove,
+  onResend,
+  resendingId,
   onAction,
 }: RefundRequestRowProps) {
   const status = String(row.status ?? "").toLowerCase();
   const pending = status === "pending" || status === "requested";
   const approved = status === "approved";
-  const busy = busyId === row.id;
+  const busy = busyId === row.id && resendingId !== row.id;
   const linkedAfterSale = isAfterSaleLinkedRefund(row);
   const cancellationRefund = row.is_cancellation_refund === true;
   const recipientMissing = refundRecipientMissing(row);
@@ -70,6 +74,12 @@ export default function RefundRequestRow({
   const detailHref = !isDetail && tenantId && showRecipientStatus
     ? adminRefundHref(row.id, tenantId)
     : null;
+
+  const resendButton = isOwner && onResend && row.can_resend_recipient_link === true ? (
+    <button type="button" onClick={() => onResend(row)} disabled={busyId !== null} className={actionButtonClass}>
+      {resendingId === row.id ? "Đang gửi…" : "Gửi lại email nhận hoàn tiền"}
+    </button>
+  ) : null;
 
   return (
     <article
@@ -132,7 +142,8 @@ export default function RefundRequestRow({
       </div>
 
       {linkedAfterSale ? (
-        <div className="flex shrink-0 sm:justify-end">
+        <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
+          {resendButton}
           <Link
             href={afterSaleOrderHref(row.order_id)}
             className={actionButtonClass}
@@ -143,6 +154,7 @@ export default function RefundRequestRow({
         </div>
       ) : isOwner && (pending || approved) ? (
         <div className="flex flex-wrap gap-2 sm:justify-end">
+          {resendButton}
           {pending ? (
             <>
               <button

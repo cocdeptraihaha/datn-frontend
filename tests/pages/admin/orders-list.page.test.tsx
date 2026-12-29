@@ -10,7 +10,7 @@ const navigation = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
 }));
-const accessState = vi.hoisted(() => ({ loading: false }));
+const accessState = vi.hoisted(() => ({ loading: false, tenantId: "tenant-1", switchingStoreId: null as string | null }));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -29,8 +29,9 @@ vi.mock("sonner", async () =>
 vi.mock("@/components/admin/AdminAccessProvider", async () =>
   (await import("../../support/test-mocks")).createAdminAccessMockModule(() => ({
     can: () => true,
-    tenantId: "tenant-1",
+    tenantId: accessState.tenantId,
     loading: accessState.loading,
+    switchingStoreId: accessState.switchingStoreId,
   })),
 );
 
@@ -99,6 +100,8 @@ describe("AdminOrdersPage order links and action state", () => {
     navigation.pathname = "/admin/orders";
     currentStatus = "open";
     accessState.loading = false;
+    accessState.tenantId = "tenant-1";
+    accessState.switchingStoreId = null;
 
     vi.mocked(api.get).mockImplementation(async (url: string, config?: unknown) => {
       const params = (config as { params?: { page?: number } } | undefined)?.params;
@@ -337,9 +340,10 @@ describe("AdminOrdersPage order links and action state", () => {
     fireEvent.click(screen.getByRole("button", { name: "Trang sau" }));
 
     await waitFor(() =>
-      expect(api.get).toHaveBeenCalledWith("/admin/orders", {
+      expect(api.get).toHaveBeenCalledWith("/admin/orders", expect.objectContaining({
         params: { page: 2, search: "12" },
-      }),
+        headers: { "X-Tenant-Id": "tenant-1" },
+      })),
     );
     await screen.findByText("ORD-12");
     const listCall = vi
@@ -629,6 +633,32 @@ describe("AdminOrdersPage order links and action state", () => {
     } finally {
       confirm.mockRestore();
     }
+  });
+
+  it("waits for the active shop list and never displays the previous shop refund links", async () => {
+    let finishB: ((value: unknown) => void) | undefined;
+    vi.mocked(api.get).mockImplementation(async (url, config) => {
+      if (url !== "/admin/orders") return emptyAfterSales;
+      if (config?.headers?.["X-Tenant-Id"] === "tenant-2") {
+        return await new Promise<unknown>(resolve => { finishB = resolve; }) as never;
+      }
+      return { data: { data: [{ ...makeListRow(11), order_number: "ORDER-A", refund_links: [{ id: 101, status: "pending" }] }], meta: { total: 1 } } } as never;
+    });
+    const { rerender } = render(<AdminOrdersPage />, { wrapper: QueryWrapper });
+    expect(await screen.findByText("ORDER-A")).toBeTruthy();
+    accessState.switchingStoreId = "tenant-2";
+    rerender(<AdminOrdersPage />);
+    expect(screen.queryByText("ORDER-A")).toBeNull();
+    accessState.tenantId = "tenant-2";
+    accessState.switchingStoreId = null;
+    rerender(<AdminOrdersPage />);
+    expect(screen.queryByText("ORDER-A")).toBeNull();
+    await waitFor(() => expect(finishB).toBeDefined());
+    expect(screen.queryByText("ORDER-A")).toBeNull();
+    finishB?.({ data: { data: [{ ...makeListRow(11), order_number: "ORDER-B", refund_links: [{ id: 102, status: "pending" }] }], meta: { total: 1 } } });
+    expect(await screen.findByText("ORDER-B")).toBeTruthy();
+    expect(screen.queryByText("ORDER-A")).toBeNull();
+    expect(api.get).toHaveBeenCalledWith("/admin/orders", expect.objectContaining({ headers: { "X-Tenant-Id": "tenant-2" } }));
   });
 
 });

@@ -9,6 +9,7 @@ const accessState = vi.hoisted(() => ({
   role: "owner" as string | null,
   tenantId: "shop-a" as string | null,
   loading: false,
+  switchingStoreId: null as string | null,
   permissions: ["*"] as string[],
 }));
 
@@ -119,6 +120,7 @@ beforeEach(() => {
   accessState.role = "owner";
   accessState.tenantId = "shop-a";
   accessState.loading = false;
+  accessState.switchingStoreId = null;
   accessState.permissions = ["*"];
 });
 
@@ -216,7 +218,7 @@ describe("admin after-sales page", () => {
       expect(api.post).toHaveBeenCalledWith("/admin/after-sales/1/decision", {
         decision: "reject",
         note: "Ảnh không rõ",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -268,7 +270,7 @@ describe("admin after-sales page", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/admin/after-sales/2/decision", {
         decision: "accept",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -311,7 +313,7 @@ describe("admin after-sales page", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/admin/after-sales/2/inspect", {
         lines: [{ order_item_id: 11, received_quantity: 1, restock: true }],
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -360,7 +362,7 @@ describe("admin after-sales page", () => {
       expect(api.post).toHaveBeenCalledWith("/admin/after-sales/3/exchange/ship", {
         carrier: "GHN",
         tracking_number: "TRK-1",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -385,8 +387,7 @@ describe("admin after-sales page", () => {
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith(
-        "/admin/after-sales/4/exchange/delivered",
-      ),
+        "/admin/after-sales/4/exchange/delivered", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -476,4 +477,164 @@ describe("admin after-sales page", () => {
     expect(within(secondRow).getAllByRole("button", { name: "Gửi hàng" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: /Xem xét|Gửi hàng/ })).toHaveLength(2);
   });
+
+  const conversionRow = (id = 31, overrides: Record<string, unknown> = {}) => makeRequest({
+    id, request_number: "YC-CONVERT-" + id, type: "exchange",
+    status: "waiting_replacement_ship", requested_amount_dong: null, amount_mode: null,
+    selected_paid_total_dong: 200000, bank_account: null,
+    allowed_actions: ["ship_replacement", "propose_conversion"], ...overrides,
+  });
+
+  const mockConversionRow = (row: ReturnType<typeof conversionRow>, initialCap: number | null | undefined) => {
+    let cap = initialCap;
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/after-sales") return listResponse([row]) as never;
+      if (url === "/admin/after-sales/" + row.id) return { data: { data: { ...row, conversion_max_refund_dong: cap } } } as never;
+      throw new Error("Unexpected GET " + url);
+    });
+    return (next: number) => { cap = next; };
+  };
+
+  it("uses the inspected server cap and submits a bounded conversion in the selected tenant", async () => {
+    const row = conversionRow();
+    mockConversionRow(row, 100000);
+    vi.mocked(api.post).mockResolvedValue({ data: { data: row } } as never);
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Gửi hàng" }));
+    const dialog = await screen.findByRole("dialog");
+    const propose = within(dialog).getByRole("button", { name: "Đề nghị trả hàng và hoàn tiền" }) as HTMLButtonElement;
+    await waitFor(() => expect(propose.disabled).toBe(false));
+    expect(within(dialog).getByText(/Mức hoàn tối đa:/)).toBeTruthy();
+    fireEvent.click(propose);
+    const amount = within(dialog).getByLabelText("Số tiền hoàn đề xuất (VND)") as HTMLInputElement;
+    const send = within(dialog).getByRole("button", { name: "Gửi đề nghị" }) as HTMLButtonElement;
+    // The original selected line total was 200k; only the 100k BE cap is authoritative.
+    expect(amount.value).toBe("100000");
+    fireEvent.change(amount, { target: { value: "100001" } });
+    expect(send.disabled).toBe(true);
+    expect(within(dialog).getByText(/Nhập số tiền từ 1 đ đến/)).toBeTruthy();
+    fireEvent.change(amount, { target: { value: "0" } });
+    expect(send.disabled).toBe(true);
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.change(amount, { target: { value: "100000" } });
+    fireEvent.change(within(dialog).getByLabelText("Ghi chú"), {target:{value:"Hết hàng thay thế"}});
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+    fireEvent.click(send);
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    expect(api.post).toHaveBeenCalledWith(
+      "/admin/after-sales/31/propose-conversion",
+      { refund_amount_dong: 100000, note: "Hết hàng thay thế" },
+      { headers: { "X-Tenant-Id": "shop-a" } },
+    );
+  });
+
+  it.each([undefined, null, 0])("never substitutes the original order value for missing/zero cap %s", async cap => {
+    mockConversionRow(conversionRow(), cap);
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Gửi hàng" }));
+    const dialog = await screen.findByRole("dialog");
+    const propose = within(dialog).getByRole("button", { name: "Đề nghị trả hàng và hoàn tiền" }) as HTMLButtonElement;
+    if (cap === 0) await within(dialog).findByText(/Không có khoản tiền đủ điều kiện/);
+    else await within(dialog).findByText(/Chưa xác định được mức hoàn tối đa/);
+    expect(propose.disabled).toBe(true);
+    fireEvent.click(propose);
+    expect(within(dialog).queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("refetches cap on server rejection and disables the stale amount", async () => {
+    const changeCap = mockConversionRow(conversionRow(), 100000);
+    vi.mocked(api.post).mockImplementation(async () => {
+      changeCap(80000);
+      throw { response: { status: 422, data: { errors: { refund_amount_dong: ["Mức hoàn đã thay đổi."] } } } };
+    });
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Gửi hàng" }));
+    const dialog = await screen.findByRole("dialog");
+    const propose = within(dialog).getByRole("button", { name: "Đề nghị trả hàng và hoàn tiền" }) as HTMLButtonElement;
+    await waitFor(() => expect(propose.disabled).toBe(false));
+    fireEvent.click(propose);
+    const amount = within(dialog).getByLabelText("Số tiền hoàn đề xuất (VND)") as HTMLInputElement;
+    fireEvent.change(amount, { target: { value: "100000" } });
+    const send = within(dialog).getByRole("button", { name: "Gửi đề nghị" }) as HTMLButtonElement;
+    fireEvent.click(send);
+    await within(dialog).findByText("Mức hoàn đã thay đổi.");
+    await within(dialog).findByText(/Nhập số tiền từ 1 đ đến/);
+    expect(send.disabled).toBe(true);
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks shipment and a second proposal while the customer is deciding", async () => {
+    // Defensive UI should not send even if an older actions list still says ship.
+    const row = conversionRow(31, { conversion: { status: "pending", proposed_amount_dong: 100000 } });
+    mockConversionRow(row, null);
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Gửi hàng" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/Đang chờ khách phản hồi/)).toBeTruthy();
+    expect((within(dialog).getByRole("button", { name: "Xác nhận gửi hàng" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByRole("button", { name: "Đề nghị trả hàng và hoàn tiền" })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  const convertedVoucherRow = (overrides: Record<string, unknown> = {}) => makeRequest({
+    id: 41, request_number: "YC-CONVERTED", status: "waiting_refund",
+    type: "return_refund", approved_amount_dong: 100000, bank_account: null,
+    allowed_actions: [], conversion: { status: "accepted", proposed_amount_dong: 100000 },
+    refund: { id: 88, amount_dong: 100000, status: "approved", can_resend_recipient_link: true },
+    ...overrides,
+  });
+
+  it("links an accepted exchange refund to the correct voucher and offers only eligible owner email resend", async () => {
+    const row = convertedVoucherRow();
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/after-sales") return listResponse([row]) as never;
+      if (url === "/admin/after-sales/41") return { data: { data: row } } as never;
+      throw new Error("Unexpected GET " + url);
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: { data: { queued: true } } } as never);
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("link", { name: "Mở hồ sơ hoàn tiền #88" }).getAttribute("href")).toBe("/admin/payments/refunds?refund_id=88&tenant=shop-a");
+    expect(within(dialog).getByText("Số tiền hoàn đã được chốt khi khách đồng ý chuyển hình thức.")).toBeTruthy();
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Gửi lại email nhận hoàn tiền" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/admin/refunds/88/recipient-link", {}, { headers: { "X-Tenant-Id": "shop-a" } }));
+  });
+
+  it("shows a plain refund reference, without order link or resend, to staff with only returns.view", async () => {
+    accessState.role = "staff";
+    accessState.permissions = ["returns.view"];
+    const row = convertedVoucherRow();
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/after-sales") return listResponse([row]) as never;
+      if (url === "/admin/after-sales/41") return { data: { data: row } } as never;
+      throw new Error("Unexpected GET " + url);
+    });
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Chi tiết" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Phiếu hoàn tiền #88")).toBeTruthy();
+    expect(within(dialog).queryByRole("link", { name: "Mở hồ sơ hoàn tiền #88" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Gửi lại email nhận hoàn tiền" })).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+});
+
+it("closes a stale action dialog when the merchant changes the displayed shop", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => url === "/admin/after-sales" ? listResponse([makeRequest()]) as never : { data: { data: makeRequest() } } as never);
+    const { rerender } = render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    await screen.findByText("YC-00001");
+    fireEvent.click(screen.getByRole("button", { name: "Xem xét" }));
+    await screen.findByRole("dialog");
+    accessState.switchingStoreId = "shop-b";
+    rerender(<AdminAfterSalesPage />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    accessState.tenantId = "shop-b";
+    accessState.switchingStoreId = null;
+    rerender(<AdminAfterSalesPage />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
 });

@@ -23,7 +23,7 @@ const logRequestError = (source: string, error: unknown) => {
   const path = err.config?.url ?? "";
   const sensitiveSettings = err.config?.method?.toLowerCase() !== "get" &&
     /^\/superadmin\/settings(?:\/history\/[^/]+\/restore)?$/.test(path);
-  const sensitiveRecipient = /^\/admin\/refunds\/\d+\/recipient$/.test(err.config?.url ?? "");
+  const sensitiveRecipient = /^\/admin\/refunds\/\d+\/recipient(?:-link)?$/.test(err.config?.url ?? "");
   console.error(
     `[${source}]`,
     String(err.config?.method ?? "?").toUpperCase(),

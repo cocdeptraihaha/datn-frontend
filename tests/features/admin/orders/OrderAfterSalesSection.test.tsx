@@ -262,7 +262,7 @@ describe("shared order after-sales section", () => {
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith("/admin/after-sales/1/decision", {
         decision: "accept",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     await waitFor(() =>
       expect(
@@ -402,8 +402,7 @@ describe("shared order after-sales section", () => {
     fireEvent.click(within(rowFor(5)).getByRole("button", { name: "Hoàn tất" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(
-        "/admin/after-sales/5/exchange/delivered",
-      ),
+        "/admin/after-sales/5/exchange/delivered", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -472,6 +471,7 @@ describe("shared order after-sales section", () => {
       expect(post).toHaveBeenCalledWith(
         "/admin/orders/42/requests/71/decision",
         { status: "approved", decision_note: "Đủ điều kiện" },
+        { headers: { "X-Tenant-Id": "shop-a" } },
       ),
     );
 
@@ -485,7 +485,7 @@ describe("shared order after-sales section", () => {
 
     fireEvent.click(within(legacyRefundRow).getByRole("button", { name: "Duyệt" }));
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith("/admin/refunds/81/approve"),
+      expect(post).toHaveBeenCalledWith("/admin/refunds/81/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 

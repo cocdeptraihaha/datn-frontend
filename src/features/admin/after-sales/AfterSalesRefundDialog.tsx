@@ -34,6 +34,7 @@ import {
   afterSalesSecondaryButtonClass,
 } from "./AfterSalesShared";
 import { useAfterSalesDetail } from "./useAfterSalesDetail";
+import AfterSalesRefundRecordActions from "./AfterSalesRefundRecordActions";
 import type { AfterSalesRequestRow } from "./types";
 
 export default function AfterSalesRefundDialog({
@@ -130,7 +131,7 @@ export default function AfterSalesRefundDialog({
     setBusy("start");
     setFormError(null);
     try {
-      const saved = await startAfterSalesRefund(row.id);
+      const saved = await startAfterSalesRefund(row.id, tenantId);
       setLocalRow(saved ?? { ...row, status: "transferring" });
       await refresh();
       toast.success("Đã bắt đầu hoàn tiền.");
@@ -163,7 +164,7 @@ export default function AfterSalesRefundDialog({
     try {
       const evidenceId = await uploadAfterSalesEvidence(proofFile, tenantId);
       if (reconciliationRequired) {
-        await reconcileAfterSalesRefundSucceeded(row.id, {
+        await reconcileAfterSalesRefundSucceeded(row.id, tenantId, {
           outcome: "succeeded",
           bank_transaction_code: reference.trim(),
           transfer_receipt_evidence_id: evidenceId,
@@ -171,7 +172,7 @@ export default function AfterSalesRefundDialog({
           confirmed: true,
         });
       } else {
-        await confirmAfterSalesRefund(row.id, {
+        await confirmAfterSalesRefund(row.id, tenantId, {
           bank_transaction_code: reference.trim(),
           transfer_receipt_evidence_id: evidenceId,
           ...(note.trim() !== "" ? { note: note.trim() } : {}),
@@ -205,7 +206,7 @@ export default function AfterSalesRefundDialog({
       setBusy("fail");
       setFormError(null);
       try {
-        await reconcileAfterSalesRefundFailed(row.id, {
+        await reconcileAfterSalesRefundFailed(row.id, tenantId, {
           outcome: "failed",
           reason: failReason.trim(),
         });
@@ -239,7 +240,7 @@ export default function AfterSalesRefundDialog({
     setBusy("fail");
     setFormError(null);
     try {
-      const saved = await reportAfterSalesRefundFailure(row.id, {
+      const saved = await reportAfterSalesRefundFailure(row.id, tenantId, {
         outcome: failOutcome,
         reason: failReason.trim(),
         confirmed: true,
@@ -321,6 +322,18 @@ export default function AfterSalesRefundDialog({
           </div>
         ) : null}
 
+        {row.refund ? (
+          <div className="rounded-lg border border-[var(--app-border)] p-3 text-xs">
+            <AfterSalesRefundRecordActions row={row} tenantId={tenantId}
+              authoritative={detailQuery.data === row && !detailQuery.isFetching && !detailQuery.isError}
+              busy={busy !== null} onChanged={refresh} />
+            {row.conversion?.status === "accepted" ? (
+              <p className="mt-2 text-[var(--app-muted-foreground)]">
+                Số tiền hoàn đã được chốt khi khách đồng ý chuyển hình thức.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {!transferring ? (
           <div className="space-y-3">
             <div className="rounded-lg border border-[var(--app-border)] bg-[var(--app-muted)] p-3 text-xs">

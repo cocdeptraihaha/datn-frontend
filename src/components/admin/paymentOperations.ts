@@ -101,6 +101,7 @@ export type OrderRefundRow = {
   is_cancellation_refund?: boolean;
   recipient_required?: boolean;
   recipient_submitted?: boolean;
+  can_resend_recipient_link?: boolean;
   reference?: string | null;
   proof_note?: string | null;
   rejection_reason?: string | null;

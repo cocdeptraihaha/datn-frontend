@@ -38,7 +38,7 @@ describe("useRefundActions", () => {
     const refetchList = vi.fn().mockResolvedValue(undefined);
 
     const { result } = renderHook(() =>
-      useRefundActions({ refetchList }),
+      useRefundActions({ refetchList, tenantId: "shop-a" }),
     );
 
     let first = Promise.resolve();
@@ -49,7 +49,7 @@ describe("useRefundActions", () => {
     });
 
     expect(postRequest).toHaveBeenCalledTimes(1);
-    expect(postRequest).toHaveBeenCalledWith("/admin/refunds/1/approve");
+    expect(postRequest).toHaveBeenCalledWith("/admin/refunds/1/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } });
 
     resolvePost({ data: { message: "Đã duyệt yêu cầu hoàn tiền." } });
     await act(async () => {
@@ -76,7 +76,7 @@ describe("useRefundActions", () => {
     const refetchList = vi.fn().mockResolvedValue(undefined);
 
     const { result } = renderHook(() =>
-      useRefundActions({ refetchList }),
+      useRefundActions({ refetchList, tenantId: "shop-a" }),
     );
 
     await act(async () => {
@@ -104,12 +104,39 @@ describe("useRefundActions", () => {
   });
   it("does not approve a refund missing required recipient details", async () => {
     const refetchList = vi.fn();
-    const { result } = renderHook(() => useRefundActions({ refetchList }));
+    const { result } = renderHook(() => useRefundActions({ refetchList, tenantId: "shop-a" }));
     await act(async () => result.current.approve({
       id: 3, recipient_required: true, recipient_submitted: false,
     }));
     expect(postRequest).not.toHaveBeenCalled();
     expect(refetchList).not.toHaveBeenCalled();
+  });
+
+  it("resends eligible recipient links once, scoped to the displayed tenant and without an email override", async () => {
+    const refetchList = vi.fn().mockResolvedValue(undefined);
+    let resolvePost: (value: unknown) => void = () => {};
+    postRequest.mockReturnValue(new Promise(resolve => { resolvePost = resolve; }));
+    const { result } = renderHook(() => useRefundActions({ refetchList, tenantId: "shop-a" }));
+    await act(async () => result.current.resendRecipientLink({ id: 7 }));
+    expect(postRequest).not.toHaveBeenCalled();
+
+    const row = { id: 7, can_resend_recipient_link: true };
+    let first = Promise.resolve();
+    act(() => {
+      first = result.current.resendRecipientLink(row);
+      void result.current.resendRecipientLink(row);
+    });
+    expect(postRequest).toHaveBeenCalledTimes(1);
+    expect(postRequest).toHaveBeenCalledWith("/admin/refunds/7/recipient-link", {}, { headers: { "X-Tenant-Id": "shop-a" } });
+    expect(result.current.resendingId).toBe(7);
+    expect(toast.success).not.toHaveBeenCalled();
+    await act(async () => {
+      resolvePost({ data: { data: { queued: true } } });
+      await first;
+    });
+    expect(refetchList).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Đã xếp lịch gửi email liên kết hoàn tiền.");
+    expect(result.current.resendingId).toBeNull();
   });
 
 });

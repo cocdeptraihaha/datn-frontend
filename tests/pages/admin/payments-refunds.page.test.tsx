@@ -12,6 +12,7 @@ const accessState = vi.hoisted(() => ({
   role: "owner" as string | null,
   tenantId: "shop-a" as string | null,
   loading: false,
+  switchingStoreId: null as string | null,
   permissions: ["*"] as string[],
 }));
 
@@ -83,6 +84,7 @@ beforeEach(() => {
   accessState.role = "owner";
   accessState.tenantId = "shop-a";
   accessState.loading = false;
+  accessState.switchingStoreId = null;
   accessState.permissions = ["*"];
 });
 
@@ -167,7 +169,7 @@ describe("admin refunds page", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Duyệt" }));
 
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("/admin/refunds/1/approve"),
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/1/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(api.post).toHaveBeenCalledTimes(1);
   });
@@ -195,7 +197,7 @@ describe("admin refunds page", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/admin/refunds/2/reject", {
         reason: "Thiếu chứng từ",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -229,7 +231,7 @@ describe("admin refunds page", () => {
       expect(api.post).toHaveBeenCalledWith("/admin/refunds/3/confirm", {
         reference: "BANK-3",
         proof_note: "Đã chuyển khoản",
-      }),
+      }, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
   });
 
@@ -244,10 +246,10 @@ describe("admin refunds page", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Duyệt" }));
 
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("/admin/refunds/2/approve"),
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/2/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(api.post).toHaveBeenCalledTimes(1);
-    expect(api.post).not.toHaveBeenCalledWith("/admin/refunds/1/approve");
+    expect(api.post).not.toHaveBeenCalledWith("/admin/refunds/1/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } });
   });
 
   it("removes legacy mutating actions from after-sales-linked refunds and links to after-sales search", async () => {
@@ -312,7 +314,7 @@ describe("admin refunds page", () => {
     vi.mocked(api.post).mockResolvedValue({ data: { message: "Đã duyệt." } } as never);
     fireEvent.click(within(legacyRow).getByRole("button", { name: "Duyệt" }));
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("/admin/refunds/12/approve"),
+      expect(api.post).toHaveBeenCalledWith("/admin/refunds/12/approve", undefined, { headers: { "X-Tenant-Id": "shop-a" } }),
     );
     expect(api.post).toHaveBeenCalledTimes(1);
   });
@@ -390,7 +392,7 @@ describe("admin refunds page", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
     expect(api.post).toHaveBeenLastCalledWith("/admin/refunds/2/reject", {
       reason: "Thiếu chứng từ gốc",
-    });
+    }, { headers: { "X-Tenant-Id": "shop-a" } });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -422,7 +424,7 @@ describe("admin refunds page", () => {
     expect(api.post).toHaveBeenCalledWith("/admin/refunds/3/confirm", {
       reference: "BANK-ERR",
       proof_note: "Đã chuyển khoản một phần",
-    });
+    }, { headers: { "X-Tenant-Id": "shop-a" } });
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(
       (within(dialog).getByLabelText("Mã chứng từ hoàn tiền") as HTMLInputElement).value,
@@ -555,4 +557,32 @@ describe("admin refunds page", () => {
     expect(screen.queryByText(fakeRecipient.bank_account_number)).toBeNull();
   });
 
+  it.each([undefined, 12])("offers owner resend only for eligible refund rows with after-sale id %s", linked => {
+    const onResend = vi.fn();
+    const row = { id: 7, status: "pending", can_resend_recipient_link: true, after_sale_request_id: linked };
+    const props = { row, isOwner: true, busyId: null, onApprove: vi.fn(), onAction: vi.fn(), onResend };
+    const { rerender } = render(<RefundRequestRow {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Gửi lại email nhận hoàn tiền" }));
+    expect(onResend).toHaveBeenCalledWith(row);
+    rerender(<RefundRequestRow {...props} isOwner={false} />);
+    expect(screen.queryByRole("button", { name: "Gửi lại email nhận hoàn tiền" })).toBeNull();
+    rerender(<RefundRequestRow {...props} row={{ ...row, can_resend_recipient_link: false }} />);
+    expect(screen.queryByRole("button", { name: "Gửi lại email nhận hoàn tiền" })).toBeNull();
+  });
+});
+
+it("closes a stale action dialog when the merchant changes the displayed shop", async () => {
+    mockGet();
+    const { rerender } = render(<AdminRefundsPage />, { wrapper: QueryWrapper });
+    await screen.findByTestId("refund-row-2");
+    fireEvent.click(within(screen.getByTestId("refund-row-2")).getByRole("button", { name: "Từ chối" }));
+    await screen.findByRole("dialog");
+    accessState.switchingStoreId = "shop-b";
+    rerender(<AdminRefundsPage />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    accessState.tenantId = "shop-b";
+    accessState.switchingStoreId = null;
+    rerender(<AdminRefundsPage />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.post).not.toHaveBeenCalled();
 });

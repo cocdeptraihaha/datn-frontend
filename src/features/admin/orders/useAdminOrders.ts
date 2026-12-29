@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { adminPageInfo, adminRows } from "@/lib/query-results";
-import { useAdminListQuery } from "@/features/admin/queries";
+import { useAdminTenantReadQuery } from "@/features/admin/queries";
 import { unwrapEntity, unwrapMessage, unwrapMeta } from "@/lib/apiEnvelope";
 import type {
   OrderItem,
@@ -126,7 +126,10 @@ export default function useAdminOrders({
   if (codPendingRemittance) params.cod_pending_remittance = 1;
   if (fulfillmentFilter) params.fulfillment_status = fulfillmentFilter;
 
-  const ordersQuery = useAdminListQuery("orders", params);
+  const ordersQuery = useAdminTenantReadQuery({
+    resource: "orders", tenantId, params, enabled: canView && !accessLoading,
+    parse: (data) => data,
+  });
   const orders = adminRows<OrderItem>(ordersQuery.data);
   // The list rows do not carry COD evidence or allowed actions (they are
   // admin-detail-only). When a merchant opens a row or follows an orderId deep

@@ -22,7 +22,8 @@ export default function AdminOrdersPage() {
 }
 
 function OrderTenantScope() {
-  const { tenantId, can, loading } = useAdminAccess();
+  const { tenantId, can, loading, switchingStoreId } = useAdminAccess();
+  if (switchingStoreId) return <p role="status">Đang chuyển cửa hàng.</p>;
   return (
     <AdminOrdersContent
       key={tenantId}

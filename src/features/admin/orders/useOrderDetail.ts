@@ -61,7 +61,7 @@ export default function useOrderDetail() {
   const orderQuery = useQuery({
     queryKey: detailKey,
     queryFn: async () => {
-      const res = await api.get(`/admin/orders/${identifier}`);
+      const res = await api.get(`/admin/orders/${identifier}`, { headers: tenantId ? { "X-Tenant-Id": tenantId } : undefined });
       return unwrapData<Record<string, unknown>>(res.data);
     },
   });
@@ -90,9 +90,8 @@ export default function useOrderDetail() {
       queryClient.invalidateQueries({
         queryKey: ["admin", "orders"],
         predicate: (query) =>
-          query.queryKey.length === 3 &&
-          typeof query.queryKey[2] === "object" &&
-          query.queryKey[2] !== null,
+          (query.queryKey.length === 5 && query.queryKey[2] === tenantId) ||
+          (query.queryKey.length === 3 && typeof query.queryKey[2] === "object" && query.queryKey[2] !== null),
       }),
       queryClient.invalidateQueries({ queryKey: ["products"] }),
       queryClient.invalidateQueries({ queryKey: ["categories"] }),
@@ -118,7 +117,7 @@ export default function useOrderDetail() {
   const resyncOrder = async (): Promise<boolean> => {
     let synced = false;
     try {
-      const response = await api.get(`/admin/orders/${identifier}`);
+      const response = await api.get(`/admin/orders/${identifier}`, { headers: tenantId ? { "X-Tenant-Id": tenantId } : undefined });
       const fresh = unwrapEntity<Record<string, unknown>>(response.data);
       if (fresh && typeof fresh === "object" && !Array.isArray(fresh)) {
         queryClient.setQueryData(detailKey, fresh);

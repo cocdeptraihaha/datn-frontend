@@ -55,6 +55,20 @@ export default function useInventoryAdjustment() {
     const level = adjustModal;
     const quantity = values.type === "add" ? values.qty : -values.qty;
     const onHand = level.on_hand + quantity;
+
+    const available = onHand - level.committed;
+    if (available < 0) {
+      setError("qty", {
+        type: "manual",
+        message: `Chỉ có thể giảm tối đa ${Math.max(
+          0,
+          level.on_hand - level.committed
+        )} sản phẩm vì đã có ${level.committed} sản phẩm được giữ cho đơn hàng.`,
+      });
+      setFocus("qty");
+      return;
+    }
+
     const preview = updateAdminRow(level.id, (row: InventoryLevel) => ({
       ...row,
       on_hand: onHand,

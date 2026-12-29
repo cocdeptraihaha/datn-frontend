@@ -1,6 +1,7 @@
 "use client";
 
 import OrderNumberLink from "@/components/admin/OrderNumberLink";
+import Link from "next/link";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -57,6 +58,7 @@ export default function AfterSalesReviewDialog({
   const [rejectMode, setRejectMode] = useState(false);
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [returnAddressMissing, setReturnAddressMissing] = useState(false);
 
   const pending = String(row.status ?? "").toLowerCase() === "pending";
   const canDecide = pending && canDecideRequest(row, { canProcess, isOwner });
@@ -82,6 +84,7 @@ export default function AfterSalesReviewDialog({
     }
     setBusy(decision);
     setFormError(null);
+    setReturnAddressMissing(false);
     try {
       await decideAfterSalesRequest(
         row.id,
@@ -105,6 +108,7 @@ export default function AfterSalesReviewDialog({
           : "Không thể từ chối yêu cầu.",
       );
       setFormError(message);
+      setReturnAddressMissing((error as { response?: { data?: { code?: string } } })?.response?.data?.code === "return_address_missing");
       toast.error(message);
     } finally {
       setBusy(null);
@@ -383,6 +387,7 @@ export default function AfterSalesReviewDialog({
               onChange={(event) => {
                 setRejectReason(event.target.value);
                 setFormError(null);
+                setReturnAddressMissing(false);
               }}
               rows={2}
               disabled={busy !== null}
@@ -394,6 +399,12 @@ export default function AfterSalesReviewDialog({
             {formError ? (
               <p role="alert" className="text-xs text-[var(--app-danger)]">
                 {formError}
+                {returnAddressMissing && (
+                  <>
+                    {" "}<Link href="/admin/locations" target="_blank" rel="noopener noreferrer" className="font-medium underline">Mở kho hàng</Link>
+                    {" "}hoặc liên hệ chủ cửa hàng để cập nhật địa chỉ.
+                  </>
+                )}
               </p>
             ) : null}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

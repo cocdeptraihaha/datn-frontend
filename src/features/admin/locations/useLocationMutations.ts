@@ -4,6 +4,7 @@ import api from "@/lib/api";
 import { unwrapEntity } from "@/lib/apiEnvelope";
 import {
   insertAdminRow,
+  updateAdminRow,
   temporaryAdminId,
   useAdminListMutation,
 } from "@/lib/admin-list-mutations";
@@ -34,5 +35,16 @@ export default function useLocationMutations() {
     );
   };
 
-  return { createLocation };
+  const updateLocationAddress = (id: number, payload: Pick<CreateLocationPayload, "province_id" | "district_id" | "address">) =>
+    mutateLocation(
+      id,
+      updateAdminRow(id, (row) => ({ ...row, ...payload })),
+      () => api.patch(`/admin/locations/${id}`, payload),
+      (response) => {
+        const saved = unwrapEntity<Location>(response.data);
+        return updateAdminRow(id, (row) => ({ ...row, ...payload, ...saved }));
+      },
+    );
+
+  return { createLocation, updateLocationAddress };
 }

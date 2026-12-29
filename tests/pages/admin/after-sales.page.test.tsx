@@ -186,6 +186,25 @@ describe("admin after-sales page", () => {
     );
   });
 
+  it("links to warehouse settings when a return approval lacks its warehouse address", async () => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url === "/admin/after-sales") return listResponse([makeRequest()]) as never;
+      if (url === "/admin/after-sales/1") return { data: { data: makeRequest() } } as never;
+      throw new Error(`Unexpected GET ${url}`);
+    });
+    vi.mocked(api.post).mockRejectedValue({ response: { status: 422, data: {
+      code: "return_address_missing", message: "Cần cập nhật địa chỉ kho nhận hàng trước khi duyệt đổi trả.",
+    } } });
+    render(<AdminAfterSalesPage />, { wrapper: QueryWrapper });
+    await screen.findByText("YC-00001");
+    fireEvent.click(screen.getByRole("button", { name: "Xem xét" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Chấp nhận" }));
+    const link = await within(dialog).findByRole("link", { name: "Mở kho hàng" });
+    expect(link.getAttribute("href")).toBe("/admin/locations");
+    expect(within(dialog).getByText(/Cần cập nhật địa chỉ kho nhận hàng/)).toBeTruthy();
+  });
+
   it("requires a rejection note and posts accept/reject decisions to the contract endpoint", async () => {
     vi.mocked(api.get).mockImplementation(async (url: string) => {
       if (url === "/admin/after-sales") return listResponse([makeRequest()]) as never;

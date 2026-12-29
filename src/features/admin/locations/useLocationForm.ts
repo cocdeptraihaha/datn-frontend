@@ -13,9 +13,11 @@ import {
 import { buildAddressLabel } from "@/lib/provinces";
 import useLocationAddress from "./useLocationAddress";
 import useLocationMutations from "./useLocationMutations";
+import type { Location } from "./types";
 
 export default function useLocationForm() {
-  const { createLocation } = useLocationMutations();
+  const { createLocation, updateLocationAddress } = useLocationMutations();
+  const [editingLocation, setEditingLocation] = useState<Location | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -44,9 +46,23 @@ export default function useLocationForm() {
     useLocationAddress(control, setValue);
 
   const openModal = () => {
+    setEditingLocation(null);
     reset({
       name: "",
       code: "",
+      province_code: null,
+      ward_code: null,
+      street: "",
+    });
+    resetAddress();
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (location: Location) => {
+    setEditingLocation(location);
+    reset({
+      name: location.name,
+      code: location.code,
       province_code: null,
       ward_code: null,
       street: "",
@@ -59,6 +75,10 @@ export default function useLocationForm() {
 
   const onSubmit = async (values: LocationFormOutput) => {
     if (isSubmitting) return;
+    if (editingLocation && !values.street.trim()) {
+      setError("street", { type: "required", message: "Vui lòng nhập địa chỉ nhận hàng cụ thể." });
+      return;
+    }
 
     const payload = {
       name: values.name,
@@ -75,7 +95,15 @@ export default function useLocationForm() {
     setIsModalOpen(false);
 
     try {
-      await createLocation(payload);
+      if (editingLocation) {
+        await updateLocationAddress(editingLocation.id, {
+          province_id: payload.province_id,
+          district_id: payload.district_id,
+          address: payload.address,
+        });
+      } else {
+        await createLocation(payload);
+      }
       reset({
         name: "",
         code: "",
@@ -84,7 +112,7 @@ export default function useLocationForm() {
         street: "",
       });
       resetAddress();
-      toast.success("Đã thêm kho hàng");
+      toast.success(editingLocation ? "Đã cập nhật địa chỉ kho" : "Đã thêm kho hàng");
     } catch (err: unknown) {
       setIsModalOpen(true);
       console.error("Failed to add location", err);
@@ -117,7 +145,7 @@ export default function useLocationForm() {
         data?.message ||
           (mapped.fields.length > 0
             ? "Vui lòng kiểm tra lại các trường được đánh dấu."
-            : "Không thể thêm kho hàng"),
+            : editingLocation ? "Không thể cập nhật địa chỉ kho" : "Không thể thêm kho hàng"),
       );
     } finally {
       setIsSubmitting(false);
@@ -133,6 +161,8 @@ export default function useLocationForm() {
     handleAddressChange,
     onSubmit: handleSubmit(onSubmit),
     openModal,
+    openEditModal,
+    editingLocation,
     closeModal,
   };
 }

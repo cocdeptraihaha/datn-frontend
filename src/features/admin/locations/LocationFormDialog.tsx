@@ -8,6 +8,7 @@ import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { X } from "lucide-react";
 import type { LocationFormInput } from "@/lib/merchant-form-schema";
 import type { AddressValue } from "@/lib/provinces";
+import type { Location } from "./types";
 
 export default function LocationFormDialog({
   register,
@@ -17,6 +18,7 @@ export default function LocationFormDialog({
   onSubmit,
   onClose,
   isSubmitting,
+  editingLocation,
 }: {
   register: UseFormRegister<LocationFormInput>;
   errors: FieldErrors<LocationFormInput>;
@@ -25,6 +27,7 @@ export default function LocationFormDialog({
   onSubmit: FormEventHandler<HTMLFormElement>;
   onClose: () => void;
   isSubmitting: boolean;
+  editingLocation?: Location | null;
 }) {
   return (
     <ModalOverlay
@@ -34,7 +37,7 @@ export default function LocationFormDialog({
       <div className="w-full max-w-md overflow-hidden rounded-xl bg-[var(--app-popover)] text-[var(--app-popover-foreground)] shadow-xl">
         <div className="flex items-center justify-between border-b border-[var(--app-border)] p-6">
           <h2 className="text-xl font-bold text-[var(--app-card-foreground)]">
-            Thêm kho hàng
+            {editingLocation ? "Cập nhật địa chỉ kho" : "Thêm kho hàng"}
           </h2>
           <button
             onClick={onClose}
@@ -61,6 +64,7 @@ export default function LocationFormDialog({
                 aria-describedby={
                   errors.code ? "location-code-error" : undefined
                 }
+                readOnly={!!editingLocation}
                 {...register("code")}
                 className="w-full rounded-lg border border-[var(--app-input)] px-4 py-2 text-[var(--app-card-foreground)] outline-none transition-colors focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)]"
                 placeholder="VD: WH01"
@@ -86,6 +90,7 @@ export default function LocationFormDialog({
                 aria-describedby={
                   errors.name ? "location-name-error" : undefined
                 }
+                readOnly={!!editingLocation}
                 {...register("name")}
                 className="w-full rounded-lg border border-[var(--app-input)] px-4 py-2 text-[var(--app-card-foreground)] outline-none transition-colors focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)]"
                 placeholder="VD: Kho chính"
@@ -96,13 +101,19 @@ export default function LocationFormDialog({
               />
             </div>
 
+            {editingLocation && (
+              <p className="text-sm text-[var(--app-muted-foreground)]">
+                Địa chỉ hiện tại: {editingLocation.address?.trim() || "Chưa cập nhật"}
+              </p>
+            )}
+
             <AddressFields
               value={addressValue}
               onChange={onAddressChange}
               idPrefix="location-address"
               required
               showStreet
-              streetPlaceholder="Số nhà, tên đường (không bắt buộc)"
+              streetPlaceholder={editingLocation ? "Số nhà, tên đường hoặc địa điểm nhận hàng" : "Số nhà, tên đường (không bắt buộc)"}
               inputClassName="w-full rounded-lg border border-[var(--app-input)] px-4 py-2 text-[var(--app-card-foreground)] outline-none transition-colors focus:border-[var(--app-focus)] focus:ring-2 focus:ring-[var(--app-focus)]"
               labelClassName="mb-1 block text-sm font-medium text-[var(--app-card-foreground)]"
               errors={{
@@ -126,7 +137,7 @@ export default function LocationFormDialog({
               disabled={isSubmitting}
               className="rounded-lg bg-[var(--app-primary)] px-4 py-2 text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isSubmitting ? "Đang lưu..." : "Lưu kho"}
+              {isSubmitting ? "Đang lưu..." : editingLocation ? "Lưu địa chỉ" : "Lưu kho"}
             </button>
           </div>
         </form>

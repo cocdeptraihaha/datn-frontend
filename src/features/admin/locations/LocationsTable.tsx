@@ -8,11 +8,15 @@ export default function LocationsTable({
   loading,
   isError,
   isPending,
+  onEdit,
+  isSubmitting,
 }: {
   locations: Location[];
   loading: boolean;
   isError: boolean;
   isPending: (id: number) => boolean;
+  onEdit?: (location: Location) => void;
+  isSubmitting: boolean;
 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--app-border)] bg-[var(--app-card)] shadow-sm">
@@ -27,18 +31,22 @@ export default function LocationsTable({
                 Tên
               </th>
               <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">
+                Địa chỉ
+              </th>
+              <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">
                 Trạng thái
               </th>
               <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">
                 Ngày tạo
               </th>
+              {onEdit && <th className="p-4 font-semibold text-[var(--app-muted-foreground)]">Thao tác</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--app-border)]">
             {loading && locations.length === 0 ? (
               <tr>
                 <td
-                  colSpan={4}
+                  colSpan={onEdit ? 6 : 5}
                   className="p-8 text-center text-[var(--app-muted-foreground)]"
                 >
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
@@ -47,7 +55,7 @@ export default function LocationsTable({
             ) : isError ? (
               <tr>
                 <td
-                  colSpan={4}
+                  colSpan={onEdit ? 6 : 5}
                   className="p-8 text-center text-[var(--app-danger)]"
                 >
                   Không thể tải danh sách kho hàng
@@ -56,7 +64,7 @@ export default function LocationsTable({
             ) : locations.length === 0 ? (
               <tr>
                 <td
-                  colSpan={4}
+                  colSpan={onEdit ? 6 : 5}
                   className="p-8 text-center text-[var(--app-muted-foreground)]"
                 >
                   <div className="flex flex-col items-center justify-center">
@@ -77,6 +85,10 @@ export default function LocationsTable({
                   </td>
                   <td className="p-4 text-[var(--app-card-foreground)]">
                     {location.name}
+                    {location.is_default && <span className="ml-2 text-xs text-[var(--app-muted-foreground)]">(Mặc định)</span>}
+                  </td>
+                  <td className="p-4 text-sm text-[var(--app-card-foreground)]">
+                    {location.address?.trim() || <span className="text-[var(--app-danger)]">Chưa cập nhật</span>}
                   </td>
                   <td className="p-4">
                     <span
@@ -94,6 +106,19 @@ export default function LocationsTable({
                       ? new Date(location.created_at).toLocaleDateString("vi-VN")
                       : "—"}
                   </td>
+                  {onEdit && (
+                    <td className="p-4 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(location)}
+                        disabled={isSubmitting || isPending(location.id)}
+                        aria-label={`Sửa địa chỉ kho ${location.code}`}
+                        className="text-sm font-medium text-[var(--app-primary)] hover:underline disabled:opacity-50"
+                      >
+                        Sửa địa chỉ
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))
             )}

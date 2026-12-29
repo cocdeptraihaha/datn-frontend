@@ -1,12 +1,18 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useAdminAccess } from "@/components/admin/AdminAccessProvider";
 import LocationFormDialog from "@/features/admin/locations/LocationFormDialog";
 import LocationsTable from "@/features/admin/locations/LocationsTable";
 import useLocationForm from "@/features/admin/locations/useLocationForm";
 import useLocationsList from "@/features/admin/locations/useLocationsList";
 
 export default function LocationsPage() {
+  const { tenantId, accessReady, can } = useAdminAccess();
+  return <LocationsPageContent key={tenantId} canManage={accessReady && can("locations.manage")} />;
+}
+
+function LocationsPageContent({ canManage }: { canManage: boolean }) {
   const { locations, isPending, loading, isError } = useLocationsList();
   const {
     isModalOpen,
@@ -17,6 +23,8 @@ export default function LocationsPage() {
     handleAddressChange,
     onSubmit,
     openModal,
+    openEditModal,
+    editingLocation,
     closeModal,
   } = useLocationForm();
 
@@ -31,14 +39,14 @@ export default function LocationsPage() {
             Quản lý địa điểm kho và điểm bán.
           </p>
         </div>
-        <button
+        {canManage && <button
           onClick={openModal}
           disabled={isSubmitting}
           className="flex items-center gap-2 rounded-lg bg-[var(--app-primary)] px-4 py-2 text-sm font-medium text-[var(--app-primary-foreground)] transition-colors hover:bg-[var(--app-primary-hover)]"
         >
           <Plus size={18} />
           <span>Thêm kho</span>
-        </button>
+        </button>}
       </div>
 
       <LocationsTable
@@ -46,9 +54,11 @@ export default function LocationsPage() {
         loading={loading}
         isError={isError}
         isPending={isPending}
+        onEdit={canManage ? openEditModal : undefined}
+        isSubmitting={isSubmitting}
       />
 
-      {isModalOpen && (
+      {isModalOpen && canManage && (
         <LocationFormDialog
           register={register}
           errors={errors}
@@ -57,6 +67,7 @@ export default function LocationsPage() {
           onSubmit={onSubmit}
           onClose={closeModal}
           isSubmitting={isSubmitting}
+          editingLocation={editingLocation}
         />
       )}
     </div>

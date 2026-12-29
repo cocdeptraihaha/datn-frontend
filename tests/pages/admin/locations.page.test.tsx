@@ -5,10 +5,13 @@ import { QueryWrapper } from "../../support/test-utils";
 import LocationsPage from "@/app/(app)/admin/locations/page";
 
 vi.mock("@/lib/api", async () =>
-  (await import("../../support/test-mocks")).createApiMockModule(["get", "post", "put", "delete"], {
+  (await import("../../support/test-mocks")).createApiMockModule(["get", "post", "put", "patch", "delete"], {
     tenantIdKey: true,
   }),
 );
+const access = vi.hoisted(() => ({ tenantId: "shop-a", accessReady: true, can: (): boolean => true }));
+vi.mock("@/components/admin/AdminAccessProvider", () => ({ useAdminAccess: () => access }));
+
 vi.mock("sonner", async () =>
   (await import("../../support/test-mocks")).createSonnerMockModule(["error", "success", "warning"]),
 );
@@ -47,6 +50,9 @@ afterEach(cleanup);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  access.tenantId = "shop-a";
+  access.accessReady = true;
+  access.can = () => true;
   vi.mocked(api.get).mockResolvedValue({ data: { data: [] } });
 });
 
@@ -56,7 +62,69 @@ const openModal = async () => {
   return screen.findByLabelText("Mã kho");
 };
 
+const existingLocation = {
+  id: 1, code: "WH-DEFAULT", name: "Kho mặc định", address: null,
+  is_active: true, is_default: true,
+};
+
 describe("location form", () => {
+  it("updates the existing default warehouse address and refreshes the row without creating or changing the warehouse", async () => {
+    const saved = { ...existingLocation, address: "12 Lê Lợi, Bến Nghé, TP. Hồ Chí Minh", province_id: 79 };
+    vi.mocked(api.get).mockResolvedValueOnce({ data: { data: [existingLocation] } });
+    vi.mocked(api.get).mockResolvedValue({ data: { data: [saved] } });
+    vi.mocked(api.patch).mockResolvedValue({ data: { data: saved } });
+    render(<LocationsPage />, { wrapper: QueryWrapper });
+    expect(await screen.findByText("Chưa cập nhật")).toBeTruthy();
+    expect(screen.getByText("(Mặc định)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sửa địa chỉ kho WH-DEFAULT" }));
+    expect(await screen.findByText("Cập nhật địa chỉ kho")).toBeTruthy();
+    expect((screen.getByLabelText("Mã kho") as HTMLInputElement).readOnly).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn địa chỉ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu địa chỉ" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/admin/locations/1", {
+      province_id: 79, district_id: null, address: saved.address,
+    }));
+    expect(api.post).not.toHaveBeenCalled();
+    expect(await screen.findByText(saved.address)).toBeTruthy();
+    expect(screen.getAllByRole("row", { name: /WH-DEFAULT/ })).toHaveLength(1);
+  });
+
+  it("retains the address selection after a failed update and allows retry", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { data: [existingLocation] } });
+    vi.mocked(api.patch).mockRejectedValueOnce({ response: { status: 422, data: { errors: { address: ["Địa chỉ chưa hợp lệ."] } } } });
+    render(<LocationsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa địa chỉ kho WH-DEFAULT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chọn địa chỉ" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lưu địa chỉ" }));
+    expect(await screen.findByText("Địa chỉ chưa hợp lệ.")).toBeTruthy();
+    expect(screen.getByText("Chưa cập nhật")).toBeTruthy();
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    vi.mocked(api.patch).mockResolvedValue({ data: { data: { ...existingLocation, address: "12 Lê Lợi, Bến Nghé, TP. Hồ Chí Minh" } } });
+    fireEvent.click(screen.getByRole("button", { name: "Lưu địa chỉ" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("does not allow a view-only staff account to create or edit a warehouse", async () => {
+    access.can = () => false;
+    vi.mocked(api.get).mockResolvedValue({ data: { data: [existingLocation] } });
+    render(<LocationsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("WH-DEFAULT");
+    expect(screen.queryByRole("button", { name: "Thêm kho" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sửa địa chỉ kho WH-DEFAULT" })).toBeNull();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it("closes an edit draft when switching tenant, even when warehouse IDs overlap", async () => {
+    vi.mocked(api.get).mockResolvedValue({ data: { data: [existingLocation] } });
+    const { rerender } = render(<LocationsPage />, { wrapper: QueryWrapper });
+    fireEvent.click(await screen.findByRole("button", { name: "Sửa địa chỉ kho WH-DEFAULT" }));
+    expect(await screen.findByText("Cập nhật địa chỉ kho")).toBeTruthy();
+    access.tenantId = "shop-b";
+    rerender(<LocationsPage />);
+    expect(screen.queryByText("Cập nhật địa chỉ kho")).toBeNull();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
   it("requires the administrative address", async () => {
     await openModal();
     fireEvent.change(screen.getByLabelText("Mã kho"), { target: { value: "WH01" } });

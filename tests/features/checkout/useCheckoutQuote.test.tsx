@@ -59,6 +59,24 @@ describe("useCheckoutQuote", () => {
     expect(postRequest).toHaveBeenCalledTimes(1);
   });
 
+  it("uses current guest contact when applying or rechecking the same code", async () => {
+    postRequest.mockResolvedValue(quoteResponse("quote"));
+    let contact: { customer_email?: string; customer_phone?: string } = {};
+    const { result } = renderHook(() => useCheckoutQuote(options({ readContact: () => contact })), { wrapper: QueryWrapper });
+    await waitFor(() => expect(result.current.activeQuote?.token).toBe("quote"));
+    contact = { customer_email: "guest@example.test", customer_phone: "0901234567" };
+    await act(async () => { await result.current.refreshQuote("LIMITED"); });
+    expect(postRequest).toHaveBeenLastCalledWith("/checkout/quote", {
+      session_id: "session-test", coupon_code: "LIMITED", ...contact,
+    });
+    contact = { customer_email: "guest2@example.test", customer_phone: "0901234567" };
+    await act(async () => { await result.current.refreshQuote("LIMITED"); });
+    expect(postRequest).toHaveBeenCalledTimes(3);
+    expect(postRequest).toHaveBeenLastCalledWith("/checkout/quote", {
+      session_id: "session-test", coupon_code: "LIMITED", ...contact,
+    });
+  });
+
   it("does not request a quote without a cart session or before the cart is ready", async () => {
     postRequest.mockResolvedValue(quoteResponse("quote-1"));
 

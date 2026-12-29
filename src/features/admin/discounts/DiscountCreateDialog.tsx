@@ -232,6 +232,29 @@ export default function DiscountCreateDialog({
                 message={errors.usageLimit?.message}
               />
             </div>
+
+            <div className="space-y-2">
+              <label htmlFor="discount-usage-limit-per-customer" className="text-sm font-medium">
+                Giới hạn lượt sử dụng mỗi khách
+              </label>
+              <Input
+                id="discount-usage-limit-per-customer"
+                type="number"
+                step="1"
+                min="1"
+                placeholder="VD: 1"
+                aria-invalid={errors.usageLimitPerCustomer ? true : undefined}
+                aria-describedby="discount-usage-limit-per-customer-error discount-customer-limit-help"
+                {...register("usageLimitPerCustomer", { setValueAs: nullableNumberInput })}
+              />
+              <p id="discount-customer-limit-help" className="text-xs text-muted-foreground">
+                Có giới hạn: tính theo email hoặc số điện thoại của khách. Để trống: không giới hạn theo khách.
+              </p>
+              <FormFieldError
+                id="discount-usage-limit-per-customer-error"
+                message={errors.usageLimitPerCustomer?.message}
+              />
+            </div>
           </div>
 
           <DialogFooter>

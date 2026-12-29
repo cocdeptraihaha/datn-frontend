@@ -98,6 +98,7 @@ export default function useDiscounts() {
       value: values.value,
       min_requirement: values.minOrderValue ?? null,
       usage_limit: values.usageLimit ?? null,
+      usage_limit_per_customer: values.usageLimitPerCustomer ?? null,
       start_date: values.startDate || null,
       end_date: values.endDate || null,
     };

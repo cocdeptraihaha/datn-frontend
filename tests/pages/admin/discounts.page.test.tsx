@@ -88,9 +88,27 @@ describe("discount creation validation", () => {
       value: 10.5,
       min_requirement: 0,
       usage_limit: null,
+      usage_limit_per_customer: null,
       start_date: null,
       end_date: null,
     });
+  });
+
+  it("submits the per-customer limit and explains the contact limit", async () => {
+    const saved = { ...initialDiscounts[0], id: 12, code: "MEMBER", usage_limit_per_customer: 1 };
+    vi.mocked(api.post).mockResolvedValue({ data: { data: saved } });
+    render(<DiscountsPage />, { wrapper: QueryWrapper });
+    await screen.findByText("WELCOME");
+    await openDialog();
+    fireEvent.change(screen.getByLabelText("Mã code"), { target: { value: "MEMBER" } });
+    fireEvent.change(screen.getByLabelText("Mức giảm"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Giới hạn lượt sử dụng mỗi khách"), { target: { value: "1" } });
+    expect(screen.getByText(/Có giới hạn: tính theo email hoặc số điện thoại/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Lưu mã giảm giá" }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+      "/admin/discounts",
+      expect.objectContaining({ code: "MEMBER", usage_limit_per_customer: 1 }),
+    ));
   });
 
   it("maps a duplicate-code 422 onto the code field and keeps the dialog values", async () => {

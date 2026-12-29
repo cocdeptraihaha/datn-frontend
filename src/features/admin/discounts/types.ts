@@ -7,6 +7,7 @@ export const DISCOUNT_API_FIELD_MAP: Record<string, keyof DiscountFormInput> = {
   value: "value",
   min_requirement: "minOrderValue",
   usage_limit: "usageLimit",
+  usage_limit_per_customer: "usageLimitPerCustomer",
   start_date: "startDate",
   end_date: "endDate",
 };
@@ -20,6 +21,7 @@ export interface Discount {
   value: string | number;
   min_requirement: string | number | null;
   usage_limit: number | null;
+  usage_limit_per_customer?: number | null;
   start_date: string | null;
   end_date: string | null;
   show_at_checkout?: boolean;
@@ -36,6 +38,7 @@ export const createEmptyDiscountForm = (
     value: null,
     minOrderValue: null,
     usageLimit: null,
+    usageLimitPerCustomer: null,
     startDate: range.from,
     endDate: range.to,
   };
@@ -47,6 +50,7 @@ export const emptyForm: DiscountFormInput = {
   value: null,
   minOrderValue: null,
   usageLimit: null,
+  usageLimitPerCustomer: null,
   startDate: "",
   endDate: "",
 };

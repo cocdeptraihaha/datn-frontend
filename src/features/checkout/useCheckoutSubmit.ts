@@ -278,7 +278,7 @@ export function useCheckoutSubmit({
       await placeOrder(activeQuote, {
         name: values.name.trim(),
         phone: normalizedPhone ?? values.phone.trim(),
-        email: values.email.trim() ? values.email.trim() : null,
+        email: values.email.trim(),
         notes: values.notes.trim() ? values.notes.trim() : null,
       });
     } finally {

@@ -10,7 +10,7 @@ export type CheckoutPayload = {
   session_id: string;
   customer_name: string;
   customer_phone: string;
-  customer_email: string | null;
+  customer_email: string;
   shipping_address: {
     address: string;
     city?: string;
@@ -28,6 +28,8 @@ export type CheckoutPayload = {
   /** Client-only: set for a buy-now checkout so the shopper's cart is untouched. */
   buySession?: string | null;
 };
+
+export type CheckoutQuoteContact = { customer_email?: string; customer_phone?: string };
 
 export type CheckoutQuoteLine = {
   variant_id: number;
@@ -81,8 +83,10 @@ export const useCheckoutQuoteMutation = () =>
   useMutation({
     // Server-authoritative repricing. Unwrap the `{data}` envelope here so every
     // caller gets the quote itself, never the transport wrapper.
-    mutationFn: async (payload: { session_id: string; coupon_code?: string | null }) =>
-      unwrapData<CheckoutQuote>((await api.post("/checkout/quote", payload)).data),
+    mutationFn: async (payload: { session_id: string; coupon_code?: string | null } & CheckoutQuoteContact) => {
+      const client = getCustomerToken() ? customerApi : api;
+      return unwrapData<CheckoutQuote>((await client.post("/checkout/quote", payload)).data);
+    },
   });
 
 export const useCheckoutMutation = () => {

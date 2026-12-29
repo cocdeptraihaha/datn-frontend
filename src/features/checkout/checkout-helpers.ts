@@ -7,7 +7,7 @@ const vndFormatter = new Intl.NumberFormat("vi-VN", {
 export type CheckoutSubmitValues = {
   name: string;
   phone: string;
-  email: string | null;
+  email: string;
   notes: string | null;
 };
 

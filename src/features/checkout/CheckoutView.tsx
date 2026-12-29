@@ -27,7 +27,7 @@ import {
   checkoutSchema,
   type CheckoutFormValues,
 } from "@/lib/auth-storefront-schema";
-import type { CheckoutAddressErrors } from "@/lib/form-validation";
+import { isValidEmail, normalizePhone, type CheckoutAddressErrors } from "@/lib/form-validation";
 import { useCheckoutQuote } from "./useCheckoutQuote";
 import { useCheckoutSubmit } from "./useCheckoutSubmit";
 import ShippingSection from "./ShippingSection";
@@ -66,6 +66,7 @@ export default function CheckoutView() {
     handleSubmit,
     setError,
     setValue,
+    getValues,
     formState: { errors, dirtyFields },
   } = useForm<CheckoutFormValues>({
     resolver: zodResolver(checkoutSchema),
@@ -110,6 +111,13 @@ export default function CheckoutView() {
     salesBlocked,
     buySession,
     suspensionMessage,
+    readContact: () => {
+      const email = getValues("email").trim();
+      const phone = normalizePhone(getValues("phone"));
+      return isValidEmail(email) && phone
+        ? { customer_email: email, customer_phone: phone }
+        : {};
+    },
   });
 
   const sepayQuery = useQuery({

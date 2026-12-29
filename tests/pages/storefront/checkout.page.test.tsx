@@ -659,7 +659,9 @@ describe("storefront checkout validation", () => {
     authMock.customer = { id: 9, name: "Buyer", phone: "0901234567" };
     customerMock.token = "tok";
     customerMock.get.mockResolvedValue({ data: { data: {}, meta: { addresses: [saved] } } });
-    customerMock.post.mockResolvedValue({ data: { data: { order_number: "ORD-SAVE" } } });
+    customerMock.post.mockImplementation((url: string) => Promise.resolve(
+      url === "/checkout/quote" ? { data: { data: quote } } : { data: { data: { order_number: "ORD-SAVE" } } },
+    ));
     customerMock.put.mockRejectedValue(new Error("save failed"));
 
     render(<CheckoutPage />, { wrapper: QueryWrapper });
@@ -690,7 +692,9 @@ describe("storefront checkout validation", () => {
     authMock.customer = { id: 9, name: "Buyer", phone: "0901234567" };
     customerMock.token = "tok";
     customerMock.get.mockResolvedValue({ data: { data: {}, meta: { addresses: [] } } });
-    customerMock.post.mockResolvedValue({ data: { data: { order_number: "ORD-NOSAVE" } } });
+    customerMock.post.mockImplementation((url: string) => Promise.resolve(
+      url === "/checkout/quote" ? { data: { data: quote } } : { data: { data: { order_number: "ORD-NOSAVE" } } },
+    ));
 
     render(<CheckoutPage />, { wrapper: QueryWrapper });
     await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
@@ -721,7 +725,9 @@ describe("storefront checkout validation", () => {
     customerMock.get
       .mockResolvedValueOnce({ data: { data: {}, meta: { addresses: [saved] } } })
       .mockRejectedValueOnce(new Error("get failed"));
-    customerMock.post.mockResolvedValue({ data: { data: { order_number: "ORD-GETFAIL" } } });
+    customerMock.post.mockImplementation((url: string) => Promise.resolve(
+      url === "/checkout/quote" ? { data: { data: quote } } : { data: { data: { order_number: "ORD-GETFAIL" } } },
+    ));
 
     render(<CheckoutPage />, { wrapper: QueryWrapper });
     await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
@@ -763,7 +769,9 @@ describe("storefront checkout validation", () => {
     customerMock.get
       .mockResolvedValueOnce({ data: { data: {}, meta: { addresses: [savedA] } } })
       .mockResolvedValueOnce({ data: { data: {}, meta: { addresses: [savedA, savedB] } } });
-    customerMock.post.mockResolvedValue({ data: { data: { order_number: "ORD-FRESH" } } });
+    customerMock.post.mockImplementation((url: string) => Promise.resolve(
+      url === "/checkout/quote" ? { data: { data: quote } } : { data: { data: { order_number: "ORD-FRESH" } } },
+    ));
     customerMock.put.mockResolvedValue({ data: { data: {}, meta: { addresses: [savedA, savedB] } } });
 
     const client = createTestQueryClient();
@@ -814,7 +822,9 @@ describe("storefront checkout validation", () => {
     customerMock.get
       .mockReturnValueOnce(new Promise((resolve) => { resolveInitial = resolve; }))
       .mockResolvedValueOnce({ data: { data: {}, meta: { addresses: [saved] } } });
-    customerMock.post.mockResolvedValue({ data: { data: { order_number: "ORD-LATE" } } });
+    customerMock.post.mockImplementation((url: string) => Promise.resolve(
+      url === "/checkout/quote" ? { data: { data: quote } } : { data: { data: { order_number: "ORD-LATE" } } },
+    ));
     customerMock.put.mockResolvedValue({ data: { data: {} } });
 
     const client = createTestQueryClient();
@@ -851,7 +861,9 @@ describe("storefront checkout validation", () => {
     await screen.findByRole("button", { name: /Hoàn tất đặt hàng/ });
 
     fillValidForm();
-    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: "" } });
+    const emailInput = screen.getByLabelText(/Email/);
+    expect(emailInput.getAttribute("aria-required")).toBe("true");
+    fireEvent.change(emailInput, { target: { value: "" } });
     submit();
 
     expect(await screen.findByText("Vui lòng nhập email.")).toBeTruthy();

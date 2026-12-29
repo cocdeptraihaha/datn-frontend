@@ -108,6 +108,11 @@ export default function DiscountsTable({
                   {discount.usage_limit
                     ? discount.usage_limit
                     : "Không giới hạn"}
+                  {discount.usage_limit_per_customer != null && (
+                    <div className="text-xs text-muted-foreground">
+                      {discount.usage_limit_per_customer} lượt/khách
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell>
                   <div className="text-sm">

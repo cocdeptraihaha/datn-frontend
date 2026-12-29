@@ -134,12 +134,17 @@ describe("discountFormSchema", () => {
     value: 10,
     minOrderValue: null,
     usageLimit: null,
+    usageLimitPerCustomer: null,
     startDate: "2026-12-01",
     endDate: "2026-12-31",
   };
 
   it("accepts the valid form and blank optionals", () => {
     expect(issuePaths(discountFormSchema, valid)).toEqual([]);
+    expect(issuePaths(discountFormSchema, { ...valid, usageLimitPerCustomer: 1 })).toEqual([]);
+    expect(issuePaths(discountFormSchema, { ...valid, usageLimitPerCustomer: 0 })).toContain(
+      "usageLimitPerCustomer:Giới hạn lượt/khách phải là số nguyên dương.",
+    );
     expect(issuePaths(discountFormSchema, { ...valid, value: 0 })).toEqual([]);
   });
 

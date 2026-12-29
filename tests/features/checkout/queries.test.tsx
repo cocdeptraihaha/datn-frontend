@@ -82,7 +82,7 @@ describe("checkout queries", () => {
         session_id: "session-2",
         customer_name: "Khach",
         customer_phone: "0900000000",
-        customer_email: null,
+        customer_email: "guest@example.test",
         shipping_address: { address: "1 Duong" },
         payment_method: "cod",
         notes: null,
@@ -96,6 +96,24 @@ describe("checkout queries", () => {
     );
     expect(customerPost).not.toHaveBeenCalled();
     expect(queryClient.getQueryData(queryKeys.cart)).toEqual({ data: { items: [] } });
+  });
+
+  it("sends authenticated customer context on quote as well as final order", async () => {
+    getCustomerTokenMock.mockReturnValue("customer-token");
+    customerPost.mockResolvedValue({ data: { data: { token: "quote-customer" } } });
+    const { Wrapper } = makeWrapper();
+    const { result } = renderHook(() => useCheckoutQuoteMutation(), { wrapper: Wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ session_id: "session-customer", coupon_code: "CUSTOMER",
+        customer_email: "buyer@example.test", customer_phone: "0901234567" });
+    });
+    expect(customerPost).toHaveBeenCalledWith("/checkout/quote", {
+      session_id: "session-customer",
+      coupon_code: "CUSTOMER",
+      customer_email: "buyer@example.test",
+      customer_phone: "0901234567",
+    });
+    expect(postRequest).not.toHaveBeenCalled();
   });
 
   it("unwraps the server-authoritative quote", async () => {

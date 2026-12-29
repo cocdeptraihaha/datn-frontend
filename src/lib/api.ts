@@ -151,7 +151,7 @@ api.interceptors.request.use((config) => {
     // 3. Attach auth token, except for checkout: the checkout mutation uses the
     // customer client when signed in, and guest checkout must not send a
     // merchant admin token.
-    const isCheckoutRequest = (config.url ?? "") === "/checkout";
+    const isCheckoutRequest = ["/checkout", "/checkout/quote"].includes(config.url ?? "");
     const token = readAccessToken();
     if (token && !isCheckoutRequest) {
       config.headers.Authorization = `Bearer ${token}`;

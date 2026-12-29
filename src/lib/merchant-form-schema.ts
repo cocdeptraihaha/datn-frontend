@@ -155,6 +155,12 @@ export const discountFormSchema = z
       .min(1, "Giới hạn sử dụng phải là số nguyên dương.")
       .max(INTEGER_MAX, "Giới hạn sử dụng vượt quá giới hạn cho phép.")
       .nullable(),
+    usageLimitPerCustomer: z
+      .number({ error: "Giới hạn lượt/khách phải là số nguyên dương." })
+      .int("Giới hạn lượt/khách phải là số nguyên dương.")
+      .min(1, "Giới hạn lượt/khách phải là số nguyên dương.")
+      .max(INTEGER_MAX, "Giới hạn lượt/khách vượt quá giới hạn cho phép.")
+      .nullable(),
     startDate: z
       .string()
       .refine((value) => !value || isValidIsoDate(value), "Ngày không hợp lệ."),

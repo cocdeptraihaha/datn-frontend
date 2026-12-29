@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   useCheckoutQuoteMutation,
   type CheckoutQuote,
+  type CheckoutQuoteContact,
 } from "@/features/checkout/queries";
 import { readApiError } from "@/lib/auth-storefront-schema";
 import { newIdempotencyKey } from "./checkout-helpers";
@@ -15,6 +16,7 @@ export type UseCheckoutQuoteOptions = {
   salesBlocked: boolean;
   buySession: string | null;
   suspensionMessage: string;
+  readContact?: () => CheckoutQuoteContact;
 };
 
 const LOAD_QUOTE_FALLBACK =
@@ -70,6 +72,7 @@ export function useCheckoutQuote({
   salesBlocked,
   buySession,
   suspensionMessage,
+  readContact,
 }: UseCheckoutQuoteOptions) {
   const quoteMutation = useCheckoutQuoteMutation();
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
@@ -83,6 +86,7 @@ export function useCheckoutQuote({
   const sessionId = resolveSessionId(buySession);
   const mountedRef = useRef(true);
   const appliedRef = useRef<{ sessionId: string; customerKey?: string; code: string } | null>(null);
+  const lastContactKeyRef = useRef<string | null>(null);
   const activeRequestIdRef = useRef(0);
   const applyRequestIdRef = useRef<number | null>(null);
 
@@ -117,9 +121,10 @@ export function useCheckoutQuote({
       setPendingCount((count) => count + 1);
       try {
         let retainedCode = retained;
+        const contact = readContact?.() ?? {};
         let fresh: CheckoutQuote;
         try {
-          fresh = (await quoteMutation.mutateAsync({ session_id: sessionId, coupon_code: retained })) as CheckoutQuote;
+          fresh = (await quoteMutation.mutateAsync({ session_id: sessionId, coupon_code: retained, ...contact })) as CheckoutQuote;
         } catch (err: unknown) {
           const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
           if (!retained || !code?.startsWith("discount_")) throw err;
@@ -127,11 +132,12 @@ export function useCheckoutQuote({
           retainedCode = null;
           appliedRef.current = null;
           setRepriceNotice("Mã đã chọn không còn áp dụng cho giỏ hàng này. Vui lòng kiểm tra lại tổng tiền.");
-          fresh = (await quoteMutation.mutateAsync({ session_id: sessionId, coupon_code: null })) as CheckoutQuote;
+          fresh = (await quoteMutation.mutateAsync({ session_id: sessionId, coupon_code: null, ...contact })) as CheckoutQuote;
         }
 
         if (cancelled || requestId !== activeRequestIdRef.current) return;
         setQuote(fresh);
+        lastContactKeyRef.current = JSON.stringify(contact);
         setAppliedCouponCode(retainedCode);
         setQuoteError(null);
       } catch (err: unknown) {
@@ -175,7 +181,9 @@ export function useCheckoutQuote({
 
     const desiredCoupon = (suggestedCode ?? couponCode).trim() || null;
 
-    if (desiredCoupon === appliedCouponCode && quote) {
+    const contact = readContact?.() ?? {};
+    const contactKey = JSON.stringify(contact);
+    if (desiredCoupon === appliedCouponCode && quote && lastContactKeyRef.current === contactKey) {
       setQuoteError(null);
       return;
     }
@@ -189,10 +197,12 @@ export function useCheckoutQuote({
       const fresh = (await quoteMutation.mutateAsync({
         session_id: sessionId,
         coupon_code: desiredCoupon,
+        ...contact,
       })) as CheckoutQuote;
 
       if (!mountedRef.current || requestId !== activeRequestIdRef.current) return;
       setQuote(fresh);
+      lastContactKeyRef.current = contactKey;
       appliedRef.current = desiredCoupon ? { sessionId, customerKey, code: desiredCoupon } : null;
       setAppliedCouponCode(desiredCoupon);
       if (suggestedCode !== undefined) setCouponCode(suggestedCode);

@@ -94,6 +94,7 @@ export default function ShippingSection({
           type="email"
           autoComplete="email"
           placeholder="example@gmail.com"
+          required
           registration={register("email")}
           error={errors.email?.message}
           wrapperClassName="sm:col-span-2 space-y-1.5"

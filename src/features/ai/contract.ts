@@ -160,6 +160,7 @@ export const buildMerchantSuggestions = (
       { topic: "cod_pending", label: "COD chờ nhận", prompt: "COD nào đã thu nhưng chưa chuyển về shop?", required: ["orders"] },
       { topic: "receipts", label: "Tiền thực thu", prompt: "Tiền thực thu hôm nay là bao nhiêu?", required: ["revenue"] },
       { topic: "open_orders", label: "Đơn chờ xử lý", prompt: "Có bao nhiêu đơn chờ xử lý?", required: ["orders"] },
+      { topic: "open_orders", label: "Đơn chờ trên 1 ngày", prompt: "Đơn hàng nào cần xác nhận gấp hơn 1 ngày?", required: ["orders"] },
     ].filter((item) => item.required.every((key) => capabilities.includes(key))).map(({ topic, label, prompt }) => ({ topic, label, prompt })),
   ];
 
@@ -233,7 +234,7 @@ const AI_CHAT_KINDS: readonly AiChatKind[] = ["answer", "refusal", "empty"];
 const isAiChatKind = (value: unknown): value is AiChatKind =>
   typeof value === "string" && AI_CHAT_KINDS.includes(value as AiChatKind);
 
-const AI_REPORT_CONTEXT_TOPICS: readonly AiReportContextTopic[] = ["orders", "revenue"];
+const AI_REPORT_CONTEXT_TOPICS: readonly AiReportContextTopic[] = ["orders", "revenue", "open_orders"];
 const AI_REPORT_CONTEXT_LEGACY_PERIODS: readonly string[] = [
   "today",
   "week",
@@ -261,6 +262,11 @@ export const isValidAiReportContextPeriod = (
 ): value is AiReportContextPeriod => {
   if (typeof value !== "string") return false;
   if (AI_REPORT_CONTEXT_LEGACY_PERIODS.includes(value)) return true;
+  const age = /^age:([1-9]\d{0,4})h$/.exec(value);
+  if (age) return Number(age[1]) <= 87840;
+
+  const rolling = /^([1-9]\d{0,3})d$/.exec(value);
+  if (rolling) return Number(rolling[1]) <= 3660;
 
   const day = /^day:(\d{4}-\d{2}-\d{2})$/.exec(value);
   if (day) return isValidIsoDateString(day[1]);
@@ -307,7 +313,7 @@ export const parseAiReportContext = (value: unknown): AiReportContext | null => 
   if (!isAiReportContextTopic(topic)) {
     return null;
   }
-  if (!isValidAiReportContextPeriod(period)) {
+  if (!isValidAiReportContextPeriod(period) || (topic === "open_orders") !== period.startsWith("age:")) {
     return null;
   }
   if (typeof as_of !== "number" || !Number.isSafeInteger(as_of) || as_of <= 0) {

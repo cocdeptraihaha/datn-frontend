@@ -36,13 +36,13 @@ export type AiSettingsResponse = {
 
 export type AiChatKind = "answer" | "refusal" | "empty";
 
-export type AiReportContextTopic = "orders" | "revenue";
+export type AiReportContextTopic = "orders" | "revenue" | "open_orders";
 export type AiReportContextPeriod =
   | "today"
   | "week"
   | "month"
-  | "7d"
-  | "30d"
+  | `${number}d`
+  | `age:${number}h`
   | `day:${string}`
   | `month:${string}`
   | `quarter:${string}`

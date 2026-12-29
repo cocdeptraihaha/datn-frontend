@@ -144,6 +144,24 @@ it("discards a pending response when new conversation is started", async () => {
   expect(payloadAt(1).conversation_id).not.toBe(payloadAt(0).conversation_id);
 });
 
+it("keeps only the new search receipt after an empty category switch and clears it on refusal", async () => {
+  const view = renderHook(() => useAiChat({ endpoint: "/ai/storefront/chat", errorScope: "storefront" }));
+  await act(async () => { await view.result.current.send("Tìm quần"); });
+  vi.mocked(customerApi.post).mockResolvedValueOnce({
+    data: { data: { kind: "empty", answer: "Không có áo phù hợp", products: [], topic: "product_search", context_token: "shirt-empty-scope" } },
+  });
+  await act(async () => { await view.result.current.send("Đổi sang áo dưới 100k"); });
+  expect(payloadAt(1)).toMatchObject({ context_token: "opaque-receipt" });
+  expect(view.result.current.messages.at(-1)?.products).toEqual([]);
+  vi.mocked(customerApi.post).mockResolvedValueOnce({
+    data: { data: { kind: "refusal", answer: "Danh mục không tồn tại", products: [], topic: null, context_token: null } },
+  });
+  await act(async () => { await view.result.current.send("Còn dưới 500k thì sao"); });
+  expect(payloadAt(2)).toMatchObject({ context_token: "shirt-empty-scope" });
+  await act(async () => { await view.result.current.send("Tìm áo"); });
+  expect(payloadAt(3)).not.toHaveProperty("context_token");
+});
+
 it("preserves the existing merchant request shape", async () => {
   vi.mocked(api.post).mockResolvedValue({ data: { data: { kind: "answer", answer: "Tổng quan", products: [], topic: "overview" } } });
   const view = renderHook(() => useAiChat({ endpoint: "/admin/ai/chat", errorScope: "merchant", headers: { "X-Tenant-Id": "merchant-a" } }));

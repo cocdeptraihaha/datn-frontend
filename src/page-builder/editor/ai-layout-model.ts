@@ -1124,6 +1124,87 @@ function reorderFullTree(baseData: SitePageData, sections: AiLayoutSection[]): S
   } as unknown as SitePageData;
 }
 
+const proposalPreview = (value: unknown, limit = 90): string | undefined => {
+  const clean = normalizeContextText(value, AI_LAYOUT_MAX_RICH_TEXT_BODY);
+  if (!clean) return undefined;
+  const chars = Array.from(clean);
+  return chars.length > limit ? `${chars.slice(0, limit).join("").trim()}…` : clean;
+};
+
+const proposalBlockName = (type: string, value?: unknown): string => {
+  const label = AI_LAYOUT_BLOCK_LABELS[type] ?? type;
+  const title = proposalPreview(value, 60);
+  return title ? `${label} “${title}”` : label;
+};
+
+const proposalList = (heading: string, steps: string[], fallback = "Không có thay đổi."): string =>
+  steps.length ? `${heading}\n${steps.map((step, index) => `${index + 1}. ${step}`).join("\n")}` : fallback;
+
+const treeGroupLabel = (source: LayoutTreeSource, sources: LayoutTreeSource[]): string => {
+  if (source.node.parent !== null) {
+    const parent = sources[source.node.parent];
+    const column = source.node.slot?.match(/^column(\d+)$/)?.[1];
+    return `${column ? `cột ${column}` : "nhóm con"} của ${proposalBlockName(parent.node.type, parent.node.title)}`;
+  }
+  const zone = source.node.slot?.match(/^legacy-zone-(\d+)$/)?.[1];
+  return zone ? `nhóm bố cục cũ ${zone}` : "trang";
+};
+
+const describeReorder = (sources: LayoutTreeSource[], ids: string[]): string[] => {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  const groups = new Map<string, LayoutTreeSource[]>();
+  for (const source of sources) {
+    const key = JSON.stringify([source.node.parent, source.node.slot]);
+    const siblings = groups.get(key) ?? [];
+    siblings.push(source);
+    groups.set(key, siblings);
+  }
+  const steps: string[] = [];
+  for (const siblings of groups.values()) {
+    // Full-tree validation has already confirmed each ID belongs to this group.
+    const ordered = [...siblings].sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+    ordered.forEach((source, index) => {
+      const before = siblings.indexOf(source);
+      if (before !== index) steps.push(`Đổi vị trí ${proposalBlockName(source.node.type, source.node.title)} trong ${treeGroupLabel(source, sources)}: ${before + 1} → ${index + 1}.`);
+    });
+  }
+  return steps;
+};
+
+const describeCreatedBlock = (raw: unknown, location: string, steps: string[]): void => {
+  const block = readContextBlock(raw);
+  if (!block) return;
+  const { type, props } = block;
+  const name = proposalBlockName(type, props.title);
+  const details: string[] = [];
+  const body = proposalPreview(type === "RichTextSection" ? props.content : props.description);
+  if (body) details.push(`Nội dung: “${body}”`);
+  const cta = proposalPreview(props.buttonLabel);
+  if (cta) details.push(`Nút: “${cta}”`);
+  if (props.image) details.push("Có ảnh thư viện");
+  if (type === "ImageGallery" && Array.isArray(props.images)) details.push(`${props.images.length} ảnh thư viện`);
+  if (type === "ProductGrid" && props.source === "category") {
+    const category = proposalPreview(props.categorySlug);
+    if (category) details.push(`Danh mục: “${category}”`);
+  }
+  if (type === "CategoryShowcase" && Array.isArray(props.items)) {
+    const names = props.items.flatMap((item) => {
+      const title = isRecord(item) ? proposalPreview(item.title, 35) : undefined;
+      return title ? [title] : [];
+    });
+    details.push(`${props.items.length} mục danh mục${names.length ? `: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ", …" : ""}` : ""}`);
+  }
+  if (type === "GridSection" && typeof props.activeColumns === "number") details.push(`${props.activeColumns} cột`);
+  steps.push(`Thêm ${name} ở ${location}.${details.length ? ` ${details.join("; ")}.` : ""}`);
+  if (type === "GridSection") {
+    SITE_PAGE_GRID_SLOT_NAMES.forEach((slot, index) => {
+      const children = props[slot];
+      if (Array.isArray(children)) children.forEach((child, childIndex) =>
+        describeCreatedBlock(child, `${location}, cột ${index + 1}, vị trí ${childIndex + 1}`, steps));
+    });
+  }
+};
+
 export function buildAiLayoutChange({
   action,
   page = "home",
@@ -1134,6 +1215,9 @@ export function buildAiLayoutChange({
 }: BuildAiLayoutChangeInput): AiLayoutChange {
   if (!isAiLayoutAction(action)) {
     throw new AiLayoutInputError("Phản hồi từ trợ lý AI thiếu hành động hợp lệ.");
+  }
+  if (response.action !== undefined && response.action !== action) {
+    throw new AiLayoutInputError("Phản hồi AI không khớp thao tác yêu cầu.");
   }
   if (!isAiLayoutActionAllowedForPage(page, action)) {
     throw new AiLayoutInputError("Màu sắc dùng chung toàn cửa hàng. Hãy mở Màu sắc ở thanh công cụ để chỉnh tại trang chủ.");
@@ -1354,19 +1438,31 @@ export function buildAiLayoutChange({
     }
 
     nextData = { ...baseData, content: blocks } as unknown as SitePageData;
-    if (createdCount > 0 && reusedCount > 0) {
-      summary = `Bố cục đề xuất:\n- Thêm ${createdCount} khối.\n- Giữ nguyên ${reusedCount} khối.`;
-    } else if (createdCount > 0) {
-      summary = `Thêm ${createdCount} khối.`;
-    } else {
-      summary = `Giữ nguyên ${reusedCount} khối.`;
-    }
+    const steps: string[] = [];
+    collection.sources.forEach((source, index) => {
+      if (!seenExistingIds.has(source.id)) steps.push(`Bỏ ${proposalBlockName(source.type, source.title)} ở vị trí ${index + 1} (gồm cả các khối con nếu có).`);
+    });
+    const retainedBefore = collection.sources.filter((source) => seenExistingIds.has(source.id));
+    const retainedAfter = response.sections.filter((section) => section.id !== null);
+    response.sections.forEach((section, index) => {
+      if (section.id === null) {
+        describeCreatedBlock(blocks[index], `vị trí ${index + 1} trên trang`, steps);
+      } else {
+        const source = sourceById.get(section.id)!;
+        if (retainedBefore.indexOf(source) !== retainedAfter.indexOf(section)) {
+          steps.push(`Đổi thứ tự ${proposalBlockName(source.type, source.title)} đến vị trí ${index + 1} trên trang.`);
+        }
+      }
+    });
+    summary = proposalList("Bố cục đề xuất:", steps);
   } else if (action === "reorder") {
     const { sources } = collection;
     const tree = collectLayoutTree(baseData);
     if (tree.length > sources.length && response.sections.length === tree.length) {
       nextData = reorderFullTree(baseData, response.sections);
-      summary = `Sắp xếp lại ${tree.length} khối.\n\nGiữ nguyên cột, liên kết và nội dung.`;
+      const steps = describeReorder(tree, response.sections.map((section) => section.id!));
+      summary = proposalList("Thứ tự đề xuất:", steps);
+      if (steps.length) summary += "\n\nGiữ nguyên cột, liên kết và nội dung.";
     } else {
       // Compatibility with old servers/explicit reorder: top-level permutation,
       // preserving the entire attached subtree of each root block verbatim.
@@ -1401,7 +1497,12 @@ export function buildAiLayoutChange({
       }
 
       nextData = { ...baseData, content: ordered } as unknown as SitePageData;
-      summary = `Sắp xếp lại ${ordered.length} khối.`;
+      const steps = response.sections.flatMap((section, index) => {
+        const source = sourceById.get(section.id!)!;
+        const before = sources.indexOf(source);
+        return before === index ? [] : [`Đổi vị trí ${proposalBlockName(source.type, source.title)} trên trang: ${before + 1} → ${index + 1}.`];
+      });
+      summary = proposalList("Thứ tự đề xuất:", steps);
     }
   } else if (action === "copy") {
     // Use the exact, locally reconstructed full tree. Never use AI-provided
@@ -1446,7 +1547,7 @@ export function buildAiLayoutChange({
       throw new AiLayoutInputError("Trợ lý chưa chọn khối nào để cập nhật nội dung chữ.");
     }
 
-    const updatedBlocks = new Set<string>();
+    const copySteps: string[] = [];
     let sourceIndex = 0;
     // Traverse the same root, grid-slot and legacy-zone order as the context.
     // Only changed blocks and their local ancestors are cloned; IDs, parents,
@@ -1461,15 +1562,22 @@ export function buildAiLayoutChange({
       const section = sectionsById.get(source.id);
       const mapping = COPY_FIELD_MAP[source.node.type];
       if (section && mapping) {
-        const applyText = (value: string | null, propKey: string | undefined) => {
+        const changes: string[] = [];
+        const applyText = (value: string | null, propKey: string | undefined, label: string) => {
           if (!propKey || value === null || originalProps[propKey] === value) return;
           if (props === originalProps) props = { ...originalProps };
           props[propKey] = value;
-          updatedBlocks.add(source.id);
+          const preview = proposalPreview(value);
+          changes.push(preview ? `${label} mới: “${preview}”` : `cập nhật ${label.toLowerCase()}`);
         };
-        applyText(section.title, mapping.title);
-        applyText(section.subtitle, mapping.subtitle);
-        applyText(section.cta, mapping.cta);
+        applyText(section.title, mapping.title, "Tiêu đề");
+        applyText(section.subtitle, mapping.subtitle, "Nội dung");
+        applyText(section.cta, mapping.cta, "Nhãn nút");
+        if (changes.length) {
+          const siblings = sources.filter((candidate) => candidate.node.parent === source.node.parent && candidate.node.slot === source.node.slot);
+          const position = siblings.indexOf(source) + 1;
+          copySteps.push(`Cập nhật ${proposalBlockName(source.node.type, source.node.title)} tại vị trí ${position} trong ${treeGroupLabel(source, sources)}. ${changes.join("; ")}.`);
+        }
       }
       if (source.node.type === "GridSection") {
         for (const slot of SITE_PAGE_GRID_SLOT_NAMES) {
@@ -1502,10 +1610,7 @@ export function buildAiLayoutChange({
       ...baseData, content,
       ...(zones !== originalZones ? { zones } : {}),
     } as unknown as SitePageData;
-    summary =
-      updatedBlocks.size > 0
-        ? `Cập nhật chữ ở ${updatedBlocks.size} khối.`
-        : "Không có nội dung chữ nào thay đổi.";
+    summary = proposalList("Nội dung đề xuất:", copySteps, "Không có nội dung chữ nào thay đổi.");
   } else {
     if (response.sections.length !== 0) {
       throw new AiLayoutInputError("Gợi ý bảng màu chỉ được thay đổi màu sắc, không thay đổi khối.");
@@ -1542,7 +1647,10 @@ export function buildAiLayoutChange({
         },
       },
     } as unknown as SitePageData;
-    summary = `Đổi màu trang:\n- Màu chính: ${primary.trim()}\n- Màu nền: ${background.trim()}\n- Màu chữ: ${foreground.trim()}`;
+    const colorLabels = { primary: "Màu chính", background: "Màu nền", foreground: "Màu chữ" } as const;
+    const steps = (Object.keys(colorLabels) as Array<keyof typeof colorLabels>)
+      .flatMap((key) => existingTheme[key] === nextTheme[key] ? [] : [`${colorLabels[key]}: ${nextTheme[key]}`]);
+    summary = proposalList("Đổi màu trang:", steps);
   }
 
   const validation = validateSitePageDraftData(nextData);

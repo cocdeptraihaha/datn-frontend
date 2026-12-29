@@ -145,12 +145,18 @@ describe("Puck full-tree AI contract", () => {
 
 it("formats factual color and reordered layout proposals without altering draft actions", () => {
   const reordered = apply(["listing", "grid", "image-b", "text-a", "catalog", "legacy-product-heading", "zone-icon"]);
+  expect(reordered.summary).toContain("Đổi vị trí Danh sách bộ sưu tập “Duyệt sản phẩm” trong trang: 2 → 1.");
+  expect(reordered.summary).toContain("Đổi vị trí Ảnh trong cột 1 của Lưới bố cục: 2 → 1.");
+  expect(reordered.summary).not.toContain("Cam kết");
   expect(reordered.summary).toContain("\n\nGiữ nguyên cột, liên kết và nội dung.");
+  const unchanged = apply(["grid", "text-a", "image-b", "catalog", "listing", "legacy-product-heading", "zone-icon"]);
+  expect(unchanged.changed).toBe(false);
+  expect(unchanged.summary).toBe("Không có thay đổi.");
   const colors = buildAiLayoutChange({
     action: "colors", page: "home", baseData: { root: { props: {} }, content: [], zones: {} },
     response: { action: "colors", sections: [], colors: { primary: "#112233", background: "#EFEFEF", foreground: "#111111" } },
     selectedMediaIds: [], mediaLibrary: [],
   });
-  expect(colors.summary).toBe("Đổi màu trang:\n- Màu chính: #112233\n- Màu nền: #EFEFEF\n- Màu chữ: #111111");
+  expect(colors.summary).toBe("Đổi màu trang:\n1. Màu chính: #112233\n2. Màu nền: #EFEFEF\n3. Màu chữ: #111111");
   expect(colors.changed).toBe(true);
 });

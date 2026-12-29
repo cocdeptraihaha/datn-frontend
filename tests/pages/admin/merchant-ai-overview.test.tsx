@@ -4,6 +4,7 @@ import MerchantAiAssistant from "@/features/ai/admin/MerchantAiAssistant";
 import { QueryWrapper } from "../../support/test-utils";
 import { DEFAULT_AI_SETTINGS } from "@/lib/aiAssistant";
 import api from "@/lib/api";
+import { parseAiReportContext } from "@/features/ai/contract";
 
 const access = vi.hoisted(() => ({ tenantId: "tenant-a", role: "owner", permissions: ["*"], loading: false, can: (() => true) as (permission: string) => boolean }));
 vi.mock("@/components/admin/AdminAccessProvider", () => ({ useAdminAccess: () => access }));
@@ -125,4 +126,23 @@ it("renders a deterministic report response as spaced paragraphs and a semantic 
   const body = screen.getAllByTestId("ai-message-text").at(-1)!;
   expect(within(body).getAllByRole("listitem").map((node) => node.textContent)).toEqual(["Kỳ này: 5 đơn", "Kỳ trước: 3 đơn"]);
   expect(within(body).getByText("Thay đổi số đơn: 2.")).toBeTruthy();
+});
+
+it("accepts new rolling report periods while rejecting malformed or over-limit metadata", () => {
+  const context = { topic: "orders", as_of: 1798275600 };
+  for (const period of ["1d", "14d", "60d", "3660d", "day:2026-12-25", "range:2026-12-14:2026-12-20"]) {
+    expect(parseAiReportContext({ ...context, period })).toEqual({ ...context, period });
+  }
+  for (const period of ["0d", "-1d", "014d", "3661d", "99999d", "14.5d", "day:2026-11-31"]) {
+    expect(parseAiReportContext({ ...context, period })).toBeNull();
+  }
+});
+
+it("validates age context only for the current open-order report", () => {
+  const context = { topic: "open_orders", period: "age:24h", as_of: 1798275600 };
+  expect(parseAiReportContext(context)).toEqual(context);
+  for (const period of ["24d", "age:0h", "age:87841h", "age:-1h", "age:024h"]) {
+    expect(parseAiReportContext({ ...context, period })).toBeNull();
+  }
+  expect(parseAiReportContext({ ...context, topic: "orders" })).toBeNull();
 });

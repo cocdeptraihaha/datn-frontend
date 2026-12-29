@@ -49,6 +49,9 @@ describe("Puck AI Văn bản", () => {
     expect(change.data.content[1]).toMatchObject({ type: "RichTextSection", props: {
       title: rich().title, content: rich().subtitle, headingLevel: "h2",
     } });
+    expect(change.summary).toContain("Thêm Văn bản “Chào mừng bạn” ở vị trí 2 trên trang.");
+    expect(change.summary).toContain("Nội dung: “Khám phá sản phẩm. Tìm lựa chọn phù hợp.”");
+    expect(change.summary).not.toContain("Bỏ ");
     expect(change.addedIds).toHaveLength(1);
     expect(change.data.content[1].props.id).toBe(change.addedIds[0]);
     expect(JSON.stringify(draft)).toBe(snapshot);
@@ -63,6 +66,27 @@ describe("Puck AI Văn bản", () => {
     expect(merged.data.content[2]).toMatchObject({ type: "GridSection", props: {
       column1: [{ type: "RichTextSection", props: { title: "", content: bodyOnly.subtitle } }],
     } });
+  });
+
+  it("describes actual redesign steps including removed roots, new blocks, and nested grid leaves", () => {
+    const hero = rich({ type: "HeroSection", title: "Chào khách mới", subtitle: "Khám phá bộ sưu tập.", cta: "Xem ngay" });
+    const grid = rich({ type: "GridSection", title: null, subtitle: null, columns: [[rich({ title: null })]] });
+    const change = apply("create", [hero, grid], "custom");
+    expect(change.summary).toContain("1. Bỏ Lưới bố cục ở vị trí 1");
+    expect(change.summary).toContain("2. Bỏ Văn bản “Khối cuối” ở vị trí 2");
+    expect(change.summary).toContain("Thêm Hero “Chào khách mới” ở vị trí 1 trên trang.");
+    expect(change.summary).toContain("Nút: “Xem ngay”");
+    expect(change.summary).toContain("Thêm Lưới bố cục ở vị trí 2 trên trang.");
+    expect(change.summary).toContain("Thêm Văn bản ở vị trí 2 trên trang, cột 1, vị trí 1");
+    expect(change.data.content.map((block) => block.type)).toEqual(["HeroSection", "GridSection"]);
+    expect(change.data.zones).toEqual(draft.zones);
+  });
+
+  it("does not claim changes for identical text and rejects different response action", () => {
+    const unchanged = apply("copy", [rich({ id: "nested", title: "Cũ", subtitle: "Nội dung cũ" })]);
+    expect(unchanged.changed).toBe(false);
+    expect(unchanged.summary).toBe("Không có nội dung chữ nào thay đổi.");
+    expect(() => buildAiLayoutChange({ action: "copy", baseData: draft, response: { action: "create", sections: [rich()], colors: null }, selectedMediaIds: [], mediaLibrary: [] })).toThrow(/không khớp thao tác/);
   });
 
   it("rejects incomplete or reordered text-add plans even on home/custom, and rejects unsupported creation types", () => {
@@ -90,7 +114,9 @@ describe("Puck AI Văn bản", () => {
     ] });
     expect(buildAiLayoutContext(changed.data).nodes.map(({ id, parent, slot }) => ({ id, parent, slot })))
       .toEqual(buildAiLayoutContext(draft).nodes.map(({ id, parent, slot }) => ({ id, parent, slot })));
-    expect(changed.summary).toBe("Cập nhật chữ ở 2 khối.");
+    expect(changed.summary).toContain("1. Cập nhật Văn bản “Cũ” tại vị trí 1 trong cột 1 của Lưới bố cục. Nội dung mới: “Khám phá sản phẩm. Tìm lựa chọn phù hợp.”");
+    expect(changed.summary).toContain("2. Cập nhật Văn bản “Cũ” tại vị trí 1 trong nhóm bố cục cũ 1. Tiêu đề mới: “Tiêu đề mới”");
+    expect(changed.summary).not.toContain("Nội dung khác");
     expect(changed.addedIds).toHaveLength(0);
     expect(JSON.stringify(draft)).toBe(before);
   });

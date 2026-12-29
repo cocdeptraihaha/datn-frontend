@@ -174,7 +174,7 @@ export function useAiChat({ endpoint, errorScope, headers }: UseAiChatOptions) {
 
         if (carriesStorefrontContext) {
           clearStorefrontContext();
-          if (parsed.kind === "answer" && parsed.products.length > 0 && parsed.context_token) {
+          if (parsed.context_token && ((parsed.kind === "answer" && parsed.products.length > 0) || (parsed.kind === "empty" && parsed.topic === "product_search" && parsed.products.length === 0))) {
             storefrontContextRef.current = parsed.context_token;
             storefrontExpiresRef.current = Date.now() + STOREFRONT_CONTEXT_TTL_MS;
             storefrontTimerRef.current = setTimeout(clearStorefrontContext, STOREFRONT_CONTEXT_TTL_MS);

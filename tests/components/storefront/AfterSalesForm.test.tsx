@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AfterSalesForm from "@/features/storefront/after-sales/AfterSalesForm";
 import type { AfterSalesOptions } from "@/lib/afterSalesApi";
+import { formatMoney } from "@/lib/format";
 
 const options: AfterSalesOptions = {
   can_request: true,
@@ -96,6 +97,31 @@ describe("after-sales form", () => {
     }
   });
   afterEach(cleanup);
+
+  it("keeps net unit prices visible and sums only the selected quantity", () => {
+    const paidItem = { ...options.returnable_items![0], purchased_quantity: 2, available_quantity: 2 };
+    const freeItem = { ...options.returnable_items![0], order_item_id: 2, product_name: "Free gift", line_paid_dong: 0 };
+    renderForm({ returnable_items: [paidItem, freeItem] });
+    const paidCheckbox = screen.getByRole("checkbox", { name: "Áo (Đỏ / M)" });
+    const freeCheckbox = screen.getByRole("checkbox", { name: /Free gift/ });
+    const paidRow = within(paidCheckbox.closest("li")!);
+    const freeRow = within(freeCheckbox.closest("li")!);
+    const total = () => screen.getByText(/^Tổng giá trị sản phẩm đã chọn:/);
+    expect(paidRow.getByText("/ sp").parentElement?.textContent).toBe(formatMoney(100000) + "/ sp");
+    expect(freeRow.getByText("/ sp").parentElement?.textContent).toBe(formatMoney(0) + "/ sp");
+    expect(total().textContent).toContain(formatMoney(0));
+    fireEvent.click(paidCheckbox);
+    expect(total().textContent).toContain(formatMoney(100000));
+    fireEvent.click(paidRow.getByRole("button", {name: /Tăng số lượng/}));
+    expect(total().textContent).toContain(formatMoney(200000));
+    expect(paidRow.getByText("/ sp").parentElement?.textContent).toBe(formatMoney(100000) + "/ sp");
+    fireEvent.click(freeCheckbox);
+    expect(total().textContent).toContain(formatMoney(200000));
+    expect(freeRow.getByText("/ sp").parentElement?.textContent).toBe(formatMoney(0) + "/ sp");
+    fireEvent.click(paidCheckbox);
+    expect(total().textContent).toContain(formatMoney(0));
+    expect(paidRow.getByText("/ sp").parentElement?.textContent).toBe(formatMoney(100000) + "/ sp");
+  });
 
   it("changes reason options per selected type", () => {
     renderForm();

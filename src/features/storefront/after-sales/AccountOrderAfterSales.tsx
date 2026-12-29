@@ -173,7 +173,24 @@ export default function AccountOrderAfterSales({
   const showRefundCap =
     eligible &&
     (cancelledRefund || eligibleTypes.some((type) => isAfterSalesRefundType(type)));
-  const blockerMessages = afterSalesBlockerMessages(eligibility?.blockers);
+  const blockers = eligibility?.blockers ?? [];
+  const blockerMessages = afterSalesBlockerMessages(blockers);
+  const eligibilityItems = eligibility?.items ?? [];
+  const allItemsInRequests =
+    blockers.includes("no_eligible_items") &&
+    blockers.every((blocker) =>
+      blocker === "no_eligible_items" || blocker === "no_refundable_amount",
+    ) &&
+    eligibilityItems.length > 0 &&
+    eligibilityItems.every((item) =>
+      Number(item.purchased_quantity) > 0 &&
+      Number(item.eligible_quantity) === 0 &&
+      Number(item.in_progress_quantity ?? 0) + Number(item.processed_quantity ?? 0) >=
+        Number(item.purchased_quantity),
+    );
+  const processingRequests =
+    allItemsInRequests && eligibilityItems.some((item) => Number(item.in_progress_quantity) > 0);
+  const resolvedRequests = allItemsInRequests && !processingRequests;
   const createLabel = cancelledRefund
     ? "Yêu cầu hoàn tiền"
     : "Đổi trả / Hoàn tiền";
@@ -345,9 +362,19 @@ export default function AccountOrderAfterSales({
               aria-hidden="true"
               className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"
             />
-            Chưa thể gửi yêu cầu đổi trả / hoàn tiền
+            {processingRequests
+              ? "Đã có yêu cầu đổi trả / hoàn tiền đang được xử lý"
+              : resolvedRequests
+                ? "Sản phẩm trong đơn đã được xử lý đổi trả / hoàn tiền"
+                : "Chưa thể gửi yêu cầu đổi trả / hoàn tiền"}
           </p>
-          {blockerMessages.length > 0 ? (
+          {allItemsInRequests ? (
+            <p className="text-xs leading-relaxed text-tenant-foreground/80">
+              {processingRequests
+                ? "Các sản phẩm đã nằm trong yêu cầu bên dưới. Theo dõi trạng thái tại đây."
+                : "Xem kết quả xử lý trong lịch sử bên dưới."}
+            </p>
+          ) : blockerMessages.length > 0 ? (
             <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-tenant-foreground/80">
               {blockerMessages.map((message) => (
                 <li key={message}>{message}</li>
@@ -358,7 +385,7 @@ export default function AccountOrderAfterSales({
               Đơn hàng chưa đủ điều kiện gửi yêu cầu đổi trả / hoàn tiền.
             </p>
           )}
-          {requests.length > 0 ? (
+          {requests.length > 0 && !allItemsInRequests ? (
             <p className="text-xs leading-relaxed text-tenant-foreground/70">
               Các yêu cầu đã gửi trước đó vẫn được lưu trong lịch sử bên dưới.
             </p>

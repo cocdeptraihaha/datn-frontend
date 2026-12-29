@@ -1029,6 +1029,66 @@ describe("customer order detail", () => {
     expect(screen.getByText("Yêu cầu bị từ chối")).toBeTruthy();
   });
 
+  it.each([
+    {name: "all pending", progress: 3, processed: 0, expected: "Đã có yêu cầu đổi trả / hoàn tiền đang được xử lý"},
+    {name: "mixed pending and resolved", progress: 1, processed: 2, expected: "Đã có yêu cầu đổi trả / hoàn tiền đang được xử lý"},
+    {name: "all resolved", progress: 0, processed: 3, expected: "Sản phẩm trong đơn đã được xử lý đổi trả / hoàn tiền"},
+  ])("explains blocked items ($name) without implying a failed submission", async ({progress, processed, expected}) => {
+    mockQueries({
+      eligibility: {
+        ...baseEligibility,
+        eligible: false,
+        blockers: ["no_eligible_items", "no_refundable_amount"],
+        items: [{
+          ...baseEligibility.items![0],
+          purchased_quantity: 3,
+          eligible_quantity: 0,
+          in_progress_quantity: progress,
+          processed_quantity: processed,
+        }],
+      },
+      requests: [],
+    });
+    renderDetail();
+    expect(await screen.findByText(expected)).toBeTruthy();
+    expect(screen.queryByText("Đơn hàng không còn sản phẩm đủ điều kiện xử lý.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Đổi trả / Hoàn tiền" })).toBeNull();
+  });
+
+  it("keeps the expiry reason if pending requests also block all items", async () => {
+    mockQueries({
+      eligibility: {
+        ...baseEligibility,
+        eligible: false,
+        blockers: ["no_eligible_items", "return_window_expired"],
+        items: [{
+          ...baseEligibility.items![0],
+          eligible_quantity: 0,
+          in_progress_quantity: 2,
+        }],
+      },
+      requests: [],
+    });
+    renderDetail();
+    expect(await screen.findByText("Đơn hàng đã quá thời hạn 7 ngày kể từ khi giao.")).toBeTruthy();
+    expect(screen.queryByText("Đã có yêu cầu đổi trả / hoàn tiền đang được xử lý")).toBeNull();
+  });
+
+  it("allows remaining items while a partial request is pending", async () => {
+    mockQueries({
+      eligibility: {
+        ...baseEligibility,
+        items: [
+          {...baseEligibility.items![0], eligible_quantity: 1, in_progress_quantity: 1},
+          baseEligibility.items![1],
+        ],
+      },
+      requests: [],
+    });
+    renderDetail();
+    expect(await screen.findByRole("button", {name: "Đổi trả / Hoàn tiền"})).toBeTruthy();
+  });
+
   it("lists multiple eligibility blockers and keeps create hidden", async () => {
     mockQueries({
       eligibility: {

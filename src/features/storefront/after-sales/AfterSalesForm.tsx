@@ -590,7 +590,7 @@ export default function AfterSalesForm({
                 Number(item.purchased_quantity ?? 0),
                 max,
               );
-              const lineValue = lineValueForQuantity(item, entry.quantity);
+              const unitPaidValue = item.line_paid_dong === 0 ? 0 : lineValueForQuantity(item, 1);
               const name = itemDisplayLabel(item);
               return (
                 <li
@@ -620,9 +620,8 @@ export default function AfterSalesForm({
                       </p>
                     </div>
                     <div className="shrink-0 text-right text-sm font-semibold tabular-nums text-tenant-foreground">
-                      {entry.selected
-                        ? formatMoney(lineValue)
-                        : formatMoney(0)}
+                      {formatMoney(unitPaidValue)}
+                      <span className="ml-1 text-xs font-normal text-tenant-foreground/70">/ sp</span>
                     </div>
                   </div>
                   {entry.selected ? (
@@ -933,7 +932,7 @@ export default function AfterSalesForm({
           <h5 className="text-sm font-medium text-tenant-foreground">
             Tài khoản nhận tiền
           </h5>
-          <p className="text-xs text-tenant-foreground/70">Có thể để trống cả ba trường. Khi khoản hoàn cần xử lý, cửa hàng sẽ gửi liên kết bảo mật để bạn cung cấp thông tin qua email đã dùng đặt hàng. Không gửi thông tin ngân hàng qua email.</p>
+          <p className="text-xs text-tenant-foreground/70">Có thể để trống cả ba trường và bổ sung sau khi cửa hàng duyệt hoàn tiền.</p>
           <div className="space-y-1">
             <label
               htmlFor={`${idPrefix}-bank`}

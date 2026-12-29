@@ -97,6 +97,16 @@ describe("admin inventory adjustment", () => {
     });
   });
 
+  it("shows the maximum reducible quantity without submitting invalid stock", async () => {
+    await openAdjust();
+    fireEvent.change(screen.getByLabelText("Số lượng"), { target: { value: "9" } });
+    fireEvent.click(screen.getByRole("button", { name: /Trừ/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }));
+
+    expect(await screen.findByText("Có thể giảm tối đa 8 sản phẩm.")).toBeTruthy();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
   it("keeps the modal and quantity after a 422", async () => {
     vi.mocked(api.post).mockRejectedValue({
       response: {

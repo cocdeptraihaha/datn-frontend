@@ -60,10 +60,7 @@ export default function useInventoryAdjustment() {
     if (available < 0) {
       setError("qty", {
         type: "manual",
-        message: `Chỉ có thể giảm tối đa ${Math.max(
-          0,
-          level.on_hand - level.committed
-        )} sản phẩm vì đã có ${level.committed} sản phẩm được giữ cho đơn hàng.`,
+        message: `Có thể giảm tối đa ${Math.max(0, level.on_hand - level.committed)} sản phẩm.`,
       });
       setFocus("qty");
       return;

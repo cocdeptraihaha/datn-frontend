@@ -13,6 +13,7 @@ import type {
   MerchantSubscriptionRecord,
 } from "@/components/admin/MerchantBillingCards";
 import { readApiErrorDetails } from "@/features/subscription/api-error";
+import { resetOnboardingMerchantCache } from "./resetOnboardingMerchantCache";
 
 type TenantSubscriptionPayload = {
   subscription?: MerchantSubscriptionRecord | null;
@@ -239,12 +240,14 @@ export default function useStorePlanStep(tenantId: string) {
   const paymentMutation = useMutation({
     mutationFn: (variables: { requestTenantId: string; planId: number; couponCode: string }) =>
       ensureOnboardingInvoice(variables.requestTenantId, variables.planId, variables.couponCode),
-    onSuccess: (invoice, variables) => {
+    onSuccess: async (invoice, variables) => {
+      if (activeScopeRef.current !== variables.requestTenantId) return;
+      // The admin cache may still contain the first shop's membership/access
+      // context. Clear it before mounting AdminStoreGate and AdminAccessProvider,
+      // otherwise they can overwrite the newly selected shop.
+      await resetOnboardingMerchantCache(queryClient);
       if (activeScopeRef.current !== variables.requestTenantId) return;
       writeRememberedTenant(variables.requestTenantId);
-      void queryClient.invalidateQueries({
-        queryKey: ["admin", "subscription", variables.requestTenantId, "invoices"],
-      });
       router.push(storeInvoiceOnboardingPath(invoice.id));
     },
     onError: (error: unknown, variables) => {

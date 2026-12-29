@@ -145,8 +145,8 @@ describe("useCreateStoreSubscription", () => {
     const { result } = renderStoreSubscription();
     await waitFor(() => expect(result.current.checking).toBe(false));
 
-    let first: Promise<void> = Promise.resolve();
-    let second: Promise<void> = Promise.resolve();
+    let first: Promise<boolean> = Promise.resolve(false);
+    let second: Promise<boolean> = Promise.resolve(false);
     act(() => {
       first = result.current.ensureStoreAccess();
       second = result.current.ensureStoreAccess();

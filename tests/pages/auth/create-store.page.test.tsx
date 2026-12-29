@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/lib/api";
@@ -45,7 +46,7 @@ vi.mock("@/lib/useStoreStatus", () => ({
   },
 }));
 vi.mock("@/lib/query-keys", () => ({
-  queryKeys: { subscriptionState: ["subscription", "state"] }
+  queryKeys: { subscriptionState: ["subscription", "state"], authMe: ["auth", "me"] }
 }));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -157,6 +158,83 @@ describe("create-store page", () => {
       published_version: 2,
       has_unpublished_changes: false,
     });
+  });
+
+  const cachedMerchant = () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60000 } } });
+    client.setQueryData(["auth", "me"], { data: { tenants: [{ id: "old-shop" }] } });
+    client.setQueryData(["admin", "access-context"], { data: { tenant: "old-shop" } });
+    client.setQueryData(["admin", "dashboard"], { tenant: "old-shop" });
+    client.setQueryData(["customer", "orders"], ["unrelated"]);
+    return client;
+  };
+
+  it.each([false, true])("clears merchant context after successful creation (additional shop: %s)", async (additional) => {
+    get.mockResolvedValue({ data: { data: {
+      can_create_store: true, can_provision_new_store: !additional,
+      can_create_unpaid_store: additional, trial_available: false,
+    } } });
+    post.mockResolvedValue({ data: { data: { id: "new-shop" } } });
+    const client = cachedMerchant();
+    localStorage.setItem("access_token", "token-123");
+    localStorage.setItem("tenant_id", "old-shop");
+    fetchPage.mockImplementation(async () => {
+      expect(client.getQueryData(["auth", "me"])).toBeUndefined();
+      expect(client.getQueryData(["admin", "access-context"])).toBeUndefined();
+      expect(client.getQueryData(["admin", "dashboard"])).toBeUndefined();
+      expect(client.getQueryData(["customer", "orders"])).toEqual(["unrelated"]);
+      expect(localStorage.getItem("access_token")).toBe("token-123");
+      expect(localStorage.getItem("tenant_id")).toBe("new-shop");
+      return seededHomePage;
+    });
+    render(<QueryClientProvider client={client}><CreateStorePage /></QueryClientProvider>);
+    await advanceToReview("New Shop", "new-shop");
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+    expect((await screen.findByTestId("plan-tenant")).textContent).toBe("new-shop");
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps existing shop and cached context if creation fails", async () => {
+    post.mockRejectedValue({ response: { status: 422, data: { message: "Invalid domain", errors: { domain: ["Domain already exists"] } } } });
+    const client = cachedMerchant();
+    localStorage.setItem("tenant_id", "old-shop");
+    render(<QueryClientProvider client={client}><CreateStorePage /></QueryClientProvider>);
+    await advanceToReview();
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+    await screen.findByLabelText("Tên cửa hàng");
+    expect(client.getQueryData(["auth", "me"])).toBeDefined();
+    expect(client.getQueryData(["admin", "access-context"])).toEqual({ data: { tenant: "old-shop" } });
+    expect(localStorage.getItem("tenant_id")).toBe("old-shop");
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("creates an additional shop using paid setup intent, never starts another trial", async () => {
+    get.mockResolvedValue({ data: { data: {
+      can_create_store: true, can_provision_new_store: false, can_create_unpaid_store: true,
+      trial_available: false, pending_store: null,
+    } } });
+    post.mockResolvedValue({ data: { data: { id: "shop-second" }, meta: { requires_payment: true } } });
+    renderPage();
+    await advanceToReview("Second Shop", "second-shop");
+    fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
+    expect((await screen.findByTestId("plan-tenant")).textContent).toBe("shop-second");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith("/auth/stores", expect.objectContaining({
+      store_id: "second-shop", purchase_after_creation: true,
+    }));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("resumes an owned shop awaiting its first payment without creating another shop", async () => {
+    get.mockResolvedValue({ data: { data: {
+      can_create_store: true, can_provision_new_store: false, can_create_unpaid_store: false,
+      trial_available: false, pending_store: { id: "shop-second", name: "Second Shop", url: "http://second.localhost:3000" },
+    } } });
+    renderPage();
+    expect((await screen.findByTestId("plan-tenant")).textContent).toBe("shop-second");
+    expect(screen.getByTestId("plan-store").textContent).toBe("Second Shop");
+    expect(post).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("redirects to /subscription when the account cannot create a store", async () => {
@@ -408,7 +486,7 @@ describe("create-store page", () => {
     expect(screen.getByTestId("plan-tenant").textContent).toBe("pool-trial");
   });
 
-  it("redirects to /subscription when the server returns 402", async () => {
+  it("refreshes state instead of redirecting into a subscription loop on 402", async () => {
     post.mockRejectedValue({
       response: { status: 402, data: { message: "Cần gói cước", code: "subscription_required" } },
     });
@@ -418,7 +496,8 @@ describe("create-store page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Tạo cửa hàng ngay/ }));
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/subscription"));
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1));
+    expect(replace).not.toHaveBeenCalled();
     expect(post).toHaveBeenCalledTimes(1);
   });
 

@@ -102,6 +102,7 @@ export default function StorePlanStep({
     subscriptionError,
     currentPlan,
     isPaidActive,
+    currentStatus,
     payingPlanId,
     paymentError,
     startPayment,
@@ -109,8 +110,8 @@ export default function StorePlanStep({
     refetchAll,
   } = planStep;
 
-  const effectiveSelectedPlanId =
-    selectedPlanId || (plans[0] ? String(plans[0].id) : "");
+  const isTrial = currentStatus === "trialing";
+  const effectiveSelectedPlanId = selectedPlanId || (isTrial && plans[0] ? String(plans[0].id) : "");
   const selectedPlan =
     plans.find((plan) => String(plan.id) === effectiveSelectedPlanId) ?? null;
   const paying = payingPlanId !== null;
@@ -130,7 +131,9 @@ export default function StorePlanStep({
         subtitle={
           isPaidActive
             ? `${trimmedStoreName ? `${trimmedStoreName} ` : "Cửa hàng của bạn "}đã có gói trả phí đang hoạt động. Tiếp tục để vào trang quản trị.`
-            : `Chọn cách bắt đầu cho ${storeLabel}: dùng thử miễn phí hoặc thanh toán gói trả phí qua SePay.`
+            : isTrial
+              ? `Chọn cách bắt đầu cho ${storeLabel}: dùng thử miễn phí hoặc thanh toán gói trả phí qua SePay.`
+              : `Chọn gói cho ${storeLabel}. Cửa hàng chỉ bắt đầu bán sau khi thanh toán.`
         }
       />
 
@@ -201,14 +204,13 @@ export default function StorePlanStep({
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-ml-ink">
-                    Bạn đang dùng thử miễn phí
+                    {isTrial ? "Bạn đang dùng thử miễn phí" : "Cửa hàng chưa có gói cước"}
                   </p>
                   <p className="mt-1 text-[13px] leading-[1.5] text-ml-slate">
-                    {subscription?.plan?.name?.trim()
+                    {isTrial && subscription?.plan?.name?.trim()
                       ? `Gói dùng thử hiện tại: ${subscription.plan.name.trim()}. `
                       : ""}
-                    Tiếp tục dùng thử để vào trang quản trị, hoặc chọn gói trả
-                    phí để thanh toán qua SePay.
+                    {isTrial ? "Tiếp tục dùng thử hoặc chọn gói trả phí." : "Chọn gói và thanh toán để kích hoạt cửa hàng."}
                   </p>
                 </div>
               </div>
@@ -282,8 +284,7 @@ export default function StorePlanStep({
                 role="status"
                 className="rounded-xl border border-ml-hairline bg-ml-canvas px-4 py-3 text-sm text-ml-slate"
               >
-                Hiện chưa có gói trả phí khả dụng. Bạn vẫn có thể tiếp tục dùng
-                thử.
+                Hiện chưa có gói trả phí khả dụng. {isTrial ? "Bạn vẫn có thể tiếp tục dùng thử." : ""}
               </p>
             )}
 
@@ -313,14 +314,14 @@ export default function StorePlanStep({
             </div>
 
             <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-between">
-              <button
+              {isTrial ? <button
                 type="button"
                 onClick={onFinish}
                 disabled={paying}
                 className={secondaryButtonClass}
               >
                 Tiếp tục dùng thử
-              </button>
+              </button> : null}
               <button
                 type="button"
                 onClick={handlePay}

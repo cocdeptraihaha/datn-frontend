@@ -8,11 +8,13 @@ import type { CreatedStore } from "./types";
 export async function createStoreRequest(
   values: CreateStoreFormValues,
   themeKitId: StoreThemeKitId,
+  purchaseAfterCreation = false,
 ): Promise<CreatedStore> {
   const response = await api.post("/auth/stores", {
     store_id: values.domain,
     domain: values.domain,
     store_name: values.store_name.trim(),
+    ...(purchaseAfterCreation ? { purchase_after_creation: true } : {}),
   });
   const tenant = unwrapData<{ id?: string }>(response.data);
   const meta = unwrapMeta(response.data);

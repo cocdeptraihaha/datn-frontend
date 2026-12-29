@@ -23,6 +23,7 @@ import {
   type StoreThemeKitId,
 } from "@/page-builder/theme-kits";
 import { createStoreRequest } from "./createStoreRequest";
+import { resetOnboardingMerchantCache } from "./resetOnboardingMerchantCache";
 import { useCreateStoreDraft } from "./useCreateStoreDraft";
 import { useCreateStoreSubscription } from "./useCreateStoreSubscription";
 import { useThemeSetup } from "./useThemeSetup";
@@ -144,7 +145,7 @@ const hasResumeQuery = () => {
 export default function CreateStoreWizard() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { token, checking, ensureStoreAccess } = useCreateStoreSubscription();
+  const { token, checking, ensureStoreAccess, pendingStore } = useCreateStoreSubscription();
 
   const [step, setStep] = useState<WizardStep>(0);
   const [selectedKitId, setSelectedKitId] = useState<StoreThemeKitId>("minimal");
@@ -175,7 +176,15 @@ export default function CreateStoreWizard() {
     return readResumeSession(token);
   }, [checking, token]);
 
-  const activeStore = createdStore ?? restoredSession?.store ?? null;
+  const pendingStoreResume = useMemo<CreatedStore | null>(() => pendingStore ? ({
+    tenantId: pendingStore.id,
+    storeName: pendingStore.name,
+    slug: pendingStore.id,
+    storeUrl: pendingStore.url,
+    themeKitId: "minimal",
+  }) : null, [pendingStore]);
+
+  const activeStore = createdStore ?? restoredSession?.store ?? pendingStoreResume;
 
   let displayStep: WizardStep = step;
   if (step === 0 && restoredSession) {
@@ -186,6 +195,8 @@ export default function CreateStoreWizard() {
     } else {
       displayStep = 3;
     }
+  } else if (step === 0 && pendingStoreResume) {
+    displayStep = 4;
   } else if (step === 3 && themeStatus === "done" && activeStore?.tenantId) {
     displayStep = 4;
   }
@@ -226,12 +237,13 @@ export default function CreateStoreWizard() {
     setSubmitError(null);
 
     try {
-      await ensureStoreAccess();
-      const created = await createStoreRequest(values, selectedKitId);
+      const purchaseAfterCreation = await ensureStoreAccess();
+      const created = await createStoreRequest(values, selectedKitId, purchaseAfterCreation);
 
       createdStoreRef.current = created;
       setCreatedStore(created);
       if (created.tenantId) {
+        await resetOnboardingMerchantCache(queryClient);
         writeRememberedTenant(created.tenantId);
         writeResumeSession(token, created, "theme");
       }
@@ -242,8 +254,11 @@ export default function CreateStoreWizard() {
     } catch (error: unknown) {
       const info = readApiError(error);
       if (info.status === 402) {
-        toast.error("Vui lòng chọn gói cước trước khi tạo cửa hàng.");
-        router.replace("/subscription");
+        // Refresh pending store state instead of looping on the old subscribed shop.
+        void queryClient.invalidateQueries({ queryKey: ["subscription", "state"] });
+        setStep(0);
+        setSubmitError(info.message || "Vui lòng kiểm tra gói cước.");
+        toast.error(info.message || "Vui lòng kiểm tra gói cước.");
         return;
       }
 
@@ -305,12 +320,12 @@ export default function CreateStoreWizard() {
     setStep(4);
   };
 
-  const finishToAdmin = () => {
+  const finishToAdmin = async () => {
+    await resetOnboardingMerchantCache(queryClient);
     if (activeStore?.tenantId) {
       writeRememberedTenant(activeStore.tenantId);
     }
     clearResumeSession();
-    queryClient.clear();
     router.push("/admin");
   };
 

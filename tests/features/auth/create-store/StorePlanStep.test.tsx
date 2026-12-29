@@ -1,11 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { QueryWrapper } from "../../../support/test-utils";
 import StorePlanStep from "@/features/auth/create-store/StorePlanStep";
+import { resetOnboardingMerchantCache } from "@/features/auth/create-store/resetOnboardingMerchantCache";
 
 const { push, writeRememberedTenant } = vi.hoisted(() => ({
   push: vi.fn(),
@@ -131,6 +133,66 @@ describe("StorePlanStep", () => {
     writeRememberedTenant.mockReset();
     get.mockReset();
     post.mockReset();
+  });
+
+  it("cancels late old-shop requests instead of allowing them to repopulate cleared cache", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let finishOldRequest: (data: unknown) => void = () => {};
+    const oldResponse = new Promise((resolve) => { finishOldRequest = resolve; });
+    const pending = client.fetchQuery({ queryKey: queryKeys.accessContext, queryFn: () => oldResponse }).catch(() => undefined);
+    client.setQueryData(queryKeys.subscriptionState, { status: "trialing" });
+    client.setQueryData(["customer", "orders"], ["unrelated"]);
+    await resetOnboardingMerchantCache(client);
+    finishOldRequest({ data: { tenant: "old-shop" } });
+    await pending;
+    await Promise.resolve();
+    expect(client.getQueryData(queryKeys.accessContext)).toBeUndefined();
+    expect(client.getQueryState(queryKeys.subscriptionState)?.isInvalidated).toBe(true);
+    expect(client.getQueryData(["customer", "orders"])).toEqual(["unrelated"]);
+  });
+
+  it("clears the old shop's cached membership and access context before payment navigation", async () => {
+    mockStepGets({ subscription: { status: "none", subscription: null } });
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60000, retry: false } } });
+    client.setQueryData(queryKeys.authMe, { data: { tenants: [{ id: "shop-first" }] } });
+    client.setQueryData(queryKeys.accessContext, { data: { tenant: "shop-first", permissions: ["*"] } });
+    client.setQueryData(["admin", "dashboard"], { tenant: "shop-first" });
+    client.setQueryData(["customer", "orders"], ["unrelated"]);
+    push.mockImplementation(() => {
+      expect(client.getQueryData(queryKeys.authMe)).toBeUndefined();
+      expect(client.getQueryData(queryKeys.accessContext)).toBeUndefined();
+      expect(client.getQueryData(["admin", "dashboard"])).toBeUndefined();
+      expect(client.getQueryData(["customer", "orders"])).toEqual(["unrelated"]);
+      expect(writeRememberedTenant).toHaveBeenLastCalledWith("shop-second");
+    });
+    render(<QueryClientProvider client={client}>
+      <StorePlanStep tenantId="shop-second" storeName="Second Shop" onFinish={onFinish} />
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("radio", { name: /Growth/ }));
+    post.mockResolvedValue({ data: { data: { id: 42, tenant_id: "shop-second", plan_id: 2, status: "pending" } } });
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua SePay" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/subscription/invoices/42?onboarding=1"));
+    expect(client.getQueryData(queryKeys.accessContext)).toBeUndefined();
+  });
+
+  it("requires an explicit paid selection for an additional shop with no subscription", async () => {
+    mockStepGets({ subscription: { status: "none", subscription: null } });
+    renderStep("shop-second");
+
+    const pay = await screen.findByRole("button", { name: "Thanh toán qua SePay" });
+    expect((pay as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Tiếp tục dùng thử" })).toBeNull();
+    expect((screen.getByRole("radio", { name: /^Starter/ }) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole("radio", { name: /Growth/ }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("radio", { name: /Growth/ }));
+    expect((pay as HTMLButtonElement).disabled).toBe(false);
+    post.mockResolvedValue({ data: { data: { id: 42, tenant_id: "shop-second", plan_id: 2, status: "pending" } } });
+    fireEvent.click(pay);
+    await waitFor(() => expect(post).toHaveBeenCalledWith("/subscription/invoices",
+      expect.objectContaining({ tenant_id: "shop-second", plan_id: 2 }),
+      { headers: { "X-Tenant-Id": "shop-second" } }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/subscription/invoices/42?onboarding=1"));
+    expect(onFinish).not.toHaveBeenCalled();
   });
 
   it("renders the heading, real plans/prices and trial + SePay actions with explicit tenant context", async () => {

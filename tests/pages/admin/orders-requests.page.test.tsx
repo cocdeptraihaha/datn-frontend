@@ -109,6 +109,7 @@ describe("admin order detail request panel", () => {
       expect(post).toHaveBeenCalledWith(
         "/admin/orders/42/requests/71/decision",
         { status: "approved", decision_note: "Đủ điều kiện" },
+        { headers: { "X-Tenant-Id": "tenant-1" } },
       ),
     );
   });

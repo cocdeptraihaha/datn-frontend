@@ -81,7 +81,7 @@ beforeEach(() => {
   });
   apiMock.post.mockImplementation((url: string) => Promise.resolve({data:{data:url==="/checkout/quote"?quote:{id:3,code:"WH01",name:"Test warehouse",is_active:true}}}));
   customerMock.get.mockResolvedValue(addrPayload([rawLegacy,validAddress]));
-  customerMock.post.mockResolvedValue({data:{data:{order_number:"TEST-ORDER"}}});
+  customerMock.post.mockImplementation((url: string) => Promise.resolve({data:{data:url==="/checkout/quote"?quote:{order_number:"TEST-ORDER"}}}));
   customerMock.put.mockResolvedValue({data:{data:{}}});
   fetchMock = vi.fn(async (url: string) => {
     if (String(url).includes("/?depth=1")) return fixtureResponse(provinces);
@@ -98,6 +98,7 @@ describe("real address picker integration (no live requests)", () => {
     const c = makeClient();
     const view = render(wrapper(c, <CheckoutView/>));
     await waitFor(()=>expect(byId<HTMLInputElement>("address-street")?.value).toBe(rawLegacy.street));
+    await waitFor(()=>expect(customerMock.post.mock.calls.some(([url])=>url==="/checkout/quote")).toBe(true));
     fireEvent.change(byId("address-street"),{target:{value:"22 New test street"}});
     select("address",79);
     await selectWard("address",hcmWards[1].name);

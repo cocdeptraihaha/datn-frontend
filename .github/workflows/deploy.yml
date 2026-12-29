@@ -27,7 +27,7 @@ jobs:
   deploy:
     name: Build and deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Verify main branch
         run: |
@@ -476,8 +476,12 @@ jobs:
             -o RequestTTY=no -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3
           )
+          : > "$tmpdir/output"
           rc=0
-          timeout 410 ssh "${ssh_opts[@]}" "tenantify-health-ci@$BACKEND_HEALTH_SSH_HOST" >"$tmpdir/output" 2>"$tmpdir/error" || rc=$?
+          python3 scripts/health-ci-retry.py \
+            --output "$tmpdir/output" \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            -- timeout 410 ssh "${ssh_opts[@]}" "tenantify-health-ci@$BACKEND_HEALTH_SSH_HOST" || rc=$?
           # Only the wrapper's anonymous counts and HTTP results are allowed in the CI log.
           grep -E '^HEALTH_CI_(ROW|RESULT) \{' "$tmpdir/output" | tee -a "$GITHUB_STEP_SUMMARY" || true
           if (( rc != 0 )); then

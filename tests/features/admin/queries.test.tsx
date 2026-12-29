@@ -22,7 +22,7 @@ vi.mock("@/page-builder/services/site-pages", () => ({
   fetchSitePages: vi.fn(),
 }));
 
-const accessState = vi.hoisted(() => ({ tenantId: "tenant-test" as string | null }));
+const accessState = vi.hoisted(() => ({ tenantId: "tenant-test" as string | null, accessReady: true, can: (): boolean => true }));
 vi.mock("@/components/admin/AdminAccessProvider", () => ({
   useAdminAccess: () => accessState,
 }));
@@ -43,6 +43,8 @@ describe("admin queries", () => {
     getRequest.mockReset();
     fetchSitePagesMock.mockReset();
     accessState.tenantId = "tenant-test";
+    accessState.accessReady = true;
+    accessState.can = () => true;
   });
 
   it("loads an admin list through the shared api client", async () => {
@@ -218,6 +220,19 @@ describe("admin queries", () => {
       ).toBe(true);
       expect(queryClient.getQueryState(["categories"])?.isInvalidated).toBe(true);
     });
+  });
+
+  it("does not prefetch dashboard before access is ready or without permission", () => {
+    const { Wrapper } = makeWrapper();
+    const { result, rerender } = renderHook(() => useAdminPrefetch(), { wrapper: Wrapper });
+    accessState.accessReady = false;
+    rerender();
+    act(() => result.current("/admin"));
+    accessState.accessReady = true;
+    accessState.can = () => false;
+    rerender();
+    act(() => result.current("/admin"));
+    expect(getRequest).not.toHaveBeenCalled();
   });
 
   it("prefetches site pages through the admin list key", async () => {

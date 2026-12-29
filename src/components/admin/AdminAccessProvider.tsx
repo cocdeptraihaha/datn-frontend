@@ -38,6 +38,7 @@ type AdminAccessContextValue = {
   supportEmail: string | null;
   canWrite: boolean;
   loading: boolean;
+  accessReady: boolean;
   refresh: () => Promise<RefreshAccessResult>;
   can: (permission: string) => boolean;
   switchingStoreId: string | null;
@@ -204,6 +205,9 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
   );
 
   const loading = query.isPending || query.isFetching;
+  const rememberedTenant = readRememberedTenant();
+  const accessReady = isSuccess && data !== undefined && !loading && switchingStoreId === null
+    && (rememberedTenant === null || rememberedTenant === tenantId);
 
   const value = useMemo(
     () => ({
@@ -219,6 +223,7 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
       supportEmail,
       canWrite,
       loading,
+      accessReady,
       refresh,
       can,
       switchingStoreId,
@@ -237,6 +242,7 @@ export function AdminAccessProvider({ children }: { children: React.ReactNode })
       supportEmail,
       canWrite,
       loading,
+      accessReady,
       refresh,
       can,
       switchingStoreId,

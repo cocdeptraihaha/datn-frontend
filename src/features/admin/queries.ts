@@ -100,12 +100,14 @@ export const useAdminListQuery = (resource: string, params?: ListParams, enabled
 
 export const useAdminPrefetch = () => {
   const queryClient = useQueryClient();
-  const { tenantId } = useAdminAccess();
+  const { tenantId, accessReady, can } = useAdminAccess();
   return useCallback(
     (href: string) => {
       switch (href) {
         case "/admin":
-          void queryClient.prefetchQuery(adminDashboardQueryOptions(tenantId));
+          if (accessReady && can("dashboard.view")) {
+            void queryClient.prefetchQuery(adminDashboardQueryOptions(tenantId));
+          }
           return;
         case "/admin/online-store/pages":
           void queryClient.prefetchQuery(sitePagesQueryOptions);
@@ -131,7 +133,7 @@ export const useAdminPrefetch = () => {
           return;
       }
     },
-    [queryClient, tenantId],
+    [queryClient, tenantId, accessReady, can],
   );
 };
 

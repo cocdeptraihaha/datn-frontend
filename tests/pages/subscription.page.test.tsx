@@ -135,6 +135,18 @@ describe("SubscriptionPage", () => {
     vi.mocked(toast.info).mockClear();
   });
 
+  it("previews every available paid plan and the correct annual interval without starting payment", async () => {
+    getRequest.mockImplementation(async (url: string) => {
+      if (url === "/subscription/plans") return { data: { data: [plan, { ...plan, id: 2, name: "Annual Plan", interval: "year", price: "500000.00" }] } };
+      if (url === "/subscription") return { data: { data: { ...noSubscription, trial_plan: plan } } };
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    renderSubscription();
+    expect(await screen.findByRole("heading", { name: "Annual Plan" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Annual Plan" })).getByText(/\/ năm/)).toBeTruthy();
+    expect(postRequest).not.toHaveBeenCalled();
+  });
+
   it("starts the free trial from the confirmation dialog", async () => {
     mockState(noSubscription);
     postRequest.mockResolvedValue({ data: { meta: trialSubscription } });

@@ -18,7 +18,7 @@ import { useSubscriptionConfirmation } from "@/features/subscription/useSubscrip
 import { useSubscriptionOverview } from "@/features/subscription/useSubscriptionOverview";
 
 export default function SubscriptionPage() {
-  const { state, plan, price, trialDays, hasAccess, trialAvailable, loading } =
+  const { state, plans, plan, price, trialDays, hasAccess, trialAvailable, loading } =
     useSubscriptionOverview();
   const { open, submitting, openTrial, closeDialog, confirmTrial } =
     useSubscriptionConfirmation();
@@ -49,7 +49,14 @@ export default function SubscriptionPage() {
             <p className="text-sm text-ml-slate">Đang tải thông tin gói cước…</p>
           </div>
         ) : hasAccess && state ? (
-          <ActiveSubscription state={state} plan={plan} price={price} />
+          <>
+            <ActiveSubscription state={state} plan={plan} price={price} />
+            {state.is_trial && plans.length > 1 ? (
+              <section aria-label="Các gói trả phí khả dụng" className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
+                {plans.map((availablePlan) => <PaidPlanCard key={availablePlan.id} plan={availablePlan} price={Number(availablePlan.price)} />)}
+              </section>
+            ) : null}
+          </>
         ) : (
           <>
             <div className="mx-auto max-w-2xl text-center">
@@ -96,7 +103,9 @@ export default function SubscriptionPage() {
                 trialAvailable={trialAvailable}
                 onSelect={openTrial}
               />
-              <PaidPlanCard plan={plan} price={price} />
+              {plans.map((availablePlan) => (
+                <PaidPlanCard key={availablePlan.id} plan={availablePlan} price={Number(availablePlan.price)} />
+              ))}
             </div>
 
             <p className="mx-auto mt-8 flex max-w-4xl items-center justify-center gap-2 text-center text-[13px] leading-[1.5] text-ml-stone">

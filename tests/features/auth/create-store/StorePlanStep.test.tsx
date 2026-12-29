@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Mock } from "vitest";
+import { focusManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import api from "@/lib/api";
@@ -163,6 +164,50 @@ describe("StorePlanStep", () => {
     });
     expect(writeRememberedTenant).toHaveBeenCalledWith("shop-new");
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("refreshes a mounted merchant wizard after a new plan becomes available", async () => {
+    mockStepGets();
+    renderStep();
+    await screen.findByText("Growth");
+    mockStepGets({ plans: [...planList, { ...planList[1], id: 3, name: "New Plan" }] });
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    expect(await screen.findByText("New Plan")).toBeTruthy();
+    focusManager.setFocused(undefined);
+  });
+
+  it("sends only the selected plan and optional coupon to the server and uses the returned invoice", async () => {
+    mockStepGets();
+    post.mockResolvedValue({ data: { data: { id: 52, tenant_id: "shop-new", plan_id: 2, coupon_code: "DEMO10", amount: "531000.00", status: "pending" } } });
+    renderStep();
+    fireEvent.click(await screen.findByRole("radio", { name: /Growth/ }));
+    fireEvent.change(screen.getByLabelText(/Mã giảm giá gói cước/), { target: { value: " demo10 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua SePay" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/admin/subscription/invoices/52?onboarding=1"));
+    expect(post).toHaveBeenCalledWith("/subscription/invoices", { tenant_id: "shop-new", plan_id: 2, coupon_code: "DEMO10", idempotency_key: "store-onboarding:shop-new:2" }, { headers: { "X-Tenant-Id": "shop-new" } });
+  });
+
+  it("shows the server validation error for a rejected coupon without navigating", async () => {
+    mockStepGets();
+    post.mockRejectedValue({ response: { status: 422, data: { message: "Invalid", errors: { coupon_code: ["Mã không áp dụng cho gói này."] } } } });
+    renderStep();
+    await screen.findByText("Growth");
+    fireEvent.change(screen.getByLabelText(/Mã giảm giá gói cước/), { target: { value: "BADCODE" } });
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua SePay" }));
+    expect(await screen.findByText("Mã không áp dụng cho gói này.")).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("does not silently reuse a pending invoice with a different coupon", async () => {
+    mockStepGets({ pendingInvoices: [{ id: 50, tenant_id: "shop-new", plan_id: 1, status: "pending", expires_at: "2099-01-01T00:00:00Z", coupon_code: null }] });
+    renderStep();
+    await screen.findByText("Growth");
+    fireEvent.change(screen.getByLabelText(/Mã giảm giá gói cước/), { target: { value: "DEMO10" } });
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua SePay" }));
+    expect(await screen.findByText(/hoá đơn chờ thanh toán với mã giảm giá khác/)).toBeTruthy();
+    expect(post).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("reuses the matching pending invoice for the tenant and selected plan instead of creating a duplicate", async () => {

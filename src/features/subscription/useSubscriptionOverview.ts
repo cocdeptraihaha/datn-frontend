@@ -21,6 +21,9 @@ export function useSubscriptionOverview() {
     queryFn: async () =>
       unwrapList<Plan>((await api.get("/subscription/plans")).data),
     enabled,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
   const stateQuery = useQuery({
     queryKey: queryKeys.subscriptionState,
@@ -61,6 +64,7 @@ export function useSubscriptionOverview() {
 
   return {
     state,
+    plans,
     plan,
     price,
     trialDays,

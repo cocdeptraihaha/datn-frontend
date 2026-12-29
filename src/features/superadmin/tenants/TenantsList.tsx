@@ -80,7 +80,7 @@ export default function TenantsList({
   const tenantsQuery = useTenantList(params, canView);
   const plansQuery = useSuperAdminList<PlanItem>("plans", undefined, canView);
   const tenants = tenantsQuery.rows;
-  const plans = plansQuery.rows;
+  const plans = plansQuery.rows.filter((plan) => plan.is_active !== false);
   const loading = tenantsQuery.isLoading;
 
   useEffect(() => {
@@ -111,7 +111,10 @@ export default function TenantsList({
         actions={
           <>
             {canCreate ? (
-              <button type="button" onClick={() => setCreateOpen(true)} className={cn(SA_BTN, FOCUS)}>
+              <button type="button" onClick={() => {
+                setCreateOpen(true);
+                void plansQuery.refetch();
+              }} className={cn(SA_BTN, FOCUS)}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Tạo cửa hàng
               </button>
@@ -356,6 +359,9 @@ export default function TenantsList({
       {createOpen ? (
         <CreateTenantDialog
           plans={plans}
+          plansLoading={plansQuery.isFetching}
+          plansError={plansQuery.isError}
+          onRetryPlans={() => void plansQuery.refetch()}
           onClose={() => setCreateOpen(false)}
           onDone={() => {
             setCreateOpen(false);

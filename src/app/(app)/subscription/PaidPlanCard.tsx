@@ -12,9 +12,11 @@ type PaidPlanCardProps = {
 
 export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
   const labels = getPlanFeatureLabels(plan?.features).slice(0, 5);
+  const titleId = `paid-plan-title-${plan?.id ?? "default"}`;
+  const intervalLabel = plan?.interval === "year" ? "năm" : "tháng";
   return (
     <section
-      aria-labelledby="paid-plan-title"
+      aria-labelledby={titleId}
       className="relative flex flex-col overflow-hidden rounded-2xl bg-ml-ink p-7 text-white shadow-[0_18px_40px_rgba(15,15,14,0.18)]"
     >
       <div
@@ -32,7 +34,7 @@ export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
         </span>
       </div>
 
-      <h2 id="paid-plan-title" className="relative mt-5 text-lg font-semibold">
+      <h2 id={titleId} className="relative mt-5 text-lg font-semibold">
         {plan?.name ?? "Starter"}
       </h2>
       <p className="relative mt-1 text-sm leading-[1.5] text-white/60">
@@ -43,10 +45,10 @@ export default function PaidPlanCard({ plan, price }: PaidPlanCardProps) {
         <span className="text-[40px] font-semibold leading-none tracking-tight">
           {formatMoney(price)}
         </span>
-        <span className="pb-1 text-sm text-white/60">/ tháng</span>
+        <span className="pb-1 text-sm text-white/60">/ {intervalLabel}</span>
       </div>
       <p className="relative mt-1 text-[13px] text-white/50">
-        Thanh toán hàng tháng qua hoá đơn trong trang quản trị.
+        Thanh toán theo {intervalLabel} qua hoá đơn trong trang quản trị.
       </p>
 
       {labels.length > 0 ? (

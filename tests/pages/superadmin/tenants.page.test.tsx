@@ -180,6 +180,22 @@ describe("tenant subscription assignment", () => {
     });
   });
 
+  it("refreshes plans on opening create-store and filters disabled plans", async () => {
+    let offeredPlans = [...plans];
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url.includes("/plans")) return { data: { data: offeredPlans } };
+      return { data: { data: tenants } };
+    });
+    renderPage();
+    await screen.findByRole("link", { name: "Chi tiết" });
+    await waitFor(() => expect(vi.mocked(api.get).mock.calls.some(([url]) => url === "/superadmin/plans")).toBe(true));
+    offeredPlans = [...plans, { id: 3, name: "New Active", price: 123000 }, { id: 4, name: "Not Available", price: 456000, is_active: false } as typeof plans[number]];
+    fireEvent.click(screen.getByRole("button", { name: "Tạo cửa hàng" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("option", { name: "New Active" })).toBeTruthy();
+    expect(within(dialog).queryByRole("option", { name: "Not Available" })).toBeNull();
+  });
+
   it("creates a manual tenant with the expected contract payload", async () => {
     vi.mocked(api.post).mockResolvedValue({ data: { data: {} } });
 

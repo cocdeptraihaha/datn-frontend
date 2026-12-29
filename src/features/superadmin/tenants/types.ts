@@ -21,6 +21,7 @@ export interface PlanItem {
   id: number;
   name: string;
   price: number;
+  is_active?: boolean;
 }
 
 export const tenantLabel = (tenant: TenantItem) =>

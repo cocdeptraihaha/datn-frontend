@@ -63,6 +63,12 @@ const STALE_INVOICE_MESSAGE =
   "Hoá đơn thanh toán đã hết hạn hoặc không còn hiệu lực. Vui lòng thử lại.";
 const MISMATCH_INVOICE_MESSAGE =
   "Hoá đơn thanh toán không khớp với cửa hàng hoặc gói cước đã chọn.";
+const COUPON_MISMATCH_MESSAGE = "Gói này đã có hoá đơn chờ thanh toán với mã giảm giá khác. Vui lòng chờ hoá đơn hết hạn hoặc mở lại bằng mã cũ.";
+const normalizedCoupon = (coupon?: string | null): string => (coupon || "").trim().toUpperCase();
+const ensureCoupon = (invoice: MerchantInvoice, coupon: string) => {
+  if (normalizedCoupon(invoice.coupon_code) !== coupon) throw invoiceError(COUPON_MISMATCH_MESSAGE);
+  return invoice;
+};
 const MISSING_INVOICE_MESSAGE =
   "Không thể xác định hoá đơn thanh toán. Vui lòng thử lại.";
 
@@ -110,6 +116,7 @@ const createSubscriptionInvoice = async (
   tenantId: string,
   planId: number,
   idempotencyKey?: string,
+  couponCode = "",
 ): Promise<MerchantInvoice | null> => {
   const body: Record<string, string | number> = {
     tenant_id: tenantId,
@@ -118,6 +125,7 @@ const createSubscriptionInvoice = async (
   if (idempotencyKey) {
     body.idempotency_key = idempotencyKey;
   }
+  if (couponCode) body.coupon_code = couponCode;
   const response = await api.post("/subscription/invoices", body, {
     headers: { "X-Tenant-Id": tenantId },
   });
@@ -127,17 +135,20 @@ const createSubscriptionInvoice = async (
 const ensureOnboardingInvoice = async (
   tenantId: string,
   planId: number,
+  couponCode = "",
 ): Promise<MerchantInvoice> => {
+  const coupon = normalizedCoupon(couponCode);
   const pendingInvoices = await fetchRecentInvoices(tenantId, planId, true);
   const existing = pendingInvoices.find((invoice) =>
     matchesPendingInvoice(invoice, tenantId, planId),
   );
-  if (existing) return existing;
+  if (existing) return ensureCoupon(existing, coupon);
 
   let invoice = await createSubscriptionInvoice(
     tenantId,
     planId,
     onboardingIdempotencyKey(tenantId, planId),
+    coupon,
   );
   if (!hasInvoiceId(invoice)) {
     throw invoiceError(MISSING_INVOICE_MESSAGE);
@@ -153,12 +164,13 @@ const ensureOnboardingInvoice = async (
       throw invoiceError(MISMATCH_INVOICE_MESSAGE);
     }
     if (latest && (matchesPendingInvoice(latest, tenantId, planId) || latest.status === "paid")) {
-      return latest;
+      return ensureCoupon(latest, coupon);
     }
     const retry = await createSubscriptionInvoice(
       tenantId,
       planId,
       onboardingRetryKey(tenantId, planId, latest?.id ?? invoice.id),
+      coupon,
     );
     if (!hasInvoiceId(retry)) {
       throw invoiceError(MISSING_INVOICE_MESSAGE);
@@ -171,7 +183,7 @@ const ensureOnboardingInvoice = async (
     }
     invoice = retry;
   }
-  return invoice;
+  return ensureCoupon(invoice, coupon);
 };
 
 export default function useStorePlanStep(tenantId: string) {
@@ -221,11 +233,12 @@ export default function useStorePlanStep(tenantId: string) {
     retry: false,
     staleTime: 0,
     refetchOnMount: "always",
+    refetchOnWindowFocus: true,
   });
 
   const paymentMutation = useMutation({
-    mutationFn: (variables: { requestTenantId: string; planId: number }) =>
-      ensureOnboardingInvoice(variables.requestTenantId, variables.planId),
+    mutationFn: (variables: { requestTenantId: string; planId: number; couponCode: string }) =>
+      ensureOnboardingInvoice(variables.requestTenantId, variables.planId, variables.couponCode),
     onSuccess: (invoice, variables) => {
       if (activeScopeRef.current !== variables.requestTenantId) return;
       writeRememberedTenant(variables.requestTenantId);
@@ -236,8 +249,10 @@ export default function useStorePlanStep(tenantId: string) {
     },
     onError: (error: unknown, variables) => {
       if (activeScopeRef.current !== variables.requestTenantId) return;
+      const details = readApiErrorDetails(error);
+      const fieldError = details.fieldErrors.coupon_code;
       const message =
-        readApiErrorDetails(error).message?.trim() ||
+        (Array.isArray(fieldError) ? fieldError[0] : fieldError) || details.message?.trim() ||
         "Không thể tạo hoặc mở hoá đơn thanh toán. Vui lòng thử lại.";
       console.error("[create-store] store plan payment error", message);
       setErrorState({ scope: variables.requestTenantId, message });
@@ -273,7 +288,7 @@ export default function useStorePlanStep(tenantId: string) {
   const payingPlanId = payingState?.scope === scope ? payingState.planId : null;
   const paymentError = errorState?.scope === scope ? errorState.message : null;
 
-  const startPayment = (planId: number) => {
+  const startPayment = (planId: number, couponCode = "") => {
     if (!tenantId || !planId) return;
     if (inFlightRef.current) return;
     const requestKey = `${tenantId}:${planId}`;
@@ -281,7 +296,7 @@ export default function useStorePlanStep(tenantId: string) {
     setErrorState(null);
     setPayingState({ scope: tenantId, planId });
     writeRememberedTenant(tenantId);
-    paymentMutation.mutate({ requestTenantId: tenantId, planId });
+    paymentMutation.mutate({ requestTenantId: tenantId, planId, couponCode });
   };
 
   const refetchAll = async () => {

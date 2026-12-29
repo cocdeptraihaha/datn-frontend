@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Edit2, Layers, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useSuperAdminList } from "@/lib/superadmin/api";
+import { useSuperadminInvalidate } from "@/lib/superadmin-queries";
 import { PERMISSIONS } from "@/lib/superadmin/contract";
 import { useSuperAdminAccess } from "@/components/superadmin/SuperAdminAccess";
 import {
@@ -30,6 +31,7 @@ export default function PlansList() {
 
   const plansQuery = useSuperAdminList<PlanItem>("plans", { extended: 1 }, canView);
   const plans = plansQuery.rows;
+  const invalidateSuperadmin = useSuperadminInvalidate();
   const loading = plansQuery.isLoading;
 
   const [formOpen, setFormOpen] = useState(false);
@@ -239,7 +241,7 @@ export default function PlansList() {
           onClose={() => setFormOpen(false)}
           onDone={() => {
             setFormOpen(false);
-            void plansQuery.refetch();
+            invalidateSuperadmin("plans");
           }}
         />
       ) : null}
@@ -251,7 +253,7 @@ export default function PlansList() {
           onClose={() => setDeleteTarget(null)}
           onDone={() => {
             setDeleteTarget(null);
-            void plansQuery.refetch();
+            invalidateSuperadmin("plans");
           }}
         />
       ) : null}

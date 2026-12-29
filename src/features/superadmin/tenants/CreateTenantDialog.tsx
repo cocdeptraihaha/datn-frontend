@@ -31,10 +31,16 @@ import type { PlanItem } from "./types";
 
 export default function CreateTenantDialog({
   plans,
+  plansLoading,
+  plansError,
+  onRetryPlans,
   onClose,
   onDone,
 }: {
   plans: PlanItem[];
+  plansLoading: boolean;
+  plansError: boolean;
+  onRetryPlans: () => void;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -50,8 +56,11 @@ export default function CreateTenantDialog({
   };
 
   const handleCreate = async () => {
-    if (busy) return;
+    if (busy || (values.planId && (plansLoading || plansError))) return;
     const validation = validateTenantCreate(values);
+    if (values.planId && !plans.some((plan) => String(plan.id) === values.planId)) {
+      validation.planId = "Gói dịch vụ không còn khả dụng. Vui lòng chọn lại.";
+    }
     if (Object.keys(validation).length > 0) {
       setErrors(validation);
       return;
@@ -119,6 +128,7 @@ export default function CreateTenantDialog({
             <label htmlFor="create-plan" className={SA_LABEL}>Gói dịch vụ ban đầu</label>
             <select
               id="create-plan"
+              disabled={plansLoading || plansError}
               value={values.planId}
               onChange={(event) => updateField("planId", event.target.value)}
               aria-invalid={errors.planId ? true : undefined}
@@ -132,6 +142,8 @@ export default function CreateTenantDialog({
               ))}
             </select>
             <FieldError id="create-plan-error" message={errors.planId} />
+            {plansLoading ? <p role="status" className="mt-1 text-xs">Đang cập nhật danh sách gói…</p> : null}
+            {plansError ? <p role="alert" className="mt-1 text-xs">Không tải được danh sách gói. <button type="button" onClick={onRetryPlans}>Thử lại</button></p> : null}
           </div>
           <div>
             <label htmlFor="create-slug" className={SA_LABEL}>Slug cửa hàng *</label>

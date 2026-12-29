@@ -91,6 +91,8 @@ export default function StorePlanStep({
 }: StorePlanStepProps) {
   const planStep = useStorePlanStep(tenantId);
   const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [couponState, setCouponState] = useState({ tenantId, code: "" });
+  const couponCode = couponState.tenantId === tenantId ? couponState.code : "";
   const {
     plans,
     plansPending,
@@ -110,9 +112,7 @@ export default function StorePlanStep({
   const effectiveSelectedPlanId =
     selectedPlanId || (plans[0] ? String(plans[0].id) : "");
   const selectedPlan =
-    plans.find((plan) => String(plan.id) === effectiveSelectedPlanId) ??
-    plans[0] ??
-    null;
+    plans.find((plan) => String(plan.id) === effectiveSelectedPlanId) ?? null;
   const paying = payingPlanId !== null;
   const trimmedStoreName = storeName?.trim();
   const storeLabel = trimmedStoreName || "cửa hàng của bạn";
@@ -120,7 +120,7 @@ export default function StorePlanStep({
 
   const handlePay = () => {
     if (!selectedPlan || paying) return;
-    startPayment(selectedPlan.id);
+    startPayment(selectedPlan.id, couponCode.trim());
   };
 
   return (
@@ -214,6 +214,11 @@ export default function StorePlanStep({
               </div>
             </div>
 
+            <div className="flex justify-end">
+              <button type="button" onClick={() => void refetchAll()} disabled={paying} className={secondaryButtonClass}>
+                <RefreshCw className="h-4 w-4" aria-hidden /> Làm mới danh sách gói
+              </button>
+            </div>
             {plans.length > 0 ? (
               <div
                 role="radiogroup"
@@ -281,6 +286,16 @@ export default function StorePlanStep({
                 thử.
               </p>
             )}
+
+            {plans.length > 0 ? (
+              <div>
+                <label htmlFor="store-plan-coupon" className="block text-sm font-medium text-ml-ink">Mã giảm giá gói cước (không bắt buộc)</label>
+                <input id="store-plan-coupon" type="text" maxLength={80} value={couponCode} disabled={paying}
+                  onChange={(event) => { setCouponState({ tenantId, code: event.target.value }); clearPaymentError(); }}
+                  placeholder="Nhập mã giảm giá" className="mt-1.5 w-full rounded-xl border border-ml-hairline bg-ml-canvas px-4 py-3 text-sm text-ml-ink" />
+                <p className="mt-1 text-xs text-ml-slate">Mã và số tiền sau giảm sẽ được xác nhận trên hóa đơn.</p>
+              </div>
+            ) : null}
 
             {paymentError ? (
               <div

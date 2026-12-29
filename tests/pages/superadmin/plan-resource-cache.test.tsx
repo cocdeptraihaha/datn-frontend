@@ -83,6 +83,21 @@ describe("superadmin plan edit resource cache invalidation", () => {
     });
     vi.mocked(api.put).mockResolvedValue({ data: { data: { ...plan } } });
   });
+  it("invalidates the non-extended plan cache after creating a new plan", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const createTenantPlanKey = queryKeys.superadminList("plans");
+    client.setQueryData(createTenantPlanKey, { data: [plan] });
+    vi.mocked(api.post).mockResolvedValue({ data: { data: { ...plan, id: 2 } } });
+    renderWithClient(client, <SuperAdminPlansPage />);
+    await screen.findByText("Starter");
+    fireEvent.click(screen.getByRole("button", { name: /Tạo Gói Mới/ }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Tên gói cước *"), { target: { value: "New Plan" } });
+    fireEvent.change(within(dialog).getByLabelText("Giá (VNĐ) *"), { target: { value: "123000" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tạo gói cước" }));
+    await waitFor(() => expect(client.getQueryState(createTenantPlanKey)?.isInvalidated).toBe(true));
+  });
+
   it("invalidates every resources query variant after saving a plan without touching unrelated caches", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, gcTime: Infinity } },
